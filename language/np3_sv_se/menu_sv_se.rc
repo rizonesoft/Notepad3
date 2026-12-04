@@ -236,7 +236,7 @@ BEGIN
                 MENUITEM "Komprimera blanksteg\tCtrl+Alt+P",            IDM_EDIT_COMPRESS_BLANKS
             END
         END
-        POPUP "Markering && Markör (&N)"
+        POPUP "Markering && markör (&N)"
         BEGIN
             MENUITEM "Markera ord eller rader\tCtrl+Spc",           IDM_EDIT_SELECTWORD
             MENUITEM "Markera alla matchningar\tCtrl+Skift+Spc",     IDM_EDIT_SELECTALLMATCHES
