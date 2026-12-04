@@ -116,7 +116,7 @@ private:
 	void FixSelectionForClipboard() {
 		// To avoid truncating the contents of the clipboard when pasted where the
 		// clipboard contains NUL characters, replace NUL characters by spaces.
-		std::replace(s.begin(), s.end(), '\0', ' ');
+		std::ranges::replace(s, '\0', ' ');
 	}
 };
 
@@ -305,11 +305,6 @@ protected:	// ScintillaBase subclass needs access to much of Editor
 	bool convertPastes;
 
 	Editor();
-	// Deleted so Editor objects can not be copied.
-	Editor(const Editor &) = delete;
-	Editor(Editor &&) = delete;
-	Editor &operator=(const Editor &) = delete;
-	Editor &operator=(Editor &&) = delete;
 	// ~Editor() in public section
 	virtual void Initialise() = 0;
 	virtual void Finalise();
@@ -405,12 +400,10 @@ protected:	// ScintillaBase subclass needs access to much of Editor
 		int xOffset;
 		Sci::Line topLine;
 		XYScrollPosition(int xOffset_, Sci::Line topLine_) noexcept : xOffset(xOffset_), topLine(topLine_) {}
-		bool operator==(const XYScrollPosition &other) const noexcept {
-			return (xOffset == other.xOffset) && (topLine == other.topLine);
-		}
+		constexpr bool operator==(const XYScrollPosition &other) const noexcept = default;
 	};
 	XYScrollPosition XYScrollToMakeVisible(const SelectionRange &range,
-		const XYScrollOptions options, CaretPolicies policies);
+		XYScrollOptions options, CaretPolicies policies);
 	void SetXYScroll(XYScrollPosition newXY);
 	void EnsureCaretVisible(bool useMargin=true, bool vert=true, bool horiz=true);
 	void ScrollRange(SelectionRange range);
@@ -445,7 +438,7 @@ protected:	// ScintillaBase subclass needs access to much of Editor
 	void ChangeSize();
 
 	void FilterSelections();
-	SelectionPosition RealizeVirtualSpace(const SelectionPosition &position);
+	SelectionPosition RealizeVirtualSpace(SelectionPosition position);
 	void AddChar(char ch);
 	virtual void InsertCharacter(std::string_view sv, Scintilla::CharacterSource charSource);
 	void ClearSelectionRange(SelectionRange &range);
@@ -721,6 +714,12 @@ protected:	// ScintillaBase subclass needs access to much of Editor
 	}
 
 public:
+	// Deleted so Editor objects can not be copied.
+	Editor(const Editor &) = delete;
+	Editor(Editor &&) = delete;
+	Editor &operator=(const Editor &) = delete;
+	Editor &operator=(Editor &&) = delete;
+
 	~Editor() override;
 
 	// Public so the COM thunks can access it.
@@ -752,8 +751,7 @@ public:
 	AutoSurface(AutoSurface &&) = delete;
 	void operator=(const AutoSurface &) = delete;
 	void operator=(AutoSurface &&) = delete;
-	~AutoSurface() {
-	}
+	~AutoSurface() = default;
 	Surface *operator->() const noexcept {
 		return surf.get();
 	}
