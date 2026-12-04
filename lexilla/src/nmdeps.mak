@@ -83,6 +83,11 @@ $(DIR_O)/LexerSimple.obj: \
 	../lexlib/LexerModule.h \
 	../lexlib/LexerBase.h \
 	../lexlib/LexerSimple.h
+$(DIR_O)/OptionSet.obj: \
+	../lexlib/OptionSet.cxx \
+	../../scintilla/include/Scintilla.h \
+	../../scintilla/include/Sci_Position.h \
+	../lexlib/OptionSet.h
 $(DIR_O)/PropSetSimple.obj: \
 	../lexlib/PropSetSimple.cxx \
 	../lexlib/PropSetSimple.h
@@ -502,7 +507,9 @@ $(DIR_O)/LexDiff.obj: \
 	../lexlib/Accessor.h \
 	../lexlib/StyleContext.h \
 	../lexlib/CharacterSet.h \
-	../lexlib/LexerModule.h
+	../lexlib/LexerModule.h \
+	../lexlib/OptionSet.h \
+	../lexlib/DefaultLexer.h
 $(DIR_O)/LexDMAP.obj: \
 	../lexers/LexDMAP.cxx \
 	../../scintilla/include/ILexer.h \
@@ -1243,9 +1250,10 @@ $(DIR_O)/LexProps.obj: \
 	../lexlib/WordList.h \
 	../lexlib/LexAccessor.h \
 	../lexlib/Accessor.h \
-	../lexlib/StyleContext.h \
 	../lexlib/CharacterSet.h \
-	../lexlib/LexerModule.h
+	../lexlib/LexerModule.h \
+	../lexlib/OptionSet.h \
+	../lexlib/DefaultLexer.h
 $(DIR_O)/LexPS.obj: \
 	../lexers/LexPS.cxx \
 	../../scintilla/include/ILexer.h \
@@ -1676,7 +1684,9 @@ $(DIR_O)/LexYAML.obj: \
 	../lexlib/Accessor.h \
 	../lexlib/StyleContext.h \
 	../lexlib/CharacterSet.h \
-	../lexlib/LexerModule.h
+	../lexlib/LexerModule.h \
+	../lexlib/OptionSet.h \
+	../lexlib/DefaultLexer.h
 $(DIR_O)/LexZig.obj: \
 	../lexers/LexZig.cxx \
 	../../scintilla/include/ILexer.h \
