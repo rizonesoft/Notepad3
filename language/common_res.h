@@ -644,6 +644,7 @@
 #define IDM_FILE_EXIT                   40025
 #define IDM_FILE_PRESERVE_FILEMODTIME   40026
 #define IDM_FILE_LOCK_SHARE_READ        40027
+#define IDM_FILE_CLOSETAB               40028
 
 #define IDM_ENCODING_ANSI               40100
 #define IDM_ENCODING_UNICODE            40101

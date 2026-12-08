@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Atribut Hanya Ba&ca",                              IDM_FILE_READONLY
         MENUITEM "&Kunci Berkas dari Berbagi",               IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Tutup &Tab",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Enk&ripsi Frasa Sandi Berkas...",          IDM_SETPASS
         MENUITEM SEPARATOR

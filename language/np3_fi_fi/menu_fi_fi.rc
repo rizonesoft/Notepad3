@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Vain luku -määrite",              IDM_FILE_READONLY
         MENUITEM "&Lukitse tiedosto (luku jaettu)",               IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Sulje &välilehti",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Määritä sala&uslauseke...",          IDM_SETPASS
         MENUITEM SEPARATOR

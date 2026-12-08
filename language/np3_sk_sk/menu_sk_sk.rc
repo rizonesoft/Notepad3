@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Atribút len na čítanie",                                 IDM_FILE_READONLY
         MENUITEM "&Zamknúť súbor (Zdieľané čítanie)",               IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Zavrieť &kartu",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Nastaviť šifrovanie prístupovou frázou...",       IDM_SETPASS
         MENUITEM SEPARATOR

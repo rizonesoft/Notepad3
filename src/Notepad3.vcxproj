@@ -1084,6 +1084,8 @@
     <ClCompile Include="MuiLanguage.c" />
     <ClCompile Include="Notepad3.c" />
     <ClCompile Include="Print.cpp" />
+    <ClCompile Include="TabDoc.c" />
+    <ClCompile Include="Notepad3Util.c" />
     <ClCompile Include="Resample.c" />
     <ClCompile Include="StyleLexers\styleLexAPDL.c" />
     <ClCompile Include="StyleLexers\styleLexASM.c" />
@@ -1193,6 +1195,8 @@
     <ClInclude Include="Notepad3.h" />
     <ClInclude Include="Resample.h" />
     <ClInclude Include="SciCall.h" />
+    <ClInclude Include="TabDoc.h" />
+    <ClInclude Include="Notepad3Util.h" />
     <ClInclude Include="StyleLexers\EditLexer.h" />
     <ClInclude Include="StyleLexers\StyleLexers.h" />
     <ClInclude Include="Styles.h" />

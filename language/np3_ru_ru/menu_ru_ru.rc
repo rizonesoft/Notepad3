@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Атрибут только для &чтения",              IDM_FILE_READONLY
         MENUITEM "Б&локировать файл (чтение доступно)", IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Закрыть &вкладку",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Задать парольную фразу...",          IDM_SETPASS
         MENUITEM SEPARATOR

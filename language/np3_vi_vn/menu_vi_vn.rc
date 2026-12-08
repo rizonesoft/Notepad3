@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Thuộc tính chỉ đọc(&R)",              IDM_FILE_READONLY
         MENUITEM "Khóa tệp (chia sẻ đọc)(&L)",                 IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Đóng &thẻ",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Cài đặt mật khẩu mã hóa(&Y)...",                IDM_SETPASS
         MENUITEM SEPARATOR

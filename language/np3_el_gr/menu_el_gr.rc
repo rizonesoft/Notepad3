@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Ιδιότητα μόνο για &ανάγνωση",             IDM_FILE_READONLY
         MENUITEM "Κ&λείδωμα αρχείου (κοινόχρηστου)",                      IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Κλείσιμο &καρτέλας",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Ορισμός φράσης πρόσβασης κρ&υπτογράφησης...",           IDM_SETPASS
         MENUITEM SEPARATOR

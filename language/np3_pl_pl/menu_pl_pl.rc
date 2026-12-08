@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Atrybut tylko do &odczytu",            IDM_FILE_READONLY
         MENUITEM "&Zablokuj plik (Udostępnione do odczytu)",                    IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Zamknij &kartę",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Ustaw hasło szyfrowania...",                  IDM_SETPASS
         MENUITEM SEPARATOR

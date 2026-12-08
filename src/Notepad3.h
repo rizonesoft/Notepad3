@@ -234,5 +234,6 @@ inline void UserMarkerDeleteAll(const DocLn ln)
 
 // ----------------------------------------------------------------------------
 
+bool NP3_IsDisposableEmptyUntitledBuffer(void);
 #endif //_NP3_NOTEPAD3_H_
 ///   End of Notepad3.h   ///

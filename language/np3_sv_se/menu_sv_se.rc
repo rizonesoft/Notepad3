@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Skrivskyddsattribut",                        IDM_FILE_READONLY
         MENUITEM "&Lås fil (delad läsning)",                         IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Stäng &flik",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Ange lösenfras...",                               IDM_SETPASS
         MENUITEM SEPARATOR

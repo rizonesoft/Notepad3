@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Leesalleen-kenmerk",                IDM_FILE_READONLY
         MENUITEM "&Sluit lêer (Leesgedeel)",                IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Maak &bladsy toe",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Stel Enkripsie &Wagwoordfrase...",        IDM_SETPASS
         MENUITEM SEPARATOR

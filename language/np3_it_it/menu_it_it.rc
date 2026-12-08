@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Attributo sola lettu&ra",       IDM_FILE_READONLY
         MENUITEM "&Blocca file (lettura condivisa)",   IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Chiudi &scheda",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Imposta frase d'accesso per crittografia...", IDM_SETPASS
         MENUITEM SEPARATOR

@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Alleen-lezen-&attribuut",                  IDM_FILE_READONLY
         MENUITEM "Bestand &vergrendelen (Gelezen-Gedeeld)",         IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "&Tabblad sluiten",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Versleutelings&wachtwoord instellen...",          IDM_SETPASS
         MENUITEM SEPARATOR

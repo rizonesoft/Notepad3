@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "只读属性(&R)",                  IDM_FILE_READONLY
         MENUITEM "使用共享锁(&L)",                 IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "关闭标签(&T)",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "设置加密口令(&Y)...",                        IDM_SETPASS
         MENUITEM SEPARATOR

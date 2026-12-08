@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "唯讀屬性(&R)",                   IDM_FILE_READONLY
         MENUITEM "鎖定檔案 (讀取共用)(&L)",                     IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "關閉標籤(&T)",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "設定加密密碼(&Y)...",                           IDM_SETPASS
         MENUITEM SEPARATOR

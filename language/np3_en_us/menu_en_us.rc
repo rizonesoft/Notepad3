@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Read-only Attribute",    IDM_FILE_READONLY
         MENUITEM "&Lock File (Read-Shared)",               IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Close &Tab",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "Set Encr&yption Passphrase...",          IDM_SETPASS
         MENUITEM SEPARATOR

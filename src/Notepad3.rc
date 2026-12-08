@@ -391,6 +391,7 @@ BEGIN
     VK_F3,          CMD_FINDPREVSEL,                  VIRTKEY, SHIFT, CONTROL, NOINVERT
     VK_F4,          IDM_EDIT_REPLACENEXT,             VIRTKEY, NOINVERT
     VK_F4,          IDM_FILE_NEW,                     VIRTKEY, CONTROL, NOINVERT
+    VK_F4,          IDM_FILE_CLOSETAB,                VIRTKEY, CONTROL, NOINVERT
     VK_F5,          IDM_FILE_REVERT,                  VIRTKEY, NOINVERT
     VK_F5,          IDM_EDIT_INSERT_SHORTDATE,        VIRTKEY, CONTROL, NOINVERT
     VK_F5,          IDM_SET_CHANGENOTIFY,             VIRTKEY, ALT, NOINVERT

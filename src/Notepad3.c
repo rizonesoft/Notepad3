@@ -358,6 +358,9 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs);
 static bool _IsDropSnapshotPath(const HPATHL hpth);
 static void _RegisterDropSnapshot(const HPATHL hpth);
 static void _CleanupDropSnapshots(bool dropAll);
+static bool Notepad3_RestoreSessionTabs(HWND hwnd);
+static void Notepad3_SaveSessionTabs(void);
+static void Notepad3_SetStartupBulkRedraw(HWND hwndMain, BOOL fRedraw);
 typedef struct _topmost_wnd_t {
     LPCWSTR pszAppID;
     HWND    hwnd;
@@ -2166,6 +2169,7 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
     }
 
     bool bOpened = false;
+    bOpened = Notepad3_RestoreSessionTabs(hwndMain);
 
     // Pathname parameter
     if (s_IsThisAnElevatedRelaunch || (Path_IsNotEmpty(s_pthArgFilePath) /*&& !g_flagNewFromClipboard*/))
@@ -2178,7 +2182,9 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
 
         if (!s_IsThisAnElevatedRelaunch && Path_IsExistingDirectory(hfile_pth)) {
             if (OpenFileDlg(Globals.hwndMain, hfile_pth, hfile_pth)) {
-                bOpened = FileLoad(hfile_pth, fLoadFlags, 0, 0);
+                if (TabDoc_NewTabForNextDocument(hwndMain)) {
+                    bOpened = FileLoad(hfile_pth, fLoadFlags, 0, 0);
+                }
             }
         } else {
             HPATHL const hpthFileToOpen = s_IsThisAnElevatedRelaunch ? s_hpthRelaunchElevatedFile : hfile_pth;
@@ -2412,6 +2418,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
             ShowWindowAsync(hwnd, SW_RESTORE);
         }
         if (FileSave(FSF_Ask)) {
+            if (!TabDoc_PreCloseSaveAll(hwnd, FSF_None)) {
+                return TRUE;
+            }
             DestroyWindow(Globals.hwndMain);
         }
         else {
@@ -3168,6 +3177,125 @@ static bool _EvalTinyExpr(bool qmark)
 
 //=============================================================================
 //
+//  Notepad3_SaveSessionTabs()
+//
+//  Minimal session restore: persist open file paths (not untitled buffers).
+//
+static void Notepad3_SaveSessionTabs(void)
+{
+    if (!Globals.bCanSaveIniFile || Path_IsEmpty(Paths.IniFile)) {
+        return;
+    }
+    int const tabCount = TabDoc_GetTabCount();
+    int fileCount = 0;
+    for (int i = 0; i < tabCount; ++i) {
+        if (StrIsNotEmpty(TabDoc_GetTabPath(i))) {
+            ++fileCount;
+        }
+    }
+    IniFileSetLong(Paths.IniFile, L"Session", L"Count", fileCount);
+    int outIdx = 0;
+    for (int i = 0; i < tabCount; ++i) {
+        LPCWSTR const p = TabDoc_GetTabPath(i);
+        if (StrIsNotEmpty(p)) {
+            WCHAR key[32] = { L'\0' };
+            StringCchPrintfW(key, COUNTOF(key), L"File%i", outIdx);
+            IniFileSetString(Paths.IniFile, L"Session", key, p);
+            ++outIdx;
+        }
+    }
+    IniFileSetString(Paths.IniFile, L"Session", L"Active", Path_Get(Paths.CurrentFile));
+}
+
+//=============================================================================
+//
+//  Notepad3_SetStartupBulkRedraw()
+//
+//  Suppress painting while loading many tabs (session restore / multi-file open)
+//  so controls do not flash tab-by-tab; pair with TRUE then RedrawWindow.
+//
+static void Notepad3_SetStartupBulkRedraw(HWND hwndMain, BOOL fRedraw)
+{
+    if (hwndMain && IsWindow(hwndMain)) {
+        SendMessageW(hwndMain, WM_SETREDRAW, fRedraw, 0);
+    }
+    if (s_hwndEditFrame && IsWindow(s_hwndEditFrame)) {
+        SendMessageW(s_hwndEditFrame, WM_SETREDRAW, fRedraw, 0);
+    }
+    if (Globals.hwndEdit && IsWindow(Globals.hwndEdit)) {
+        SendMessageW(Globals.hwndEdit, WM_SETREDRAW, fRedraw, 0);
+    }
+    TabDoc_SetStripRedraw(fRedraw);
+}
+
+//=============================================================================
+//
+//  Notepad3_RestoreSessionTabs()
+//
+static bool Notepad3_RestoreSessionTabs(HWND hwnd)
+{
+    if (Path_IsEmpty(Paths.IniFile)) {
+        return false;
+    }
+    long const count = IniFileGetLong(Paths.IniFile, L"Session", L"Count", 0);
+    if (count <= 0) {
+        return false;
+    }
+    WCHAR wchActive[MAX_PATH_EXPLICIT] = { L'\0' };
+    IniFileGetString(Paths.IniFile, L"Session", L"Active", L"", wchActive, COUNTOF(wchActive));
+
+    Notepad3_SetStartupBulkRedraw(hwnd, FALSE);
+
+    bool openedAny = false;
+    for (long i = 0; i < count; ++i) {
+        WCHAR key[32] = { L'\0' };
+        StringCchPrintfW(key, COUNTOF(key), L"File%li", i);
+        WCHAR wchFile[PATHLONG_MAX_CCH] = { L'\0' };
+        if (IniFileGetString(Paths.IniFile, L"Session", key, L"", wchFile, COUNTOF(wchFile)) == 0) {
+            continue;
+        }
+        HPATHL hp = Path_Allocate(wchFile);
+        if (!hp) {
+            continue;
+        }
+        Path_NormalizeEx(hp, Paths.WorkingDirectory, true, Flags.bSearchPathIfRelative);
+        FileLoadFlags flg = FLF_None;
+        flg |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : 0;
+        flg |= Settings.SkipANSICodePageDetection ? FLF_SkipANSICPDetection : 0;
+        if (!openedAny) {
+            openedAny = FileLoad(hp, flg, 0, 0);
+        } else {
+            if (TabDoc_NewTabForNextDocument(hwnd)) {
+                (void)FileLoad(hp, flg, 0, 0);
+            }
+        }
+        Path_Release(hp);
+    }
+    if (openedAny && StrIsNotEmpty(wchActive)) {
+        HPATHL hpAct = Path_Allocate(wchActive);
+        if (hpAct) {
+            Path_NormalizeEx(hpAct, Paths.WorkingDirectory, true, Flags.bSearchPathIfRelative);
+            int const idx = TabDoc_FindTabByPath(hpAct);
+            if (idx >= 0) {
+                TabDoc_SwitchToTab(hwnd, idx);
+            }
+            Path_Release(hpAct);
+        }
+    }
+
+    Notepad3_SetStartupBulkRedraw(hwnd, TRUE);
+
+    RECT rc = { 0 };
+    GetClientRect(hwnd, &rc);
+    SendMessage(hwnd, WM_SIZE, SIZE_RESTORED, MAKELPARAM(rc.right, rc.bottom));
+    RedrawWindow(hwnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN | RDW_UPDATENOW);
+
+    return openedAny;
+}
+
+
+//=============================================================================
+//
 //  _InitEditWndFrame()
 //
 static void _InitEditWndFrame()
@@ -3294,6 +3422,10 @@ LRESULT MsgCreate(HWND hwnd, WPARAM wParam,LPARAM lParam)
     Encoding_Current(Settings.DefaultEncoding);
 
     NP3_ApplyZoom(g_IniWinInfo.zoom ? g_IniWinInfo.zoom : NP3_DEFAULT_ZOOM);
+
+    if (!TabDoc_InitOnMsgCreate(hwnd, false)) {
+        return -1LL;
+    }
 
     return 0LL;
 }
@@ -3810,6 +3942,8 @@ LRESULT MsgEndSession(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
     assert(!IsIniFileCached());
 
     if (WM_DESTROY == umsg) {
+        Notepad3_SaveSessionTabs();
+        TabDoc_Uninit();
         ClearWindowAppUserModelID(hwnd); // window properties must be removed before the window is closed
         if (IS_VALID_HANDLE(s_hEventAppIsClosing)) {
             CloseHandle(s_hEventAppIsClosing);
@@ -3886,6 +4020,7 @@ LRESULT MsgThemeChanged(HWND hwnd, WPARAM wParam,LPARAM lParam)
         }
 
         MarkAllOccurrences(_MQ_FAST, false);
+        TabDoc_ApplyTheme();
 
         SciCall_StartStyling(0);
         Sci_ColouriseAll();
@@ -3947,6 +4082,13 @@ LRESULT MsgSize(HWND hwnd, WPARAM wParam, LPARAM lParam)
         //GetWindowRect(Globals.hwndRebar,&rc);
         y = s_cyReBar + s_cyReBarFrame;    // define
         cy -= s_cyReBar + s_cyReBarFrame;  // border
+    }
+
+    int const cyTab = TabDoc_GetStripHeight();
+    if (cyTab > 0) {
+        TabDoc_LayoutStrip(x, y, cx);
+        y += cyTab;
+        cy -= cyTab;
     }
 
     if (Settings.ShowStatusbar) {
@@ -5143,6 +5285,7 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
     EnableCmd(hmenu, IDM_FILE_ADDTOFAV, cf);
 
     EnableCmd(hmenu, IDM_FILE_READONLY, cf);
+    EnableCmd(hmenu, IDM_FILE_CLOSETAB, TabDoc_GetTabCount() >= 1);
     EnableCmd(hmenu, IDM_EDIT_INSERT_FILENAME, cf);
     EnableCmd(hmenu, IDM_EDIT_INSERT_DIRNAME, cf);
     EnableCmd(hmenu, IDM_EDIT_INSERT_PATHNAME, cf);
@@ -5737,6 +5880,10 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         }
         break;
 
+
+    case IDM_FILE_CLOSETAB:
+        TabDoc_CloseCurrentTab(hwnd);
+        break;
 
     case IDM_FILE_READONLY:
         if (Path_IsNotEmpty(Paths.CurrentFile)) {
@@ -10470,6 +10617,16 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     SET_FCT_GUARD(result)
 
+    {
+        LPNMHDR const pnmhEarly = (LPNMHDR)lParam;
+        if (pnmhEarly && pnmhEarly->hwndFrom && IsWindow(pnmhEarly->hwndFrom)) {
+            LRESULT const tabNotify = TabDoc_OnNotify(hwnd, pnmhEarly);
+            if (tabNotify) {
+                return tabNotify;
+            }
+        }
+    }
+
     const SCNotification* const scn = (SCNotification*)lParam;
 
     const LPNMHDR pnmh = (LPNMHDR)scn;
@@ -11332,6 +11489,7 @@ static void _UpdateTitlebarDelayed(const HWND hwnd)
         props.bViewOnly = Settings.DocViewOnlyMode || Flags.bDocViewOnlyFromFileAttr;
 
         SetWindowTitle(Globals.hwndMain, Paths.CurrentFile, props, s_wchTitleExcerpt, false);
+        TabDoc_SyncTabTitles();
     }
 }
 
@@ -12492,6 +12650,14 @@ bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocP
     }
 
     Path_NormalizeEx(hopen_file, Paths.WorkingDirectory, true, Flags.bSearchPathIfRelative);
+    if (!bReloadFile) {
+        int const iExistingTab = TabDoc_FindTabByPath(hopen_file);
+        if (iExistingTab >= 0) {
+            Path_Release(hopen_file);
+            (void)TabDoc_SwitchToTab(Globals.hwndMain, iExistingTab);
+            return true;
+        }
+    }
 
     if (!bReloadFile && Path_StrgComparePath(hopen_file, Paths.CurrentFile, Paths.WorkingDirectory, true) == 0) {
         Path_Release(hopen_file);
@@ -12732,6 +12898,7 @@ bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocP
         ShowZoomCallTip();
     }
     UpdateToolbar_Now(Globals.hwndMain);
+    TabDoc_AfterFileLoad();
 
     return fSuccess;
 }
@@ -13678,6 +13845,11 @@ static int ZoomPercentToSciLevel(int percent)
     // where baseFontSizeSM = GLOBAL_INITIAL_FONTSIZE * 100 (FontSizeMultiplier units)
     __int64 const raw = (__int64)NP3_ZOOM_BASE_FONT_SIZE * (percent - 100);
     return (int)((raw >= 0) ? (raw + 5000) / 10000 : (raw - 5000) / 10000);
+}
+
+bool NP3_IsDisposableEmptyUntitledBuffer(void)
+{
+    return _IsDisposableEmptyUntitledBuffer();
 }
 
 void NP3_ApplyZoom(int percent)

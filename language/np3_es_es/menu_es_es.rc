@@ -66,6 +66,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Atributo de sólo lectura",             IDM_FILE_READONLY
         MENUITEM "&Bloquear Archivo (Lectura-Compartido)",        IDM_FILE_LOCK_SHARE_READ
+        MENUITEM "Cerrar &pestaña",                                      IDM_FILE_CLOSETAB
         MENUITEM SEPARATOR
         MENUITEM "&Establecer contraseña de cifrado...",          IDM_SETPASS
         MENUITEM SEPARATOR
