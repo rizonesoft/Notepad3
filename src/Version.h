@@ -174,14 +174,16 @@ inline LPCWSTR _Win10BuildToReleaseId(const DWORD build)
 
 #if defined(_MSC_VER)
     #if (_MSC_VER == 1952)
-        #if (_MSC_FULL_VER >= 195237029)
-            #define VER_CPL     MS Visual C++ 2026 v18.12.1
+        #if (_MSC_FULL_VER >= 195237032)
+            #define VER_CPL     MS Visual C++ 2026 v18.13.0
+        #elif (_MSC_FULL_VER >= 195237029)
+            #define VER_CPL     MS Visual C++ 2026 v18.12.(1-2)
         #elif (_MSC_FULL_VER >= 195237027)
             #define VER_CPL     MS Visual C++ 2026 v18.12.0
         #endif
     #elif (_MSC_VER == 1951)
         #if (_MSC_FULL_VER >= 195136260)
-            #define VER_CPL     MS Visual C++ 2026 v18.11.(0-4)
+            #define VER_CPL     MS Visual C++ 2026 v18.11.(0-5)
         #elif (_MSC_FULL_VER >= 195136260)
             #define VER_CPL     MS Visual C++ 2026 v18.10.(2-4)
         #elif (_MSC_FULL_VER >= 195136257)
@@ -193,9 +195,9 @@ inline LPCWSTR _Win10BuildToReleaseId(const DWORD build)
         #elif (_MSC_FULL_VER >= 195136248)
             #define VER_CPL     MS Visual C++ 2026 v18.8.0
         #elif (_MSC_FULL_VER >= 195136247)
-            #define VER_CPL     MS Visual C++ 2026 v18.7.(0-3)
+            #define VER_CPL     MS Visual C++ 2026 v18.7.(0-4)
         #elif (_MSC_FULL_VER >= 195136246)
-            #define VER_CPL     MS Visual C++ 2026 v18.6.2
+            #define VER_CPL     MS Visual C++ 2026 v18.6.3
         #elif (_MSC_FULL_VER >= 195136244)
             #define VER_CPL     MS Visual C++ 2026 v18.6.1
         #elif (_MSC_FULL_VER >= 195136243)
@@ -203,23 +205,23 @@ inline LPCWSTR _Win10BuildToReleaseId(const DWORD build)
         #endif
     #elif (_MSC_VER == 1950)
         #if (_MSC_FULL_VER >= 195035730)
-            #define VER_CPL     MS Visual C++ 2026 v18.5.2
+            #define VER_CPL     MS Visual C++ 2026 v18.5.(2-3)
         #elif (_MSC_FULL_VER >= 195035729)
             #define VER_CPL     MS Visual C++ 2026 v18.5.(0-1)
         #elif (_MSC_FULL_VER >= 195035728)
-            #define VER_CPL     MS Visual C++ 2026 v18.4.(2-3)
+            #define VER_CPL     MS Visual C++ 2026 v18.4.(2-4)
         #elif (_MSC_FULL_VER >= 195035727)
             #define VER_CPL     MS Visual C++ 2026 v18.4.1
         #elif (_MSC_FULL_VER >= 195035726)
             #define VER_CPL     MS Visual C++ 2026 v18.4.0
         #elif (_MSC_FULL_VER >= 195035725)
-            #define VER_CPL     MS Visual C++ 2026 v18.3.2
+            #define VER_CPL     MS Visual C++ 2026 v18.3.(0-3)
         #elif (_MSC_FULL_VER >= 195035724)
-            #define VER_CPL     MS Visual C++ 2026 v18.3.(0-1)
+            #define VER_CPL     MS Visual C++ 2026 v18.2.(0-2)
         #elif (_MSC_FULL_VER >= 195035719)
-            #define VER_CPL     MS Visual C++ 2026 v18.(1-2)
+            #define VER_CPL     MS Visual C++ 2026 v18.1.(1-2)
         #elif (_MSC_FULL_VER >= 195035717)
-            #define VER_CPL     MS Visual C++ 2026 v18.0.0
+            #define VER_CPL     MS Visual C++ 2026 v18.0.(0-2)
         #endif
     #elif (_MSC_VER == 1944)
         #if (_MSC_FULL_VER >= 194435222)

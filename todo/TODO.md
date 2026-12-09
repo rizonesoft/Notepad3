@@ -216,7 +216,7 @@
   - [ ] HTML: [#3470](https://github.com/rizonesoft/Notepad3/issues/3470) - Expand HTML lexer coverage / "full HTML support"
 - [ ] **(Q3) BATCH Code Folding** - Fold `if`/`for` blocks with parentheses
   - Issue: [#4484](https://github.com/rizonesoft/Notepad3/issues/4484)
-  - BUG: [#4959](https://github.com/rizonesoft/Notepad3/issues/4959) - Complex for loops highlighting
+  - BUG: [#4959](https://github.com/rizonesoft/Notepad3/issues/4959) - Complex for loops highlighting ✅ SCINTILLA ISSUE
 - [ ] **(Q1) Markdown: Highlight Trailing Double Spaces** - Show line break indicators
   - Issue: [#5312](https://github.com/rizonesoft/Notepad3/issues/5312)
 - [ ] **(Q2) Custom Hyperlink Schemes** - User-defined URL protocol recognition
@@ -336,7 +336,7 @@
   - Issue: [#4954](https://github.com/rizonesoft/Notepad3/issues/4954) - Can't open files >4GB
   - **Reference**: [Notepad4](https://github.com/zufuliu/notepad4) implements this via `SC_DOCUMENTOPTION_TEXT_LARGE` and `bLargeFileMode` flag - disables expensive features, enables reload-in-large-mode option
 - [x] **(Q2) Online Search** - ✅ IMPLEMENTED via `WebTemplate1/2` (Google, Wikipedia)
-  - Issue: [#5096](https://github.com/rizonesoft/Notepad3/issues/5096) - Custom templates via INI
+  - Issue: [#5096](https://github.com/rizonesoft/Notepad3/issues/5096) - Custom templates via INI - ✅ IMPLEMENTED via PR #6103
   - BUG: [#4056](https://github.com/rizonesoft/Notepad3/issues/4056) - Caption not in File menu
   - BUG: [#4952](https://github.com/rizonesoft/Notepad3/issues/4952) - Template vs Action naming inconsistency
 - [ ] **(Q2) Open Path or Link** - Open file path or URL under cursor
