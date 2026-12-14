@@ -41,6 +41,8 @@ every section below count alike.
 - run-dialog | command with %ENVVAR% runs | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | long - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | command of 440 characters is read whole | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- web-actions-envvar | web action 3 runs the expanded percent template | the baseline formats a %s template with printf before expanding it, so %NP3_GUI_DIR% is an invalid conversion and an error box appears
+- web-actions-envvar | no error box | the baseline formats a %s template with printf before expanding it, so %NP3_GUI_DIR% is an invalid conversion and an error box appears
 - zoom-tooltip-limits | mode 0 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
 - zoom-tooltip-limits | mode 1 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
 - zoom-tooltip-limits | mode 2 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits

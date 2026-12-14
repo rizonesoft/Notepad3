@@ -696,6 +696,13 @@ int wmain() {
     check("legacy percent selection retains its first-line behavior for multiple selections",
         launches.size() == 1 && launches[0].file == L"https://example.test/?q=two");
     reset();
+    SetEnvironmentVariableW(L"NP3_PCT_TEST", L"https://example.test");
+    first = L"%NP3_PCT_TEST%/?q=%s&p=100%%";
+    RunAction();
+    check("environment variable in a percent template is expanded, not formatted",
+        launches.size() == 1 && launches[0].file == L"https://example.test/?q=selected text&p=100%" && reportedErrors == 0);
+    SetEnvironmentVariableW(L"NP3_PCT_TEST", nullptr);
+    reset();
     check("HTTP hyperlink uses the current document directory",
         RunHyperlinkShell(L"https://example.test/", SW_SHOWNORMAL) && launches.size() == 1
         && launches[0].directory == L"C:\\Notes" && !launches[0].nullDirectory);

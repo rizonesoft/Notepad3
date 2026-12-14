@@ -285,6 +285,11 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Dark mode without `PrintColorMode` in the INI: File > Page Setup shows the print colour mode invert light (1); with `PrintColorMode=3` in the INI it shows colour on white (3); light mode shows colour on white.
 - [ ] Help > Launch Administration Tool with a working tool: it starts and no box follows; with a tool name that does not exist: the website box appears, OK opens the website.
 
+## `%ENVVAR%` in `%s` web templates (GUI-test failures open point)
+
+- [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests web-actions-envvar -Baseline` (`web action 3 runs the expanded percent template` and `no error box` pass).
+- [ ] By hand: `WebTemplate1=https://www.google.com/search?q=%s+%USERNAME%` searches for the selection plus your user name; `WebTemplate1=https://example.com/?q=%s&p=100%%` opens with `p=100%`.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

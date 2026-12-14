@@ -133,7 +133,7 @@ Known product failures are in [Known failures](#known-failures).
 | `sort-lines-invalid-utf8` | Invalid UTF-8 bytes become U+FFFD; no line lost. | – |
 | `sort-lines-options` | Selection, whole document, rectangular column sort with duplicate, unique and blank-line options. | – |
 | `theme-menu` | Each theme is selectable and the only checked one. | Menu look. |
-| `web-actions-envvar` | Web actions with `%ENVVAR%` and `${SEL}` start the expanded target. | – |
+| `web-actions-envvar` | Web actions with `%ENVVAR%` and `${SEL}` or `%s` start the expanded target. | – |
 | `zoom-tooltip-limits` | The zoom calltip at both limits for each `ZoomTooltipPosition`; the zoom stays at the limit. | Readability; second monitor. |
 
 ### Not automated

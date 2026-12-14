@@ -5355,6 +5355,34 @@ static bool _PrepareSelectionWebTemplate(LPCWSTR webTemplate, std::wstring& targ
     return _FormatSelectionWebTemplate(webTemplate, selected, target);
 }
 
+// A %s template is a printf format, which reads %NAME% as a conversion: doubling the percent signs of a defined
+// environment variable leaves %NAME% after formatting for the expansion that follows it.
+static std::wstring _EscapeWebTemplateEnvironment(LPCWSTR webTemplate)
+{
+    std::wstring const source(webTemplate);
+    std::wstring result;
+    size_t i = 0;
+    while (i < source.size()) {
+        size_t const close = (source[i] == L'%') ? source.find(L'%', i + 1) : std::wstring::npos;
+        if (close == i + 1) { // an escaped percent sign
+            result.append(L"%%");
+            i += 2;
+            continue;
+        }
+        if (close != std::wstring::npos) {
+            std::wstring const name = source.substr(i + 1, close - i - 1);
+            if (GetEnvironmentVariableW(name.c_str(), nullptr, 0) != 0) {
+                result.append(L"%%").append(name).append(L"%%");
+                i = close + 1;
+                continue;
+            }
+        }
+        result.push_back(source[i]);
+        ++i;
+    }
+    return result;
+}
+
 static bool _PrepareWebTemplate(LPCWSTR webTemplate, std::wstring& target,
                                 const std::wstring& browserApp, const std::wstring& browserArguments)
 {
@@ -5373,13 +5401,14 @@ static bool _PrepareWebTemplate(LPCWSTR webTemplate, std::wstring& target,
             return false;
         }
         selectedText[wcscspn(selectedText, L"\r\n\t")] = L'\0';
-        int const length = _scwprintf(webTemplate, selectedText);
+        std::wstring const format = _EscapeWebTemplateEnvironment(webTemplate);
+        int const length = _scwprintf(format.c_str(), selectedText);
         if (length < 0) {
             InfoBoxLastError(webTemplate, ERROR_INVALID_PARAMETER);
             return false;
         }
         result.resize(static_cast<size_t>(length) + 1);
-        if (FAILED(StringCchPrintfW(result.data(), result.size(), webTemplate, selectedText))) {
+        if (FAILED(StringCchPrintfW(result.data(), result.size(), format.c_str(), selectedText))) {
             InfoBoxLastError(webTemplate, ERROR_INVALID_PARAMETER);
             return false;
         }
