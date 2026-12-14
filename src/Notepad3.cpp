@@ -626,8 +626,9 @@ static struct FileWatchState {
     ULONG baselineVersion;
     WIN32_FILE_ATTRIBUTE_DATA baseline;
     bool hasBaseline;
-    bool changed;
+    bool changed; // set until the change is handled (reload, save, new file)
     bool deleted;
+    bool notified; // the current change or deletion is posted
     bool uiPolling;
     FileWatchRun* run;
 } s_fileWatch = { SRWLOCK_INIT };
@@ -644,6 +645,18 @@ static inline bool IsFileDeletedFlagSet() {
     bool const deleted = s_fileWatch.deleted;
     ReleaseSRWLockShared(&s_fileWatch.lock);
     return deleted;
+}
+
+// Only the silent indicator keeps the buffer against a changed file; the other modes handle the change.
+static inline bool IsKeptFileChange() {
+    return (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_INDICATORSILENT) && IsFileChangedFlagSet();
+}
+
+// A notification that ends unhandled is posted again by the next probe or poll.
+static inline void RearmFileWatchNotification() {
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    s_fileWatch.notified = false;
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
 static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
@@ -669,6 +682,8 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
             ReleaseSRWLockExclusive(&s_fileWatch.lock);
             continue;
         }
+        bool const wasChanged = s_fileWatch.changed;
+        bool const wasDeleted = s_fileWatch.deleted;
         if (!exists) {
             s_fileWatch.changed |= !s_fileWatch.deleted;
             s_fileWatch.deleted = true;
@@ -685,6 +700,9 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
                 s_fileWatch.hasBaseline = true;
             }
         }
+        if (s_fileWatch.changed != wasChanged || s_fileWatch.deleted != wasDeleted) {
+            s_fileWatch.notified = false;
+        }
         ReleaseSRWLockExclusive(&s_fileWatch.lock);
         return;
     }
@@ -694,7 +712,7 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
 static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     if (resetFlags) {
-        s_fileWatch.changed = s_fileWatch.deleted = false;
+        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = false;
     }
     s_fileWatch.hasBaseline = baseline != nullptr;
     if (baseline) {
@@ -732,6 +750,7 @@ static inline void StopFileWatch(HWND hwnd) {
 
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     if (++s_fileWatch.generation == 0) { ++s_fileWatch.generation; }
+    s_fileWatch.notified = false; // a pending change is posted again in the next generation
     FileWatchRun* const run = s_fileWatch.run;
     s_fileWatch.run = nullptr;
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
@@ -11714,7 +11733,7 @@ static void  _UpdateToolbarDelayed()
     }
 
     EnableTool(Globals.hwndToolbar, IDT_FILE_ADDTOFAV, !Paths.CurrentFile.empty());
-    EnableTool(Globals.hwndToolbar, IDT_FILE_SAVE, IsSaveNeeded() || IsFileChangedFlagSet() /*&& !bReadOnly*/);
+    EnableTool(Globals.hwndToolbar, IDT_FILE_SAVE, IsSaveNeeded() || IsKeptFileChange() /*&& !bReadOnly*/);
     EnableTool(Globals.hwndToolbar, IDT_FILE_RECENT, (MRU_Count(Globals.pFileMRU) > 0));
 
     CheckTool(Globals.hwndToolbar, IDT_VIEW_WORDWRAP, Globals.fvCurFile.bWordWrap);
@@ -13374,7 +13393,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
         }
     }
 
-    bool const bSaveNeeded = (IsSaveNeeded() || IsFileChangedFlagSet() || (Settings.FixTrailingBlanks && EditHasTrailingBlanks())) && !bIsEmptyNewFile;
+    bool const bSaveNeeded = (IsSaveNeeded() || IsKeptFileChange() || (Settings.FixTrailingBlanks && EditHasTrailingBlanks())) && !bIsEmptyNewFile;
 
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveAlways) && !bSaveNeeded) {
         _MRU_UpdateSession();
@@ -14467,6 +14486,7 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
     DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
     if (queried != ERROR_SUCCESS) {
         DiagLog(L"File change check: attribute query failed: %lu\n", queried);
+        RearmFileWatchNotification();
     }
     else if (IsExistingFile(attributes.dwFileAttributes)) {
 
@@ -14552,11 +14572,9 @@ static inline bool PostFileWatchChange(HWND hwnd, ULONG generation)
 {
     bool retry = false;
     AcquireSRWLockExclusive(&s_fileWatch.lock);
-    if (generation == s_fileWatch.generation && (s_fileWatch.changed || s_fileWatch.deleted)) {
+    if (generation == s_fileWatch.generation && (s_fileWatch.changed || s_fileWatch.deleted) && !s_fileWatch.notified) {
         retry = !PostMessage(hwnd, WM_FILECHANGEDNOTIFY, generation, static_cast<LPARAM>(static_cast<ULONG_PTR>(s_fileWatch.baselineVersion)));
-        if (!retry) {
-            s_fileWatch.changed = false;
-        }
+        s_fileWatch.notified = !retry;
     }
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
     return retry;
@@ -14638,6 +14656,7 @@ static void CALLBACK AtomicSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent,
     DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
     if (queried != ERROR_SUCCESS) {
         DiagLog(L"Atomic save check: attribute query failed: %lu\n", queried);
+        RearmFileWatchNotification();
         return;
     }
 

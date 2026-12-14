@@ -30,6 +30,8 @@ Route persistent main-editor read-only changes through `UpdateDocumentReadOnlySt
 
 `FileWatchRun` owns its file and directory until the last UI/worker reference is released; cancellation does not join the worker. Failed notification registration or rearming falls back to worker polling; startup or wait failure attempts UI polling. See `src\Notepad3.cpp` (`StartFileWatch`, `StopFileWatch`, `FileChangeObserver`, `HandleFileWatchFailure`) and `test\test_harness\TestFileWatcherCases.h`.
 
+`s_fileWatch.changed` stays set until reload, save or new file; `notified` limits posting to once per generation. A handler exit that leaves the change unhandled must call `RearmFileWatchNotification()`, or the change is never posted again. See `src\Notepad3.cpp` (`PostFileWatchChange`, `ProbeFileWatch`, `RearmFileWatchNotification`).
+
 ## Recent files dialog (`FileMRUDlgProc`, `Dialogs.cpp`)
 
 - OK on a missing entry only offers removal (`IDS_MUI_ERR_MRUDLG`); a failed attribute query is reported, not read as missing. Recovery actions live in the list's context menu (right-click / Shift+F10, `_FileMRU_ContextMenu()`): open containing folder, browse for renamed/moved file, copy full path / directory / file name (`IDC_MRU_*`, `IDS_MUI_MRU_*`).

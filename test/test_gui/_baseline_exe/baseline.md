@@ -21,6 +21,7 @@ every section below count alike.
 - autocomplete-order | no word twice | the baseline lists "alpha" twice; one comparison rule per intent
 - ci-smoke | exit with SaveSettings=0 leaves Notepad3_distrib.ini unchanged | the baseline rewrites SaveSettings and the styles on exit with saving off
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
+- file-watch-modes | message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
 - mark-occurrences-large | mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
 - modelines-encoding | vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
 - modelines-encoding | emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them

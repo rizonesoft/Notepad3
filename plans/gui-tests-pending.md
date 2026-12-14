@@ -254,6 +254,15 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 - [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests modelines-encoding -Baseline`: `large Windows-1252 file - detected encoding` and `text decoded` pass on both builds (on a system with ANSI code page 1252); `large UTF-8 file without signature - detected encoding` still passes.
 
+## File-watch pair: silent indicator and save prompt (GUI-test failures open point)
+
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests file-watch-*,file-change-dialog-modes -Baseline` (`silent indicator - title shows the changed indicator` and `message box - switched to a new document` pass). By hand, change the open file in another editor:
+
+- [ ] Message-box mode: one prompt per change; Cancel turns on the indicator (`[@]` in the title, Save enabled) and keeps it until Save, Reload or File > New; File > New after a reloaded change asks nothing.
+- [ ] Silent-indicator mode (`FileWatchingMode` in the INI): the indicator appears within the check interval and stays; File > New asks to save; Save clears it.
+- [ ] Auto-reload and Monitoring Log (View > View Mode > Monitoring Log): every change reloads, no prompt, no indicator left after the reload.
+- [ ] Delete the open file, then restore it: the deletion prompt appears once; a rename-over save (atomic save by another editor) reloads instead.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

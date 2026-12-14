@@ -149,7 +149,6 @@ product is fixed.
 
 | Fixture | Check | Cause |
 |---|---|---|
-| `file-watch-modes` | `silent indicator - title shows the changed indicator` | Regression: `PostFileWatchChange` clears the changed flag when it posts the notification; the silent mode's title, the toolbar Save button and the save-needed check read it afterwards. |
 | `colordef-hotspot` | `mode 1 - …` | ARGB mode: `ARGB_TO_COLREF` keeps the bytes as `0x00RRGGBB`, a COLORREF reads them as BGR, so red and blue swap. |
 | `customize-schemes-clamp` | `mark occurrences - size 999 -> stroke 1000` | Notepad3 clamps the stroke width to 64000; Scintilla rejects widths above 1000 and keeps the old one. |
 | `dark-mode-print-default` | `restart dark - print color mode default` | Settings load before dark mode is probed, so the print colour default never sees dark mode. |
@@ -157,8 +156,7 @@ product is fixed.
 | `zoom-tooltip-limits` | `mode N - zoom level stays at the … limit` | Zoom in and out step the Scintilla zoom past the 10 % and 1000 % limits. |
 | `zoom-tooltip-limits` | `mode N at 1000 % - calltip …` | At 1000 % the calltip is wider than the editor and is placed beyond it. |
 Failing on the baseline build too, cause not yet decided (product or test): `customize-schemes-font`
-(foreground colour), `file-watch-modes` (`message box - switched to a new document`: a save
-prompt after a declined reload), `find-statusbar` (search-state symbols).
+(foreground colour), `find-statusbar` (search-state symbols).
 
 `context-menus` opens the margin menu at the real mouse cursor: moving the mouse during the
 test fails that check.

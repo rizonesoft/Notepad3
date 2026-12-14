@@ -200,9 +200,17 @@ int main() {
     assert(FileChangeObserver(run) == 0);
     assert(attempts == 2 && firstTimeout == 100 && postedMessage == WM_FILECHANGEDNOTIFY);
     assert(!IsStaleFileWatchMessage(postedGeneration, postedVersion));
-    assert(!IsFileChangedFlagSet());
+    // The flag stays until the change is handled; the change is posted once per generation.
+    assert(IsFileChangedFlagSet());
+    attempts = 0;
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 0);
     StopFileWatch(Globals.hwndMain);
+    observedCancel = NULL;
     assert(IsStaleFileWatchMessage(postedGeneration, postedVersion));
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
+    SetFileObservationData(true, &baseline);
+    assert(!IsFileChangedFlagSet() && !PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
 
     // A file already missing when the watcher starts is still observed.
     SetFileObservationData(true, &baseline);
@@ -295,6 +303,24 @@ int main() {
     postedMessage = 0;
     AtomicSaveTimerProc(Globals.hwndMain, 0, ID_ATOMICSAVETIMER, 0);
     assert(diagnostics == diagnosticsBefore + 1 && uninstalls == 0 && saveNeeded == 0 && resets == 0 && postedMessage == 0);
+    // The unhandled deletion is posted again; a restored file is posted as a further change.
+    queryError = 0;
+    fileExists = false;
+    observedCancel = NULL;
+    SetFileObservationData(true, &baseline);
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    attempts = 0;
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
+    queryError = ERROR_ACCESS_DENIED;
+    AtomicSaveTimerProc(Globals.hwndMain, 0, ID_ATOMICSAVETIMER, 0);
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 2);
+    queryError = 0;
+    fileExists = true;
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    assert(!IsFileDeletedFlagSet() && !PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 3);
+    SetFileObservationData(true, &baseline);
+    queryError = ERROR_ACCESS_DENIED;
+    postedMessage = 0;
     diagnosticsBefore = diagnostics;
     for (int retry = 1; retry < LOG_ROTATE_MAX_RETRIES; ++retry) {
         LogRotateTimerProc(Globals.hwndMain, 0, ID_LOGROTATETIMER, 0);
