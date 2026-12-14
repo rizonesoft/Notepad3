@@ -99,7 +99,7 @@ for mode in [0, 1, 2, 3] {
     CheckTip("mode " . mode . " at 1000 %", mode, mouseX, mouseY)
     Np3CmdSync(41018)
     Expect("mode " . mode . ": zoom level stays at the 1000 % limit", Sci(2374), 99)
-    ; -10 % per step from 1000 to 10 %; the extra step above added one level, so restart from 1000 %
+    ; -10 % per step from 1000 to 10 %, from a fresh 1000 %
     Np3CmdSync(41020) ; IDM_VIEW_RESETZOOM
     Loop 32
         Np3CmdSync(41018)

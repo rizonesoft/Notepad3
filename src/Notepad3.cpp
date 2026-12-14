@@ -14150,7 +14150,7 @@ void NP3_ZoomIn()
     }
     percent = std::min<int>(percent, NP3_MAX_ZOOM_PERCENT);
     int newLevel = ZoomPercentToSciLevel(percent);
-    if (newLevel <= curLevel) {
+    if ((newLevel <= curLevel) && (percent < NP3_MAX_ZOOM_PERCENT)) { // at the limit: its level, not one beyond
         newLevel = curLevel + 1;
     }
     Globals.iZoomPercent = percent;
@@ -14164,7 +14164,7 @@ void NP3_ZoomOut()
     percent -= 10;
     percent = std::max<int>(percent, NP3_MIN_ZOOM_PERCENT);
     int newLevel = ZoomPercentToSciLevel(percent);
-    if (newLevel >= curLevel) {
+    if ((newLevel >= curLevel) && (percent > NP3_MIN_ZOOM_PERCENT)) { // at the limit: its level, not one beyond
         newLevel = curLevel - 1;
     }
     Globals.iZoomPercent = percent;
@@ -14236,15 +14236,25 @@ static BOOL CALLBACK _FindZoomCallTip(HWND hwnd, LPARAM lParam) noexcept
 
 //=============================================================================
 //
+//  _GetZoomCallTipWindow()
+//
+static HWND _GetZoomCallTipWindow(RECT* rcTip)
+{
+    HWND hwnd = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), _FindZoomCallTip, reinterpret_cast<LPARAM>(&hwnd));
+    return (hwnd && GetWindowRect(hwnd, rcTip)) ? hwnd : nullptr;
+}
+
+
+//=============================================================================
+//
 //  _PositionZoomCallTip()
 //
 static void _PositionZoomCallTip(const RECT* rcViewport, const POINT* mouse)
 {
-    HWND hwnd = nullptr;
-    EnumThreadWindows(GetCurrentThreadId(), _FindZoomCallTip, reinterpret_cast<LPARAM>(&hwnd));
-
     RECT rcTip;
-    if (!hwnd || !GetWindowRect(hwnd, &rcTip)) {
+    HWND const hwnd = _GetZoomCallTipWindow(&rcTip);
+    if (!hwnd) {
         return;
     }
 
@@ -14275,6 +14285,41 @@ static void _PositionZoomCallTip(const RECT* rcViewport, const POINT* mouse)
         x = std::max<long>(bounds.left, std::min<long>(x, bounds.right - width));
         y = std::max<long>(bounds.top, std::min<long>(y, bounds.bottom - height));
     }
+    if (hasMonitor) {
+        x = std::max<long>(mi.rcWork.left, std::min<long>(x, mi.rcWork.right - width));
+        y = std::max<long>(mi.rcWork.top, std::min<long>(y, mi.rcWork.bottom - height));
+    }
+    SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+}
+
+
+//=============================================================================
+//
+//  _KeepZoomCallTipOverEditor()
+//
+// With margins wider than the client (high zoom) the tip falls back to Scintilla's text anchor,
+// which can lie beyond the editor and put the tip on the next monitor.
+static void _KeepZoomCallTipOverEditor()
+{
+    RECT rcTip;
+    RECT rcEditor;
+    HWND const hwnd = _GetZoomCallTipWindow(&rcTip);
+    if (!hwnd || !GetWindowRect(Globals.hwndEdit, &rcEditor)) {
+        return;
+    }
+    MONITORINFO mi = { sizeof(mi) };
+    bool const hasMonitor = GetMonitorInfo(MonitorFromRect(&rcEditor, MONITOR_DEFAULTTONEAREST), &mi);
+    RECT rcOverlap;
+    bool const overEditor = IntersectRect(&rcOverlap, &rcTip, &rcEditor);
+    bool const inWorkArea = !hasMonitor || (IntersectRect(&rcOverlap, &rcTip, &mi.rcWork) && EqualRect(&rcOverlap, &rcTip));
+    if (overEditor && inWorkArea) {
+        return;
+    }
+
+    LONG const width = rcTip.right - rcTip.left;
+    LONG const height = rcTip.bottom - rcTip.top;
+    LONG x = std::max<long>(rcEditor.left, std::min<long>(rcTip.left, rcEditor.right - width));
+    LONG y = std::max<long>(rcEditor.top, std::min<long>(rcTip.top, rcEditor.bottom - height));
     if (hasMonitor) {
         x = std::max<long>(mi.rcWork.left, std::min<long>(x, mi.rcWork.right - width));
         y = std::max<long>(mi.rcWork.top, std::min<long>(y, mi.rcWork.bottom - height));
@@ -14331,6 +14376,7 @@ void ShowZoomCallTip()
         }
         _PositionZoomCallTip(&rcViewport, atMouse ? &mouse : nullptr);
     }
+    _KeepZoomCallTipOverEditor();
     _DelayClearCallTip(delayClr);
 }
 

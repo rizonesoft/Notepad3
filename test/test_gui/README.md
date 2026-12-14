@@ -151,8 +151,6 @@ product is fixed.
 |---|---|---|
 | `colordef-hotspot` | `mode 1 - …` | ARGB mode: `ARGB_TO_COLREF` keeps the bytes as `0x00RRGGBB`, a COLORREF reads them as BGR, so red and blue swap. |
 | `dark-mode-print-default` | `restart dark - print color mode default` | Settings load before dark mode is probed, so the print colour default never sees dark mode. |
-| `zoom-tooltip-limits` | `mode N - zoom level stays at the … limit` | Zoom in and out step the Scintilla zoom past the 10 % and 1000 % limits. |
-| `zoom-tooltip-limits` | `mode N at 1000 % - calltip …` | At 1000 % the calltip is wider than the editor and is placed beyond it. |
 
 `context-menus` opens the margin menu at the real mouse cursor: moving the mouse during the
 test fails that check.

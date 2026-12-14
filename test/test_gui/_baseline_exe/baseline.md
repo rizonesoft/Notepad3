@@ -38,6 +38,14 @@ every section below count alike.
 - run-dialog | command with %ENVVAR% runs | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | long - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | command of 440 characters is read whole | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- zoom-tooltip-limits | mode 0 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
+- zoom-tooltip-limits | mode 1 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
+- zoom-tooltip-limits | mode 2 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
+- zoom-tooltip-limits | mode 3 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
+- zoom-tooltip-limits | mode 0 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
+- zoom-tooltip-limits | mode 1 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
+- zoom-tooltip-limits | mode 2 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
+- zoom-tooltip-limits | mode 3 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
 
 ## Features the baseline lacks
 

@@ -224,6 +224,19 @@ int main()
     _PositionZoomCallTip(&bounds, nullptr);
     Check(HasRect(tip, 726, -16, 120, 32), "failed monitor query retains viewport placement");
     monitorInfoValid = true;
+
+    RECT editor = {};
+    GetWindowRect(Globals.hwndEdit, &editor);
+    monitorWorkArea = { 0, 0, editor.left + 700, editor.bottom + 100 };
+    SetWindowPos(tip, nullptr, editor.left + 700, editor.top + 50, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    _KeepZoomCallTipOverEditor();
+    Check(HasRect(tip, editor.right - 120, editor.top + 50, 120, 32), "popup placed beyond the editor moves back to its right edge");
+    _KeepZoomCallTipOverEditor();
+    Check(HasRect(tip, editor.right - 120, editor.top + 50, 120, 32), "popup over the editor inside the work area stays");
+    SetWindowPos(tip, nullptr, editor.right + 10, editor.top + 50, 800, 32, SWP_NOZORDER | SWP_NOACTIVATE);
+    _KeepZoomCallTipOverEditor();
+    Check(HasRect(tip, editor.left + 700 - 800, editor.top + 50, 800, 32), "popup wider than the editor stays over it inside the work area");
+    SetWindowPos(tip, nullptr, 0, 0, 120, 32, SWP_NOZORDER | SWP_NOACTIVATE);
     monitorWorkArea = { -32000, -32000, 32000, 32000 };
 
     LoadZoomTooltipPosition();
@@ -322,7 +335,7 @@ int main()
     ResetObservation();
     ShowZoomCallTip();
     CheckShown(400, false, 0, "mouse outside editor falls back to visible caret");
-    Check(HasRect(tip, 0, 0, 120, 32), "outside mouse does not trigger native mouse placement");
+    Check(HasRect(tip, origin.x, origin.y, 120, 32), "outside mouse does not trigger mouse placement; the popup is kept over the editor");
     SetMouseClient(10, 100);
     ResetObservation();
     ShowZoomCallTip();
