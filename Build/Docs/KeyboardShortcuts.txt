@@ -8,8 +8,8 @@
 ================================================================================
 
 
-*** Keyboard Shortcuts for Notepad3 ***              date: 2026-11-21
----------------------------------------------------------------------
+*** Keyboard Shortcuts for Notepad3 ***
+---------------------------------------
 
 See the most recently updated file at: 
 https://github.com/rizonesoft/Notepad3/blob/master/readme/KeyboardShortcuts.md
@@ -17,8 +17,8 @@ https://github.com/rizonesoft/Notepad3/blob/master/readme/KeyboardShortcuts.md
 
 ================================================================================
 
-*** Keyboard Shortcuts for Minipath ***             date: 2026-11-21
----------------------------------------------------------------------
+*** Keyboard Shortcuts for Minipath ***
+---------------------------------------
 
 See the most recently updated file at: 
 https://github.com/rizonesoft/Notepad3/blob/master/readme/minipath/KeyboardShortcuts.md
