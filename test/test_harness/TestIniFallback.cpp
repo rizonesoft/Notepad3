@@ -221,6 +221,9 @@ int main()
     int const beforeBoundary = creates;
     CHECK(_HandleIniFileRedirect(L"Notepad3", L"Notepad3.ini", admin, 1));
     CHECK(creates == beforeBoundary + 1 && createdPath == boundary);
+    int const beforeRetry = creates;
+    CHECK(_HandleIniFileRedirect(L"Notepad3", L"Notepad3.ini", admin, 2));
+    CHECK(creates == beforeRetry + 1 && admin == L"C:\\admin.ini"); // a failed creation is not attempted again
     SetFallback(L"C:\\existing-fallback.ini");
     std::wstring oversized(PATHLONG_MAX_CCH, L'x');
     redirectValue = oversized.c_str();

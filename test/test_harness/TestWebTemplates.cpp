@@ -421,6 +421,10 @@ int wmain() {
         length = read(L"s", L"missing", L"x\U0001F600", buffer, COUNTOF(buffer));
         check("INI string reader retains a complete pair in the default",
             length == 3 && std::wstring(buffer) == L"x\U0001F600");
+        iniValues[L"lone"] = std::wstring(L"ab") + static_cast<WCHAR>(0xD83D);
+        length = read(L"s", L"lone", L"", buffer, COUNTOF(buffer));
+        check("INI string reader copies a value that fits whole",
+            length == 3 && buffer[2] == static_cast<WCHAR>(0xD83D));
         length = read(L"s", L"unicode", L"", buffer, 1);
         check("INI string reader terminates a one-unit buffer",
             length == 0 && buffer[0] == L'\0');

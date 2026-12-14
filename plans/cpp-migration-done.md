@@ -758,6 +758,15 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
   - `SlashCtrlW` writes an escape pair only when it fits before the terminator (its only caller sizes the buffer so it never cut).
   - Removed unused helpers and disabled blocks: `PathFixBackslashes`, `swapi`, `AdjustColor`, `IsFullHD`, `IsAlphaNumericA`, `StrCutI`, the undefined `SimpleHash` declaration, the `nullptr` redefinition, and the `#if 0` code of `IsUserAdmin`, `TrimStringA`, `CharSetFromCodePage`, `TransformMetaChars` and the cursor helpers.
   - `TestEncodingUnit` checks four padded and short decodes; `TestHelpers` checks the cut escape pair, a 135-character vector and the contrast clamp. Both fail against HEAD's sources and pass plain and with ASan on x64; x86/x64 runners, the Debug symbol check, the Release compile and the idioms check pass. No full sweep.
+- **Final review, layer 2: configuration, INI and MRU (user-approved findings).**
+  - `LoadSettings` (`src\Config\Config.cpp`) reset `Defaults.RenderingTechnology` to DirectWrite after reading the key, while ARM64 defaults to DirectWriteRetain: choosing DirectWrite on ARM64 was saved as the default and came back as Retain. The reset uses the platform default.
+  - `LoadSettings` marked the INI dirty on every start (`FileCheckInterval` at its default, `DiscardOnClosingUntitledPasteBoard` off), so each start rewrote the INI outside the cross-instance save mutex, also with `SaveSettings=0`. Both mark dirty only when `IniSectionDelete` removed a key.
+  - `MRU_Load` reads caret and anchor positions with `IniSectionGetPos`, as `MRU_Save` writes them; positions beyond 2 GB were lost. `MRU_Delete` moves `bDirty` with its entry.
+  - `SaveAllSettings` returns false when the INI cannot be opened, so Save Settings Now no longer reports success without saving.
+  - `_HandleIniFileRedirect` stops after a failed target creation instead of repeating it (and its error box) on the next pass.
+  - Open points closed: `_CopyIniString` drops a trailing high surrogate only when it cuts the value (`_ReadIniRedirect` reads through `IniFileGetString`, and the grepWin language reader allows for the cut); redirect lookup failures read as an existing INI or stop before creation, so no change; `ReleaseFileLock` returns nothing, as no caller read its inverted result.
+  - Unused INI helpers are excluded with `#if 0` (`IniSectionGetDouble`/`SetDouble`/`SetHex`, `IniClearAllSections`, `IniFileGetBool`, `IniFileIterateSection`).
+  - Tests: `TestIniFallback` checks one creation attempt at depth 2, `TestPathPersistence` a caret beyond 2 GB (x64), `TestWebTemplates` a fitting value with a trailing high surrogate; `TestIniFileLock` follows the `void` signature. `TestPathLib`, `TestWebTemplates`, `TestDialogs`, `TestNotepad3` and `TestIniFileLock` pass on x86/x64; the Debug symbol check, the Release compile (Win32/x64; ARM64 not compiled, its v145 tools are missing), the idioms check and `Test-SettingsDrift.ps1` pass. The new checks were not run against HEAD's sources. No full sweep.
 
 ## Completed conversion and integration stages
 

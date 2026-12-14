@@ -315,6 +315,13 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
 3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash.
 4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
+## Final review, layer 2: configuration and INI
+
+1. Note the INI's modification time, start and close Notepad3 without changing anything, with `SaveSettings=0`: the INI is not rewritten.
+2. On ARM64: View > Rendering Technology > DirectWrite, save settings, restart: DirectWrite stays selected.
+3. Open a file larger than 2 GB, move the caret past 2 GB, close it, reopen it from Recent Files with Preserve Caret Position on: the caret returns there.
+4. Make the INI unreadable to Notepad3 (deny read in its permissions), then File > Save Settings Now: a failure message, not "settings saved".
+5. Redirect the INI (`[Notepad3] Notepad3.ini=` pointing into a folder you cannot write), start Notepad3: the creation error box appears once, not twice.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

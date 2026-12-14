@@ -83,9 +83,13 @@ int IniSectionGetInt(LPCWSTR, LPCWSTR key, int fallback)
 {
     int const index = _wtoi(key + 3) - 1;
     if (index < 0 || index >= diskList.iSize) { return fallback; }
-    if (wcsncmp(key, L"POS", 3) == 0) { return static_cast<int>(diskList.iCaretPos[index]); }
-    if (wcsncmp(key, L"ANC", 3) == 0) { return static_cast<int>(diskList.iSelAnchPos[index]); }
     return diskList.iEncoding[index];
+}
+long long IniSectionGetLongLong(LPCWSTR, LPCWSTR key, long long fallback)
+{
+    int const index = _wtoi(key + 3) - 1;
+    if (index < 0 || index >= diskList.iSize) { return fallback; }
+    return (wcsncmp(key, L"POS", 3) == 0) ? diskList.iCaretPos[index] : diskList.iSelAnchPos[index];
 }
 int Encoding_MapIniSetting(bool, int value) { return value; }
 void MRU_Save(LPMRULIST list) { ++mergeSaves; CopyList(savedList, *list); }
@@ -307,6 +311,14 @@ int main()
     CHECK(*savedList.items[0] == L"D:\\app\\first.txt");
     CHECK(savedList.iCaretPos[0] == 30 && savedList.iCaretPos[1] == 60);
     CHECK(savedList.bookMarks[0] == L"first");
+    if constexpr (sizeof(DocPos) > sizeof(int)) {
+        DocPos const beyond2GB = static_cast<DocPos>(static_cast<long long>(INT_MAX) + 5);
+        CopyList(diskList, list);
+        diskList.iCaretPos[0] = beyond2GB; // a caret beyond 2 GB survives the load
+        list.bDirty[0] = false;
+        CHECK(MRU_MergeSave(&list, true, false, false));
+        CHECK(savedList.iCaretPos[0] == beyond2GB);
+    }
     CopyList(diskList, list);
     MRULIST incoming = {};
     incoming.iSize = 3;

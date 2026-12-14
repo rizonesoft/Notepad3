@@ -228,15 +228,14 @@ HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
 
 // ----------------------------------------------------------------------------
 
-bool ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
+// CSimpleIni::SaveFile(HANDLE) reports a failed write or flush; closing the handle releases the lock in any case.
+void ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
 {
-    bool bUnLocked = true;
     if (IS_VALID_HANDLE(hFile)) {
         FlushFileBuffers(hFile);
-        bUnLocked = !UnlockFileEx(hFile, 0, MAXDWORD, 0, &rOvrLpd);
+        UnlockFileEx(hFile, 0, MAXDWORD, 0, &rOvrLpd);
         CloseHandle(hFile);
     }
-    return bUnLocked;
 }
 
 // ============================================================================
@@ -306,7 +305,8 @@ static size_t _CopyIniString(LPCWSTR value, LPWSTR output, size_t count, bool st
         }
     }
     size_t copied = min(length, count - 1);
-    if (copied && value[copied - 1] >= 0xD800 && value[copied - 1] <= 0xDBFF) {
+    // a cut never splits a surrogate pair; a value that fits is copied whole
+    if ((copied < length) && copied && value[copied - 1] >= 0xD800 && value[copied - 1] <= 0xDBFF) {
         --copied;
     }
     StringCchCopyNW(output, count, value, copied);
@@ -566,6 +566,7 @@ long long IniSectionGetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long l
 // ============================================================================
 
 
+#if 0 // unused
 double IniSectionGetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dDefault)
 {
     bool bHasMultiple = false;
@@ -574,6 +575,7 @@ double IniSectionGetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dDef
     return dValue;
 }
 // ============================================================================
+#endif
 
 
 bool IniSectionGetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
@@ -612,20 +614,24 @@ bool IniSectionSetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long long l
     return SI_Success(rc);
 }
 
+#if 0 // unused
 bool IniSectionSetHex(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iValue)
 {
     SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, static_cast<long>(iValue), nullptr, true, !s_bUseMultiKey);
     return SI_Success(rc);
 }
+#endif
 // ============================================================================
 
 
+#if 0 // unused
 bool IniSectionSetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dValue)
 {
     SI_Error const rc = s_INI.SetDoubleValue(lpSectionName, lpKeyName, dValue, nullptr, !s_bUseMultiKey);
     return SI_Success(rc);
 }
 // ============================================================================
+#endif
 
 
 bool IniSectionSetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
@@ -660,6 +666,7 @@ int IniSectionGetKeyCount(LPCWSTR lpSectionName)
 }
 // ============================================================================
 
+#if 0 // unused
 bool IniClearAllSections(LPCWSTR lpPrefix, bool bRemoveEmpty)
 {
     CSimpleIni::TNamesDepend Sections;
@@ -672,37 +679,69 @@ bool IniClearAllSections(LPCWSTR lpPrefix, bool bRemoveEmpty)
     return true;
 }
 // ============================================================================
+#endif
 
 
 // ============================================================================
+// ============================================================================
+
+
+// Loads iniPath under a read lock and returns read(ini); fallback stands in when the file cannot be loaded.
+// read must copy what it returns: ini ends with the call.
+template <typename T, typename Read>
+static T _ReadIniFile(LPCWSTR iniPath, T fallback, Read read)
+{
+    if (StrIsEmpty(iniPath)) {
+        return fallback;
+    }
+
+    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
+
+    OVERLAPPED ovrLpd = { 0 };
+    HANDLE const hFile = AcquireReadFileLock(iniPath, ovrLpd);
+    if (!IS_VALID_HANDLE(hFile)) {
+        return fallback;
+    }
+
+    SI_Error const rc = Ini.LoadFile(hFile);
+    ReleaseFileLock(hFile, ovrLpd);
+
+    return SI_Success(rc) ? read(Ini) : fallback;
+}
+
+// Loads iniPath under a write lock, applies change(ini) and saves; a failed load or change saves nothing.
+template <typename Change>
+static bool _UpdateIniFile(LPCWSTR iniPath, Change change)
+{
+    if (StrIsEmpty(iniPath)) {
+        return false;
+    }
+
+    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
+    Ini.SetSpaces(s_bSetSpaces);
+
+    OVERLAPPED ovrLpd = { 0 };
+    HANDLE const hFile = AcquireWriteFileLock(iniPath, ovrLpd);
+    if (!IS_VALID_HANDLE(hFile)) {
+        return false;
+    }
+
+    bool const saved = SI_Success(Ini.LoadFile(hFile)) && change(Ini) && SI_Success(Ini.SaveFile(hFile, s_bWriteSIG));
+    ReleaseFileLock(hFile, ovrLpd);
+
+    return saved;
+}
 // ============================================================================
 
 
 size_t IniFileGetString(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
                         LPWSTR lpReturnedString, size_t cchReturnedString)
 {
-    if (StrIsEmpty(iniPath)) {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-        return StringCchLenW(lpReturnedString, cchReturnedString);
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-        return StringCchLenW(lpReturnedString, cchReturnedString);
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        StringCchCopy(lpReturnedString, cchReturnedString, Ini.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple));
-        //assert(!bHasMultiple);
-    } else {
+    bool const loaded = _ReadIniFile(iniPath, false, [&](const CSimpleIni& ini) {
+        StringCchCopy(lpReturnedString, cchReturnedString, ini.GetValue(lpSectionName, lpKeyName, lpDefault));
+        return true;
+    });
+    if (!loaded) {
         StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
     }
     return StringCchLenW(lpReturnedString, cchReturnedString);
@@ -712,203 +751,77 @@ size_t IniFileGetString(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyNam
 
 bool IniFileSetString(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString)
 {
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        SI_Error const res = Ini.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-        rc = SI_Success(res) ? SI_Error::SI_OK : SI_Error::SI_FAIL;
-        if (SI_Success(rc)) {
-            rc = Ini.SaveFile(hFile, s_bWriteSIG);
-        }
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
+    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
+        return SI_Success(ini.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey));
+    });
 }
 // ============================================================================
 
 
 long IniFileGetLong(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lDefault)
 {
-    if (StrIsEmpty(iniPath)) {
-        return lDefault;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return lDefault;
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        int const iValue = Ini.GetLongValue(lpSectionName, lpKeyName, lDefault, &bHasMultiple);
-        //assert(!bHasMultiple);
-        return iValue;
-    }
-    return lDefault;
+    return _ReadIniFile(iniPath, lDefault, [&](const CSimpleIni& ini) {
+        return ini.GetLongValue(lpSectionName, lpKeyName, lDefault);
+    });
 }
 // ============================================================================
 
 
 bool IniFileSetLong(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lValue)
 {
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
+    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
+        return SI_Success(ini.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey));
+    });
 }
 // ============================================================================
 
 
+#if 0 // unused
 bool IniFileGetBool(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
 {
-    if (StrIsEmpty(iniPath)) {
-        return bDefault;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return bDefault;
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        bool const bValue = Ini.GetBoolValue(lpSectionName, lpKeyName, bDefault, &bHasMultiple);
-        //assert(!bHasMultiple);
-        return bValue;
-    }
-    return bDefault;
+    return _ReadIniFile(iniPath, bDefault, [&](const CSimpleIni& ini) {
+        return ini.GetBoolValue(lpSectionName, lpKeyName, bDefault);
+    });
 }
 // ============================================================================
+#endif
 
 
 bool IniFileSetBool(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
 {
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
+    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
+        return SI_Success(ini.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey));
+    });
 }
 // ============================================================================
 
 
 bool IniFileDelete(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bRemoveEmpty)
 {
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.Delete(lpSectionName, lpKeyName, bRemoveEmpty);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
+    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
+        ini.Delete(lpSectionName, lpKeyName, bRemoveEmpty); // a missing key still saves
+        return true;
+    });
 }
 // ============================================================================
 
 
+#if 0 // unused
 bool IniFileIterateSection(LPCWSTR iniPath, LPCWSTR lpSectionName, IterSectionFunc_t callBack)
 {
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-
-        // get all keys in a section
+    return _ReadIniFile(iniPath, false, [&](const CSimpleIni& ini) {
         CSimpleIniW::TNamesDepend keyList;
-        Ini.GetAllKeys(lpSectionName, keyList);
+        ini.GetAllKeys(lpSectionName, keyList);
         keyList.sort(CSimpleIniW::Entry::LoadOrder());
 
         for (const auto& key : keyList) {
-            callBack(key.pItem, Ini.GetValue(lpSectionName, key.pItem, L"", &bHasMultiple));
+            callBack(key.pItem, ini.GetValue(lpSectionName, key.pItem, L""));
         }
-    }
-    return SI_Success(rc);
+        return true;
+    });
 }
 // ============================================================================
+#endif
 
 
 
@@ -1133,9 +1046,11 @@ static bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std
             if (CreateIniFile(redirect.c_str(), nullptr)) {
                 path.swap(redirect);
             } else {
-                // Creation failed — retain the target as a fallback.
+                // Creation failed — retain the target as a fallback; another pass would repeat the attempt and its error box.
                 _SetIniFileFallback(redirect.c_str());
                 (void)Path_CanonicalizeText(path, Paths.ModuleDirectory.c_str());
+                result = true;
+                break;
             }
         }
         result = true;
@@ -1477,8 +1392,9 @@ void LoadSettings()
     Settings2.FileCheckInterval = std::clamp<long long>(IniSectionGetLongLong(IniSecSettings2, correctKeyFCI, adpDefaultFCI), MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
 
     if (Settings2.FileCheckInterval == defaultFCI) {
-        IniSectionDelete(IniSecSettings2, correctKeyFCI, true); // is default
-        bDirtyFlag = true;
+        if (IniSectionDelete(IniSecSettings2, correctKeyFCI, true)) { // is default
+            bDirtyFlag = true;
+        }
     }
     else if (Settings2.FileCheckInterval == adpDefaultFCI) {
         IniSectionSetLongLong(IniSecSettings2, correctKeyFCI, adpDefaultFCI);
@@ -1499,6 +1415,13 @@ void LoadSettings()
 
     Settings2.UndoTransactionTimeout = std::clamp<unsigned long>(IniSectionGetInt(IniSecSettings2, L"UndoTransactionTimeout", 0UL), 0UL, 86400000UL);
 
+#if defined(_M_ARM64)
+    // ARM64: use DirectWriteRetain to preserve back buffer between frames,
+    // avoiding flicker with Qualcomm Adreno GPUs and Win11 25H2 DWM compositor
+    constexpr int platformRenderingTechnology = SC_TECHNOLOGY_DIRECTWRITERETAIN;
+#else
+    constexpr int platformRenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE;
+#endif
     // Settings2 SciDirectWriteTech deprecated
     Defaults.RenderingTechnology = IniSectionGetInt(IniSecSettings2, L"SciDirectWriteTech", -111);
     if (Defaults.RenderingTechnology != -111) {
@@ -1510,13 +1433,7 @@ void LoadSettings()
         Defaults.RenderingTechnology = std::clamp<int>(Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC);
     }
     else {
-#if defined(_M_ARM64)
-        // ARM64: use DirectWriteRetain to preserve back buffer between frames,
-        // avoiding flicker with Qualcomm Adreno GPUs and Win11 25H2 DWM compositor
-        Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITERETAIN;
-#else
-        Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE; // new default DirectWrite (D2D)
-#endif
+        Defaults.RenderingTechnology = platformRenderingTechnology;
     }
 
     // Settings2 EnableBidirectionalSupport deprecated
@@ -1566,9 +1483,11 @@ void LoadSettings()
         // Drop any stale opt-out so re-enabling the feature later starts with a fresh prompt.
         // Use the cache-aware IniSectionDelete (not IniFileDelete) — LoadSettings runs inside
         // an OpenSettingsFile/CloseSettingsFile bracket that flushes the cache back at the end;
-        // a direct file write here would be overwritten. Mark dirty so the flush happens.
-        IniSectionDelete(Constants.SectionSuppressedMessages, Constants.SuppressKey.MsgDiscardUntitled, false);
-        bDirtyFlag = true;
+        // a direct file write here would be overwritten. Mark dirty only when the key was there:
+        // a dirty load rewrites the INI on every start, outside the cross-instance save mutex.
+        if (IniSectionDelete(Constants.SectionSuppressedMessages, Constants.SuppressKey.MsgDiscardUntitled, false)) {
+            bDirtyFlag = true;
+        }
     }
 
     int const iAnsiCPBonusSet = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"LocaleAnsiCodePageAnalysisBonus", 20), 0, 100);
@@ -1990,7 +1909,7 @@ void LoadSettings()
     GET_BOOL_VALUE_FROM_INISECTION(TransparentMode, false);
     GET_BOOL_VALUE_FROM_INISECTION(FindReplaceTransparentMode, true);
     GET_INT_VALUE_FROM_INISECTION(RenderingTechnology, Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC); // default set before
-    Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE;                                                                             // DirectWrite (D2D) - reset, if set by deprecated SciDirectWriteTech
+    Defaults.RenderingTechnology = platformRenderingTechnology; // reset, if set by deprecated SciDirectWriteTech; a choice equal to it is not saved
     GET_INT_VALUE_FROM_INISECTION(Bidirectional, Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L);                // set before
     Defaults.Bidirectional = SC_BIDIRECTIONAL_DISABLED;                                                                                   // reset
     GET_BOOL_VALUE_FROM_INISECTION(MuteMessageBeep, false);
@@ -2672,7 +2591,7 @@ bool SaveAllSettings(bool bForceSaveSettings)
         Style_FileExtToIniSection(false);
     }
 
-    ok = (ok ? CloseSettingsFile(__func__, true) : true);
+    ok = ok && CloseSettingsFile(__func__, true);
 
     Globals.bIniFileFromScratch = false; // INI has content now
 
@@ -2978,6 +2897,7 @@ bool MRU_Delete(LPMRULIST pmru, int iIndex)
                 pmru->iCaretPos[i] = pmru->iCaretPos[i + 1];
                 pmru->iSelAnchPos[i] = pmru->iSelAnchPos[i + 1];
                 pmru->bookMarks[i] = std::move(pmru->bookMarks[i + 1]);
+                pmru->bDirty[i] = pmru->bDirty[i + 1];
 
                 bZeroMoved = !pmru->items[i];
 
@@ -2986,6 +2906,7 @@ bool MRU_Delete(LPMRULIST pmru, int iIndex)
                 pmru->iCaretPos[i + 1] = -1;
                 pmru->iSelAnchPos[i + 1] = -1;
                 pmru->bookMarks[i + 1].clear();
+                pmru->bDirty[i + 1] = false;
             }
             return true;
         }
@@ -3068,10 +2989,10 @@ bool MRU_Load(LPMRULIST pmru, bool bFileProps)
                     pmru->iEncoding[n] = bFileProps ? static_cast<cpi_enc_t>(Encoding_MapIniSetting(true, iCP)) : 0;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"POS%.2i", i + 1);
-                    pmru->iCaretPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetInt(RegKey_Section, tchName, 0) : -1) : -1;
+                    pmru->iCaretPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetPos(RegKey_Section, tchName, 0) : -1) : -1;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"ANC%.2i", i + 1);
-                    pmru->iSelAnchPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetInt(RegKey_Section, tchName, 0) : -1) : -1;
+                    pmru->iSelAnchPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetPos(RegKey_Section, tchName, 0) : -1) : -1;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"BMRK%.2i", i + 1);
 
