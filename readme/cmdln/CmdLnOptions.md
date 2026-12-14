@@ -20,7 +20,7 @@ Notepad3.exe [/?]
              [/p <pos>|/p0|/ps|/pd|/pf|/pl|/pt|/pr|/pb|/pm]
              [/t <title>]
              [/i] [/o|/o0]
-             [/f <ini>|/f0]
+             [/f <ini>|/fx <ini>|/f0]
              [/u] [/v|/vd]
              [/y] [/z <arg>]
              [appid=<id>] [sysmru={0|1}]
@@ -315,13 +315,17 @@ Open the **Print** dialog before printing, allowing printer/range/copies selecti
 ## INI / configuration file: `/f`
 
 ### `/f <inipath>`
-Load settings from `<inipath>` instead of the auto-discovered `Notepad3.ini`. Long paths and environment variables are accepted; the path is normalized and may be created if missing (subject to admin redirect — see [Configuration.md](../config/Configuration.md)).
+Load settings from `<inipath>` instead of the auto-discovered `Notepad3.ini`. Long paths and environment variables are accepted; a relative path is resolved against the current working directory, like a file argument, not against the folder of `Notepad3.exe`. The path is normalized and may be created if missing (subject to admin redirect — see [Configuration.md](../config/Configuration.md)).
+
+### `/fx <inipath>`
+Like `/f`, but a relative path is resolved against the folder of `Notepad3.exe`. Use it in shortcuts and scripts whose working directory varies. An absolute path is used as given.
 
 ### `/f0` / `/fo`
 Disable INI handling **entirely** for this session. Notepad3 runs on built-in defaults; settings are not loaded and are not saved. Useful for clean-state testing.
 
 ```
 Notepad3.exe /f "%USERPROFILE%\Documents\notepad3-presentation.ini"
+Notepad3.exe /fx portable.ini
 Notepad3.exe /f0
 ```
 

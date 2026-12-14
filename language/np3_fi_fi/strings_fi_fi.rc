@@ -337,7 +337,7 @@ Vaihtoehdot:\r\n\
 /t\tAseta ikkunan otsikko\r\n\
 /i\tKäynnistä ilmoitusalueen kuvakkeella\r\n\
 /o\tPidä ikkuna päällimmäisenä\r\n\
-/f\tMääritä ini-tiedosto (/f0 ei ini-tiedosto)\r\n\
+/f\tMääritä ini-tiedosto (/fx exe-relative, /f0 ei ini-tiedosto)\r\n\
 /u\tKäynnistä korotetuilla oikeuksilla\r\n\
 /v\tTulosta tiedosto välittömästi ja lopeta\r\n\
 /vd\tTulosta tiedosto (avaa tulostindialogi)\r\n\

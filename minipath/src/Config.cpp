@@ -792,13 +792,12 @@ int FindIniFile()
         if (StrEqualsOrdinalI(g_wchIniFile.c_str(), L"*?")) {
             return(0);
         } else {
-            if (!CheckIniFile(g_wchIniFile, module.c_str())) {
-                (void)Path_ExpandEnvironment(g_wchIniFile); // unexpanded on failure
-                if (PathIsRelative(g_wchIniFile.c_str())) {
-                    std::wstring path(Path_DirectoryViewText(module.c_str()));
-                    Path_AppendText(path, g_wchIniFile);
-                    g_wchIniFile.swap(path);
-                }
+            // A relative /f path resolves against the launch directory; no start directory is displayed yet.
+            (void)Path_ExpandEnvironment(g_wchIniFile); // unexpanded on failure
+            std::wstring path;
+            if (PathIsRelative(g_wchIniFile.c_str()) && Path_GetCurrentDirectoryText(path)) {
+                Path_AppendText(path, g_wchIniFile);
+                g_wchIniFile.swap(path);
             }
         }
         return(1);

@@ -278,6 +278,13 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests zoom-tooltip-limits,menu-toolbar-states -Baseline` (`mode N - zoom level stays at the ... limit` and `mode N at 1000 % - calltip ...` pass), with the window on the monitor that has another monitor to its right, as in the recorded run.
 - [ ] By hand: Ctrl+wheel and View > Zoom In/Out to both limits; the status bar and calltip show 1000 % / 10 % and another step changes nothing; at 1000 % with line numbers on, the calltip appears over the editor for each `ZoomTooltipPosition`; at 100 % the calltip placement is unchanged.
 
+## Print default and administration tool box (GUI-test failures open point)
+
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests dark-mode-print-default,admin-tool -Baseline` (`restart dark - print color mode default`, both `no website box` checks and the `missing tool` checks pass). By hand:
+
+- [ ] Dark mode without `PrintColorMode` in the INI: File > Page Setup shows the print colour mode invert light (1); with `PrintColorMode=3` in the INI it shows colour on white (3); light mode shows colour on white.
+- [ ] Help > Launch Administration Tool with a working tool: it starts and no box follows; with a tool name that does not exist: the website box appears, OK opens the website.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

@@ -1346,6 +1346,17 @@ static bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTar
     return true;
 }
 
+static bool s_bPrintColorModeInIni = false;
+
+// Call after the dark-mode probe: IsSettingDarkMode() is false before it.
+void ApplyPrintColorModeDefault()
+{
+    Defaults.PrintColorMode = IsSettingDarkMode() ? SC_PRINT_INVERTLIGHT : SC_PRINT_COLOURONWHITE;
+    if (!s_bPrintColorModeInIni) {
+        Settings.PrintColorMode = Defaults.PrintColorMode;
+    }
+}
+
 void LoadSettings()
 {
     WCHAR tchKeyName[MIDSZ_BUFFER] = { L'\0' };
@@ -1929,8 +1940,9 @@ void LoadSettings()
     GET_BOOL_VALUE_FROM_INISECTION(FixTrailingBlanks, false);
     GET_INT_VALUE_FROM_INISECTION(PrintHeader, 1, 0, 3);
     GET_INT_VALUE_FROM_INISECTION(PrintFooter, 0, 0, 1);
-    int const defPrtColMod = IsSettingDarkMode() ? SC_PRINT_INVERTLIGHT : SC_PRINT_COLOURONWHITE;
-    GET_INT_VALUE_FROM_INISECTION(PrintColorMode, defPrtColMod, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
+    // the default depends on dark mode, which is probed after LoadSettings(): ApplyPrintColorModeDefault()
+    GET_INT_VALUE_FROM_INISECTION(PrintColorMode, SC_PRINT_COLOURONWHITE, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
+    s_bPrintColorModeInIni = (IniSectionGetInt(IniSecSettings, L"PrintColorMode", -1) != -1);
 
     //int const zoomScale = 100;
     int const baseZoom = 100;

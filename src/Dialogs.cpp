@@ -5843,24 +5843,30 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     DWORD error = ReadRequiredSizeText(exe, MAX_PATH, [&tool](LPWSTR buffer, DWORD capacity) {
         return SearchPathW(nullptr, tool.c_str(), L".exe", capacity, buffer, nullptr);
     });
+    bool found = (error == ERROR_SUCCESS);
     if (error != ERROR_SUCCESS && error != ERROR_INSUFFICIENT_BUFFER) {
         if (Path_GetAppDirectoryText(exe) && !exe.empty()) {
             Path_AppendText(exe, tool.c_str());
+            found = IsExistingFile(Path_GetFileAttributesPath(exe.c_str()));
             error = ERROR_SUCCESS;
         }
         else {
             error = ERROR_PATH_NOT_FOUND;
         }
     }
-    if (error == ERROR_SUCCESS) {
-        sei.lpFile = exe.c_str();
-        ShellExecuteExW(&sei);
-        if (IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.NoAdminTool, IDS_MUI_ERR_ADMINEXE))) {
-            sei.lpFile = VERSION_UPDATE_CHECK;
-            ShellExecuteExW(&sei);
-        }
+    if (error != ERROR_SUCCESS) {
+        InfoBoxLastError(L"DialogAdminExe", error);
+        return;
     }
-    if (error != ERROR_SUCCESS) { InfoBoxLastError(L"DialogAdminExe", error); }
+    if (found) {
+        sei.lpFile = exe.c_str();
+        if (ShellExecuteExW(&sei)) { return; }
+    }
+    // the tool is missing or does not start
+    if (IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.NoAdminTool, IDS_MUI_ERR_ADMINEXE))) {
+        sei.lpFile = VERSION_UPDATE_CHECK;
+        ShellExecuteExW(&sei);
+    }
 }
 
 // ============================================================================

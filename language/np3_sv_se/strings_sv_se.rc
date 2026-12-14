@@ -337,7 +337,7 @@ Alternativ:\r\n\
 /t\tAnge fönstertitel\r\n\
 /i\tStarta som ikon i verktygsfältet\r\n\
 /o\tVisa alltid fönstret överst\r\n\
-/f\tAnge ini-fil (/f0 ingen ini-fil)\r\n\
+/f\tAnge ini-fil (/fx exe-relative, /f0 ingen ini-fil)\r\n\
 /u\tKör med utökade privilegier\r\n\
 /v\tSpara fil och avsluta\r\n\
 /vd\tSkriv ut fil (öppna skrivardialogen)\r\n\

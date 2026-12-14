@@ -84,7 +84,7 @@ Known product failures are in [Known failures](#known-failures).
 
 | Fixture | Automated | Manual remainder |
 |---|---|---|
-| `admin-tool` | `AdministrationTool.exe` in `[Settings2]`: a name on `PATH` and one in the program directory start. | A name that exists nowhere. |
+| `admin-tool` | `AdministrationTool.exe` in `[Settings2]`: a name on `PATH` and one in the program directory start without a website box; a name that exists nowhere offers the website. | – |
 | `autocomplete-order` | Complete Word lists case variants and non-letter words in upper-case byte order, no duplicates; typing keeps the list. | The selection while typing. |
 | `bookmarks-changehistory` | Bookmark toggle, next, previous, clear; change-history next and previous. | – |
 | `ci-smoke` | CI smoke test: `Notepad3.ini` next to the exe redirects to a copy of `test\config\Notepad3_distrib.ini`, whose toolbar loads; title, About box, language menu filled once; with `SaveSettings=0` the INI is unchanged after exit. | – |
@@ -150,7 +150,6 @@ product is fixed.
 | Fixture | Check | Cause |
 |---|---|---|
 | `colordef-hotspot` | `mode 1 - …` | ARGB mode: `ARGB_TO_COLREF` keeps the bytes as `0x00RRGGBB`, a COLORREF reads them as BGR, so red and blue swap. |
-| `dark-mode-print-default` | `restart dark - print color mode default` | Settings load before dark mode is probed, so the print colour default never sees dark mode. |
 
 `context-menus` opens the margin menu at the real mouse cursor: moving the mouse during the
 test fails that check.

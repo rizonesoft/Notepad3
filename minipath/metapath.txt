@@ -236,7 +236,7 @@ Tips and Tricks, Special Features
                [/n] [/g] [/i]
                [/m [-]FileSpec[;FileSpec2][...]]
                [/p x,y,cx,cy|/ps]
-               [/f ini|/f0]
+               [/f ini|/fx ini|/f0]
 
     file|dir: File or directory to open, can be a relative pathname.
     /n: Always open a new metapath window, even if the "reuse-window"
@@ -247,6 +247,8 @@ Tips and Tricks, Special Features
         prefixed by - to indicate negative filters).
     /p: Set window position to x,y and size to cx,cy; /ps use default.
     /f: Specify ini-file; /f0 use no ini-file (don't save settings).
+        A relative pathname is resolved against the working directory;
+        with /fx against the directory of the program.
 
 
   "Open with..." can copy Files

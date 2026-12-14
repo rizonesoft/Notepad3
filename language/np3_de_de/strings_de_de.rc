@@ -337,7 +337,7 @@ Optionen:\r\n\
 /t\tSetze Fenster-Titel\r\n\
 /i\tStarte als Symbol im Infobereich\r\n\
 /o\tHalte Fenster immer auf oberster Ebene\r\n\
-/f\tSpezifiziere .ini-Datei (/f0 keine .ini-Datei)\r\n\
+/f\tSpezifiziere .ini-Datei (/fx exe-relative, /f0 keine .ini-Datei)\r\n\
 /u\tStarte mit erhöhten Benutzerrechten\r\n\
 /v\tDrucke Datei und beende Programm\r\n\
 /vd\tDrucke Datei (öffne Drucker-Dialog)\r\n\

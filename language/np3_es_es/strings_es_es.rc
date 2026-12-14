@@ -337,7 +337,7 @@ Opciones:\r\n\
 /t\tEstablecer el título de la ventana\r\n\
 /i\tComenzar como un icono de la barra de tareas\r\n\
 /o\tVentana siempre visible\r\n\
-/f\tEspecificar archivo ini (/f0 no ini-file)\r\n\
+/f\tEspecificar archivo ini (/fx exe-relative, /f0 no ini-file)\r\n\
 /u\tLanzar con privilegios elevados\r\n\
 /v\tImprimir el archivo inmediatamente y salir\r\n\
 /vd\tImprimir archivo (abrir el cuadro de diálogo de la impresora)\r\n\

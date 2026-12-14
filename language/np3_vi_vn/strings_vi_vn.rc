@@ -337,7 +337,7 @@ Tùy chọn:\r\n\
 /t\tĐặt tiêu đề cửa sổ\r\n\
 /i\tKhởi động với biểu tượng trên khay hệ thống\r\n\
 /o\tĐặt cửa sổ lên trên cùng\r\n\
-/f\tXác định tệp ini (/f0 không có tệp ini)\r\n\
+/f\tXác định tệp ini (/fx exe-relative, /f0 không có tệp ini)\r\n\
 /u\tKhởi động với quyền nâng cao\r\n\
 /v\tIn tệp ngay lập tức và thoát\r\n\
 /vd\tIn tệp (mở hộp thoại máy in)\r\n\

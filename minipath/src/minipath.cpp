@@ -3321,8 +3321,14 @@ void ParseCommandLine()
             case L'F':
                 if (lp1[1] == L'0' || lp1[1] == L'O') {
                     g_wchIniFile = L"*?";
-                } else if (ExtractFirstArgument(rest.c_str(), arg, rest)) {
-                    g_wchIniFile = Path_UnQuoteSpacesView(arg);
+                } else {
+                    bool const besideExe = lp1[1] == L'X'; // read before the argument replaces the option
+                    if (ExtractFirstArgument(rest.c_str(), arg, rest)) {
+                        g_wchIniFile = Path_UnQuoteSpacesView(arg);
+                        if (besideExe) {
+                            (void)Path_AbsoluteFromAppText(g_wchIniFile, true); // kept as given on failure
+                        }
+                    }
                 }
                 break;
 

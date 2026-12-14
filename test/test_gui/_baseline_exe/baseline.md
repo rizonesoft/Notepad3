@@ -17,12 +17,15 @@ every section below count alike.
 
 ## Fixed in the current build
 
+- admin-tool | name on PATH - no website box | the baseline offers the website after every launch, also a successful one
+- admin-tool | name in the program directory - no website box | the baseline offers the website after every launch, also a successful one
 - autocomplete-order | order by upper-case bytes | the baseline lists AL_X first; one comparison rule per intent
 - autocomplete-order | no word twice | the baseline lists "alpha" twice; one comparison rule per intent
 - ci-smoke | exit with SaveSettings=0 leaves Notepad3_distrib.ini unchanged | the baseline rewrites SaveSettings and the styles on exit with saving off
 - customize-schemes-clamp | mark occurrences - size 999 -> stroke 1000 | the baseline clamps the stroke width to 64000; Scintilla ignores widths above 1000
 - customize-schemes-font | lexer default - colors in the style | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
 - customize-schemes-font | editor default foreground | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
+- dark-mode-print-default | restart dark - print color mode default | the baseline computes the print colour default before dark mode is probed
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
 - file-watch-modes | message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
 - find-statusbar | next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found

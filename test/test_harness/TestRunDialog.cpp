@@ -325,8 +325,12 @@ static bool failAppDirectory;
 static bool TestAppDirectoryText(std::wstring& output) {
     return !failAppDirectory && Path_GetAppDirectoryText(output);
 }
+static bool adminFallbackExists;
+static DWORD TestAdminAttributes(LPCWSTR) { return adminFallbackExists ? FILE_ATTRIBUTE_NORMAL : INVALID_FILE_ATTRIBUTES; }
 #define Path_GetAppDirectoryText TestAppDirectoryText
+#define Path_GetFileAttributesPath TestAdminAttributes
 #include "DialogAdminExe.inc"
+#undef Path_GetFileAttributesPath
 #undef Path_GetAppDirectoryText
 #undef SearchPathW
 static int grepQueryFailAt;
@@ -446,16 +450,26 @@ int main() {
     browserExistsOverride = false;
     launches = toolErrors = 0;
     Settings2.AdministrationTool = L"admin.exe";
+    int const adminBoxes = browserWarnings;
     DialogAdminExe(nullptr, true);
-    CHECK(launches == 1 && launchedFile == L"C:\\Tools\\admin.exe" && adminSearchCalls == 1);
+    CHECK(launches == 1 && launchedFile == L"C:\\Tools\\admin.exe" && adminSearchCalls == 1 && browserWarnings == adminBoxes);
     adminSearchMode = 2;
     DialogAdminExe(nullptr, true);
-    CHECK(launches == 1 && toolError == ERROR_INSUFFICIENT_BUFFER);
+    CHECK(launches == 1 && toolError == ERROR_INSUFFICIENT_BUFFER && browserWarnings == adminBoxes);
     adminSearchMode = 1;
+    adminFallbackExists = true;
     DialogAdminExe(nullptr, true);
-    CHECK(launches == 2 && launchedFile.find(L"admin.exe") != std::wstring::npos);
+    CHECK(launches == 2 && launchedFile.find(L"admin.exe") != std::wstring::npos && browserWarnings == adminBoxes);
+    // a missing tool or a failed launch offers the website (Cancel here)
+    adminFallbackExists = false;
     DialogAdminExe(nullptr, true);
-    CHECK(launches == 3);
+    CHECK(launches == 2 && browserWarnings == adminBoxes + 1);
+    adminSearchMode = 0;
+    shellSuccess = false;
+    DialogAdminExe(nullptr, true);
+    CHECK(launches == 3 && browserWarnings == adminBoxes + 2);
+    shellSuccess = true;
+    adminSearchMode = 1;
     failAppDirectory = true;
     toolErrors = 0;
     DialogAdminExe(nullptr, true);

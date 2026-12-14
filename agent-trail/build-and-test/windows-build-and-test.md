@@ -45,6 +45,7 @@ Use the default solution target for integration, as CI does. If a narrower targe
 ## Tests and CI
 
 - For upstream PRs and CI runs, pass `--repo rizonesoft/Notepad3` to `gh` commands. Unqualified commands in a fork checkout can target the fork, returning a missing PR or an unrelated run; confirm the target with `gh repo view --json nameWithOwner`.
+- In Git Bash, an argument that starts with `/` (a search term such as `/f`) is rewritten to a Windows path under the Git install folder before it reaches `gh`, which sends that local path to GitHub. Set `MSYS_NO_PATHCONV=1` for such commands.
 - Product CI is `.github\workflows\build.yml`: `windows-2025-vs2026`, Release on Win32, x64, x64_AVX2, and ARM64. Version/GUI tests run on Win32 and x64.
 - Docs CI is `.github\workflows\docs.yml`; it runs the existing docs checker independently, including Markdown-only changes that skip the product build.
 - `cmd /d /c "call test\TestFileVersion.cmd"` checks existing x86/x64 binaries against today's date and `Versions\build.txt`. Old local binaries can fail without a source regression; compare the reported expected/actual versions.

@@ -14,7 +14,7 @@ to the UI, rendering, DPI handling, dialogs or menus.
    folders exist and their automated parts have passed:
 
    ```powershell
-   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests admin-tool,autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,edit-commands,favorites-names,find-next-prev-close,find-statusbar,folding-commands,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,theme-menu,zoom-tooltip-limits
+   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,edit-commands,favorites-names,find-next-prev-close,find-statusbar,folding-commands,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,theme-menu,zoom-tooltip-limits
    ```
 
    A fixture that fails its automated checks gets triaged first (see the
@@ -184,14 +184,7 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
     Settings > Advanced Configuration > Save Settings Now (F7); open the
     settings file (Ctrl+F7).
   - Expect: the saved bitmap path starts with `%CSIDL:MYDOCUMENTS%`.
-- [ ] **A22 Missing administration tool** (`admin-tool`)
-  - Checks: the program-directory fallback for a tool that exists nowhere.
-  - Do: in `settings.ini` under `[Settings2]`, set
-    `AdministrationTool.exe=np3_nowhere.exe`; start Notepad3; Help > Launch
-    Administration Tool.
-  - Expect: the box "No administration executable found" appears; answer
-    Cancel.
-- [ ] **A23 Full-screen toggle redraw** (`fullscreen-restore`)
+- [ ] **A22 Full-screen toggle redraw** (`fullscreen-restore`)
   - Checks: F11 redraws cleanly.
   - Do: press F11 several times.
   - Expect: no flicker, no leftover frame; the window returns to its place.

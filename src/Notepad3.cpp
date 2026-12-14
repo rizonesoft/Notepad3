@@ -1012,9 +1012,11 @@ static void _PrepareElevatedStartupPath(LPCWSTR text)
     _NormalizeStartupPath(s_relaunchElevatedFile, text, Paths.ModuleDirectory.c_str(), Flags.bSearchPathIfRelative);
 }
 
-static void _PrepareIniFileArgument(LPCWSTR text)
+// A relative path resolves against the working directory (/f) or the module directory (/fx).
+static void _PrepareIniFileArgument(LPCWSTR text, bool besideExe)
 {
-    _NormalizeStartupPath(Paths.IniFile, text, Paths.ModuleDirectory.c_str(), false);
+    std::wstring const& base = besideExe ? Paths.ModuleDirectory : Paths.WorkingDirectory;
+    _NormalizeStartupPath(Paths.IniFile, text, base.c_str(), false);
 }
 
 static LPnp3params _AllocateStartupParams(size_t size, bool report)
@@ -1519,6 +1521,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
         SetDarkMode(false); // OS or user says light mode
     }
 #endif
+    ApplyPrintColorModeDefault();
 
     HRSRC const hRes = FindResourceEx(hInstance, RT_RCDATA, MAKEINTRESOURCE(IDR_STD_DARKMODE_THEME), 
                                                             MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL));
@@ -11295,9 +11298,12 @@ static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
                 Globals.CmdLnFlag_NoIniFile = true;
                 Paths.IniFile.clear();
             }
-            else if (ExtractFirstArgument(lp2, lp1, lp2, static_cast<int>(len))) {
-                _PrepareIniFileArgument(lp1);
-                Globals.CmdLnFlag_NoIniFile = false;
+            else {
+                bool const besideExe = *(lp1 + 1) == L'X'; // read before the argument replaces the option
+                if (ExtractFirstArgument(lp2, lp1, lp2, static_cast<int>(len))) {
+                    _PrepareIniFileArgument(lp1, besideExe);
+                    Globals.CmdLnFlag_NoIniFile = false;
+                }
             }
             break;
 

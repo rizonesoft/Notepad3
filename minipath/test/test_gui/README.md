@@ -41,7 +41,7 @@ The manual remainders, and checks no fixture can make, are steps in
 
 | Fixture | Automated | Manual remainder |
 |---|---|---|
-| `ini-discovery` | `/f` relative to the executable, absolute and a directory; `minipath.ini` next to the executable and its redirect, a missing redirect target is created; without any INI, Save Settings creates `minipath.ini` next to the executable. | – |
+| `ini-discovery` | `/f` relative to the working directory, `/fx` relative to the executable, absolute and a directory; `minipath.ini` next to the executable and its redirect, a missing redirect target is created; without any INI, Save Settings creates `minipath.ini` next to the executable. | – |
 | `launch-target` | A file, a name with a blank and a `.lnk` reach the target application with its parameters; the Target Application dialog writes and uses another program; in launch mode a `.lnk` runs its target. | Browse and Find Window. |
 | `navigation-fileops` | Open a folder, up, back, forward; Go To the same folder in another case adds no history entry; File Filter and Show All; Rename selects the renamed item; New Directory creates the folder; Copy to a destination typed in two cases keeps one history entry. | Delete and Move. |
 | `settings-roundtrip` | Quick View program and parameters from Options run and survive Save Settings and a restart in `Quikview.exe` and `QuikviewParams`; favorites and Open With folders are stored application-relative off the Program Files drive; clearing the parameters deletes only their key. | Browse buttons. |

@@ -531,15 +531,26 @@ static void TestFindIniFile()
     CHECK(FindIniFile() == 0);
     CHECK_STR(g_wchIniFile, L"*?");
 
+    // A relative /f path resolves against the working directory, even when the file exists beside the program.
+    std::wstring previous;
+    CHECK(Path_GetCurrentDirectoryText(previous));
+    std::wstring const launch = s_base + L"\\launch";
+    SHCreateDirectoryExW(nullptr, launch.c_str(), nullptr);
+    CHECK(SetCurrentDirectoryW(launch.c_str()));
+    Path_ReleaseCaches();
+    SHCreateDirectoryExW(nullptr, (s_app + L"\\rel").c_str(), nullptr);
+    WriteText(s_app + L"\\rel\\x.ini", "");
     g_wchIniFile = L"rel\\x.ini";
     CHECK(FindIniFile() == 1);
-    CHECK_STR(g_wchIniFile, s_app + L"\\rel\\x.ini");
+    CHECK_STR(g_wchIniFile, launch + L"\\rel\\x.ini");
 
     // A path given with /f is not cut at MAX_PATH.
     std::wstring const longName(300, L'n');
     g_wchIniFile = L"rel\\" + longName + L".ini";
     CHECK(FindIniFile() == 1);
-    CHECK(g_wchIniFile.ends_with(s_app + L"\\rel\\" + longName + L".ini"));
+    CHECK(g_wchIniFile.ends_with(launch + L"\\rel\\" + longName + L".ini"));
+    CHECK(SetCurrentDirectoryW(previous.c_str()));
+    Path_ReleaseCaches();
 }
 
 static void TestTestIniFile()

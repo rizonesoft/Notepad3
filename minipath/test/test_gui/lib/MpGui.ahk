@@ -104,12 +104,12 @@ ExpectTrue(check, cond, detail := "") {
 
 ; --- process control ------------------------------------------------------------------------------
 
-; Starts MiniPath from the run dir with /n and the fixture INI; returns the main window, or 0 with
-; waitMain false (a message box shows before the window).
-MpStart(args := "", ini := "settings.ini", waitMain := true) {
+; Starts MiniPath with /n and the fixture INI, in workDir (the run dir by default); returns the main
+; window, or 0 with waitMain false (a message box shows before the window).
+MpStart(args := "", ini := "settings.ini", waitMain := true, workDir := RunDir) {
     global MpPid, MpHwnd, MpPids
     cmd := '"' . MpExe . '" /n' . (ini != "" ? ' /f "' . ini . '"' : "") . (args != "" ? " " . args : "")
-    Run(cmd, RunDir, , &pid)
+    Run(cmd, workDir, , &pid)
     MpPids.Push(pid)
     MpPid := pid
     MpHwnd := 0

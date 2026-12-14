@@ -25,6 +25,7 @@
 //==== Ini-File Handling =============================================
 
 void LoadSettings();
+void ApplyPrintColorModeDefault();
 bool SaveWindowPositionSettings(bool bClearSettings);
 bool SaveAllSettings(bool bForceSaveSettings);
 void CmdSaveSettingsNow();

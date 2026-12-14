@@ -337,7 +337,7 @@ Seçenekler:\r\n\
 /t\tPencere başlığını ayarlar\r\n\
 /i\tSistem tepsisinde başlatır\r\n\
 /o\tPencereyi üste sabitler\r\n\
-/f\tKullanılacak ini dosyasını belirler (/f0 ini dosyası yok)\r\n\
+/f\tKullanılacak ini dosyasını belirler (/fx exe-relative, /f0 ini dosyası yok)\r\n\
 /u\tYönetici yetkileri ile başlatır\r\n\
 /v\tDosyayı hemen yazdırır ve çıkar\r\n\
 /vd\tDosyayı yazdırır (yazıcı penceresini açar)\r\n\

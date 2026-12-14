@@ -267,6 +267,15 @@ int main()
         CHECK(wcscmp(rest.data(), L"file.txt") == 0);
         runIniOption(L"f", L"C:\\config\\Notepad3.ini");
         CHECK(Paths.IniFile == L"C:\\config\\Notepad3.ini");
+        // A relative INI argument resolves against the working directory with /f and the module directory with /fx.
+        Paths.ModuleDirectory = L"C:\\module";
+        runIniOption(L"f", L"config\\my.ini");
+        CHECK(Paths.IniFile == L"C:\\startup\\config\\my.ini");
+        runIniOption(L"fx", L"config\\my.ini");
+        CHECK(Paths.IniFile == L"C:\\module\\config\\my.ini" && !Globals.CmdLnFlag_NoIniFile);
+        runIniOption(L"fx", L"C:\\config\\Notepad3.ini");
+        CHECK(Paths.IniFile == L"C:\\config\\Notepad3.ini");
+        Paths.ModuleDirectory = L"C:\\startup";
 
         Paths.IniFile.clear();
     }

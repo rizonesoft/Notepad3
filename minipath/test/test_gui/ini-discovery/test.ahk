@@ -1,5 +1,5 @@
 ; INI discovery (FindIniFile, CheckIniFile, CheckIniFileRedirect, TestIniFile in minipath\src\Config.cpp):
-; /f with a path relative to the executable, an absolute path and a directory; without /f, minipath.ini
+; /f with a path relative to the working directory (/fx: to the executable), an absolute path and a directory; without /f, minipath.ini
 ; next to the executable and its [minipath] redirect, also to a missing file, which MiniPath creates;
 ; without any INI, Save Settings creates minipath.ini next to the executable.
 ; Each test INI starts in its own folder (StartupDirectory=2, Favorites), which shows which INI loaded.
@@ -26,8 +26,11 @@ ExpectStartDir(check, folder) {
 if FileExist(ExeIni)
     FileDelete(ExeIni) ; run dir only
 
-MpStart(, "sub\custom.ini")
-ExpectStartDir("/f relative to the executable", "rel")
+MpStart(, "custom.ini", , RunDir . "\sub")
+ExpectStartDir("/f relative to the working directory", "rel")
+
+MpStart('/fx "sub\custom.ini"', "", , RunDir . "\dirs")
+ExpectStartDir("/fx relative to the executable", "rel")
 
 MpStart(, RunDir . "\abs.ini")
 ExpectStartDir("/f absolute path", "abs")
