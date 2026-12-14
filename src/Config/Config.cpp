@@ -2622,7 +2622,7 @@ bool SaveAllSettings(bool bForceSaveSettings)
 
     // maybe separate INI files for Style-Themes
     if (Globals.uCurrentThemeIndex > 0) {
-        Style_SaveSettings(bForceSaveSettings);
+        ok = Style_SaveSettings(bForceSaveSettings) && ok;
     }
 
     EndWaitCursor();
@@ -2682,17 +2682,19 @@ void CmdSaveSettingsNow()
             dwFileAttributes = 0; // no need to change the file attributes
         }
     }
-    if (Globals.bCanSaveIniFile && SaveAllSettings(true)) {
+    bool const saved = Globals.bCanSaveIniFile && SaveAllSettings(true);
+    DWORD const saveError = GetLastError();
+    // A failed save restores the attributes too: the theme file can fail after the INI was written.
+    if ((dwFileAttributes != 0) && (dwFileAttributes != INVALID_FILE_ATTRIBUTES)) {
+        // reset; on failure the INI stays writable, which the CanAccessPath() below records
+        (void)Path_SetFileAttributesPath(Paths.IniFile.c_str(), dwFileAttributes);
+    }
+    Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
+    if (saved) {
         InfoBoxLng(MB_ICONINFORMATION, Constants.SuppressKey.MsgSaveSettingsInfo, IDS_MUI_SAVEDSETTINGS);
-        if ((dwFileAttributes != 0) && (dwFileAttributes != INVALID_FILE_ATTRIBUTES)) {
-            // reset; on failure the INI stays writable, which the CanAccessPath() below records
-            (void)Path_SetFileAttributesPath(Paths.IniFile.c_str(), dwFileAttributes);
-        }
-        Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
     } else {
-        Globals.dwLastError = GetLastError();
+        Globals.dwLastError = saveError;
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_WRITEINI_FAIL);
-        return;
     }
 }
 

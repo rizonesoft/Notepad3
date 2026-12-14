@@ -26,6 +26,8 @@ static int themeCount = 2;
 static std::wstring imported, exported;
 static DWORD creationDisposition;
 static bool concurrentFileTruncated;
+static bool exportSucceeds = true;
+static int infoBoxes;
 
 void DiagLog(const wchar_t*, ...) { ++diagnostics; }
 
@@ -65,7 +67,7 @@ static bool TestImport(LPCWSTR path) {
 static bool TestExport(LPCWSTR path, bool) {
     ++exports;
     exported = path;
-    return true;
+    return exportSucceeds;
 }
 static bool TestResetCache() { ++resets; return true; }
 static DWORD TestError(LPCWSTR, DWORD error) { ++errors; reportedError = error; return error; }
@@ -88,7 +90,7 @@ static bool TestLoadCache(LPCWSTR) { return true; }
 static bool TestSaveCache(LPCWSTR) { return true; }
 static bool TestStyleToIni(bool) { return true; }
 static void TestFileExtToIni(bool) {}
-static int TestInfoBox(UINT, LPCWSTR, UINT) { return 0; }
+static int TestInfoBox(UINT, LPCWSTR, UINT, ...) { ++infoBoxes; return 0; }
 static void _ReadFromIniCache() { ++cacheReads; }
 
 #define Path_GetFileAttributesPath TestFileAttributes
@@ -117,6 +119,7 @@ static void _ReadFromIniCache() { ++cacheReads; }
 #define Style_FileExtToIniSection TestFileExtToIni
 #define InfoBoxLng TestInfoBox
 #define IDS_MUI_SETTINGSNOTSAVED 1
+#define IDS_MUI_EXPORT_FAIL 2
 #include "ThemePaths.inc"
 
 static int failures;
@@ -207,10 +210,30 @@ int main() {
     CHECK(exports == beforeStandardExport + 1 && exported == L"C:\\App\\Notepad3.ini");
     CHECK(Globals.uCurrentThemeIndex == 1);
 
+    // a failed export of the current theme is reported, and the switch goes on
+    exportSucceeds = false;
+    int const beforeFailedExport = infoBoxes;
+    CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 2));
+    CHECK(infoBoxes == beforeFailedExport + 1 && exported == L"C:\\App\\themes\\First.ini");
+    CHECK(Globals.uCurrentThemeIndex == 2 && imported == L"C:\\App\\themes\\Second.ini");
+    Globals.uCurrentThemeIndex = 0;
+    CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 1));
+    CHECK(infoBoxes == beforeFailedExport + 2 && exported == L"C:\\App\\Notepad3.ini" && Globals.uCurrentThemeIndex == 1);
+    CHECK(!Style_SaveSettings(false));
+    Settings.SaveSettings = false;
+    int const beforeUnsavedExports = exports;
+    CHECK(Style_SaveSettings(false) && exports == beforeUnsavedExports);
+    Settings.SaveSettings = true;
+    exportSucceeds = true;
+    CHECK(Style_SaveSettings(false));
+
     LPCWSTR const exportPath = L"C:\\App\\themes\\new.ini";
     fileExists = false;
     CHECK(TestRealExport(exportPath, false));
     CHECK(creationDisposition == OPEN_ALWAYS && !concurrentFileTruncated);
+    fileExists = true;
+    creationDisposition = 0;
+    CHECK(TestRealExport(exportPath, false) && creationDisposition == OPEN_ALWAYS && !concurrentFileTruncated);
     creationDisposition = 0;
     CHECK(!TestRealExport(L"", false) && creationDisposition == 0);
 

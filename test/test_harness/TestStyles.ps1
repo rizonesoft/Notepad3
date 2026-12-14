@@ -17,7 +17,8 @@ try {
     $source = Get-Content -LiteralPath $StylesSource -Raw
     $registry = [regex]::Match($source, '(?ms)^static PEDITLEXER g_pLexArray\[\] = \{.*?^\};')
     if (!$registry.Success) { throw 'Missing lexer registry' }
-    $functions = foreach ($name in @('Style_StrHasAttributeEx', 'Style_StrHasAttribute', 'Style_SniffShebang', 'Style_MatchLexer', 'Style_WildcardMatchLexer')) {
+    $functions = foreach ($name in @('Style_StrHasAttributeEx', 'Style_StrHasAttribute', 'Style_SniffShebang', 'Style_MatchLexer', 'Style_WildcardMatchLexer',
+            'Style_MaybeBinaryFile', 'Style_GetFileFilterStr')) {
         $start = [regex]::Match($source, "(?m)^(?:static\s+)?(?:__forceinline\s+)?(?:bool|void|PEDITLEXER)\s+$name\(")
         if (!$start.Success) { throw "Missing $name" }
         $body = $source.IndexOf('{', $start.Index)
@@ -27,7 +28,12 @@ try {
     }
     $selection = Join-Path $temp ('StyleSelection' + [IO.Path]::GetExtension($StylesSource))
     $selectionSource = @(
-        '#include "Helpers.h"', '#include "Styles.h"',
+        '#include "Helpers.h"', '#include "Styles.h"', '#include "resource.h"',
+        '#define SciCall_GetText TestSciGetText', 'void TestSciGetText(size_t length, char* text);',
+        '#define GetLngString TestGetLngString', 'int TestGetLngString(UINT id, LPWSTR text, int capacity);',
+        '#define PrepareFilterStr TestPrepareFilterStr', 'void TestPrepareFilterStr(LPWSTR filter);',
+        '#define Style_GetCurrentLexerPtr TestCurrentLexerPtr', 'PEDITLEXER TestCurrentLexerPtr();',
+        '#define Path_FindExtensionPath TestFindExtension', 'LPCWSTR TestFindExtension(LPCWSTR path);',
         $registry.Value, ($functions -join "`n")
     )
     Set-Content -LiteralPath $selection -Value $selectionSource -Encoding utf8
@@ -54,7 +60,7 @@ try {
     & (Join-Path $temp 'TestStyles.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Styles tests failed' }
 
-    $themeFunctions = foreach ($signature in @('static void _PrepareThemeFilter(','bool Style_Import(', 'bool Style_Export(')) {
+    $themeFunctions = foreach ($signature in @('static void _PrepareThemeFilter(', 'static void _ReportExportFailure(', 'bool Style_Import(', 'bool Style_Export(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $source.IndexOf('{', $start)
@@ -76,7 +82,7 @@ try {
     $table = $source.Substring($tableStart, $tableEnd + 'static THEMEFILES Theme_Files[25] = {};'.Length - $tableStart)
     $pathFunctions = foreach ($signature in @('unsigned ThemeItems_CountOf(', 'void ThemesItems_Init(', 'void ThemesItems_Release(',
             'unsigned ThemesItems_MaxIndex(', 'static bool _BuildThemesDirectoryPath(std::wstring&',
-            'static void _FillThemesMenuTable(', 'bool Style_DynamicThemesMenuCmd(', 'bool Style_ImportTheme(', 'void Style_SaveSettings(')) {
+            'static void _FillThemesMenuTable(', 'static void _ReportExportFailure(', 'bool Style_DynamicThemesMenuCmd(', 'bool Style_ImportTheme(', 'bool Style_SaveSettings(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $source.IndexOf('{', $start)

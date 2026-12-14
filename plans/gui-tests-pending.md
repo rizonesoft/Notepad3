@@ -362,6 +362,17 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 7. Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
 8. Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
 
+## Final review, layer 6: styles and lexers
+
+1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. With Save Settings Now while that theme is active: the write error appears.
+2. With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
+3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them.
+4. With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.
+5. Dark mode, Customize Schemes: select a style without `fore:`: the foreground colour button shows no colour inlay; a style with `fore:` shows it.
+6. Read-only `Notepad3.ini` with a theme whose file is read-only: Save Settings Now, agree to override: the write error appears, and the INI is read-only again afterwards.
+7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off.
+8. Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

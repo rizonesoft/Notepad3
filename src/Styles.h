@@ -44,7 +44,7 @@ void   Style_Prerequisites();
 [[nodiscard]] bool   Style_Import(HWND hwnd);
 bool   Style_ImportTheme(const int iThemeIdx);  // -1 => Factory Reset
 [[nodiscard]] bool   Style_ImportFromFile(LPCWSTR path);  // non-null; "" => no file
-void   Style_SaveSettings(bool bForceSaveSettings);
+bool   Style_SaveSettings(bool bForceSaveSettings);
 bool   Style_Export(HWND hwnd);
 void   Style_FileExtToIniSection(bool bForceAll);
 void   Style_CanonicalSectionToIniCache();

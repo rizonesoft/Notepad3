@@ -9222,7 +9222,7 @@ LRESULT MsgCommand(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
     }
     #endif
 
-    bool const bIsThemesMenuCmd = ((iLoWParam >= IDM_THEMES_FACTORY_RESET) && (iLoWParam < IDM_THEMES_FACTORY_RESET + ThemeItems_CountOf()));
+    bool const bIsThemesMenuCmd = ((iLoWParam >= IDM_THEMES_FACTORY_RESET) && (iLoWParam < IDM_THEMES_STD_CFG + ThemeItems_CountOf()));
     if (bIsThemesMenuCmd) {
         if (iLoWParam == IDM_THEMES_FACTORY_RESET) {
             if (!IsYesOkay(InfoBoxLng(MB_OKCANCEL | MB_ICONWARNING, Constants.SuppressKey.MsgResetScheme, IDS_MUI_WARN_STYLE_RESET))) {
@@ -13159,13 +13159,15 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
 
         bool const bCheckIndent = bCheckFile && !fioStatus.bMaybeBinary && !Flags.bHugeFileLoadState && Settings.WarnInconsistentIndents;
 
-        if (bCheckIndent && !Style_MaybeBinaryFile(Globals.hwndEdit, Paths.CurrentFile.c_str())) {
+        bool const bIndentChecked = bCheckIndent && !Style_MaybeBinaryFile(Globals.hwndEdit, Paths.CurrentFile.c_str());
+        if (bIndentChecked) {
             EditIndentationStatistic(Globals.hwndEdit, &fioStatus);
             ConsistentIndentationCheck(&fioStatus);
         }
 
         if (Settings.AutoDetectIndentSettings && !Globals.CmdLnFlag_PrintFileAndLeave) {
-            if (!Settings.WarnInconsistentIndents || (fioStatus.iGlobalIndent != I_MIX_LN)) {
+            // a skipped check left no statistic; a conversion in the check made its statistic stale
+            if (!bIndentChecked || (fioStatus.iGlobalIndent != I_MIX_LN)) {
                 EditIndentationStatistic(Globals.hwndMain, &fioStatus); // new statistic needed
             }
             Globals.fvCurFile.bTabsAsSpaces = (fioStatus.indentCount[I_TAB_LN] < fioStatus.indentCount[I_SPC_LN]) ? true : false;

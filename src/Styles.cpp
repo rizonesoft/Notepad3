@@ -577,6 +577,12 @@ bool Style_InsertThemesMenu(HMENU hMenuBar)
 }
 
 
+static void _ReportExportFailure(LPCWSTR path)
+{
+    InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_EXPORT_FAIL, Path_FindFileNamePath(path));
+}
+
+
 //=============================================================================
 //
 //  Style_DynamicThemesMenuCmd() - Handles IDS_MUI_MENU_THEMES messages
@@ -594,8 +600,8 @@ bool Style_DynamicThemesMenuCmd(int cmd)
         if (Globals.uCurrentThemeIndex == 0) {
             if (!Flags.bSettingsFileSoftLocked) {
                 Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), nullptr);
-                if (Globals.bCanSaveIniFile) {
-                    Style_ExportToFile(Paths.IniFile.c_str(), false);
+                if (Globals.bCanSaveIniFile && !Style_ExportToFile(Paths.IniFile.c_str(), false)) {
+                    _ReportExportFailure(Paths.IniFile.c_str());
                 }
             }
         } else {
@@ -608,8 +614,9 @@ bool Style_DynamicThemesMenuCmd(int cmd)
                     InfoBoxLastError(L"Theme path", error);
                     return false;
                 }
-                if (IsExistingFile(attributes.dwFileAttributes)) {
-                    Style_ExportToFile(current, true);
+                // a failed export is reported and the switch goes on: a read-only theme file must not trap the user
+                if (IsExistingFile(attributes.dwFileAttributes) && !Style_ExportToFile(current, true)) {
+                    _ReportExportFailure(current);
                 }
             }
         }
@@ -1202,11 +1209,12 @@ bool Style_ImportTheme(const int iThemeIdx) {
 //
 //  Style_SaveSettings()
 //
-void Style_SaveSettings(bool bForceSaveSettings)
+bool Style_SaveSettings(bool bForceSaveSettings)
 {
     if (Settings.SaveSettings || bForceSaveSettings) {
-        Style_ExportToFile(Theme_Files[Globals.uCurrentThemeIndex].styleFilePath.c_str(), false);
+        return Style_ExportToFile(Theme_Files[Globals.uCurrentThemeIndex].styleFilePath.c_str(), false);
     }
+    return true;
 }
 
 
@@ -1230,7 +1238,7 @@ bool Style_Export(HWND hwnd)
             FOS_DONTADDTORECENT | FOS_SHAREAWARE)) {
         result = Style_ExportToFile(filePath.c_str(), true);
         if (!result) {
-            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_EXPORT_FAIL, Path_FindFileNamePath(filePath.c_str()));
+            _ReportExportFailure(filePath.c_str());
         }
     }
 
@@ -1407,13 +1415,12 @@ bool Style_ExportToFile(LPCWSTR path, bool bForceAll)
     } else {
         Path_NormalizeText(exportPath, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
         if (!exportPath.empty()) {
-            if (!IsExistingFile(Path_GetFileAttributesPath(exportPath.c_str()))) {
-                HANDLE hFile = Path_CreateFilePath(exportPath.c_str(),
-                                                   GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                                   OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-                if (IS_VALID_HANDLE(hFile)) {
-                    CloseHandle(hFile); // done
-                }
+            // creates a missing file for the INI cache to load; a failed create fails the load below
+            HANDLE const hFile = Path_CreateFilePath(exportPath.c_str(),
+                                                     GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                                     OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (IS_VALID_HANDLE(hFile)) {
+                CloseHandle(hFile);
             }
             ResetIniFileCache();
             if (LoadIniFileCache(exportPath.c_str())) {
@@ -1588,6 +1595,38 @@ void Style_SetNonPrintCharRepresentations(HWND hwnd)
 }
 
 
+// a style without an indicator type gets the default type appended
+static int _GetIndicatorTypeOrAppendDefault(PEDITSTYLE pStyle)
+{
+    int iType = -1; // need for retrieval
+    if (!Style_GetIndicatorType(pStyle->szValue, 0, &iType)) {
+        WCHAR wchType[80] = { L'\0' };
+        Style_GetIndicatorType(wchType, COUNTOF(wchType), &iType);
+        AppendStyle(pStyle->szValue, COUNTOF(pStyle->szValue), wchType);
+    }
+    return iType;
+}
+
+// pFore receives the style's foreground color as Style_StrGetColor() reads it
+static void _SetIndicatorFromStyle(HWND hwnd, int indicID, PEDITSTYLE pStyle, COLORREF* pFore)
+{
+    if (Style_StrGetColor(pStyle->szValue, COLOR_LAYER::FOREGROUND_LAYER, pFore, nullptr, false)) {
+        SciCall_IndicSetFore(indicID, *pFore);
+    }
+    int iValue = 0;
+    if (Style_StrGetAlpha(pStyle->szValue, &iValue, SC_ALPHA_OPAQUE, true)) {
+        SciCall_IndicSetAlpha(indicID, iValue);
+    }
+    if (Style_StrGetAlpha(pStyle->szValue, &iValue, SC_ALPHA_OPAQUE, false)) {
+        SciCall_IndicSetOutlineAlpha(indicID, iValue);
+    }
+    SciCall_IndicSetStyle(indicID, _GetIndicatorTypeOrAppendDefault(pStyle));
+    if (Style_StrGetStrokeWidth(hwnd, indicID, pStyle->szValue, &iValue)) {
+        SciCall_IndicSetStrokeWidth(indicID, iValue);
+    }
+}
+
+
 //=============================================================================
 //
 //  Style_SetLexer()
@@ -1695,29 +1734,7 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
             pCurrentStandard->Styles[STY_BRACE_OK].szValue, fBaseFontSize); // brace light
     }
     else {
-        if (Style_StrGetColor(pCurrentStandard->Styles[STY_BRACE_OK].szValue, COLOR_LAYER::FOREGROUND_LAYER, &dColor, nullptr, false)) {
-            SciCall_IndicSetFore(INDIC_NP3_MATCH_BRACE, dColor);
-        }
-        if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_BRACE_OK].szValue, &iValue, SC_ALPHA_OPAQUE, true)) {
-            SciCall_IndicSetAlpha(INDIC_NP3_MATCH_BRACE, iValue);
-        }
-        if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_BRACE_OK].szValue, &iValue, SC_ALPHA_OPAQUE, false)) {
-            SciCall_IndicSetOutlineAlpha(INDIC_NP3_MATCH_BRACE, iValue);
-        }
-
-        iValue = -1; // need for retrieval
-        if (!Style_GetIndicatorType(pCurrentStandard->Styles[STY_BRACE_OK].szValue, 0, &iValue)) {
-            // got default, get string
-            StringCchCatW(pCurrentStandard->Styles[STY_BRACE_OK].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), L"; ");
-            Style_GetIndicatorType(wchStylesBuffer, COUNTOF(wchStylesBuffer), &iValue);
-            StringCchCatW(pCurrentStandard->Styles[STY_BRACE_OK].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), wchStylesBuffer);
-        }
-
-        SciCall_IndicSetStyle(INDIC_NP3_MATCH_BRACE, iValue);
-
-        if (Style_StrGetStrokeWidth(hwnd, INDIC_NP3_MATCH_BRACE, pCurrentStandard->Styles[STY_BRACE_OK].szValue, &iValue)) {
-            SciCall_IndicSetStrokeWidth(INDIC_NP3_MATCH_BRACE, iValue);
-        }
+        _SetIndicatorFromStyle(hwnd, INDIC_NP3_MATCH_BRACE, &pCurrentStandard->Styles[STY_BRACE_OK], &dColor);
 
         // Indentation Guide
         SciCall_StyleSetBack(STYLE_BRACELIGHT, dColor);
@@ -1728,29 +1745,7 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
             pCurrentStandard->Styles[STY_BRACE_BAD].szValue, fBaseFontSize); // brace bad
     }
     else {
-        if (Style_StrGetColor(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, COLOR_LAYER::FOREGROUND_LAYER, &dColor, nullptr, false)) {
-            SciCall_IndicSetFore(INDIC_NP3_BAD_BRACE, dColor);
-        }
-        if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, &iValue, SC_ALPHA_OPAQUE, true)) {
-            SciCall_IndicSetAlpha(INDIC_NP3_BAD_BRACE, iValue);
-        }
-        if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, &iValue, SC_ALPHA_OPAQUE, false)) {
-            SciCall_IndicSetOutlineAlpha(INDIC_NP3_BAD_BRACE, iValue);
-        }
-
-        iValue = -1; // need for retrieval
-        if (!Style_GetIndicatorType(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, 0, &iValue)) {
-            // got default, get string
-            StringCchCatW(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), L"; ");
-            Style_GetIndicatorType(wchStylesBuffer, COUNTOF(wchStylesBuffer), &iValue);
-            StringCchCatW(pCurrentStandard->Styles[STY_BRACE_BAD].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), wchStylesBuffer);
-        }
-
-        SciCall_IndicSetStyle(INDIC_NP3_BAD_BRACE, iValue);
-
-        if (Style_StrGetStrokeWidth(hwnd, INDIC_NP3_BAD_BRACE, pCurrentStandard->Styles[STY_BRACE_BAD].szValue, &iValue)) {
-            SciCall_IndicSetStrokeWidth(INDIC_NP3_BAD_BRACE, iValue);
-        }
+        _SetIndicatorFromStyle(hwnd, INDIC_NP3_BAD_BRACE, &pCurrentStandard->Styles[STY_BRACE_BAD], &dColor);
     }
 
     // Occurrences Marker
@@ -1774,15 +1769,7 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
     }
     SciCall_IndicSetOutlineAlpha(INDIC_NP3_MARK_OCCURANCE, iValue);
 
-    iValue = -1; // need for retrieval
-    if (!Style_GetIndicatorType(pCurrentStandard->Styles[STY_MARK_OCC].szValue, 0, &iValue)) {
-        // got default, get string
-        StringCchCat(pCurrentStandard->Styles[STY_MARK_OCC].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), L"; ");
-        Style_GetIndicatorType(wchStylesBuffer, COUNTOF(wchStylesBuffer), &iValue);
-        StringCchCat(pCurrentStandard->Styles[STY_MARK_OCC].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), wchStylesBuffer);
-    }
-
-    SciCall_IndicSetStyle(INDIC_NP3_MARK_OCCURANCE, iValue);
+    SciCall_IndicSetStyle(INDIC_NP3_MARK_OCCURANCE, _GetIndicatorTypeOrAppendDefault(&pCurrentStandard->Styles[STY_MARK_OCC]));
 
     if (Style_StrGetStrokeWidth(hwnd, INDIC_NP3_MARK_OCCURANCE, pCurrentStandard->Styles[STY_MARK_OCC].szValue, &iValue)) {
         SciCall_IndicSetStrokeWidth(INDIC_NP3_MARK_OCCURANCE, iValue);
@@ -1810,39 +1797,10 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
         SciCall_IndicSetOutlineAlpha(INDIC_NP3_UNICODE_POINT, iValue);
     }
 
-    iValue = -1; // need for retrieval
-    if (!Style_GetIndicatorType(pCurrentStandard->Styles[STY_UNICODE_HOTSPOT].szValue, 0, &iValue)) {
-        // got default, get string
-        StringCchCatW(pCurrentStandard->Styles[STY_UNICODE_HOTSPOT].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), L"; ");
-        Style_GetIndicatorType(wchStylesBuffer, COUNTOF(wchStylesBuffer), &iValue);
-        StringCchCatW(pCurrentStandard->Styles[STY_UNICODE_HOTSPOT].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), wchStylesBuffer);
-    }
-    SciCall_IndicSetHoverStyle(INDIC_NP3_UNICODE_POINT, iValue);
+    SciCall_IndicSetHoverStyle(INDIC_NP3_UNICODE_POINT, _GetIndicatorTypeOrAppendDefault(&pCurrentStandard->Styles[STY_UNICODE_HOTSPOT]));
 
     // Multi Edit Indicator
-    if (Style_StrGetColor(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, COLOR_LAYER::FOREGROUND_LAYER, &dColor, nullptr, false)) {
-        SciCall_IndicSetFore(INDIC_NP3_MULTI_EDIT, dColor);
-    }
-    if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, &iValue, SC_ALPHA_OPAQUE, true)) {
-        SciCall_IndicSetAlpha(INDIC_NP3_MULTI_EDIT, iValue);
-    }
-    if (Style_StrGetAlpha(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, &iValue, SC_ALPHA_OPAQUE, false)) {
-        SciCall_IndicSetOutlineAlpha(INDIC_NP3_MULTI_EDIT, iValue);
-    }
-
-    iValue = -1; // need for retrieval
-    if (!Style_GetIndicatorType(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, 0, &iValue)) {
-        // got default, get string
-        StringCchCatW(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), L"; ");
-        Style_GetIndicatorType(wchStylesBuffer, COUNTOF(wchStylesBuffer), &iValue);
-        StringCchCatW(pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, COUNTOF(pCurrentStandard->Styles[0].szValue), wchStylesBuffer);
-    }
-
-    SciCall_IndicSetStyle(INDIC_NP3_MULTI_EDIT, iValue);
-
-    if (Style_StrGetStrokeWidth(hwnd, INDIC_NP3_MULTI_EDIT, pCurrentStandard->Styles[STY_MULTI_EDIT].szValue, &iValue)) {
-        SciCall_IndicSetStrokeWidth(INDIC_NP3_MULTI_EDIT, iValue);
-    }
+    _SetIndicatorFromStyle(hwnd, INDIC_NP3_MULTI_EDIT, &pCurrentStandard->Styles[STY_MULTI_EDIT], &dColor);
 
 // Inline-IME Color
 constexpr int _SC_INDIC_IME_INPUT = INDIC_IME + 0;
@@ -2298,17 +2256,9 @@ void Style_SetUrlHotSpot(HWND hwnd)
 {
     UNREFERENCED_PARAMETER(hwnd);
 
-    WCHAR* lpszStyleHotSpot = GetCurrentStdLexer()->Styles[STY_URL_HOTSPOT].szValue;
-    int const cCount = COUNTOF(GetCurrentStdLexer()->Styles[STY_URL_HOTSPOT].szValue);
-
-    int indicHoverStyle = -1; // need for retrieval
-    if (!Style_GetIndicatorType(lpszStyleHotSpot, cCount, &indicHoverStyle)) {
-        // got default, get string
-        WCHAR wchSpecificStyle[80] = { L'\0' };
-        StringCchCatW(lpszStyleHotSpot, cCount, L"; ");
-        Style_GetIndicatorType(wchSpecificStyle, COUNTOF(wchSpecificStyle), &indicHoverStyle);
-        StringCchCatW(lpszStyleHotSpot, cCount, wchSpecificStyle);
-    }
+    PEDITSTYLE const pStyleHotSpot = &GetCurrentStdLexer()->Styles[STY_URL_HOTSPOT];
+    int const indicHoverStyle = _GetIndicatorTypeOrAppendDefault(pStyleHotSpot);
+    LPCWSTR const lpszStyleHotSpot = pStyleHotSpot->szValue;
 
     COLORREF activeFG = RGB(0x00, 0x00, 0xE0);
     Style_StrGetColor(lpszStyleHotSpot, COLOR_LAYER::FOREGROUND_LAYER, &activeFG, nullptr, false);
@@ -2492,7 +2442,7 @@ void Style_UpdateLineNumberMargin(const bool bForce)
 
     if (Settings.ShowLineNumbers) {
         static char chLines[32] = { '\0' };
-        StringCchPrintfA(chLines, COUNTOF(chLines), "_%td", static_cast<size_t>(currLineCount));
+        StringCchPrintfA(chLines, COUNTOF(chLines), "_%td", currLineCount);
         int const iLineMarginWidthFit = SciCall_TextWidth(STYLE_LINENUMBER, chLines);
         int const iLineMarginWidthNow = SciCall_GetMarginWidthN(MARGIN_SCI_LINENUM);
         if (iLineMarginWidthNow != iLineMarginWidthFit) {
@@ -3225,13 +3175,17 @@ bool Style_MaybeBinaryFile(HWND hwnd, LPCWSTR path)
     size_t const _min = 5ULL;
     size_t const _max = 6ULL;
 
+    LPCWSTR ext = Path_FindExtensionPath(path ? path : L"");
+    if (*ext == L'.') {
+        ++ext;
+    }
     WCHAR lpszExt[32] = { L'\0' };
     StringCchCopyW(lpszExt, COUNTOF(lpszExt), L"|");
-    StringCchCopyW(lpszExt, COUNTOF(lpszExt), Path_FindExtensionPath(path ? path : L""));
-    StringCchCat(lpszExt, COUNTOF(lpszExt), L"|");
+    StringCchCatW(lpszExt, COUNTOF(lpszExt), ext);
+    StringCchCatW(lpszExt, COUNTOF(lpszExt), L"|");
 
     size_t const len = StringCchLenW(lpszExt, COUNTOF(lpszExt));
-    if (len < _min || len > _max) {
+    if (len >= _min && len <= _max) {
         if (StrStrIW(binaryExt, lpszExt)) {
             return true;
         }
@@ -3438,6 +3392,7 @@ bool Style_GetFileFilterStr(LPWSTR lpszFilter, int cchFilter, LPWSTR lpszDefExt,
     WCHAR ext[64] = { L'\0' };
     WCHAR append[80] = { L'\0' };
     bool bCurExtIncl = false;
+    bool bDefExtSet = false;
     LPWSTR p = Style_GetCurrentLexerPtr()->szExtensions;
     while (p) {
         LPWSTR q = StrChrW(p, L';');
@@ -3448,18 +3403,28 @@ bool Style_GetFileFilterStr(LPWSTR lpszFilter, int cchFilter, LPWSTR lpszDefExt,
             StringCchCopy(ext, COUNTOF(ext), p);
             p = q;
         }
-        if (StrIsNotEmpty(ext)) {
+        StrTrim(ext, L" \t");
+        if (StrIsEmpty(ext)) {
+            continue;
+        }
+        // a filename pattern (Makefile*, cmakelists.txt) is a filter spec as it is
+        bool const bIsPattern = (StrPBrkW(ext, L"*?.") != nullptr);
+        if (bIsPattern) {
+            StringCchCopy(append, COUNTOF(append), ext);
+        } else {
             if (StrEqualsOrdinalI(ext, curExt)) {
                 bCurExtIncl = true;
             }
-            if (StrIsNotEmpty(append)) {
-                StringCchCat(filterDef, COUNTOF(filterDef), L";");
-            } else {
-                StringCchCopy(lpszDefExt, cchExt, ext); // first bIsDefined ext is default
+            if (!bDefExtSet) {
+                StringCchCopy(lpszDefExt, cchExt, ext); // first extension is default
+                bDefExtSet = true;
             }
             StringCchPrintf(append, COUNTOF(append), L"*.%s", ext);
-            StringCchCat(filterDef, COUNTOF(filterDef), append);
         }
+        if (StrIsNotEmpty(filterDef)) {
+            StringCchCat(filterDef, COUNTOF(filterDef), L";");
+        }
+        StringCchCat(filterDef, COUNTOF(filterDef), append);
     }
     if (!bCurExtIncl && StrIsNotEmpty(curExt)) {
         StringCchPrintf(append, COUNTOF(append), L";*.%s", curExt);
@@ -5056,6 +5021,26 @@ static void _UpdateTitleText(HWND hwnd)
 }
 
 
+// the title in a bold font one and a half times the label font
+static void _SetTitleFont(HWND hwnd, HFONT& hFontTitle)
+{
+    auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_STYLELABEL, WM_GETFONT, 0, 0));
+    if (!hFont) {
+        return;
+    }
+    LOGFONT lf = { 0 };
+    GetObject(hFont, sizeof(LOGFONT), &lf);
+    lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
+    lf.lfWeight = FW_BOLD;
+    if (hFontTitle) {
+        DeleteObject(hFontTitle);
+    }
+    hFontTitle = CreateFontIndirectW(&lf);
+    SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(hFontTitle), true);
+    SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(s_TitleTxt));
+}
+
+
 INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept
 {
     static HWND       hwndTV;
@@ -5180,21 +5165,7 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 
         bWarnedNoIniFile = false;
 
-        // Set title font
-        auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_STYLELABEL, WM_GETFONT, 0, 0));
-        if (hFont) {
-            LOGFONT lf = { 0 };
-            GetObject(hFont, sizeof(LOGFONT), &lf);
-            lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
-            lf.lfWeight = FW_BOLD;
-            //lf.lfUnderline = true;
-            if (hFontTitle) {
-                DeleteObject(hFontTitle);
-            }
-            hFontTitle = CreateFontIndirectW(&lf);
-            SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(hFontTitle), true);
-            SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(s_TitleTxt));
-        }
+        _SetTitleFont(hwnd, hFontTitle);
 
         iDMHighliteContrast = Settings.DarkModeHiglightContrast;
         SetDlgItemInt(hwnd, IDC_DARK_MODE_CONTRAST, iDMHighliteContrast, false);
@@ -5213,21 +5184,7 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
                                       flagIconSize | SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES)),
                               TVSIL_NORMAL);
 
-        // Set title font
-        auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_STYLELABEL, WM_GETFONT, 0, 0));
-        if (hFont) {
-            LOGFONT lf = { 0 };
-            GetObject(hFont, sizeof(LOGFONT), &lf);
-            lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
-            lf.lfWeight = FW_BOLD;
-            //lf.lfUnderline = true;
-            if (hFontTitle) {
-                DeleteObject(hFontTitle);
-            }
-            hFontTitle = CreateFontIndirectW(&lf);
-            SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(hFontTitle), true);
-            SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(s_TitleTxt));
-        }
+        _SetTitleFont(hwnd, hFontTitle);
 
         MakeBitmapButton(hwnd, IDC_PREVSTYLE, IDB_PREV, -1, -1);
         MakeBitmapButton(hwnd, IDC_NEXTSTYLE, IDB_NEXT, -1, -1);
@@ -5615,12 +5572,16 @@ CASE_WM_CTLCOLOR_SET:
 
                 GetDlgItemText(hwnd, IDC_STYLEEDIT, tch, COUNTOF(tch));
 
-                COLORREF cr = COLORREF_MAX; // SciCall_StyleGetFore(STYLE_DEFAULT);
-                Style_StrGetColor(tch, COLOR_LAYER::FOREGROUND_LAYER, &cr, nullptr, false);
+                // COLORREF_MAX: no color inlay; the dark-mode contrast would turn it into a color
+                COLORREF cr = 0;
+                if (!Style_StrGetColor(tch, COLOR_LAYER::FOREGROUND_LAYER, &cr, nullptr, false)) {
+                    cr = COLORREF_MAX;
+                }
                 MakeColorPickButton(hwnd, IDC_STYLEFORE, Globals.hInstance, cr);
 
-                cr = COLORREF_MAX; // SciCall_StyleGetBack(STYLE_DEFAULT);
-                Style_StrGetColor(tch, COLOR_LAYER::BACKGROUND_LAYER, &cr, nullptr, false);
+                if (!Style_StrGetColor(tch, COLOR_LAYER::BACKGROUND_LAYER, &cr, nullptr, false)) {
+                    cr = COLORREF_MAX;
+                }
                 MakeColorPickButton(hwnd, IDC_STYLEBACK, Globals.hInstance, cr);
             }
         }
