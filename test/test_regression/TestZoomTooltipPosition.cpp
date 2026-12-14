@@ -20,7 +20,7 @@ static struct {
 } Globals;
 static struct {
     int ZoomTooltipTimeout = 3200;
-    int ZoomTooltipPosition = ZOOM_TOOLTIP_UPPER_LEFT;
+    ZOOM_TOOLTIP_POSITION ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT;
 } Settings2;
 static char editorInstance;
 static UINT testDpi = 96;
@@ -240,24 +240,24 @@ int main()
     monitorWorkArea = { -32000, -32000, 32000, 32000 };
 
     LoadZoomTooltipPosition();
-    Check(Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_UPPER_LEFT, "missing INI value preserves upper-left default");
+    Check(Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT, "missing INI value preserves upper-left default");
     hasIniValue = true;
     for (int value : { -1, 0, 1, 2, 3, 4, INT_MAX }) {
         iniValue = value;
         LoadZoomTooltipPosition();
-        Check(Settings2.ZoomTooltipPosition == (value >= 0 && value <= 3 ? value : 0), "loads supported modes and rejects invalid INI values");
+        Check(static_cast<int>(Settings2.ZoomTooltipPosition) == (value >= 0 && value <= 3 ? value : 0), "loads supported modes and rejects invalid INI values");
     }
 
     RECT viewport = {};
     Check(_GetZoomCallTipViewport(&viewport) && viewport.left == 38 && viewport.right == 632
         && viewport.top == 0 && viewport.bottom == 480, "text viewport excludes all margins");
-    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_UPPER_LEFT;
+    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT;
     ResetObservation();
     ShowZoomCallTip();
     CheckShown(100, true, 2, "default retains legacy anchor, offset workaround, restored scrolling, and timer");
     Check(shownXOffset == -4 && std::strcmp(shownText, "Zoom: 125%") == 0, "legacy offset at display and percentage formatting are unchanged");
 
-    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_CARET;
+    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_CARET;
     ResetObservation();
     ShowZoomCallTip();
     CheckShown(400, false, 0, "visible caret anchors below text without modifying horizontal scrolling");
@@ -284,7 +284,7 @@ int main()
     CheckShown(100, true, 2, "folded caret line falls back even if coordinate query looks visible");
     caretLineVisible = true;
 
-    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_MOUSE;
+    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_MOUSE;
     simulatedTip = tip;
     POINT origin = { 0, 0 };
     ClientToScreen(Globals.hwndEdit, &origin);
@@ -357,7 +357,7 @@ int main()
     CheckShown(400, false, 0, "failed coordinate conversion uses visible caret");
     conversionValid = true;
 
-    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_UPPER_RIGHT;
+    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_RIGHT;
     simulatedTip = tip;
     ResetObservation();
     ShowZoomCallTip();
@@ -369,7 +369,7 @@ int main()
     simulatedTip = nullptr;
 
     SetWindowPos(Globals.hwndEdit, nullptr, 0, 0, 20, 20, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_CARET;
+    Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_CARET;
     ResetObservation();
     ShowZoomCallTip();
     CheckShown(100, true, 2, "empty text viewport safely uses legacy placement");

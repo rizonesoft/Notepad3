@@ -280,7 +280,7 @@ INT_PTR CALLBACK RunDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noe
                     (void)Path_ExpandEnvironment(expanded); // unexpanded on failure
                     ExtractFirstArgument(expanded.c_str(),arg1,arg2);
 
-                    SHELLEXECUTEINFO sei = { 0 };
+                    SHELLEXECUTEINFO sei = {};
                     sei.cbSize = sizeof(SHELLEXECUTEINFO);
                     sei.fMask = 0;
                     sei.hwnd = hwnd;
@@ -1242,8 +1242,7 @@ INT_PTR CALLBACK ProgPageProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) n
 INT_PTR OptionsPropSheet(HWND hwnd,HINSTANCE hInstance)
 {
 
-    PROPSHEETPAGE   psp[4];
-    ZeroMemory(psp,sizeof(PROPSHEETPAGE)*4);
+    PROPSHEETPAGE   psp[4] = {};
 
     psp[0].dwSize      = sizeof(PROPSHEETPAGE);
     psp[0].dwFlags     = PSP_DLGINDIRECT;
@@ -1269,8 +1268,7 @@ INT_PTR OptionsPropSheet(HWND hwnd,HINSTANCE hInstance)
     psp[3].pResource   = LoadThemedDialogTemplate(MAKEINTRESOURCE(IDPP_PROG),hInstance);
     psp[3].pfnDlgProc  = ProgPageProc;
 
-    PROPSHEETHEADER psh;
-    ZeroMemory(&psh, sizeof(PROPSHEETHEADER));
+    PROPSHEETHEADER psh = {};
     psh.dwSize      = sizeof(PROPSHEETHEADER);
     psh.dwFlags     = PSH_PROPSHEETPAGE | PSH_NOAPPLYNOW | PSH_PROPTITLE | PSH_USEHICON;
     psh.hwndParent  = hwnd;
@@ -2199,7 +2197,7 @@ bool OpenWithDlg(HWND hwnd,LPDLITEM lpdliParam)
         }
 
         else {
-            SHELLEXECUTEINFO sei = { 0 };
+            SHELLEXECUTEINFO sei = {};
             sei.cbSize = sizeof(SHELLEXECUTEINFO);
             sei.fMask = 0;
             sei.hwnd = hwnd;

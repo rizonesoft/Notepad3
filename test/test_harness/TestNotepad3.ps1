@@ -171,7 +171,7 @@ try {
     & (Join-Path $temp 'TestStartupPaths.exe')
     if ($LASTEXITCODE -ne 0) { throw "Startup paths tests failed: $LASTEXITCODE" }
 
-    $splitFunctions = foreach ($signature in @('static inline bool _IsAllDigitsW(', 'bool SplitFilePathLineNum(')) {
+    $splitFunctions = foreach ($signature in @('static inline bool _IsAllDigitsW(', 'static inline int _ParseLineNumberW(', 'bool SplitFilePathLineNum(')) {
         $start = $helperSource.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $helperSource.IndexOf('{', $start)

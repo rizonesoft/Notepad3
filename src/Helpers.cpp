@@ -687,7 +687,7 @@ bool IsFontAvailable(LPCWSTR lpszFontName) {
     if (!lpszFontName)
         return fFound;
 
-    LOGFONT lf = { 0 };
+    LOGFONT lf = {};
     StringCchCopy(lf.lfFaceName, LF_FACESIZE, lpszFontName);
     lf.lfCharSet = DEFAULT_CHARSET;
 
@@ -705,7 +705,7 @@ bool IsFontAvailable(LPCWSTR lpszFontName) {
 //
 static LPNONCLIENTMETRICSA _GetNonClientMetricsA(bool bForceRefresh)
 {
-    static NONCLIENTMETRICSA ncm = { 0 };
+    static NONCLIENTMETRICSA ncm = {};
     if (!ncm.cbSize || bForceRefresh) {
         size_t const cbSize = sizeof(NONCLIENTMETRICSA);
         ZeroMemory(&ncm, cbSize);
@@ -762,7 +762,7 @@ int GetSubMenuPosByChildCmd(HMENU hParent, UINT childCmdId)
 static void _SetMenuCommandState(HMENU hmenu, UINT uId, UINT flags, bool checking)
 {
     int const    count = GetMenuItemCount(hmenu);
-    MENUITEMINFO item = { 0 };
+    MENUITEMINFO item = {};
     item.cbSize = sizeof(item);
     item.fMask = MIIM_ID | MIIM_SUBMENU;
 
@@ -1066,6 +1066,20 @@ static inline bool _IsAllDigitsW(LPCWSTR s)
     return true;
 }
 
+// The number of the leading digits; -1 for none or more than 9 (an int overflow).
+static inline int _ParseLineNumberW(LPCWSTR digits)
+{
+    int value = 0;
+    int count = 0;
+    for (; (*digits >= L'0') && (*digits <= L'9'); ++digits) {
+        if (++count > 9) {
+            return -1;
+        }
+        value = (value * 10) + (*digits - L'0');
+    }
+    return (count > 0) ? value : -1;
+}
+
 
 //=============================================================================
 //
@@ -1104,7 +1118,10 @@ bool SplitFilePathLineNum(LPWSTR lpszPath, int* lineNum)
     if (!lpszSplit || !_IsAllDigitsW(lpszSplit + 1)) {
         return false;
     }
-    int const ln = _wtoi(lpszSplit + 1);
+    int const ln = _ParseLineNumberW(lpszSplit + 1);
+    if (ln < 0) {
+        return false;
+    }
     lpszSplit[0] = L'\0'; // split in place
     if (lineNum) {
         *lineNum = ln;
@@ -1154,7 +1171,7 @@ bool SplitFilePathLineColNum(LPWSTR lpszPath, int* lineNum, int* colNum)
             --j;
         }
         if (j < (len - 1) && j > 0 && lpszPath[j - 1] == L'(') {
-            int const ln = _wtoi(&lpszPath[j]);
+            int const ln = _ParseLineNumberW(&lpszPath[j]);
             if (ln > 0) {
                 lpszPath[j - 1] = L'\0';
                 if (lineNum) {
@@ -1172,7 +1189,7 @@ bool SplitFilePathLineColNum(LPWSTR lpszPath, int* lineNum, int* colNum)
             --i;
         }
         if (i < len && i > 0 && lpszPath[i - 1] == L',') {
-            int const ln = _wtoi(&lpszPath[i]);
+            int const ln = _ParseLineNumberW(&lpszPath[i]);
             if (ln > 0) {
                 lpszPath[i - 1] = L'\0';
                 if (lineNum) {
@@ -1186,12 +1203,12 @@ bool SplitFilePathLineColNum(LPWSTR lpszPath, int* lineNum, int* colNum)
     // Try trailing ":N:M" (line + column). Reject drive-letter colon at pos 1.
     LPWSTR lastColon = StrRChr(lpszPath, nullptr, L':');
     if (lastColon && lastColon != (lpszPath + 1) && _IsAllDigitsW(lastColon + 1)) {
-        int const second = _wtoi(lastColon + 1);
+        int const second = _ParseLineNumberW(lastColon + 1);
         wchar_t const saved = *lastColon;
         *lastColon = L'\0';
         LPWSTR prevColon = StrRChr(lpszPath, nullptr, L':');
         if (prevColon && prevColon != (lpszPath + 1) && _IsAllDigitsW(prevColon + 1)) {
-            int const first = _wtoi(prevColon + 1);
+            int const first = _ParseLineNumberW(prevColon + 1);
             if (first > 0 && second > 0) {
                 *prevColon = L'\0';
                 if (lineNum) {
@@ -1537,13 +1554,12 @@ bool SetDlgItemIntEx(HWND hwnd,int nIdItem,UINT uValue)
 UINT CodePageFromCharSet(const UINT uCharSet)
 {
     if (ANSI_CHARSET == uCharSet) {
-        CPINFOEX cpinfo = { 0 };
+        CPINFOEX cpinfo = {};
         if (GetCPInfoEx(CP_THREAD_ACP, 0, &cpinfo)) {
             return cpinfo.CodePage;
         }
     } else {
-        CHARSETINFO ci;
-        ZeroMemory(&ci, sizeof(CHARSETINFO));
+        CHARSETINFO ci = {};
         if (TranslateCharsetInfo(reinterpret_cast<DWORD*>(static_cast<UINT_PTR>(uCharSet)), &ci, TCI_SRCCHARSET)) {
             return(ci.ciACP);
         }

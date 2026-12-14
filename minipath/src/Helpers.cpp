@@ -500,11 +500,10 @@ int Toolbar_GetButtons(HWND hwnd,int cmdBase,LPWSTR lpszButtons,int cchButtons)
 int Toolbar_SetButtons(HWND hwnd,int cmdBase,LPCWSTR lpszButtons,void* buttons,int ctbb)
 {
     auto const ptbb = static_cast<LPCTBBUTTON>(buttons);
-    WCHAR tchButtons[512];
+    WCHAR tchButtons[512] = {};
     int i,c;
     int iCmd;
 
-    ZeroMemory(tchButtons,COUNTOF(tchButtons)*sizeof(tchButtons[0]));
     (void)StringCchCopy(tchButtons, COUNTOF(tchButtons)-2, lpszButtons);
     TrimStringW(tchButtons);
     WCHAR *p = wcsstr(tchButtons, L"  ");
@@ -1477,7 +1476,7 @@ bool GetThemedDialogFont(LPWSTR lpFaceName, WORD* wSize)
     }
 
     if (!bSucceed) {
-        NONCLIENTMETRICS ncm = {0};
+        NONCLIENTMETRICS ncm = {};
         ncm.cbSize = sizeof(NONCLIENTMETRICS);
         SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0, GetDpiForSystem());
         if (ncm.lfMessageFont.lfHeight < 0) {

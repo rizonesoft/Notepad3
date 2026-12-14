@@ -52,6 +52,7 @@
 #include <strsafe.h>
 #include <intsafe.h>
 
+#include <array>
 #include <optional>
 #include <string>
 
@@ -191,7 +192,7 @@ constexpr BYTE BGRA_GET_ALPHA(unsigned x) noexcept
 enum class COLOR_LAYER : int { BACKGROUND_LAYER = 0, FOREGROUND_LAYER = 1 };  // Style_GetColor()
 enum HYPERLINK_OPS { OPEN_WITH_BROWSER = 1, OPEN_IN_NOTEPAD3 = (1<<1), OPEN_NEW_NOTEPAD3 = (1<<2), COPY_HYPERLINK = (1<<3), SELECT_HYPERLINK = (1<<4), OPEN_BACKGROUND = (1<<5) };  // Hyperlink Operations
 enum class FILE_WATCHING_MODE : int { FWM_NO_INIT = -1, FWM_DONT_CARE = 0, FWM_INDICATORSILENT = 1, FWM_MSGBOX = 2, FWM_AUTORELOAD = 3, FWM_EXCLUSIVELOCK = 4 };
-enum FILE_WATCHING_METHOD { FWMTH_BOTH = 0, FWMTH_POLL = 1, FWMTH_PUSH = 2 };
+enum class FILE_WATCHING_METHOD { FWMTH_BOTH = 0, FWMTH_POLL = 1, FWMTH_PUSH = 2 };
 enum FOCUSVIEW_MARKER_MODE { FVMM_MARGIN = 1, FVMM_LN_BACKGR = 2, FVMM_FOLD = 4 };
 enum class DEFAULT_FONT_STYLES : int { DFS_GLOBAL = 0,
     DFS_CURR_LEXER = 1,
@@ -233,7 +234,7 @@ inline constexpr int CMDLN_LENGTH_LIMIT = 8192;
 enum class FR_STATES : int { FND_NOP = 0, NXT_NOT_FND, NXT_FND, NXT_WRP_FND, PRV_NOT_FND, PRV_FND, PRV_WRP_FND };
 enum class WIN_DISPL_MODE : int { WINDSPMOD_AUTO = 0, WINDSPMOD_DARK, WINDSPMOD_LIGHT };
 
-enum ZOOM_TOOLTIP_POSITION {
+enum class ZOOM_TOOLTIP_POSITION {
     ZOOM_TOOLTIP_UPPER_LEFT = 0,
     ZOOM_TOOLTIP_UPPER_RIGHT = 1,
     ZOOM_TOOLTIP_CARET = 2,
@@ -253,8 +254,17 @@ enum STATUS_SECTOR_T {
     STATUS_HELP = SB_SIMPLEID // (!)
 };
 
-#define SBS_INIT_ZERO  { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
-#define SBS_INIT_MINUS { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+template <typename T>
+using sectors_t = std::array<T, STATUS_SECTOR_COUNT>;
+
+// A brace list shorter than STATUS_SECTOR_COUNT would leave the remaining sectors at zero.
+template <typename T>
+constexpr sectors_t<T> SectorsFilledWith(T const value)
+{
+    sectors_t<T> sectors{};
+    sectors.fill(value);
+    return sectors;
+}
 
 #define STATUSBAR_DEFAULT_IDS  L"0 1 15 14 2 4 5 6 7 8 9 10 11"
 #define STATUSBAR_SECTION_WIDTH_SPECS L"30 20 20 20 20 20 20 0 0 0 0 0 0 0 20 24"
@@ -846,7 +856,7 @@ struct SETTINGS2_T {
     int     OpacityLevel;
     int     FindReplaceOpacityLevel;
     LONG64  FileCheckInterval;
-    int     FileWatchingMethod;
+    FILE_WATCHING_METHOD FileWatchingMethod;
     LONG64  UndoTransactionTimeout;
     int     IMEInteraction;
     int     SciFontQuality;
@@ -866,7 +876,7 @@ struct SETTINGS2_T {
     bool    DiscardOnClosingUntitledPasteBoard;
     int     ExitOnESCSkipLevel;
     int     ZoomTooltipTimeout;
-    int     ZoomTooltipPosition;
+    ZOOM_TOOLTIP_POSITION ZoomTooltipPosition;
     int     WrapAroundTooltipTimeout;
     int     LargeIconScalePrecent;
     int     DarkModeHiglightContrast;

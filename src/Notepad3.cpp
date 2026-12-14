@@ -145,10 +145,10 @@ CONSTANTS_T const Constants = {
 };
 
 
-FLAGS_T     Flags = { 0 };
-FLAGS_T DefaultFlags = { 0 };
+FLAGS_T     Flags = {};
+FLAGS_T DefaultFlags = {};
 
-GLOBALS_T   Globals = { 0 };
+GLOBALS_T   Globals = {};
 SETTINGS_T  Settings{};
 SETTINGS_T  Defaults{};
 SETTINGS2_T Settings2{};
@@ -168,13 +168,13 @@ WININFO   g_DefWinInfo = INIT_WININFO;
 
 COLORREF  g_colorCustom[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-prefix_t g_mxSBPrefix[STATUS_SECTOR_COUNT] = {};
-prefix_t g_mxSBPostfix[STATUS_SECTOR_COUNT] = {};
+sectors_t<prefix_t> g_mxSBPrefix = {};
+sectors_t<prefix_t> g_mxSBPostfix = {};
 
 int       g_flagMatchText = 0;
-bool      g_iStatusbarVisible[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
-int       g_iStatusbarWidthSpec[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
-int       g_vSBSOrder[STATUS_SECTOR_COUNT] = SBS_INIT_MINUS;
+sectors_t<bool> g_iStatusbarVisible = {};
+sectors_t<int>  g_iStatusbarWidthSpec = {};
+sectors_t<int>  g_vSBSOrder = SectorsFilledWith(-1);
 
 std::wstring g_tchToolbarBitmap;
 std::wstring g_tchToolbarBitmapHot;
@@ -1751,7 +1751,7 @@ WININFO GetFactoryDefaultWndPos(HWND hwnd, const int flagsPos)
     hwnd = hwnd ? hwnd : GetDesktopWindow();
     unsigned int const dpi = Scintilla_GetWindowDPI(hwnd);
 
-    RECT rc = { 0 };
+    RECT rc = {};
     GetWindowRect(hwnd, &rc);
 
     // determine monitor by top-left corner of current window
@@ -1867,7 +1867,7 @@ WININFO GetWinInfoByFlag(HWND hwnd, const int flagsPos)
     } else if (flagsPos == 3) {
         winfo = GetFactoryDefaultWndPos(hwnd, flagsPos);
     } else if ((flagsPos >= 4) && (flagsPos < 256)) {
-        RECT rc = { 0 };
+        RECT rc = {};
         GetWindowRect(hwnd, &rc);
         MONITORINFO mi;
         GetMonitorInfoFromRect(&rc, &mi);
@@ -1915,7 +1915,7 @@ WININFO GetWinInfoByFlag(HWND hwnd, const int flagsPos)
 
     } else { // ( > 256) restore window, move upper left corner to Work Area
 
-        RECT rc = { 0 };
+        RECT rc = {};
         RectFromWinInfo(&winfo, &rc);
         MONITORINFO mi;
         GetMonitorInfoFromRect(&rc, &mi);
@@ -2194,7 +2194,7 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
     g_IniWinInfo = GetWinInfoByFlag(nullptr, Globals.CmdLnFlag_WindowPos);
 
     if (Settings2.LaunchInstanceFullVisible) {
-        RECT rc = { 0 };
+        RECT rc = {};
         RectFromWinInfo(&g_IniWinInfo, &rc);
         FitIntoMonitorGeometry(&rc, &g_IniWinInfo, SCREEN_MODE::SCR_NORMAL, false);
     }
@@ -3571,7 +3571,7 @@ static HBITMAP _LoadToolbarBitmapFile(LPCWSTR path)
         bool bDimOK = false;
         int  height = 16;
         if (hbmp) {
-            BITMAP bmp = { 0 };
+            BITMAP bmp = {};
             GetObject(hbmp, sizeof(BITMAP), &bmp);
             height = bmp.bmHeight;
             bDimOK = (bmp.bmWidth >= (height * NUMTOOLBITMAPS));
@@ -3623,7 +3623,7 @@ static HBITMAP _LoadConfiguredToolbarBitmap(std::wstring& path, LPCWSTR key, boo
 //
 static HIMAGELIST _CreateScaledToolbarImageList(HWND hWnd, HBITMAP hBmp)
 {
-    BITMAP bmp = { 0 };
+    BITMAP bmp = {};
     GetObject(hBmp, sizeof(BITMAP), &bmp);
 
     int const numOfToolBitmaps = static_cast<int>(bmp.bmWidth / bmp.bmHeight);
@@ -7769,7 +7769,7 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
     case IDM_VIEW_LONGLINEMARKER: {
         Settings.MarkLongLines = !Settings.MarkLongLines;
         size_t cnt = 0;
-        int    edgeColumns[EDGELINE_NUM_LIMIT] = { 0 };
+        int    edgeColumns[EDGELINE_NUM_LIMIT] = {};
         if (Settings.MarkLongLines) {
             cnt = ReadVectorFromString(Globals.fvCurFile.wchMultiEdgeLines, edgeColumns, COUNTOF(edgeColumns), 0, LONG_LINES_MARKER_LIMIT, 0, true);
         }
@@ -9378,7 +9378,7 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         }
 
         auto* const pUDM = reinterpret_cast<UAHMENU*>(lParam);
-        RECT           rc = { 0 };
+        RECT           rc = {};
 
         // get the menubar rect
         MENUBARINFO mbi = { sizeof(mbi) };
@@ -9408,11 +9408,11 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
             return FALSE;
         }
 
-        RECT rcClient = { 0 };
+        RECT rcClient = {};
         GetClientRect(hwnd, &rcClient);
         MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&rcClient), 2);
 
-        RECT rcWindow = { 0 };
+        RECT rcWindow = {};
         GetWindowRect(hwnd, &rcWindow);
 
         OffsetRect(&rcClient, -rcWindow.left, -rcWindow.top);
@@ -9441,7 +9441,7 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         HBRUSH const* pbrBackground = &Globals.hbrDarkModeBkgBrush;
 
         // get the menu item string
-        wchar_t      menuString[256] = { 0 };
+        wchar_t      menuString[256] = {};
         MENUITEMINFO mii = { sizeof(mii), MIIM_STRING };
         {
             mii.dwTypeData = menuString;
@@ -11039,7 +11039,7 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
         case NM_CLICK: { // single click
             auto const pnmm = reinterpret_cast<LPNMMOUSE>(lParam);
             
-            if (pnmm->dwItemSpec >= COUNTOF(g_vSBSOrder)) {
+            if (pnmm->dwItemSpec >= g_vSBSOrder.size()) {
                 break;
             }
             switch (g_vSBSOrder[pnmm->dwItemSpec]) {
@@ -11760,7 +11760,7 @@ static void _UpdateTitlebarDelayed(const HWND hwnd)
     }
     if (hwnd == Globals.hwndMain && Settings.ShowTitlebar) {
 
-        TITLEPROPS_T props = { 0 };
+        TITLEPROPS_T props = {};
         props.iFormat = Settings.PathNameFormat;
         props.bPasteBoard = s_flagPasteBoard;
         props.bIsElevated = s_bIsProcessElevated;
@@ -11852,7 +11852,7 @@ static void  _UpdateToolbarDelayed()
 constexpr int txtWidth = 80;
 using sectionTxt_t = WCHAR[txtWidth];
 
-static void  _CalculateStatusbarSections(int vSectionWidth[], sectionTxt_t tchStatusBar[], bool* bIsUpdNeeded)
+static void  _CalculateStatusbarSections(sectors_t<int>& vSectionWidth, sectors_t<sectionTxt_t> const& tchStatusBar, bool* bIsUpdNeeded)
 {
     // main window width changed ?
     static int s_iWinFormerWidth = -1;
@@ -11885,7 +11885,7 @@ static void  _CalculateStatusbarSections(int vSectionWidth[], sectionTxt_t tchSt
     int const iPropSectTotalWidth = s_WinCurrentWidth - pxCount - STAUSBAR_RIGHT_MARGIN;
 
     // init proportional section checker
-    bool bIsPropSection[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
+    sectors_t<bool> bIsPropSection = {};
     for (int i = 0; i < STATUS_SECTOR_COUNT; ++i) {
         if ((g_iStatusbarVisible[i]) && (vSectionWidth[i] < 0)) {
             assert(g_iStatusbarWidthSpec[i] > 0);
@@ -11894,7 +11894,7 @@ static void  _CalculateStatusbarSections(int vSectionWidth[], sectionTxt_t tchSt
     }
 
     // get min. required widths
-    int vMinWidth[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
+    sectors_t<int> vMinWidth = {};
     int iTotalMinWidth = 0;
     for (int i = 0; i < STATUS_SECTOR_COUNT; ++i) {
         if (bIsPropSection[i]) {
@@ -11912,7 +11912,7 @@ static void  _CalculateStatusbarSections(int vSectionWidth[], sectionTxt_t tchSt
             }
         }
     } else { // space left for proportional elements
-        int vPropWidth[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
+        sectors_t<int> vPropWidth = {};
         int totalCnt = 0;
         for (int i = 0; i < STATUS_SECTOR_COUNT; ++i) {
             if (bIsPropSection[i]) {
@@ -12126,7 +12126,7 @@ static void  _UpdateStatusbarDelayed(bool bForceRedraw)
         return;
     }
 
-    static sectionTxt_t tchStatusBar[STATUS_SECTOR_COUNT] = {};
+    static sectors_t<sectionTxt_t> tchStatusBar = {};
 
     // ------------------------------------------------------
     // common calculations
@@ -12592,14 +12592,14 @@ static void  _UpdateStatusbarDelayed(bool bForceRedraw)
 
     // ====  Statusbar widths  ====
 
-    int g_vStatusbarSectionWidth[STATUS_SECTOR_COUNT] = SBS_INIT_MINUS;
+    sectors_t<int> g_vStatusbarSectionWidth = SectorsFilledWith(-1);
 
     if (bShowStatusbar) {
         _CalculateStatusbarSections(g_vStatusbarSectionWidth, tchStatusBar, &bIsUpdateNeeded);
     }
 
     if (bShowStatusbar && bIsUpdateNeeded) {
-        int aStatusbarSections[STATUS_SECTOR_COUNT] = SBS_INIT_ZERO;
+        sectors_t<int> aStatusbarSections = {};
         BYTE cnt = 0;
         int totalWidth = 0;
         for (int const id : g_vSBSOrder) {
@@ -12622,7 +12622,7 @@ static void  _UpdateStatusbarDelayed(bool bForceRedraw)
         SIZE const size = _StatusCalcTextSize(Globals.hwndStatus, L"X");
         SendMessage(Globals.hwndStatus, SB_SETMINHEIGHT, MAKEWPARAM(size.cy + 2, 0), 0);
 
-        SendMessage(Globals.hwndStatus, SB_SETPARTS, static_cast<WPARAM>(cnt), reinterpret_cast<LPARAM>(aStatusbarSections));
+        SendMessage(Globals.hwndStatus, SB_SETPARTS, static_cast<WPARAM>(cnt), reinterpret_cast<LPARAM>(aStatusbarSections.data()));
         cnt = 0;
         for (int const id : g_vSBSOrder) {
             if ((id >= 0) && (g_vStatusbarSectionWidth[id] >= 0)) {
@@ -13783,7 +13783,7 @@ static void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
     params->flagMatchText = g_flagMatchText;
     CopyMemory(&params->wchData, data.data(), data.size() * sizeof(WCHAR));
 
-    COPYDATASTRUCT cds = { 0 };
+    COPYDATASTRUCT cds = {};
     cds.dwData = DATA_NOTEPAD3_PARAMS;
     cds.cbData = static_cast<DWORD>(SizeOfMem(params));
     cds.lpData = params;
@@ -14425,16 +14425,16 @@ void ShowZoomCallTip()
     StringCchPrintfA(chToolTip, COUNTOF(chToolTip), "Zoom: %i%%", NP3_GetZoomPercent());
 
     RECT rcViewport;
-    bool const hasViewport = Settings2.ZoomTooltipPosition != ZOOM_TOOLTIP_UPPER_LEFT && _GetZoomCallTipViewport(&rcViewport);
+    bool const hasViewport = Settings2.ZoomTooltipPosition != ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT && _GetZoomCallTipViewport(&rcViewport);
     POINT origin = { 0, 0 };
     bool const hasScreenViewport = hasViewport && ClientToScreen(Globals.hwndEdit, &origin);
     POINT mouse = { 0, 0 };
-    bool const atMouse = hasScreenViewport && Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_MOUSE
+    bool const atMouse = hasScreenViewport && Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_MOUSE
                         && GetCursorPos(&mouse) && ScreenToClient(Globals.hwndEdit, &mouse) && PtInRect(&rcViewport, mouse);
     DocPos pos = -1;
     if (atMouse) {
         pos = SciCall_GetCurrentPos(); // Only used to create and measure the popup.
-    } else if (hasViewport && (Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_CARET || Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_MOUSE)) {
+    } else if (hasViewport && (Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_CARET || Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_MOUSE)) {
         pos = _GetZoomCallTipCaret(&rcViewport);
     }
     bool const useLegacyAnchor = pos < 0;
@@ -14449,7 +14449,7 @@ void ShowZoomCallTip()
         SciCall_SetXOffset(iXOff);
     }
 
-    if (hasScreenViewport && (Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_UPPER_RIGHT || atMouse)) {
+    if (hasScreenViewport && (Settings2.ZoomTooltipPosition == ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_RIGHT || atMouse)) {
         OffsetRect(&rcViewport, origin.x, origin.y);
         if (atMouse) {
             mouse.x += origin.x;
@@ -14902,7 +14902,7 @@ static bool StartFileWatch()
         run->file.assign(Paths.CurrentFile);
     }
     run->directory.assign(Path_DirectoryViewText(run->file.c_str()));
-    run->periodic = Settings2.FileWatchingMethod == FWMTH_BOTH;
+    run->periodic = Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_BOTH;
     run->immediate = !run->periodic || FileWatching.FileCheckInterval <= MIN_FC_POLL_INTERVAL;
     run->interval = static_cast<DWORD>(FileWatching.FileCheckInterval);
     if (!run->cancel || !run->baselineChanged || run->file.empty()) {
@@ -14948,7 +14948,7 @@ static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_F
          IsExistingFile(attributes.dwFileAttributes));
     if (!Paths.CurrentFile.empty()) {
         if (bWatchFile) {
-            if (Settings2.FileWatchingMethod == FWMTH_POLL || !StartFileWatch()) {
+            if (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL || !StartFileWatch()) {
                 s_fileWatch.uiPolling = SetTimer(Globals.hwndMain, ID_WATCHTIMER,
                     static_cast<UINT>(FileWatching.FileCheckInterval), WatchTimerProc) != 0;
             }

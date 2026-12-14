@@ -31,11 +31,11 @@ void operator delete(void* p, size_t) noexcept { free(p); }
 #define ID_ATOMICSAVETIMER 2
 #define ID_LOGROTATETIMER 3
 #define LOG_ROTATE_MAX_RETRIES 20
-#define FWMTH_BOTH 2
 #define MIN_FC_POLL_INTERVAL 100
 #define IDM_VIEW_CHASING_DOCTAIL 4
 #define IDS_MUI_FILECHANGENOTIFY2 5
 enum class FILE_WATCHING_MODE : int { FWM_INDICATORSILENT = 1, FWM_MSGBOX = 2 };
+enum class FILE_WATCHING_METHOD { FWMTH_BOTH = 0, FWMTH_POLL = 1, FWMTH_PUSH = 2 };
 enum { FSF_SaveAlways = 1 };
 
 static struct { HWND hwndMain = reinterpret_cast<HWND>(1); } Globals;
@@ -45,7 +45,7 @@ static struct {
     bool MonitoringLog = false;
     int LogRotateRetryCount = 0;
 } FileWatching;
-static struct { int FileWatchingMethod = 0; } Settings2;
+static struct { FILE_WATCHING_METHOD FileWatchingMethod = FILE_WATCHING_METHOD::FWMTH_PUSH; } Settings2;
 static struct { std::wstring CurrentFile = L"C:\\directory\\owned"; } Paths;
 
 [[maybe_unused]] static std::wstring_view Path_DirectoryViewText(LPCWSTR path) {

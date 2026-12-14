@@ -238,8 +238,8 @@ void SetMuiLanguage(const unsigned muiLngIndex) {
 //=============================================================================
 
 
-extern prefix_t  g_mxSBPrefix[STATUS_SECTOR_COUNT];
-extern prefix_t  g_mxSBPostfix[STATUS_SECTOR_COUNT];
+extern sectors_t<prefix_t> g_mxSBPrefix;
+extern sectors_t<prefix_t> g_mxSBPostfix;
 
 
 MUILANGUAGE MUI_LanguageDLLs[] = {
@@ -494,11 +494,11 @@ void LoadLanguageResources(LPCWSTR pLocaleName) {
 
     GetLngString(IDS_MUI_STATUSBAR_PREFIXES, tchDefaultStrg, COUNTOF(tchDefaultStrg));
     IniFileGetString(Paths.IniFile.c_str(), StatusBar_Section, L"SectionPrefixes", tchDefaultStrg, tchStatusBar, COUNTOF(tchStatusBar));
-    ReadStrgsFromCSV(tchStatusBar, g_mxSBPrefix, STATUS_SECTOR_COUNT, MICRO_BUFFER, L"_PRFX_");
+    ReadStrgsFromCSV(tchStatusBar, g_mxSBPrefix.data(), STATUS_SECTOR_COUNT, MICRO_BUFFER, L"_PRFX_");
 
     GetLngString(IDS_MUI_STATUSBAR_POSTFIXES, tchDefaultStrg, COUNTOF(tchDefaultStrg));
     IniFileGetString(Paths.IniFile.c_str(), StatusBar_Section, L"SectionPostfixes", tchDefaultStrg, tchStatusBar, COUNTOF(tchStatusBar));
-    ReadStrgsFromCSV(tchStatusBar, g_mxSBPostfix, STATUS_SECTOR_COUNT, MICRO_BUFFER, L"_POFX_");
+    ReadStrgsFromCSV(tchStatusBar, g_mxSBPostfix.data(), STATUS_SECTOR_COUNT, MICRO_BUFFER, L"_POFX_");
 }
 
 

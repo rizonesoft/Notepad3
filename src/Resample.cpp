@@ -564,7 +564,7 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
 */
 BOOL _fillBITMAPINFO(HBITMAP hBmp, BITMAPINFO *pBinfo)
 {
-    BITMAP bmp = { 0 };
+    BITMAP bmp = {};
     if (!GetObject(hBmp, sizeof(BITMAP), &bmp)) {
         return FALSE;
     }

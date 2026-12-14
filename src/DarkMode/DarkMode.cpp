@@ -468,7 +468,7 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
         int const partId = BS_AUTORADIOBUTTON; // (int)pDIS->partID;
         int const stateId = BST_UNCHECKED;     // (int)pDIS->itemState;
         HRESULT hr = DrawThemeBackground(hTheme, hdc, partId, stateId, &rc, 0);
-        RECT rcContent = { 0 };
+        RECT rcContent = {};
         if (SUCCEEDED(hr)) {
             hr = GetThemeBackgroundContentRect(hTheme, hdc, partId, stateId, &rc, &rcContent);
         }

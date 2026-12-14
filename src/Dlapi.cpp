@@ -331,11 +331,11 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
     ListView_DeleteAllItems(hwnd);
 
     // Init Filter
-    DL_FILTER dlf = { 0 };
+    DL_FILTER dlf = {};
     DirList_CreateFilter(&dlf,lpszFileSpec,bExcludeFilter);
 
     // Init lvi
-    LV_ITEM lvi = { 0 };
+    LV_ITEM lvi = {};
     lvi.mask = LVIF_TEXT | LVIF_IMAGE | LVIF_PARAM;
     lvi.iItem = 0;
     lvi.iSubItem = 0;
@@ -585,7 +585,7 @@ bool DirList_DeleteItem(HWND hwnd,LPARAM lParam)
 
     auto lpnmlv = reinterpret_cast<LPNMLISTVIEW>(lParam);
 
-    LV_ITEM lvi = { 0 };
+    LV_ITEM lvi = {};
     lvi.iItem = lpnmlv->iItem;
     lvi.iSubItem = 0;
     lvi.mask = LVIF_PARAM;
@@ -685,7 +685,7 @@ int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli)
         }
     }
 
-    LV_ITEM lvi = { 0 };
+    LV_ITEM lvi = {};
     lvi.mask = LVIF_PARAM;
     lvi.iItem = iItem;
     lvi.iSubItem = 0;

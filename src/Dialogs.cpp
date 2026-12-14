@@ -547,7 +547,7 @@ LONG InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...)
         return MAKELONG(0, iMode);
     }
 
-    INFOBOXLNG msgBox = { 0 };
+    INFOBOXLNG msgBox = {};
     msgBox.uType = uType;
     WCHAR message[INFOBOX_MSG_BUFFER] = { L'\0' };
     msgBox.lpstrMessage = message;
@@ -674,7 +674,7 @@ DWORD InfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID)
     WCHAR display[INFOBOX_MSG_BUFFER] = { L'\0' }; // a longer message is cut
     StringCchPrintf(display, COUNTOF(display), msgFormat, lpszMessage ? lpszMessage : L"", systemText, dwErrID);
 
-    INFOBOXLNG msgBox = { 0 };
+    INFOBOXLNG msgBox = {};
     msgBox.uType = MB_OK | MB_ICONERROR | (Settings.DialogsLayoutRTL ? MB_RTLREADING : 0);
     msgBox.lpstrMessage = display;
     msgBox.lpstrSetting = nullptr;
@@ -1182,7 +1182,7 @@ INT_PTR CALLBACK AboutDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam
 
         auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_SCI_VERSION, WM_GETFONT, 0, 0));
         if (hFont) {
-            LOGFONT lf = { 0 };
+            LOGFONT lf = {};
             GetObject(hFont, sizeof(LOGFONT), &lf);
             lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
             lf.lfWeight = FW_BOLD;
@@ -1252,7 +1252,7 @@ INT_PTR CALLBACK AboutDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam
 
         auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_SCI_VERSION, WM_GETFONT, 0, 0));
         if (hFont) {
-            LOGFONT lf = { 0 };
+            LOGFONT lf = {};
             GetObject(hFont, sizeof(LOGFONT), &lf);
             lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
             lf.lfWeight = FW_BOLD;
@@ -1442,7 +1442,7 @@ CASE_WM_CTLCOLOR_SET:
             StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Display-DPI -> %i x %i  (Scale: %i%%).", dpi, dpi, ScaleIntToDPI(hwnd, 100));
             StringCchCat(wchVerInfo, COUNTOF(wchVerInfo), wchBuf);
 
-            RECT rcMain = { 0 };
+            RECT rcMain = {};
             GetWindowRect(Globals.hwndMain, &rcMain);
             StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Main-Window -> top-left (%i, %i), size %i x %i [pix]",
                 rcMain.left, rcMain.top, rcMain.right - rcMain.left, rcMain.bottom - rcMain.top);
@@ -1980,7 +1980,7 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
     std::wstring params(lpstrFile ? lpstrFile : L"");
     std::wstring const currentFile(!Paths.CurrentFile.empty() ? Paths.CurrentFile.c_str() : L"");
     std::wstring filename(PATHLONG_MAX_CCH, L'\0');
-    DLITEM dliOpenWith = { 0 };
+    DLITEM dliOpenWith = {};
     dliOpenWith.mask = DLI_FILENAME;
     dliOpenWith.pthFileName = filename.data();
     WCHAR chDispayName[MAX_PATH_EXPLICIT] = { L'\0' };
@@ -2021,7 +2021,7 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
 bool FavoritesDlg(HWND hwnd, std::wstring& path)
 {
     std::wstring filename(PATHLONG_MAX_CCH, L'\0');
-    DLITEM dliFavorite = { 0 };
+    DLITEM dliFavorite = {};
     dliFavorite.mask = DLI_FILENAME;
     dliFavorite.pthFileName = filename.data();
     DirListDialog dialog = { &dliFavorite, &Settings.FavoritesDir, &Settings.FavoritesDlgSizeX, &Settings.FavoritesDlgSizeY,
@@ -2346,7 +2346,7 @@ static DWORD _FileMRU_GetSelectedPath(HWND hwndLV, std::wstring& output, int* se
     int const item = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
     if (item < 0) { return ERROR_NOT_FOUND; }
     std::wstring buffer(PATHLONG_MAX_CCH + 2, L'\0');
-    LV_ITEM lvi = { 0 };
+    LV_ITEM lvi = {};
     lvi.mask = LVIF_TEXT;
     lvi.pszText = buffer.data();
     lvi.cchTextMax = static_cast<int>(buffer.size());
@@ -2369,7 +2369,7 @@ static void _FileMRU_ContextMenu(HWND hwnd, HWND hwndLV, LPARAM lParam)
 
     if (lParam == static_cast<LPARAM>(-1)) { // keyboard invoked (Shift+F10 / menu key)
         int const item = ListView_GetNextItem(hwndLV, -1, LVNI_SELECTED);
-        RECT rc = { 0 };
+        RECT rc = {};
         if ((item < 0) || !ListView_GetItemRect(hwndLV, item, &rc, LVIR_LABEL)) {
             return;
         }
@@ -2543,7 +2543,7 @@ static void _FileMRU_UpdateView(HWND hwnd, HWND hwndLV)
                       SHGFI_SMALLICON | SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES);
         if (data->closed || data->generation != generation) { return; }
         for (int i = 0; i < static_cast<int>(entries.size()); ++i) {
-            LV_ITEM lvi = { 0 };
+            LV_ITEM lvi = {};
             lvi.mask = LVIF_TEXT | LVIF_IMAGE;
             lvi.iItem = i;
             lvi.iImage = shfi.iIcon;
@@ -4778,7 +4778,7 @@ bool GetMonitorInfoFromRect(const LPRECT rc, MONITORINFO *hMonitorInfo) {
 void WinInfoToScreenCoord(WININFO *pWinInfo) {
     if (pWinInfo) {
         MONITORINFO mi = { sizeof(MONITORINFO) };
-        RECT rc = { 0 };
+        RECT rc = {};
         RectFromWinInfo(pWinInfo, &rc);
         if (GetMonitorInfoFromRect(&rc, &mi)) {
             pWinInfo->x += (mi.rcWork.left - mi.rcMonitor.left);
@@ -4807,7 +4807,7 @@ bool GetWindowRectEx(HWND hwnd, LPRECT pRect) {
     case SW_HIDE:
     case SW_SHOWMINIMIZED:
         if (res) {
-            POINT pt = { 0 };
+            POINT pt = {};
             GetCursorPos(&pt);
             pRect->left = pRect->right = pt.x;
             pRect->top = pRect->bottom = pt.y;
@@ -4935,7 +4935,7 @@ WININFO GetMyWindowPlacement(HWND hwnd, MONITORINFO *hMonitorInfo, const int off
         wndpl.rcNormalPosition = rc;
     }
 
-    WININFO wi = { 0 };
+    WININFO wi = {};
     wi.x = wndpl.rcNormalPosition.left + offset;
     wi.y = wndpl.rcNormalPosition.top + offset;
     wi.cx = wndpl.rcNormalPosition.right - wndpl.rcNormalPosition.left;
@@ -4960,7 +4960,7 @@ WININFO GetMyWindowPlacement(HWND hwnd, MONITORINFO *hMonitorInfo, const int off
 //
 WINDOWPLACEMENT WindowPlacementFromInfo(HWND hwnd, const WININFO* pWinInfo, SCREEN_MODE mode, UINT nCmdShow)
 {
-    WINDOWPLACEMENT wndpl = {0};
+    WINDOWPLACEMENT wndpl = {};
     wndpl.length = sizeof(WINDOWPLACEMENT);
     wndpl.flags = WPF_ASYNCWINDOWPLACEMENT;
 
@@ -4968,7 +4968,7 @@ WINDOWPLACEMENT WindowPlacementFromInfo(HWND hwnd, const WININFO* pWinInfo, SCRE
     if (pWinInfo) {
         winfo = *pWinInfo;
         if (Settings2.LaunchInstanceFullVisible) {
-            RECT rc = { 0 };
+            RECT rc = {};
             RectFromWinInfo(pWinInfo, &rc);
             FitIntoMonitorGeometry(&rc, &winfo, mode, false);
         }
@@ -4976,7 +4976,7 @@ WINDOWPLACEMENT WindowPlacementFromInfo(HWND hwnd, const WININFO* pWinInfo, SCRE
             wndpl.flags |= WPF_RESTORETOMAXIMIZED;
         }
     } else {
-        RECT rc = { 0 };
+        RECT rc = {};
         if (hwnd) {
             GetWindowRect(hwnd, &rc);
         }
@@ -5011,7 +5011,7 @@ void SnapToWinInfoPos(HWND hwnd, const WININFO winInfo, SCREEN_MODE mode, UINT n
     static bool            s_bPrevShowToolbar = true;
     static bool            s_bPrevShowStatusbar = true;
     static bool            s_bPrevAlwaysOnTop = false;
-    static WINDOWPLACEMENT s_wndplPrev = { 0 };
+    static WINDOWPLACEMENT s_wndplPrev = {};
     s_wndplPrev.length = sizeof(WINDOWPLACEMENT);
 
     DWORD const dwRmvFScrStyle = WS_OVERLAPPEDWINDOW | WS_BORDER;
@@ -5629,7 +5629,7 @@ static std::wstring s_wchCachedFilePath;
 
 void SetWindowTitle(HWND hwnd, LPCWSTR filePath, const TITLEPROPS_T properties, LPCWSTR lpszExcerpt, bool forceRedraw)
 {
-    static TITLEPROPS_T s_properties = { 0 };
+    static TITLEPROPS_T s_properties = {};
     static WCHAR        s_compTitleExcerpt[MIDSZ_BUFFER] = { L'\0' };
 
     bool bExcerptChanged = false;
@@ -5889,7 +5889,7 @@ void ComboBox_AddStringMB2W(HWND hDlg, int nIDDlgItem, LPCSTR lpString)
 //
 POINT GetCenterOfDlgInParent(const RECT* const rcDlg, const HWND hParent)
 {
-    RECT rcParent = { 0 };
+    RECT rcParent = {};
     GetWindowRectEx(hParent, &rcParent);
 
     HMONITOR const hMonitor = MonitorFromRect(&rcParent, MONITOR_DEFAULTTONEAREST);
@@ -5926,7 +5926,7 @@ void CenterDlgInParent(HWND hDlg, bool bLock)
 
     HWND const hParentWnd = GetParentOrDesktop(hDlg);
 
-    RECT rcDlg = { 0 };
+    RECT rcDlg = {};
     GetWindowRect(hDlg, &rcDlg);
     POINT const ptTopLeft = GetCenterOfDlgInParent(&rcDlg, hParentWnd);
 
@@ -6337,7 +6337,7 @@ void MakeBitmapButton(HWND hwnd, int nCtrlId, WORD uBmpId, int width, int height
         himlOld = bi.himl;
     }
 
-    BITMAP bmp = { 0 };
+    BITMAP bmp = {};
     GetObject(hBmp, sizeof(BITMAP), &bmp);
     bi.himl = ImageList_Create(bmp.bmWidth, bmp.bmHeight, ILC_COLOR32 | ILC_MASK, 1, 0);
     ImageList_AddMasked(bi.himl, hBmp, CLR_DEFAULT);
@@ -6392,7 +6392,7 @@ void MakeColorPickButton(HWND hwnd, int nCtrlId, HINSTANCE hInstance, COLORREF c
 
     HBITMAP hBmp = CreateMappedBitmap(hInstance, IDB_PICK, 0, colormap, 2);
 
-    BITMAP bmp = { 0 };
+    BITMAP bmp = {};
     GetObject(hBmp, sizeof(BITMAP), &bmp);
     bi.himl = ImageList_Create(bmp.bmWidth, bmp.bmHeight, ILC_COLORDDB | ILC_MASK, 1, 0);
     ImageList_AddMasked(bi.himl, hBmp, MASK_FULL);
@@ -6479,7 +6479,7 @@ int Toolbar_GetButtons(HANDLE hwnd, int cmdBase, LPWSTR lpszButtons, int cchButt
     int const cnt = std::min<int>(50, static_cast<int>(SendMessage(static_cast<HWND>(hwnd), TB_BUTTONCOUNT, 0, 0)));
 
     for (int i = 0; i < cnt; i++) {
-        TBBUTTON tbb = { 0 };
+        TBBUTTON tbb = {};
         SendMessage(static_cast<HWND>(hwnd), TB_GETBUTTON, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(&tbb));
         StringCchPrintf(tchItem, COUNTOF(tchItem), L"%i ",
                         (tbb.idCommand == 0) ? 0 : tbb.idCommand - cmdBase + 1);
@@ -6493,8 +6493,7 @@ int Toolbar_GetButtons(HANDLE hwnd, int cmdBase, LPWSTR lpszButtons, int cchButt
 
 int Toolbar_SetButtons(HANDLE hwnd, int cmdBase, LPCWSTR lpszButtons, LPCTBBUTTON ptbb, int ctbb)
 {
-    WCHAR tchButtons[MIDSZ_BUFFER];
-    ZeroMemory(tchButtons, COUNTOF(tchButtons) * sizeof(tchButtons[0]));
+    WCHAR tchButtons[MIDSZ_BUFFER] = {};
     StringCchCopyN(tchButtons, COUNTOF(tchButtons), lpszButtons, COUNTOF(tchButtons) - 2);
     TrimSpcW(tchButtons);
     WCHAR *p = StrStr(tchButtons, L"  ");
@@ -6618,7 +6617,7 @@ bool GetThemedDialogFont(LPWSTR lpFaceName, WORD* wSize)
         if (!bSucceed) {
             unsigned const iLogPixelsY = GetCurrentPPI(nullptr) - DIALOG_FONT_SIZE_INCR;
 
-            NONCLIENTMETRICS ncm = { 0 };
+            NONCLIENTMETRICS ncm = {};
             ncm.cbSize = sizeof(NONCLIENTMETRICS) - sizeof(ncm.iPaddedBorderWidth);
             if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICS), &ncm, 0, Scintilla_GetWindowDPI(nullptr))) {
                 if (ncm.lfMessageFont.lfHeight < 0) {
@@ -6777,12 +6776,12 @@ HWND CreateThemedDialogParam(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndP
 //
 static void _GetIconInfo(HICON hIcon, int* width, int* height, WORD* bitsPerPix)
 {
-    ICONINFO info = {0};
+    ICONINFO info = {};
     if (!GetIconInfo(hIcon, &info)) {
         return;
     }
     if (info.hbmColor) {
-        BITMAP bmp = {0};
+        BITMAP bmp = {};
         if (GetObject(info.hbmColor, sizeof(bmp), &bmp) > 0) {
             if (width) {
                 *width = static_cast<int>(bmp.bmWidth);
@@ -6796,7 +6795,7 @@ static void _GetIconInfo(HICON hIcon, int* width, int* height, WORD* bitsPerPix)
         }
     } else if (info.hbmMask) {
         // Icon has no color plane, image data stored in mask
-        BITMAP bmp = {0};
+        BITMAP bmp = {};
         if (GetObject(info.hbmMask, sizeof(bmp), &bmp) > 0) {
             if (width) {
                 *width = static_cast<int>(bmp.bmWidth);
@@ -6866,7 +6865,7 @@ static MENUITEMINFO _MakeMenuIcon(const HICON hIcon, const UINT dpi)
 {
     int const scx = Scintilla_GetSystemMetricsForDpi(SM_CXSMICON, dpi);
     int const scy = Scintilla_GetSystemMetricsForDpi(SM_CYSMICON, dpi);
-    MENUITEMINFO mii = { 0 };
+    MENUITEMINFO mii = {};
     mii.cbSize = sizeof(MENUITEMINFO);
     mii.fMask = MIIM_BITMAP;
     mii.hbmpItem = ConvertIconToBitmap(hIcon, scx, scy);
@@ -6881,7 +6880,7 @@ static MENUITEMINFO _MakeMenuIcon(const HICON hIcon, const UINT dpi)
 void SetUACIcon(HWND hwnd, const HMENU hMenu, const UINT nItem)
 {
     static UINT dpi = 0; // (!) initially, to force first calculation 
-    static MENUITEMINFO mii = { 0 };
+    static MENUITEMINFO mii = {};
 
     UINT const cur_dpi = Scintilla_GetWindowDPI(hwnd);
 
@@ -6903,7 +6902,7 @@ void SetUACIcon(HWND hwnd, const HMENU hMenu, const UINT nItem)
 void SetWinIcon(HWND hwnd, const HMENU hMenu, const UINT nItem)
 {
     static UINT dpi = 0; // (!) initially, to force first calculation 
-    static MENUITEMINFO mii = { 0 };
+    static MENUITEMINFO mii = {};
 
     UINT const cur_dpi = Scintilla_GetWindowDPI(hwnd);
 
@@ -6925,7 +6924,7 @@ void SetWinIcon(HWND hwnd, const HMENU hMenu, const UINT nItem)
 void SetGrepWinIcon(HWND hwnd, const HMENU hMenu, const UINT nItem)
 {
     static UINT dpi = 0; // (!) initially, to force first calculation 
-    static MENUITEMINFO mii = { 0 };
+    static MENUITEMINFO mii = {};
 
     UINT const cur_dpi = Scintilla_GetWindowDPI(hwnd);
 
@@ -6955,7 +6954,7 @@ void UpdateWindowLayoutForDPI(HWND hwnd, const RECT *pNewRect, const UINT dpi)
         SetWindowPos(hwnd, nullptr, pNewRect->left, pNewRect->top, 
             (pNewRect->right - pNewRect->left), (pNewRect->bottom - pNewRect->top), uWndFlags);
     } else {
-        RECT rc = { 0 };
+        RECT rc = {};
         GetWindowRect(hwnd, &rc);
         //~MapWindowPoints(NULL, hWnd, (LPPOINT)&rc, 2);
         UINT const _dpi = (dpi < (USER_DEFAULT_SCREEN_DPI >> 2)) ? Scintilla_GetWindowDPI(hwnd) : dpi;
@@ -6974,7 +6973,7 @@ void UpdateWindowLayoutForDPI(HWND hwnd, const RECT *pNewRect, const UINT dpi)
 HBITMAP ResampleImageBitmap(HWND hwnd, HBITMAP hbmp, int width, int height)
 {
     if (hbmp) {
-        BITMAP bmp = { 0 };
+        BITMAP bmp = {};
         if (GetObject(hbmp, sizeof(BITMAP), &bmp)) {
             if ((width <= 0) || (height <= 0)) {
                 UINT const dpi = Scintilla_GetWindowDPI(hwnd);
@@ -7538,7 +7537,7 @@ bool SaveFileDlg(HWND hwnd, std::wstring& filePath, const std::wstring& initialD
 //
 HFONT CreateAndSetFontDlgItemDPI(HWND hdlg, const int idDlgItem, int fontSize, bool bold)
 {
-    NONCLIENTMETRICSW ncm = {0};
+    NONCLIENTMETRICSW ncm = {};
     ncm.cbSize            = sizeof(NONCLIENTMETRICSW);
     if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(NONCLIENTMETRICSW), &ncm, 0, Scintilla_GetWindowDPI(hdlg))) {
         HDC const hdcSys = GetDC(nullptr);

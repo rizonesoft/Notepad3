@@ -7,7 +7,7 @@ $temp = Join-Path $tempRoot ('np3-zoom-position-' + [guid]::NewGuid())
 try {
     $source = Get-Content (Join-Path $root 'src\Notepad3.cpp') -Raw
     $types = Get-Content (Join-Path $root 'src\TypeDefs.h') -Raw
-    $enum = [regex]::Match($types, '(?ms)^enum ZOOM_TOOLTIP_POSITION \{.*?^\};')
+    $enum = [regex]::Match($types, '(?ms)^enum class ZOOM_TOOLTIP_POSITION \{.*?^\};')
     $cycle = [regex]::Match($source, '(?m)^#define _MQ_TIMER_CYCLE [^\r\n]+')
     if (!$enum.Success -or !$cycle.Success) { throw 'Missing zoom position enum or timer cycle' }
     Set-Content (Join-Path $temp 'ZoomTooltipPositionTypes.inc') ($enum.Value + "`n" + $cycle.Value) -Encoding ascii
@@ -20,7 +20,7 @@ try {
         $source.Substring($start.Index, $body + $end.Index + 1 - $start.Index)
     }
     $config = Get-Content (Join-Path $root 'src\Config\Config.cpp') -Raw
-    $load = [regex]::Match($config, '(?ms)^    Settings2\.ZoomTooltipPosition =.*?^    \}')
+    $load = [regex]::Match($config, '(?ms)^    int const zoomTooltipPosition =.*?^    \}')
     if (!$load.Success) { throw 'Missing zoom position settings load' }
     $functions += "static void LoadZoomTooltipPosition()`n{`n" + $load.Value + "`n}"
     Set-Content (Join-Path $temp 'ZoomTooltipPosition.inc') ($functions -join "`n") -Encoding ascii

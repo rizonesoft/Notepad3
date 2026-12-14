@@ -375,7 +375,7 @@ void Encoding_AddToListView(HWND hwnd, cpi_enc_t idSel, bool bRecodeOnly)
         }
         std::stable_sort(pEE, pEE + Encoding_CountOf(), CmpEncoding);
 
-        LVITEM lvi = { 0 };
+        LVITEM lvi = {};
         lvi.mask = LVIF_PARAM | LVIF_TEXT | LVIF_IMAGE;
         lvi.pszText = wchBuf;
 
@@ -430,7 +430,7 @@ void Encoding_AddToListView(HWND hwnd, cpi_enc_t idSel, bool bRecodeOnly)
 
 bool Encoding_GetFromListView(HWND hwnd, cpi_enc_t* pidEncoding)
 {
-    LVITEM lvi = { 0 };
+    LVITEM lvi = {};
     lvi.iItem = ListView_GetNextItem(hwnd, -1, LVNI_ALL | LVNI_SELECTED);
     lvi.iSubItem = 0;
     lvi.mask = LVIF_PARAM;
@@ -461,7 +461,7 @@ void Encoding_AddToComboboxEx(HWND hwnd, cpi_enc_t idSel, bool bRecodeOnly)
         }
         std::stable_sort(pEE, pEE + Encoding_CountOf(), CmpEncoding);
 
-        COMBOBOXEXITEM cbei = { 0 };
+        COMBOBOXEXITEM cbei = {};
         cbei.mask = CBEIF_TEXT | CBEIF_IMAGE | CBEIF_SELECTEDIMAGE | CBEIF_LPARAM;
         cbei.pszText = wchBuf;
         cbei.cchTextMax = COUNTOF(wchBuf);
@@ -510,7 +510,7 @@ void Encoding_AddToComboboxEx(HWND hwnd, cpi_enc_t idSel, bool bRecodeOnly)
 
 bool Encoding_GetFromComboboxEx(HWND hwnd, cpi_enc_t* pidEncoding)
 {
-    COMBOBOXEXITEM cbei = { 0 };
+    COMBOBOXEXITEM cbei = {};
     cbei.iItem = SendMessage(hwnd, CB_GETCURSEL, 0, 0);
     cbei.mask = CBEIF_LPARAM;
 

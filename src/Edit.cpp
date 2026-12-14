@@ -1620,7 +1620,7 @@ bool EditSaveFile(
     // Skip atomic save at Windows shutdown or suspend (speed is critical there).
     bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown);
 
-    FILETIME modTime = {0};
+    FILETIME modTime = {};
     bool bHaveModTime = false;
     WCHAR wchTempFile[MAX_PATH_EXPLICIT + 1] = { L'\0' };
     bool bUseTempFile = false;
@@ -2936,7 +2936,7 @@ static void _GetCurrentDateTimeString(LPWSTR pwchDateTimeStrg, size_t cchBufLen,
         WCHAR wchTemplate[MIDSZ_BUFFER] = {L'\0'};
         StringCchCopyW(wchTemplate, COUNTOF(wchTemplate), StrIsNotEmpty(pwchDateTimeStrg) ? pwchDateTimeStrg : confFormat);
 
-        struct tm sst = { 0 };
+        struct tm sst = {};
         sst.tm_isdst = -1;
         sst.tm_sec = static_cast<int>(st.wSecond);
         sst.tm_min = static_cast<int>(st.wMinute);
@@ -6820,7 +6820,7 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 
         auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_MODLNS_DOCLN_CANONIC, WM_GETFONT, 0, 0));
         if (hFont) {
-            LOGFONT lf = { 0 };
+            LOGFONT lf = {};
             GetObject(hFont, sizeof(LOGFONT), &lf);
             lf.lfUnderline = true;
             //lf.lfWeight    = FW_BOLD;
@@ -6847,7 +6847,7 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
     case WM_DPICHANGED: {
         auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_MODLNS_DOCLN_CANONIC, WM_GETFONT, 0, 0));
         if (hFont) {
-            LOGFONT lf = { 0 };
+            LOGFONT lf = {};
             GetObject(hFont, sizeof(LOGFONT), &lf);
             lf.lfUnderline = true;
             //lf.lfWeight    = FW_BOLD;

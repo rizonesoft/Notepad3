@@ -1508,7 +1508,7 @@ bool Path_GetLnkPathText(LPCWSTR link, std::wstring* target)
 
             if (SUCCEEDED(ppf->Load(link, STGM_READ))) {
                 std::wstring result(PATHLONG_MAX_CCH, L'\0');
-                WIN32_FIND_DATA fd = { 0 };
+                WIN32_FIND_DATA fd = {};
                 if (NOERROR == psl->GetPath(result.data(), static_cast<int>(result.size()), &fd, 0)) {
                     size_t const end = result.find(L'\0');
                     if (end != std::wstring::npos) {

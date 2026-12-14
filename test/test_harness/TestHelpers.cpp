@@ -404,6 +404,15 @@ int main(void)
     CHECK(SUCCEEDED(StringCchCopyW(path, ARRAYSIZE(path), L"C:\\folder\\name.c:42+1")));
     CHECK(!SplitFilePathLineColNum(path, &line, &column));
     CHECK(wcscmp(path, L"C:\\folder\\name.c:42+1") == 0);
+    // a number beyond int is no line number
+    CHECK(SUCCEEDED(StringCchCopyW(path, ARRAYSIZE(path), L"C:\\folder\\name.c:99999999999")));
+    CHECK(!SplitFilePathLineColNum(path, &line, &column));
+    CHECK(wcscmp(path, L"C:\\folder\\name.c:99999999999") == 0);
+    CHECK(SUCCEEDED(StringCchCopyW(path, ARRAYSIZE(path), L"C:\\folder\\name.c(1234567890)")));
+    CHECK(!SplitFilePathLineColNum(path, &line, &column));
+    CHECK(SUCCEEDED(StringCchCopyW(path, ARRAYSIZE(path), L"C:\\folder\\name.c:123456789")));
+    CHECK(SplitFilePathLineColNum(path, &line, &column));
+    CHECK(wcscmp(path, L"C:\\folder\\name.c") == 0 && line == 123456789);
 
     WCHAR first[128];
     WCHAR rest[128];

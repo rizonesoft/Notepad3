@@ -177,7 +177,7 @@ bool LoadIniFileCache(LPCWSTR iniPath)
     s_INI.SetSpaces(s_bSetSpaces);
     s_INI.SetMultiLine(s_bUseMultiLine);
 
-    OVERLAPPED ovrLpd = { 0 };
+    OVERLAPPED ovrLpd = {};
     HANDLE     hIniFile = AcquireReadFileLock(iniPath, ovrLpd);
 
     if (!_IsValidHandle(hIniFile)) {
@@ -204,7 +204,7 @@ bool SaveIniFileCache(LPCWSTR iniPath)
         return false;
     }
 
-    OVERLAPPED ovrLpd = { 0 };
+    OVERLAPPED ovrLpd = {};
     HANDLE hIniFile = AcquireWriteFileLock(iniPath, ovrLpd);
 
     if (!_IsValidHandle(hIniFile)) {
@@ -435,7 +435,7 @@ static T _ReadIniFile(LPCWSTR iniPath, T fallback, Read read)
 
     CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
 
-    OVERLAPPED ovrLpd = { 0 };
+    OVERLAPPED ovrLpd = {};
     HANDLE const hFile = AcquireReadFileLock(iniPath, ovrLpd);
     if (!_IsValidHandle(hFile)) {
         return fallback;
@@ -458,7 +458,7 @@ static bool _UpdateIniFile(LPCWSTR iniPath, Change change)
     CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
     Ini.SetSpaces(s_bSetSpaces);
 
-    OVERLAPPED ovrLpd = { 0 };
+    OVERLAPPED ovrLpd = {};
     HANDLE const hFile = AcquireWriteFileLock(iniPath, ovrLpd);
     if (!_IsValidHandle(hFile)) {
         return false;

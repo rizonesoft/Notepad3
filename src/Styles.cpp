@@ -2031,7 +2031,7 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
     StringCchCopy(pCurrentStandard->Styles[STY_CARET].szValue,
                   COUNTOF(pCurrentStandard->Styles[STY_CARET].szValue),wchStylesBuffer);
 
-    int          edgeColumns[EDGELINE_NUM_LIMIT] = { 0 };
+    int          edgeColumns[EDGELINE_NUM_LIMIT] = {};
     size_t const cnt = ReadVectorFromString(Globals.fvCurFile.wchMultiEdgeLines, edgeColumns, COUNTOF(edgeColumns), 0, LONG_LINES_MARKER_LIMIT, 0, true);
     Style_SetMultiEdgeLine(edgeColumns, cnt);
 
@@ -4358,7 +4358,7 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
 
     // --------------------------------------------------------------------------
 
-    LOGFONT lf = { 0 };
+    LOGFONT lf = {};
     lf.lfCharSet = static_cast<BYTE>(iCharSet);
     lf.lfHeight = iFontHeight;
     lf.lfWidth = 0; // let system calculate character width
@@ -4806,7 +4806,7 @@ static int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, 
 static HTREEITEM _FindLexerTreeItem(HWND hwndTV, PEDITLEXER pLexer)
 {
     for (auto hItem = TreeView_GetRoot(hwndTV); hItem; hItem = TreeView_GetNextSibling(hwndTV, hItem)) {
-        TVITEM tvi = { 0 };
+        TVITEM tvi = {};
         tvi.mask = TVIF_PARAM;
         tvi.hItem = hItem;
         if (TreeView_GetItem(hwndTV, &tvi) && (reinterpret_cast<PEDITLEXER>(tvi.lParam) == pLexer)) {
@@ -4821,7 +4821,7 @@ static PEDITLEXER _GetListViewLexer(HWND hwndLV, int iItem)
     if (iItem < 0) {
         return nullptr;
     }
-    LVITEM lvi = { 0 };
+    LVITEM lvi = {};
     lvi.mask = LVIF_PARAM;
     lvi.iItem = iItem;
     return ListView_GetItem(hwndLV, &lvi) ? reinterpret_cast<PEDITLEXER>(lvi.lParam) : nullptr;
@@ -4927,7 +4927,7 @@ HTREEITEM Style_AddLexerToTreeView(HWND hwnd,PEDITLEXER plex)
 void Style_AddLexerToListView(HWND hwnd,PEDITLEXER plex)
 {
     WCHAR tch[MIDSZ_BUFFER] = { L'\0' };
-    LVITEM lvi = { 0 };
+    LVITEM lvi = {};
     lvi.mask = LVIF_IMAGE | LVIF_PARAM | LVIF_TEXT;
     lvi.iItem = ListView_GetItemCount(hwnd);
     if (GetLngString(plex->resID,tch,COUNTOF(tch))) {
@@ -5029,7 +5029,7 @@ static void _SetTitleFont(HWND hwnd, HFONT& hFontTitle)
     if (!hFont) {
         return;
     }
-    LOGFONT lf = { 0 };
+    LOGFONT lf = {};
     GetObject(hFont, sizeof(LOGFONT), &lf);
     lf.lfHeight = MulDiv(lf.lfHeight, 3, 2);
     lf.lfWeight = FW_BOLD;
@@ -5206,7 +5206,7 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             int const   dpiSize  = ScaleIntByDPI(iconSize, dpi);
             HICON const hicon = (dpiSize > 128) ? Globals.hDlgIconPrefs256 : ((dpiSize > 64) ? Globals.hDlgIconPrefs128 : Globals.hDlgIconPrefs64);
             if (hicon) {
-                RECT rc = {0};
+                RECT rc = {};
                 MapWindowPoints(GetDlgItem(hwnd, IDC_INFO_GROUPBOX), hwnd, reinterpret_cast<LPPOINT>(&rc), 2);
                 DrawIconEx(hdc, rc.left + ScaleIntByDPI(10, dpi), rc.top + ScaleIntByDPI(20, dpi), hicon, dpiSize, dpiSize, 0, nullptr, DI_NORMAL);
             }

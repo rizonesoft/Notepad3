@@ -6,8 +6,8 @@
 
 int iniSets = 0;
 int iniDeletes = 0;
-prefix_t g_mxSBPrefix[STATUS_SECTOR_COUNT];
-prefix_t g_mxSBPostfix[STATUS_SECTOR_COUNT];
+sectors_t<prefix_t> g_mxSBPrefix;
+sectors_t<prefix_t> g_mxSBPostfix;
 
 [[noreturn]] static void Unexpected(const char* name)
 {

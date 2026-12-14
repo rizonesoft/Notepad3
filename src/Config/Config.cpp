@@ -68,9 +68,9 @@
 extern WCHAR              TBBUTTON_DEFAULT_IDS[];
 extern const WCHAR* const TBBUTTON_DEFAULT_IDS_OLD;
 
-extern bool      g_iStatusbarVisible[STATUS_SECTOR_COUNT];
-extern int       g_iStatusbarWidthSpec[STATUS_SECTOR_COUNT];
-extern int       g_vSBSOrder[STATUS_SECTOR_COUNT];
+extern sectors_t<bool> g_iStatusbarVisible;
+extern sectors_t<int>  g_iStatusbarWidthSpec;
+extern sectors_t<int>  g_vSBSOrder;
 
 extern std::wstring g_tchToolbarBitmap;
 extern std::wstring g_tchToolbarBitmapHot;
@@ -94,12 +94,12 @@ const WCHAR* const g_CodeFontPrioList[10] = { L"Cascadia Code", L"Cascadia Mono"
 const WCHAR* const g_TextFontPrioList[7] = { L"Cascadia Mono", L"Cousine", L"Roboto Mono", L"DejaVu Sans Mono",
     L"Inconsolata", L"Consolas", L"Lucida Console" };
 
-WCHAR CodeFontPrioListStrgBuf[LARGE_BUFFER] = { 0 };
-WCHAR TextFontPrioListStrgBuf[LARGE_BUFFER] = { 0 };
+WCHAR CodeFontPrioListStrgBuf[LARGE_BUFFER] = {};
+WCHAR TextFontPrioListStrgBuf[LARGE_BUFFER] = {};
 
 // ----------------------------------------------------------------------------
 
-static int s_iStatusbarSections[STATUS_SECTOR_COUNT] = SBS_INIT_MINUS;
+static sectors_t<int> s_iStatusbarSections = SectorsFilledWith(-1);
 
 // ============================================================================
 
@@ -136,7 +136,7 @@ bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
                 HANDLE hImpersonatedToken = nullptr;
                 if (::DuplicateToken(hToken, SecurityImpersonation, &hImpersonatedToken)) {
                     GENERIC_MAPPING mapping       = {0xFFFFFFFF};
-                    PRIVILEGE_SET   privileges    = {0};
+                    PRIVILEGE_SET   privileges    = {};
                     DWORD           grantedAccess = 0, privilegesLength = sizeof(privileges);
                     BOOL            result = FALSE;
 
@@ -909,7 +909,7 @@ void LoadSettings()
     
     FileWatching.FileCheckInterval = Settings2.FileCheckInterval;
 
-    Settings2.FileWatchingMethod = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FileWatchingMethod", 0), 0, 2);
+    Settings2.FileWatchingMethod = static_cast<FILE_WATCHING_METHOD>(std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FileWatchingMethod", 0), 0, 2));
 
     IniSectionGetString(IniSecSettings2, L"FileChangedIndicator", L"[@]", Settings2.FileChangedIndicator, COUNTOF(Settings2.FileChangedIndicator));
 
@@ -1055,9 +1055,10 @@ void LoadSettings()
 
     Settings2.ZoomTooltipTimeout = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"ZoomTooltipTimeout", 3200), 0, 10000);
 
-    Settings2.ZoomTooltipPosition = IniSectionGetInt(IniSecSettings2, L"ZoomTooltipPosition", ZOOM_TOOLTIP_UPPER_LEFT);
-    if (Settings2.ZoomTooltipPosition < ZOOM_TOOLTIP_UPPER_LEFT || Settings2.ZoomTooltipPosition > ZOOM_TOOLTIP_MOUSE) {
-        Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_UPPER_LEFT;
+    int const zoomTooltipPosition = IniSectionGetInt(IniSecSettings2, L"ZoomTooltipPosition", 0);
+    Settings2.ZoomTooltipPosition = static_cast<ZOOM_TOOLTIP_POSITION>(zoomTooltipPosition);
+    if ((zoomTooltipPosition < 0) || (zoomTooltipPosition > static_cast<int>(ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_MOUSE))) {
+        Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT;
     }
 
     Settings2.WrapAroundTooltipTimeout = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"WrapAroundTooltipTimeout", 2000), 0, 10000);
@@ -1458,7 +1459,7 @@ void LoadSettings()
     // --------------------------------------------------------------------------
 
     IniSectionGetStringNoQuotes(StatusBar_Section, L"VisibleSections", STATUSBAR_DEFAULT_IDS, tchKeyName, COUNTOF(tchKeyName));
-    ReadVectorFromString(tchKeyName, s_iStatusbarSections, STATUS_SECTOR_COUNT, 0, (STATUS_SECTOR_COUNT - 1), -1, false);
+    ReadVectorFromString(tchKeyName, s_iStatusbarSections.data(), STATUS_SECTOR_COUNT, 0, (STATUS_SECTOR_COUNT - 1), -1, false);
 
     // cppcheck-suppress useStlAlgorithm
     for (bool &sbv : g_iStatusbarVisible) {
@@ -1475,7 +1476,7 @@ void LoadSettings()
     }
 
     IniSectionGetStringNoQuotes(StatusBar_Section, L"SectionWidthSpecs", STATUSBAR_SECTION_WIDTH_SPECS, tchKeyName, COUNTOF(tchKeyName));
-    ReadVectorFromString(tchKeyName, g_iStatusbarWidthSpec, STATUS_SECTOR_COUNT, -4096, 4096, 0, false);
+    ReadVectorFromString(tchKeyName, g_iStatusbarWidthSpec.data(), STATUS_SECTOR_COUNT, -4096, 4096, 0, false);
 
     Globals.bZeroBasedColumnIndex = IniSectionGetBool(StatusBar_Section, L"ZeroBasedColumnIndex", false);
     Globals.bZeroBasedCharacterCount = IniSectionGetBool(StatusBar_Section, L"ZeroBasedCharacterCount", false);

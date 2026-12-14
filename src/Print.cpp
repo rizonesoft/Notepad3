@@ -89,7 +89,7 @@ bool EditPrint(HWND hwnd,LPCWSTR pszDocTitle,LPCWSTR pszPageFormat)
     // Single-range to match the existing downstream loop behaviour.
     PRINTPAGERANGE pageRanges[1] = { { 1, 0xffffU } };
 
-    PRINTDLGEX pdlg = { 0 };
+    PRINTDLGEX pdlg = {};
     pdlg.lStructSize    = sizeof(PRINTDLGEX);
     pdlg.hwndOwner      = GetParent(hwnd);
     pdlg.hDevMode       = hDevMode;

@@ -483,8 +483,7 @@ bool InitApplication(HINSTANCE hInstance)
         LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxs, cys, &g_hDlgIconSmall);
     }
 
-    WNDCLASS wc;
-    ZeroMemory(&wc, sizeof(WNDCLASS));
+    WNDCLASS wc = {};
 
     wc.style         = CS_BYTEALIGNWINDOW;
     wc.lpfnWndProc   = static_cast<WNDPROC>(MainWndProc);
@@ -671,8 +670,7 @@ static void __fastcall _SetTargetAppMenuEntry(HMENU hMenu)
 
         if (StrIsNotEmpty(wchTargetAppName)) {
             FormatLngStringW(wchMenuEntry, COUNTOF(wchMenuEntry), IDS_OPEN_FILE_WITH, wchTargetAppName);
-            MENUITEMINFO menuitem;
-            ZeroMemory(&menuitem, sizeof(MENUITEMINFO));
+            MENUITEMINFO menuitem = {};
             menuitem.cbSize = sizeof(MENUITEMINFO);
             menuitem.fMask = MIIM_TYPE | MIIM_DATA;
             GetMenuItemInfo(hMenu, IDM_FILE_OPEN, FALSE, &menuitem);
@@ -1703,7 +1701,7 @@ void MsgThemeChanged(HWND hwnd,WPARAM wParam,LPARAM lParam)
     SendMessage(hwndDirList, WM_THEMECHANGED, 0, 0);
 
     // recreate toolbar and statusbar
-    WCHAR chStatus[255] = { 0 };
+    WCHAR chStatus[255] = {};
     SendMessage(hwndStatus,SB_GETTEXT,ID_FILEINFO,reinterpret_cast<LPARAM>(chStatus));
 
     // recreate toolbar and statusbar
@@ -1788,7 +1786,7 @@ void MsgSize(HWND hwnd,WPARAM wParam,LPARAM lParam)
 
     // Statusbar
     //GetClientRect(hwndStatus,&rc);
-    int aWidth[1] = { 0 };
+    int aWidth[1] = {};
     aWidth[0] = -1;
     SendMessage(hwndStatus,SB_SETPARTS,COUNTOF(aWidth),reinterpret_cast<LPARAM>(aWidth));
     InvalidateRect(hwndStatus,nullptr,TRUE);
@@ -2036,7 +2034,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam)
             break;
         }
 
-        SHELLEXECUTEINFO sei = { 0 };
+        SHELLEXECUTEINFO sei = {};
         sei.cbSize = sizeof(SHELLEXECUTEINFO);
         sei.fMask = 0;
         sei.hwnd = hwnd;
@@ -2075,7 +2073,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam)
         }
         Path_AppendQuotedSpaces(params, target, false);
 
-        SHELLEXECUTEINFO sei = { 0 };
+        SHELLEXECUTEINFO sei = {};
         sei.cbSize = sizeof(SHELLEXECUTEINFO);
         sei.fMask = 0;
         sei.hwnd = hwnd;
@@ -2479,7 +2477,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
 
     case IDM_VIEW_EDITFAVORITES: {
-        SHELLEXECUTEINFO sei = { 0 };
+        SHELLEXECUTEINFO sei = {};
         sei.cbSize = sizeof(SHELLEXECUTEINFO);
         sei.fMask = 0;
         sei.hwnd = hwnd;
@@ -3348,9 +3346,12 @@ void ParseCommandLine()
                     flagPosParam = 1;
                     Settings.wi.x = Settings.wi.y = Settings.wi.cx = Settings.wi.cy = CW_USEDEFAULT;
                 } else if (ExtractFirstArgument(rest.c_str(), arg, rest)) {
-                    int const itok =
-                        swscanf_s(arg.c_str(),L"%i,%i,%i,%i",&Settings.wi.x,&Settings.wi.y,&Settings.wi.cx,&Settings.wi.cy);
-                    if (itok == 4) { // scan successful
+                    int x = 0, y = 0, cx = 0, cy = 0;
+                    if (swscanf_s(arg.c_str(), L"%i,%i,%i,%i", &x, &y, &cx, &cy) == 4) { // a partial position changes nothing
+                        Settings.wi.x = x;
+                        Settings.wi.y = y;
+                        Settings.wi.cx = cx;
+                        Settings.wi.cy = cy;
                         flagPosParam = 1;
                         if (Settings.wi.cx < 1) {
                             Settings.wi.cx = CW_USEDEFAULT;
@@ -3665,8 +3666,7 @@ void ShowNotifyIcon(HWND hwnd,bool bAdd)
     if (!hIcon) {
         hIcon = static_cast<HICON>(LoadImage(g_hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
     }
-    NOTIFYICONDATA nid;
-    ZeroMemory(&nid,sizeof(NOTIFYICONDATA));
+    NOTIFYICONDATA nid = {};
     nid.cbSize = sizeof(NOTIFYICONDATA);
     nid.hWnd = hwnd;
     nid.uID = 0;
@@ -3767,7 +3767,7 @@ static void _ShellLaunchTarget(LPCWSTR lpFileName, bool bTargetApp)
     std::wstring targetFile(szTargetApplication);
     (void)Path_AbsoluteFromAppText(targetFile, true); // unchanged on failure: launched as configured
 
-    SHELLEXECUTEINFO sei = { 0 };
+    SHELLEXECUTEINFO sei = {};
     sei.cbSize = sizeof(SHELLEXECUTEINFO);
     sei.hwnd = hwndMain;
     sei.lpFile = bTargetApp ? targetFile.c_str() : lpParam;
@@ -3937,7 +3937,7 @@ void SnapToDefaultPos(HWND hwnd)
 
     GetWindowRect(hwnd,&rcOld);
 
-    MONITORINFO mi = {0};
+    MONITORINFO mi = {};
     mi.cbSize = sizeof(MONITORINFO);
     HMONITOR const hMonitor = MonitorFromRect(&rcOld, MONITOR_DEFAULTTONEAREST);
     GetMonitorInfo(hMonitor,&mi);

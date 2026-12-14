@@ -656,8 +656,7 @@ void SaveSettings(bool bSaveSettingsNow)
 
         // ===  SaveSettingsNow(): query current Window Dimensions  ===
         if (bSaveSettingsNow) {
-            WINDOWPLACEMENT wndpl;
-            ZeroMemory(&wndpl, sizeof(WINDOWPLACEMENT));
+            WINDOWPLACEMENT wndpl = {};
             // GetWindowPlacement
             wndpl.length = sizeof(WINDOWPLACEMENT);
             GetWindowPlacement(hwndMain, &wndpl);
