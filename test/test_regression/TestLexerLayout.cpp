@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+#include <optional>
 
 #include "StyleLexers\StyleLexers.h"
 
@@ -30,13 +31,12 @@ static float Style_GetBaseFontSize(void)
     return 10.0f;
 }
 
-static bool Style_StrGetSizeFloatEx(LPCWSTR value, float* size)
+static std::optional<float> Style_StrGetSizeFloatEx(LPCWSTR value, float)
 {
     if (wcscmp(value, L"size:17") == 0) {
-        *size = 17.0f;
-        return true;
+        return 17.0f;
     }
-    return false;
+    return std::nullopt;
 }
 
 static void Style_SetStyles(HWND hwnd, const int style, LPCWSTR value, const float fontSize)

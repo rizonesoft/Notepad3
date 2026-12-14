@@ -721,8 +721,7 @@ bool Style_IsCurLexerStandard()
 float Style_GetBaseFontSize()
 {
     LPCWSTR const lpszStyle = GetCurrentStdLexer()->Styles[STY_DEFAULT].szValue;
-    float         fFontSize = GLOBAL_INITIAL_FONTSIZE;
-    Style_StrGetSizeFloatEx(lpszStyle, &fFontSize);
+    float const   fFontSize = Style_StrGetSizeFloatEx(lpszStyle, GLOBAL_INITIAL_FONTSIZE).value_or(GLOBAL_INITIAL_FONTSIZE);
     return std::max<float>(0.5f, fFontSize);
 }
 
@@ -736,7 +735,7 @@ float Style_GetCurrentLexerFontSize()
     float fFontSize = Style_GetBaseFontSize();
     if (!IsLexerStandard(Style_GetCurrentLexerPtr())) {
         LPCWSTR const lpszStyle = Style_GetCurrentLexerPtr()->Styles[STY_DEFAULT].szValue;
-        Style_StrGetSizeFloatEx(lpszStyle, &fFontSize);
+        fFontSize = Style_StrGetSizeFloatEx(lpszStyle, fFontSize).value_or(fFontSize);
     }
     return std::max<float>(0.5f, fFontSize);
 }
@@ -1299,12 +1298,24 @@ void Style_CanonicalSectionToIniCache() {
 //  Style_ToIniSection()
 //
 
-#define SAVE_STYLE_IF_NOT_EQ_DEFAULT(TYPE, VARNAME, VALUE, DEFAULT)      \
-  if ((VALUE) != (DEFAULT)) {                                            \
-    IniSectionSet##TYPE(IniSecStyles, _W(_STRG(VARNAME)), (VALUE));      \
-  } else {                                                               \
-    IniSectionDelete(IniSecStyles, _W(_STRG(VARNAME)), false);           \
-  }
+// A value equal to its default is removed from the INI.
+static void _SaveStyleSetting(LPCWSTR section, LPCWSTR key, bool value, bool defaultValue)
+{
+    if (value != defaultValue) {
+        IniSectionSetBool(section, key, value);
+    } else {
+        IniSectionDelete(section, key, false);
+    }
+}
+
+static void _SaveStyleSetting(LPCWSTR section, LPCWSTR key, int value, int defaultValue)
+{
+    if (value != defaultValue) {
+        IniSectionSetInt(section, key, value);
+    } else {
+        IniSectionDelete(section, key, false);
+    }
+}
 
 bool Style_ToIniSection(bool bForceAll)
 {
@@ -1326,17 +1337,17 @@ bool Style_ToIniSection(bool bForceAll)
     const WCHAR* const IniSecStyles = Constants.Styles_Section;
 
     // auto select
-    SAVE_STYLE_IF_NOT_EQ_DEFAULT(Bool, Use2ndDefaultStyle, Style_GetUse2ndDefault(), false);
+    _SaveStyleSetting(IniSecStyles, L"Use2ndDefaultStyle", Style_GetUse2ndDefault(), false);
 
     // default scheme
-    SAVE_STYLE_IF_NOT_EQ_DEFAULT(Int, DefaultScheme, s_iDefaultLexer, Constants.StdDefaultLexerID);
+    _SaveStyleSetting(IniSecStyles, L"DefaultScheme", s_iDefaultLexer, Constants.StdDefaultLexerID);
 
     // auto select
-    SAVE_STYLE_IF_NOT_EQ_DEFAULT(Bool, AutoSelect, s_bAutoSelect, true);
+    _SaveStyleSetting(IniSecStyles, L"AutoSelect", s_bAutoSelect, true);
 
     // scheme select dlg dimensions
-    SAVE_STYLE_IF_NOT_EQ_DEFAULT(Int, SelectDlgSizeX, s_cxStyleSelectDlg, STYLESELECTDLG_X);
-    SAVE_STYLE_IF_NOT_EQ_DEFAULT(Int, SelectDlgSizeY, s_cyStyleSelectDlg, STYLESELECTDLG_Y);
+    _SaveStyleSetting(IniSecStyles, L"SelectDlgSizeX", s_cxStyleSelectDlg, STYLESELECTDLG_X);
+    _SaveStyleSetting(IniSecStyles, L"SelectDlgSizeY", s_cyStyleSelectDlg, STYLESELECTDLG_Y);
 
     if (bForceAll || Globals.bIniFileFromScratch) {
         Style_CanonicalSectionToIniCache();
@@ -1719,7 +1730,7 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
     // apply default settings
     float fBaseFontSize = IsLexerStandard(pLexNew) ? GLOBAL_INITIAL_FONTSIZE : Style_GetBaseFontSize();
     Style_SetStyles(hwnd, STYLE_DEFAULT, wchStylesBuffer, fBaseFontSize);
-    Style_StrGetSizeFloatEx(wchStylesBuffer, &fBaseFontSize); // get scheme base font size
+    fBaseFontSize = Style_StrGetSizeFloatEx(wchStylesBuffer, fBaseFontSize).value_or(fBaseFontSize); // get scheme base font size
 
     // Broadcast STYLE_DEFAULT as base style to all other styles
     SciCall_StyleClearAll();
@@ -1886,8 +1897,8 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
     wchStylesBuffer[0] = L'\0'; // empty
 
     iValue = 2; // default whitespace size
-    if (Style_StrGetSizeInt(pCurrentStandard->Styles[STY_WHITESPACE].szValue, &iValue)) {
-        iValue = std::clamp<int>(iValue, 1, 12);
+    if (auto const size = Style_StrGetSizeInt(pCurrentStandard->Styles[STY_WHITESPACE].szValue)) {
+        iValue = std::clamp<int>(*size, 1, 12);
         StringCchPrintf(wchStylesBuffer, COUNTOF(wchStylesBuffer), L"size:%i", iValue);
     }
     Globals.iWhiteSpaceSize = iValue;
@@ -1974,8 +1985,8 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
         SciCall_SetCaretStyle(CARETSTYLE_LINE | ovrstrk_mode);
 
         iValue = 1; // don't allow invisible 0
-        if (Style_StrGetSizeInt(pCurrentStandard->Styles[STY_CARET].szValue, &iValue)) {
-            iValue = std::clamp<int>(iValue, 1, 20);
+        if (auto const size = Style_StrGetSizeInt(pCurrentStandard->Styles[STY_CARET].szValue)) {
+            iValue = std::clamp<int>(*size, 1, 20);
             if (iValue != 1) {
                 StringCchPrintf(wch, COUNTOF(wch), L"; size:%i", iValue);
                 StringCchCat(wchStylesBuffer, COUNTOF(wchStylesBuffer), wch);
@@ -2026,8 +2037,8 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
 
         
     int iLnSpc = 0;
-    if (Style_StrGetSizeIntEx(pCurrentStandard->Styles[STY_X_LN_SPACE].szValue, &iLnSpc)) {
-        Style_SetExtraLineSpace(iLnSpc);
+    if (auto const lineSpace = Style_StrGetSizeIntEx(pCurrentStandard->Styles[STY_X_LN_SPACE].szValue, 0)) {
+        Style_SetExtraLineSpace(*lineSpace);
     }
     else {
         Style_SetExtraLineSpace(0);
@@ -2057,9 +2068,9 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
                 pCurrentStandard->Styles[STY_BRACE_BAD].szValue, fBaseFontSize);
         }
 
-        iLnSpc = 0; // do not inherit from base
-        if (Style_StrGetSizeIntEx(s_pLexCurrent->Styles[4].szValue, &iLnSpc)) {
-            Style_SetExtraLineSpace(iLnSpc);
+        // do not inherit from base
+        if (auto const lineSpace = Style_StrGetSizeIntEx(s_pLexCurrent->Styles[4].szValue, 0)) {
+            Style_SetExtraLineSpace(*lineSpace);
         }
     }
     else if (s_pLexCurrent == &lexTEXT) {
@@ -2070,8 +2081,8 @@ constexpr int _SC_INDIC_IME_UNKNOWN = INDIC_IME_MAX;
         Style_SetMargin(hwnd, wchStylesBuffer);
 
         iLnSpc = (SciCall_GetExtraAscent() + SciCall_GetExtraDescent()) >> 1; // inherit from base
-        if (Style_StrGetSizeIntEx(s_pLexCurrent->Styles[2].szValue, &iLnSpc)) {
-            Style_SetExtraLineSpace(iLnSpc);
+        if (auto const lineSpace = Style_StrGetSizeIntEx(s_pLexCurrent->Styles[2].szValue, iLnSpc)) {
+            Style_SetExtraLineSpace(*lineSpace);
         }
 
     } else if (s_pLexCurrent->lexerID != SCLEX_NULL) {
@@ -2150,7 +2161,7 @@ void Style_FillRelatedStyles(HWND hwnd, const PEDITLEXER pLexer) {
     //bool const bIsLexerStd = IsLexerStandard(pLexer);
 
     float fBaseFontSize = IsLexerStandard(pLexer) ? GLOBAL_INITIAL_FONTSIZE : Style_GetBaseFontSize();
-    Style_StrGetSizeFloatEx(pLexer->Styles[STY_DEFAULT].szValue, &fBaseFontSize);
+    fBaseFontSize = Style_StrGetSizeFloatEx(pLexer->Styles[STY_DEFAULT].szValue, fBaseFontSize).value_or(fBaseFontSize);
 
     // -----------------------------------------------
     int i = 1; // don't re-apply lexer's default style
@@ -2422,10 +2433,7 @@ void Style_HighlightCurrentLine(HWND hwnd, int iHiLitCurLn)
     }
 
     if (bHiLitAsFrame) {
-        int iFrameSize = 0;
-        if (!Style_StrGetSizeInt(szValue, &iFrameSize)) {
-            iFrameSize = 2;
-        }
+        int iFrameSize = Style_StrGetSizeInt(szValue).value_or(2);
         iFrameSize = std::max<int>(1, ScaleIntToDPI(hwnd, iFrameSize));
         Globals.iCaretOutLineFrameSize = iFrameSize;
         // SciCall_SetCaretLineFrame(iFrameSize);
@@ -2478,8 +2486,8 @@ void Style_UpdateLineNumberMargin(const bool bForce)
 static int _GetMarkerMarginWidth(HWND hwnd, LPCWSTR styleStrg, const float fScale)
 {
     UNREFERENCED_PARAMETER(hwnd);
-    auto fSize = static_cast<float>(SciCall_TextWidth(STYLE_LINENUMBER, "__")); // 2x underscore
-    Style_StrGetSizeFloatEx(styleStrg, &fSize);
+    auto const fWidth = static_cast<float>(SciCall_TextWidth(STYLE_LINENUMBER, "__")); // 2x underscore
+    float const fSize = Style_StrGetSizeFloatEx(styleStrg, fWidth).value_or(fWidth);
     return lroundf(fSize * fScale);
 }
 
@@ -2594,11 +2602,7 @@ void Style_SetMargin(HWND hwnd, LPCWSTR lpszStyle) /// iStyle == STYLE_LINENUMBE
     Style_StrGetColor(wchBookMarkStyleStrg, COLOR_LAYER::BACKGROUND_LAYER, &colorRead, nullptr, false);
     COLORREF const clrFoldMarginBack = colorRead;
 
-    int strokeWidth = FW_THIN;
-    if (!Style_StrGetWeightValue(lpszStyle, &strokeWidth)) {
-        strokeWidth = FontWeights[FW_IDX_REGULAR].weight;
-    }
-    strokeWidth = std::max<int>(FW_THIN, strokeWidth >> 2); // 1/4
+    int const strokeWidth = std::max<int>(FW_THIN, Style_StrGetWeightValue(lpszStyle).value_or(FontWeights[FW_IDX_REGULAR].weight) >> 2); // 1/4
 
     // standard bookmark
     SciCall_MarkerDefine(MARKER_NP3_BOOKMARK, SC_MARK_VERTICALBOOKMARK); // SC_MARK_BOOKMARK/SC_MARK_SHORTARROW
@@ -2688,8 +2692,7 @@ void Style_SetMargin(HWND hwnd, LPCWSTR lpszStyle) /// iStyle == STYLE_LINENUMBE
     
     SciCall_SetMarginSensitiveN(MARGIN_SCI_FOLDING, true);
 
-    int fldStyleMrk = SC_CASE_LOWER;
-    Style_StrGetCase(wchBookMarkStyleStrg, &fldStyleMrk);
+    int const fldStyleMrk = Style_StrGetCase(wchBookMarkStyleStrg).value_or(SC_CASE_LOWER);
     if (fldStyleMrk == SC_CASE_UPPER) { // circle style
         SciCall_MarkerDefine(SC_MARKNUM_FOLDEROPEN, SC_MARK_CIRCLEMINUS);
         SciCall_MarkerDefine(SC_MARKNUM_FOLDER, SC_MARK_CIRCLEPLUS);
@@ -2732,8 +2735,7 @@ void Style_SetMargin(HWND hwnd, LPCWSTR lpszStyle) /// iStyle == STYLE_LINENUMBE
     int const _debug_flags = 0;
     //int const _debug_flags = (SC_FOLDFLAG_LEVELNUMBERS | SC_FOLDFLAG_LINESTATE); // !extend margin width
 
-    int fldStyleLn = 0;
-    Style_StrGetCharSet(wchBookMarkStyleStrg, &fldStyleLn);
+    int const fldStyleLn = Style_StrGetCharSet(wchBookMarkStyleStrg).value_or(0);
     switch (fldStyleLn) {
     case 1:
         SciCall_SetFoldFlags(SC_FOLDFLAG_LINEBEFORE_CONTRACTED | _debug_flags);
@@ -3618,18 +3620,17 @@ bool Style_StrGetFontQuality(LPCWSTR lpszStyle, LPWSTR lpszQuality, int cchQuali
 //
 //  Style_StrGetCharSet()
 //
-bool Style_StrGetCharSet(LPCWSTR lpszStyle, int* i)
+std::optional<int> Style_StrGetCharSet(LPCWSTR lpszStyle)
 {
     WCHAR  const*p = StrStr(lpszStyle, L"charset:");
     if (p) {
         p += CONSTSTRGLEN(L"charset:");
         int iValue = 0;
         if (Str2Int(p, &iValue)) {
-            *i = static_cast<int>(std::max<long>(SC_CHARSET_ANSI, iValue));
-            return true;
+            return std::max<int>(SC_CHARSET_ANSI, iValue);
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 
@@ -3637,59 +3638,52 @@ bool Style_StrGetCharSet(LPCWSTR lpszStyle, int* i)
 //
 //  Style_StrGetSizeInt()
 //
-bool Style_StrGetSizeInt(LPCWSTR lpszStyle, int* i)
+std::optional<int> Style_StrGetSizeInt(LPCWSTR lpszStyle)
 {
-    if (i) {
-        WCHAR const* p = StrStr(lpszStyle, L"size:");
-        if (p) {
-            p += CONSTSTRGLEN(L"size:");
-            return Str2Int(p, i);
+    WCHAR const* p = StrStr(lpszStyle, L"size:");
+    if (p) {
+        p += CONSTSTRGLEN(L"size:");
+        int iValue = 0;
+        if (Str2Int(p, &iValue)) {
+            return iValue;
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 
 //=============================================================================
 //
 //  Style_StrGetSizeIntEx()
+//  A relative value (+/-) is added to current.
 //
-bool Style_StrGetSizeIntEx(LPCWSTR lpszStyle, int* i)
+std::optional<int> Style_StrGetSizeIntEx(LPCWSTR lpszStyle, int current)
 {
-    if (i) {
-        WCHAR* p = StrStr(lpszStyle, L"size:");
+    WCHAR* p = StrStr(lpszStyle, L"size:");
+    if (p) {
+        int   iSign = 0;
+        WCHAR tch[BUFSIZE_STYLE_VALUE] = { L'\0' };
+        StringCchCopy(tch, COUNTOF(tch), p + CONSTSTRGLEN(L"size:"));
+        if (tch[0] == L'+') {
+            iSign = 1;
+            tch[0] = L' ';
+        }
+        else if (tch[0] == L'-') {
+            iSign = -1;
+            tch[0] = L' ';
+        }
+        p = StrChr(tch, L';');
         if (p) {
-            int   iSign = 0;
-            WCHAR tch[BUFSIZE_STYLE_VALUE] = { L'\0' };
-            StringCchCopy(tch, COUNTOF(tch), p + CONSTSTRGLEN(L"size:"));
-            if (tch[0] == L'+') {
-                iSign = 1;
-                tch[0] = L' ';
-            }
-            else if (tch[0] == L'-') {
-                iSign = -1;
-                tch[0] = L' ';
-            }
-            p = StrChr(tch, L';');
-            if (p) {
-                *p = L'\0';
-            }
-            TrimSpcW(tch);
+            *p = L'\0';
+        }
+        TrimSpcW(tch);
 
-            int iValue = 0;
-            if (Str2Int(tch, &iValue)) {
-                if (iSign == 0) {
-                    *i = iValue;
-                }
-                else {                         // iSign: relative value
-                    iValue = (iSign * iValue); // can be negative
-                    *i += iValue;
-                }
-                return true;
-            }
+        int iValue = 0;
+        if (Str2Int(tch, &iValue)) {
+            return (iSign == 0) ? iValue : (current + (iSign * iValue));
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 
@@ -3697,6 +3691,7 @@ bool Style_StrGetSizeIntEx(LPCWSTR lpszStyle, int* i)
 //
 //  Style_StrGetSizeFloat()
 //
+#if 0 // unused
 bool Style_StrGetSizeFloat(LPCWSTR lpszStyle, float* f)
 {
     WCHAR  const*p = StrStr(lpszStyle, L"size:");
@@ -3706,14 +3701,15 @@ bool Style_StrGetSizeFloat(LPCWSTR lpszStyle, float* f)
     }
     return false;
 }
+#endif
 
 
 //=============================================================================
 //
 //  Style_StrGetSizeFloatEx()
-//  Adds parsed value to given one if relative (+/-)
+//  A relative value (+/-) is added to current.
 //
-bool Style_StrGetSizeFloatEx(LPCWSTR lpszStyle, float* f)
+std::optional<float> Style_StrGetSizeFloatEx(LPCWSTR lpszStyle, float current)
 {
     WCHAR *p = StrStr(lpszStyle, L"size:");
     if (p) {
@@ -3735,17 +3731,10 @@ bool Style_StrGetSizeFloatEx(LPCWSTR lpszStyle, float* f)
 
         float fValue = 0.0;
         if (StrToFloatEx(tch, &fValue)) {
-            if (fSign == 0) {
-                *f = Round10th(fValue);
-            }
-            else { // fSign: relative value
-                fValue = (fSign * fValue); // can be negative
-                *f += Round10th(fValue);
-            }
-            return true;
+            return (fSign == 0) ? Round10th(fValue) : (current + Round10th(fSign * fValue));
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 
@@ -3832,20 +3821,14 @@ void Style_AppendSizeAttribute(LPWSTR lpszSize, int cchSize, const float fFontSi
 //
 //  Style_StrGetWeightValue()
 //
-bool Style_StrGetWeightValue(LPCWSTR lpszWeight, int* weight)
+std::optional<int> Style_StrGetWeightValue(LPCWSTR lpszWeight)
 {
-    int fontWeight = FW_DONTCARE;
     for (int i = FW_IDX_THIN; i <= FW_IDX_ULTRADARK; ++i) {
         if (Style_StrHasAttribute(lpszWeight, FontWeights[i].wname)) {
-            fontWeight = FontWeights[i].weight;
-            break;
+            return FontWeights[i].weight;
         }
     }
-    bool const bFoundFW = (fontWeight > FW_DONTCARE);
-    if (bFoundFW) {
-        *weight = fontWeight;
-    }
-    return bFoundFW;
+    return std::nullopt;
 }
 
 
@@ -3873,21 +3856,14 @@ void Style_AppendWeightAttribute(LPWSTR lpszWeight, int cchSize, int fontWeight)
 //
 //  Style_StrGetStretchValue()
 //
-bool Style_StrGetStretchValue(LPCWSTR lpszStyle, int* stretch)
+std::optional<int> Style_StrGetStretchValue(LPCWSTR lpszStyle)
 {
-    int fontStretch = SC_STRETCH_NORMAL;
-    bool bFound = false;
     for (int i = FS_IDX_ULTRACONDENSED; i <= FS_IDX_ULTRAEXPANDED; ++i) {
         if (Style_StrHasAttribute(lpszStyle, FontStretches[i].wname)) {
-            fontStretch = FontStretches[i].stretch;
-            bFound = true;
-            break;
+            return FontStretches[i].stretch;
         }
     }
-    if (bFound) {
-        *stretch = fontStretch;
-    }
-    return bFound;
+    return std::nullopt;
 }
 
 
@@ -4005,9 +3981,8 @@ bool Style_StrGetAlpha(LPCWSTR lpszStyle, int* iOutValue, const int defAlpha, co
 bool Style_StrGetStrokeWidth(HWND hwnd, int indicID, LPCWSTR lpszStyle, int *piStrokeWidth)
 {
     if (HasIndicStyleStrokeWidth(SciCall_IndicGetStyle(indicID))) {
-        int iStrkWdth = 1;
-        if (Style_StrGetSizeInt(lpszStyle, &iStrkWdth)) {
-            iStrkWdth = ScaleIntToDPI(hwnd, iStrkWdth * 100);
+        if (auto const size = Style_StrGetSizeInt(lpszStyle)) {
+            int const iStrkWdth = ScaleIntToDPI(hwnd, *size * 100);
             *piStrokeWidth = std::clamp<int>(iStrkWdth, 100, 1000); // Scintilla ignores a stroke width above 1000
             return true;
         }
@@ -4041,7 +4016,7 @@ bool Style_StrGetStrokeWidth(HWND hwnd, int indicID, LPCWSTR lpszStyle, int *piS
 //
 //  Style_StrGetCase()
 //
-bool Style_StrGetCase(LPCWSTR lpszStyle, int* i)
+std::optional<int> Style_StrGetCase(LPCWSTR lpszStyle)
 {
     WCHAR  const*p = StrStr(lpszStyle, L"case:");
     if (p) {
@@ -4050,17 +4025,15 @@ bool Style_StrGetCase(LPCWSTR lpszStyle, int* i)
         switch (*p) {
         case L'u':
         case L'U':
-            *i = SC_CASE_UPPER;
-            return true;
+            return SC_CASE_UPPER;
         case L'l':
         case L'L':
-            *i = SC_CASE_LOWER;
-            return true;
+            return SC_CASE_LOWER;
         default:
             break;
         }
     }
-    return false;
+    return std::nullopt;
 }
 
 
@@ -4182,11 +4155,12 @@ void Style_CopyStyles_IfNotDefined(LPCWSTR lpszStyleSrc, LPWSTR lpszStyleDest, i
         AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), FontEffects[FE_STRIKEOUT]);
     }
 
-    if (Style_StrGetCharSet(lpszStyleDest, &iValue)) {
-        StringCchPrintf(tch, COUNTOF(tch), L"charset:%i", iValue);
-        AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), tch);
-    } else if (!bIsFontDefInDestination && Style_StrGetCharSet(lpszStyleSrc, &iValue)) {
-        StringCchPrintf(tch, COUNTOF(tch), L"charset:%i", iValue);
+    std::optional<int> charSet = Style_StrGetCharSet(lpszStyleDest);
+    if (!charSet && !bIsFontDefInDestination) {
+        charSet = Style_StrGetCharSet(lpszStyleSrc);
+    }
+    if (charSet) {
+        StringCchPrintf(tch, COUNTOF(tch), L"charset:%i", *charSet);
         AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), tch);
     }
 
@@ -4229,12 +4203,13 @@ void Style_CopyStyles_IfNotDefined(LPCWSTR lpszStyleSrc, LPWSTR lpszStyleDest, i
         AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), FontEffects[FE_EOLFILLED]);
     }
 
-    if (Style_StrGetCase(lpszStyleDest, &iValue)) {
+    std::optional<int> textCase = Style_StrGetCase(lpszStyleDest);
+    if (!textCase) {
+        textCase = Style_StrGetCase(lpszStyleSrc);
+    }
+    if (textCase) {
         AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), L"case:");
-        StringCchCat(szTmpStyle, COUNTOF(szTmpStyle), (iValue == SC_CASE_UPPER) ? L"U" : L"L");
-    } else if (Style_StrGetCase(lpszStyleSrc, &iValue)) {
-        AppendStyle(szTmpStyle, COUNTOF(szTmpStyle), L"case:");
-        StringCchCat(szTmpStyle, COUNTOF(szTmpStyle), (iValue == SC_CASE_UPPER) ? L"U" : L"L");
+        StringCchCat(szTmpStyle, COUNTOF(szTmpStyle), (*textCase == SC_CASE_UPPER) ? L"U" : L"L");
     }
 
     if (Style_StrGetAlpha(lpszStyleDest, &iValue, SC_ALPHA_OPAQUE, true)) {
@@ -4337,19 +4312,15 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
     DWORD const flagUseStyle = 0; // = CF_USESTYLE; ~ don't use
 
     // Font Weight
-    int iBaseFontWeight = FontWeights[FW_IDX_REGULAR].weight;
-    Style_StrGetWeightValue(lpszBaseStyleDefinition, &iBaseFontWeight);
-
-    int iFontWeight = iBaseFontWeight;
-    Style_StrGetWeightValue(lpszStyle, &iFontWeight);
+    int const iBaseFontWeight = Style_StrGetWeightValue(lpszBaseStyleDefinition).value_or(FontWeights[FW_IDX_REGULAR].weight);
+    int iFontWeight = Style_StrGetWeightValue(lpszStyle).value_or(iBaseFontWeight);
 
     // Italic / Oblique
     bool const bIsItalic = Style_StrHasAttribute(lpszStyle, FontEffects[FE_ITALIC]);
 
     // ------------------------------------------------------------------------
 
-    int iCharSet = SC_CHARSET_DEFAULT;
-    Style_StrGetCharSet(lpszStyle, &iCharSet);
+    int const iCharSet = Style_StrGetCharSet(lpszStyle).value_or(SC_CHARSET_DEFAULT);
 
     // is "size:" definition relative ?
     bool const bRelFontSize = (StrStr(lpszStyle, L"size:+") || StrStr(lpszStyle, L"size:-"));
@@ -4365,7 +4336,7 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
         break;
     case DEFAULT_FONT_STYLES::DFS_GENERIC_USE:
     default:
-        Style_StrGetSizeFloatEx(lpszStyle, &fFontSize);
+        fFontSize = Style_StrGetSizeFloatEx(lpszStyle, fFontSize).value_or(fFontSize);
         break;
     }
 
@@ -4373,8 +4344,7 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
     int const iFontHeight = PointSizeToFontHeight(fFontSize, hdc);
     ReleaseDC(hwnd, hdc);
 
-    int iFontStretch = SC_STRETCH_NORMAL;
-    Style_StrGetStretchValue(lpszStyle, &iFontStretch);
+    int const iFontStretch = Style_StrGetStretchValue(lpszStyle).value_or(SC_STRETCH_NORMAL);
     bool const bIsUnderline = Style_StrHasAttribute(lpszStyle, FontEffects[FE_UNDERLINE]);
     bool const bIsStrikeout = Style_StrHasAttribute(lpszStyle, FontEffects[FE_STRIKEOUT]);
 
@@ -4628,7 +4598,6 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
         return;
     }
 
-    int iValue = 0;
     WCHAR tch[BUFSIZE_STYLE_VALUE] = { L'\0' };
 
     // reset horizontal scrollbar width
@@ -4651,15 +4620,15 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
     }
 
     // Font Weight
-    if (Style_StrGetWeightValue(lpszStyle, &iValue)) {
-        SciCall_StyleSetWeight(iStyle, iValue);
+    if (auto const weight = Style_StrGetWeightValue(lpszStyle)) {
+        SciCall_StyleSetWeight(iStyle, *weight);
     } else if (bIsDefaultStyle) {
         SciCall_StyleSetWeight(iStyle, SC_WEIGHT_NORMAL);
     }
 
     // Font Stretch
-    if (Style_StrGetStretchValue(lpszStyle, &iValue)) {
-        SciCall_StyleSetStretch(iStyle, iValue);
+    if (auto const stretch = Style_StrGetStretchValue(lpszStyle)) {
+        SciCall_StyleSetStretch(iStyle, *stretch);
     } else if (bIsDefaultStyle) {
         SciCall_StyleSetStretch(iStyle, SC_STRETCH_NORMAL);
     }
@@ -4679,13 +4648,11 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
 
     // Size values are relative to BaseFontSize/CurrentFontSize
     if (iStyle != STYLE_INDENTGUIDE) {
-        float fFontSize = fBaseFontSize;
-        Style_StrGetSizeFloatEx(lpszStyle, &fFontSize);
+        float const fFontSize = Style_StrGetSizeFloatEx(lpszStyle, fBaseFontSize).value_or(fBaseFontSize);
         SciCall_StyleSetSizeFractional(iStyle, f2int(fFontSize * SC_FONT_SIZE_MULTIPLIER));
     }
     else {
-        float fWidth = 1.0;
-        Style_StrGetSizeFloatEx(lpszStyle, &fWidth);
+        float const fWidth = Style_StrGetSizeFloatEx(lpszStyle, 1.0f).value_or(1.0f);
         int const width = ClampAnyBounds<int>(f2int(fWidth), 0, f2int(fBaseFontSize));
         SciCall_SetMarginLeft(width);  // dead margin
     }
@@ -4699,8 +4666,8 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
     SciCall_SetFontLocale(localeNameA);
 
     // Character Set
-    if (Style_StrGetCharSet(lpszStyle, &iValue)) {
-        SciCall_StyleSetCharacterSet(iStyle, iValue);
+    if (auto const charSet = Style_StrGetCharSet(lpszStyle)) {
+        SciCall_StyleSetCharacterSet(iStyle, *charSet);
     } else if (bIsDefaultStyle) {
         SciCall_StyleSetCharacterSet(iStyle, SC_CHARSET_DEFAULT);
     }
@@ -4745,8 +4712,8 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
         SciCall_StyleSetEOLFilled(iStyle, false);
     }
     // Case
-    if (Style_StrGetCase(lpszStyle, &iValue)) {
-        SciCall_StyleSetCase(iStyle, iValue);
+    if (auto const textCase = Style_StrGetCase(lpszStyle)) {
+        SciCall_StyleSetCase(iStyle, *textCase);
     } else if (bIsDefaultStyle) {
         SciCall_StyleSetCase(iStyle, SC_CASE_MIXED);
     }

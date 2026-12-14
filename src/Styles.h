@@ -17,6 +17,8 @@
 #ifndef _NP3_STYLES_H_
 #define _NP3_STYLES_H_
 
+#include <optional>
+
 #include "Scintilla.h"
 #include "TypeDefs.h"
 #include "StyleLexers/EditLexer.h"
@@ -91,18 +93,18 @@ void   Style_SetExtraLineSpace(int iValue);
 bool   Style_GetFileFilterStr(LPWSTR lpszFilter, int cchFilter, LPWSTR lpszDefExt, int cchExt, bool bSaveAs);
 bool   Style_StrGetFontName(LPCWSTR lpszStyle,LPWSTR lpszFont,int cchFont);
 bool   Style_StrGetFontQuality(LPCWSTR lpszStyle, LPWSTR lpszQuality, int cchQuality, int* iSciQuality_out);
-bool   Style_StrGetCharSet(LPCWSTR lpszStyle,int* i);
-bool   Style_StrGetSizeInt(LPCWSTR lpszStyle, int* i);
-bool   Style_StrGetSizeIntEx(LPCWSTR lpszStyle, int* i);
-bool   Style_StrGetSizeFloat(LPCWSTR lpszStyle, float* f);
-bool   Style_StrGetSizeFloatEx(LPCWSTR lpszStyle,float* f);
+std::optional<int> Style_StrGetCharSet(LPCWSTR lpszStyle);
+std::optional<int> Style_StrGetSizeInt(LPCWSTR lpszStyle);
+// A relative size (+/-) is added to current.
+std::optional<int> Style_StrGetSizeIntEx(LPCWSTR lpszStyle, int current);
+std::optional<float> Style_StrGetSizeFloatEx(LPCWSTR lpszStyle, float current);
 bool   Style_StrGetSizeStr(LPCWSTR lpszStyle,LPWSTR lpszSize,int cchSize);
 void   Style_AppendSizeAttribute(LPWSTR lpszSize, int cchSize, const float fFontSize, const float fBaseFontSize);
-bool   Style_StrGetWeightValue(LPCWSTR lpszWeight, int *weight);
+std::optional<int> Style_StrGetWeightValue(LPCWSTR lpszWeight);
 void   Style_AppendWeightAttribute(LPWSTR lpszWeight, int cchSize, int fontWeight);
 bool   Style_StrGetColor(LPCWSTR lpszStyle, COLOR_LAYER layer, COLORALPHAREF* rgba, COLORALPHAREF* rgbaOrig, bool useDefault);
 bool   Style_StrGetStrokeWidth(HWND hwnd, int indicID, LPCWSTR lpszStyle, int *piStrokeWidth);
-bool   Style_StrGetCase(LPCWSTR lpszStyle, int *i);
+std::optional<int> Style_StrGetCase(LPCWSTR lpszStyle);
 bool   Style_StrGetAlpha(LPCWSTR lpszStyle, int* iOutValue, const int defAlpha, const bool bAlpha1st);
 bool   Style_GetIndicatorType(LPWSTR lpszStyle,int cchSize,int* idx);
 void   Style_CopyStyles_IfNotDefined(LPCWSTR lpszStyleSrc, LPWSTR lpszStyleDest, int cchSizeDest);
@@ -133,7 +135,7 @@ inline void Style_PrintfCchColor(LPWSTR buffer, const size_t cch, LPCWSTR prefix
     }
 }
 
-bool   Style_StrGetStretchValue(LPCWSTR lpszStyle, int* stretch);
+std::optional<int> Style_StrGetStretchValue(LPCWSTR lpszStyle);
 void   Style_AppendStretchAttribute(LPWSTR lpszStyle, int cchSize, int fontStretch);
 
 

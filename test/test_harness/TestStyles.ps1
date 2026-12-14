@@ -18,8 +18,8 @@ try {
     $registry = [regex]::Match($source, '(?ms)^static PEDITLEXER g_pLexArray\[\] = \{.*?^\};')
     if (!$registry.Success) { throw 'Missing lexer registry' }
     $functions = foreach ($name in @('Style_StrHasAttributeEx', 'Style_StrHasAttribute', 'Style_SniffShebang', 'Style_MatchLexer', 'Style_WildcardMatchLexer',
-            'Style_MaybeBinaryFile', 'Style_GetFileFilterStr')) {
-        $start = [regex]::Match($source, "(?m)^(?:static\s+)?(?:__forceinline\s+)?(?:bool|void|PEDITLEXER)\s+$name\(")
+            'Style_MaybeBinaryFile', 'Style_GetFileFilterStr', 'Style_StrGetSizeInt', 'Style_StrGetCase')) {
+        $start = [regex]::Match($source, "(?m)^(?:static\s+)?(?:__forceinline\s+)?(?:bool|void|PEDITLEXER|std::optional<int>)\s+$name\(")
         if (!$start.Success) { throw "Missing $name" }
         $body = $source.IndexOf('{', $start.Index)
         $end = [regex]::Match($source.Substring($body), '(?m)^}')

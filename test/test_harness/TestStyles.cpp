@@ -27,6 +27,15 @@ static int failures;
 
 int main(void)
 {
+    // a missing or non-numeric value is no value, so the caller's default stays
+    CHECK(Style_StrGetSizeInt(L"bold; size:12") == 12);
+    CHECK(Style_StrGetSizeInt(L"size:-3") == -3);
+    CHECK(!Style_StrGetSizeInt(L"size:abc").has_value());
+    CHECK(!Style_StrGetSizeInt(L"bold").has_value());
+    CHECK(Style_StrGetCase(L"case: U") == SC_CASE_UPPER);
+    CHECK(Style_StrGetCase(L"case:l") == SC_CASE_LOWER);
+    CHECK(!Style_StrGetCase(L"case:x").has_value());
+
     char python[] = "#!/usr/bin/env -S python3.11 -u\n";
     char shell[] = "#! C:\\bin\\bash-5.2\n";
     char unknown[] = "#!/usr/bin/unknown\n";

@@ -403,11 +403,19 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 9, batch C1: owners and the wait cursor
 
+Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `test\test_tmp\gui\20261214-223143`): `ci-smoke` and `column-wrap` pass; the full suite was stopped after 46 of 60 fixtures (up to `open-at-caret-kinds`), with no failure caused by C1. Two fixtures failed: `encryption-iv-compat` did not get the foreground (needs a rerun), and `file-watch-modes` hit the close failure the baseline shares. The rerun of `encryption-iv-compat` and of `replace-statusbar` through `zoom-tooltip-limits` (log `test\test_tmp\gui\20261214-224707`) has no failure: 7 pass; `resizable-dialogs`, `run-dialog` and `theme-menu` leave manual checks; `theme-readonly-switch` warns only because the baseline lacks the checked behavior; `zoom-tooltip-limits` fails one calltip-position check that the baseline also fails. Not run: `open-at-caret-kinds`, `open-at-caret-nonascii`, `open-lnk` and `recent-favorites-icons`.
+
 - [ ] Open a UTF-8, a UTF-16 BE, a UTF-32 and an encrypted file, a file above `FileLoadWarningMB` (decline and accept) and a file with an unknown extension (decline): each loads or stops as before, and the cursor, scroll bars and status bar are normal afterwards.
 - [ ] Save with `AtomicFileSave=1` and `=0`, in UTF-8, UTF-16 and an 8-bit code page, encrypted and plain: the file is written; save to a read-only file: the error box appears and the cursor is normal.
 - [ ] Sort Lines on more than 10,000 lines, Replace All, a code-page recoding and a line-break conversion on a large file: the wait cursor appears and goes away.
 - [ ] Mark Occurrences with a multi-line selection and with a word under the caret; Swap Clipboard with and without a selection; Column Wrap on a selection.
 - [ ] The About dialog and other dialogs with a custom font look as before; the toolbar images (resampled bitmaps) look as before at 150 % and 200 % scaling.
+
+## Final review, layer 9, batch C2: style parsers
+
+- [ ] Standard scheme, Whitespace `size:3` and Caret `size:4`: dots and caret have that size; `size:abc` in both: whitespace dots of size 2 and a one-pixel caret, not invisible.
+- [ ] Default Text `size:+2`, a lexer default `size:-1`, Extra Line Spacing `size:2`: font sizes and line spacing follow; `font:Consolas; bold; condensed; case:U; charset:238` on a style applies weight, stretch, upper case and the charset; Customize Schemes > Font shows the same values.
+- [ ] Change Auto Select and Use 2nd Default Style, resize the Select Scheme dialog, save settings: the `[Styles]` keys appear; reset them to the defaults and save: the keys are removed.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
