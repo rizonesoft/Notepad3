@@ -301,6 +301,15 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Same start, switch back to the message-box mode: no box at once; the next external change asks.
 - [ ] With a kept change, toggle the exclusive lock off and on: no box or reload at once.
 
+## Mark Occurrences highlight (GUI-test failures open point)
+
+No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad3.ini` beside both exes, default Mark Occurrences settings, "Use bookmarks too" off.
+
+- [ ] Baseline exe and current build: double-click a word that occurs several times. Does each draw the blue round box on the matches (the status bar counts them in both)?
+- [ ] Current build without the box: scroll a page down and back, or resize the window. Does the box appear (a redraw problem) or not (indicator not set or invisible)?
+- [ ] Customize Schemes, Common Base, "Mark Occurrences (Indicator)": does the value read `fore:#3399FF; alpha:60; alpha2:60; indic_roundbox`?
+- [ ] Turn "Use bookmarks too" on, then off again: does the box stay after it is off?
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).
