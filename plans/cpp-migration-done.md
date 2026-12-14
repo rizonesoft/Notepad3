@@ -720,6 +720,9 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
   - `FileLoadWarningMB=0` turns the reduced document mode off, as it does the warning; it applied `SC_DOCUMENTOPTION_STYLES_NONE` to every load. Above 2 GB the mode stays `SC_DOCUMENTOPTION_TEXT_LARGE` when the threshold applies.
   - `mark-occurrences-large` probes the last match at its real column (16, not 13); `baseline.md` lists the fixed `mark occurrences`, `vim modeline` and `emacs file variables` checks; the README drops the modeline known failure.
   - No runner covers the load chain. Release Win32/x64 `ClCompile`, the Debug symbol check, `Test-CppIdioms.ps1` (166 runs), the runners compiling `Config.cpp` or `Edit.cpp` x86/x64 and the full sweep (46 passed, 2 skipped), plain and with `-Sanitize`, passed.
+- **Windows-1252 fixture (GUI-test failures open point; user-approved, fixture only).**
+  - `test\test_gui\modelines-encoding\setup.ps1` ends its line with a euro sign, byte 0x80 in Windows-1252 and a control code in ISO-8859-1, so the large ANSI file is no longer a tie the detector resolves to ISO-8859-1; the README drops the undecided failure.
+  - The script writes the byte under `pwsh` and Windows PowerShell 5.1 (5,840,000-byte ANSI file); whether the detector then reports Windows-1252 needs the GUI run.
 ## Completed conversion and integration stages
 
 These are the original stage instructions retained for context; inventory, characterization, and final validation still continue for remaining work in the active plan.

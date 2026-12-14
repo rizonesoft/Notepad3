@@ -158,8 +158,7 @@ product is fixed.
 | `zoom-tooltip-limits` | `mode N at 1000 % - calltip …` | At 1000 % the calltip is wider than the editor and is placed beyond it. |
 Failing on the baseline build too, cause not yet decided (product or test): `customize-schemes-font`
 (foreground colour), `file-watch-modes` (`message box - switched to a new document`: a save
-prompt after a declined reload), `find-statusbar` (search-state symbols), `modelines-encoding`
-(`large Windows-1252 file - detected encoding`).
+prompt after a declined reload), `find-statusbar` (search-state symbols).
 
 `context-menus` opens the margin menu at the real mouse cursor: moving the mouse during the
 test fails that check.
