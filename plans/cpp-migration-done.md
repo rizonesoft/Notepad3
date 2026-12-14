@@ -774,6 +774,11 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
   - `EditSaveFile` truncates the file only once the data is ready: a document of 4 GB or more, a failed UTF-16 or encrypted UTF-8 allocation and a failed 8-bit conversion leave a directly written file intact. A failed UTF-16 conversion fails the save instead of writing only the byte-order mark, and a failed UTF-8 byte-order-mark write fails it too.
   - Open point closed by decision: a persistently failing watcher attribute query stays unreported.
   - Tests: `TestFileLoadFailure` (in the `TestNotepad3` runner) covers `_HandleFailedLoad`'s reports, detach and reinstall and `FileRevert`'s save state. `TestNotepad3` passes on x86/x64, `TestFileWatcher` and `TestEdit` on x64; the Debug symbol check, the Release compile (Win32/x64) and the idioms check pass. `EditSaveFile` and `EditLoadFile` have no harness. The new checks were not run against HEAD's sources. No full sweep.
+- **Final review, layer 3 follow-up: atomic save (user-approved; on `master` since atomic save was added).**
+  - `EditSaveFile` skipped atomic save for `FSF_EndSession`, which `FileSave` passes for every Save and Save As, so only Save Copy was atomic. A new `FSF_ShutDown` (`src\TypeDefs.h`) marks the saves at Windows shutdown (`WM_QUERYENDSESSION`) and the suspend auto-save (`PBT_APMSUSPEND`); only these skip atomic save.
+  - `FileSave` passes `FSF_AutoSave` and `FSF_ShutDown` to `EditSaveFile` on every path; its ordinary Save dropped them. An auto-save leaves the document as it is (no line-ending or trailing-blank fix-ups, also at shutdown) and still sets the save point.
+  - The file I/O trail states both flags' meanings.
+  - `TestNotepad3` passes on x86/x64; the Debug symbol check, the Release compile (Win32/x64), the idioms and docs checks pass. `FileSave` and `EditSaveFile` have no harness. No full sweep.
 
 ## Completed conversion and integration stages
 

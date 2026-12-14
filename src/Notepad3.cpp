@@ -2610,9 +2610,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 
     case WM_QUERYENDSESSION:
         if (Settings.AutoSaveOptions & ASB_Shutdown) {
-            AutoSaveDoWork(FSF_EndSession);
+            AutoSaveDoWork(FSF_ShutDown);
         }
-        else if (FileSave(FSF_Ask | FSF_EndSession)) {
+        else if (FileSave(FSF_Ask | FSF_ShutDown)) {
             return TRUE;
         }
         break;
@@ -2621,7 +2621,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         if (wParam == PBT_APMSUSPEND) {
             // we only have 2 seconds to save current file
             if (Settings.AutoSaveOptions & ASB_Suspend) {
-                AutoSaveDoWork(FSF_None);
+                AutoSaveDoWork(FSF_ShutDown);
             }
         }
         break;
@@ -13453,6 +13453,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
 {
     bool fSuccess = false;
     bool bWatchStopped = false;
+    FileSaveFlags const passedFlags = fSaveFlags & (FSF_AutoSave | FSF_ShutDown); // reach EditSaveFile on every path
 
     EditFileIOStatus fioStatus = INIT_FILEIO_STATUS;
     fioStatus.iEncoding        = Encoding_GetCurrent();
@@ -13579,7 +13580,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     } else {
         InstallFileWatching(false); // terminate
         bWatchStopped = true;
-        fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession, true);
+        fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession | passedFlags, true);
     }
 
     if (fSuccess) {
@@ -13627,7 +13628,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
                 if (bDirCreated) {
                     InstallFileWatching(false);
-                    fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession, true);
+                    fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession | passedFlags, true);
                     if (fSuccess) {
                         _FinishSave(fSaveFlags);
                     } else {

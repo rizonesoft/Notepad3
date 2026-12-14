@@ -35,17 +35,24 @@ $configs = @(
     @{ Target = 'x86_64-pc-windows-msvc'; Defines = @('_WIN64', 'NDEBUG') },
     @{ Target = 'i686-pc-windows-msvc'; Defines = @('WIN32', '_DEBUG', 'DEBUG') }
 )
+$runId = 0
 $runs = foreach ($p in $projects) {
-    $files = $p.Files | ForEach-Object { Get-ChildItem -Path ([IO.Path]::Combine($repo, $_)) } | ForEach-Object FullName
+    $files = foreach ($pattern in $p.Files) {
+        $found = @(Get-ChildItem -Path ([IO.Path]::Combine($repo, $pattern)))
+        if (!$found) { Write-Host "ERROR  no file matches $pattern"; exit 1 }
+        $found.FullName
+    }
     foreach ($c in $configs) {
         $flags = @('--driver-mode=cl', '/std:c++20', '/EHsc', "--target=$($c.Target)") +
             (($common + $p.Defines + $c.Defines) | ForEach-Object { "/D$_" }) +
             ($p.Include | ForEach-Object { '/I' + (Join-Path $repo $_) })
-        foreach ($f in $files) { [pscustomobject]@{ File = $f; Flags = $flags } }
+        foreach ($f in $files) { [pscustomobject]@{ Id = $runId++; File = $f; Flags = $flags } }
     }
 }
+# Fixes are exported and applied once: the runs are parallel, and a file is seen once per target, a header once per includer.
+$fixDir = if ($Fix) { (New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) "np3-tidy-fixes-$PID")).FullName }
 $results = $runs | ForEach-Object -ThrottleLimit ([Environment]::ProcessorCount) -Parallel {
-    $fixArg = if ($using:Fix) { @('--fix') } else { @() }
+    $fixArg = @(if ($using:fixDir) { '--export-fixes=' + (Join-Path $using:fixDir "$($_.Id).yaml") }) # an array: a splatted string passes its characters
     $out = @(& $using:tidy --quiet @fixArg $_.File -- @($_.Flags) 2>&1)
     $exit = $LASTEXITCODE
     # --checks=-* replaces the configured checks, which would report inside SDK headers with this flag.
@@ -53,9 +60,16 @@ $results = $runs | ForEach-Object -ThrottleLimit ([Environment]::ProcessorCount)
     if ($LASTEXITCODE -ne 0) { $exit = $LASTEXITCODE }
     [pscustomobject]@{ File = $_.File; Exit = $exit; Lines = @($out | Where-Object { "$_" -match ': (error|warning):' } | ForEach-Object { "$_" }) }
 }
+if ($Fix) {
+    & (Join-Path (Split-Path $tidy) 'clang-apply-replacements.exe') $fixDir
+    $applyExit = $LASTEXITCODE
+    Remove-Item -LiteralPath $fixDir -Recurse -Force
+    if ($applyExit -ne 0) { Write-Host "ERROR  clang-apply-replacements failed: $applyExit"; exit 1 }
+}
 $findings = $results | ForEach-Object Lines | Sort-Object -Unique
 $failed = @($results | Where-Object { $_.Exit -ne 0 })
 $findings | ForEach-Object { Write-Host $_ }
+$failed | Where-Object { !$_.Lines } | ForEach-Object { Write-Host "ERROR  clang-tidy exit $($_.Exit) without a finding: $($_.File)" }
 if ($failed.Count -or $findings) {
     Write-Host "FAILED  $(@($findings).Count) findings in $($failed.Count) of $($results.Count) runs"
     exit 1

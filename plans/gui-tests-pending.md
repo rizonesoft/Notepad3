@@ -332,6 +332,13 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 5. Save a UTF-16 and a Windows-1252 file with atomic save off (`AtomicFileSave=0`): content and encoding round-trip.
 6. Out of memory (only with a fault-injection build): a load that clears the document leaves an untitled document and shows the out-of-memory message.
 
+## Final review, layer 3 follow-up: atomic save
+
+1. With `AtomicFileSave=1`, save a file while Process Monitor filters on its folder: the save writes a temporary file next to it and replaces the target (`ReplaceFileW`); the file keeps its creation time and permissions.
+2. With `AtomicFileSave=0`, save: the file is written directly, no temporary file appears.
+3. Turn on periodic auto-save and Fix Trailing Blanks, type a line ending in spaces, wait for the auto-save: the file is saved, the spaces stay in the document and the title loses its asterisk; a manual Save then strips them.
+4. Auto-save on shutdown: edit a file, sign out of Windows; the file is saved (directly, no temporary file).
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

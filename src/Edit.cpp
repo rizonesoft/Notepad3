@@ -1602,8 +1602,8 @@ bool EditSaveFile(
     // --- pre-process Scintilla buffer before opening the file ---
     // (these are CPU-bound operations that don't need the file handle;
     //  doing them here minimizes the time the file is held open)
-    // maybe not enough time to do that (WM_POWERBROADCAST)
-    if ((fSaveFlags & FSF_EndSession) || !(fSaveFlags & FSF_AutoSave)) {
+    // an auto-save leaves the document as it is
+    if (!(fSaveFlags & FSF_AutoSave)) {
 
         // ensure consistent line endings
         if (Settings.FixLineEndings) {
@@ -1619,8 +1619,8 @@ bool EditSaveFile(
     // --- Atomic save setup ---
     // When enabled, write to a temp file first, then atomically replace the target.
     // This minimizes the time the target file is locked and prevents data loss on crash.
-    // Skip atomic save for emergency session-end saves (speed is critical there).
-    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_EndSession);
+    // Skip atomic save at Windows shutdown or suspend (speed is critical there).
+    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown);
 
     FILETIME modTime = {0};
     bool bHaveModTime = false;
