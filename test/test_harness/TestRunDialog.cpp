@@ -585,7 +585,7 @@ int main() {
     std::wstring longModule(400, L'a');
     grepModulePath = longModule;
     CHECK(_PrepareGrepWinEditorCommand(editorcmd));
-    CHECK(editorcmd == longModule + L" /g %line% - %path%");
+    CHECK(editorcmd == longModule + L" /g %line% /mr \"%pattern%\" - %path%");
     editorcmd = L"previous";
     grepModuleMissing = true;
     CHECK(!_PrepareGrepWinEditorCommand(editorcmd) && editorcmd == L"previous");
@@ -593,12 +593,12 @@ int main() {
     grepModulePath = L"C:\\Notepad3\\Notepad3.exe";
     modulePathCalls = 0;
     CHECK(TestGrepEditorModule(editorcmd) && modulePathCalls == 1 &&
-          editorcmd == L"C:\\Notepad3\\Notepad3.exe /g %line% - %path%");
+          editorcmd == L"C:\\Notepad3\\Notepad3.exe /g %line% /mr \"%pattern%\" - %path%");
     grepModuleMissing = true;
     toolErrors = 0;
     int const resetsBefore = languageResets;
     CHECK(!TestGrepEditorModule(editorcmd) && modulePathCalls == 2 &&
-          editorcmd == L"C:\\Notepad3\\Notepad3.exe /g %line% - %path%");
+          editorcmd == L"C:\\Notepad3\\Notepad3.exe /g %line% /mr \"%pattern%\" - %path%");
     CHECK(toolErrors == 1 && toolError == ERROR_PATH_NOT_FOUND && languageResets == resetsBefore + 1);
     grepModuleMissing = false;
     toolErrors = 0;

@@ -5312,7 +5312,7 @@ static bool _PrepareGrepWinEditorCommand(std::wstring& command)
 {
     std::wstring result;
     if (!Path_GetModuleFilePathText(result)) { return false; }
-    result += L" /g %line% - %path%";
+    result += L" /g %line% /mr \"%pattern%\" - %path%";
     command.swap(result);
     return true;
 }
