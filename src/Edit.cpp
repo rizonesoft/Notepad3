@@ -1320,6 +1320,7 @@ bool EditLoadFile(
         HeapMemPtr<WCHAR[]> lpwStr(static_cast<LPWSTR>(AllocMem((cntUnits * 2 + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
         if (!lpwStr) {
             Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
+            status->bOutOfMemory = true;
             FreeMem(lpData);
             bReadSuccess = false;
             goto observe;
@@ -1347,6 +1348,7 @@ bool EditLoadFile(
         HeapMemPtr<char[]> lpDataUTF8(static_cast<char*>(AllocMem((cchWide * 3) + 2, HEAP_ZERO_MEMORY)));
         if (!lpDataUTF8) {
             Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
+            status->bOutOfMemory = true;
             FreeMem(lpData);
             bReadSuccess = false;
             goto observe;
@@ -1462,6 +1464,7 @@ bool EditLoadFile(
             char* const lpDataUTF8 = static_cast<char*>(AllocMem((cbData * 3) + 2, HEAP_ZERO_MEMORY));
             if (!lpDataUTF8) {
                 Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
+                status->bOutOfMemory = true;
                 FreeMem(lpData);
                 bReadSuccess = false;
                 goto observe;
