@@ -116,7 +116,7 @@ try {
         'return 0; }'
     )
     $header = Get-Content -LiteralPath (Join-Path $root 'src\Notepad3.h') -Raw
-    $paramsType = [regex]::Match($header, '(?ms)^struct np3params \{.*?^using LPnp3params = np3params\*;')
+    $paramsType = [regex]::Match($header, '(?ms)^#define DATA_NOTEPAD3_PARAMS .*?^using LPnp3params = np3params\*;')
     if (!$paramsType.Success) { throw 'Missing startup COPYDATA type' }
     Set-Content -LiteralPath (Join-Path $temp 'StartupParams.inc') -Encoding utf8 -Value $paramsType.Value
     $lookupStart = $source.IndexOf('    if (Flags.bSingleFileInstance && !s_argFilePath.empty()) {', [StringComparison]::Ordinal)
@@ -134,14 +134,18 @@ try {
     $iniOptionStart = $source.IndexOf("        case L'F':", [StringComparison]::Ordinal)
     $iniOptionEnd = $source.IndexOf('            break;', $iniOptionStart, [StringComparison]::Ordinal)
     if ($iniOptionStart -lt 0 -or $iniOptionEnd -lt 0) { throw 'Missing INI option caller' }
-    $handoffFirst = $source.IndexOf('                LPnp3params params = _AllocateStartupParams(cb, bSetForground);', $lookupEnd, [StringComparison]::Ordinal)
-    $handoffFirstEnd = $source.IndexOf('                params->flagChangeNotify', $handoffFirst, [StringComparison]::Ordinal)
-    $handoffSecond = $source.IndexOf('                LPnp3params params = _AllocateStartupParams(cb, bSetForground);', $handoffFirstEnd, [StringComparison]::Ordinal)
-    $handoffSecondEnd = $source.IndexOf('                params->flagChangeNotify', $handoffSecond, [StringComparison]::Ordinal)
+    $handoffFunctions = foreach ($signature in @('static void _SendStartupParams(', 'static LPnp3params _CopyStartupParams(')) {
+        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
+        if ($start -lt 0) { throw "Missing $signature" }
+        $body = $source.IndexOf('{', $start)
+        $end = [regex]::Match($source.Substring($body), '(?m)^}')
+        if (!$end.Success) { throw "Missing end of $signature" }
+        $source.Substring($start, $body + $end.Index + 1 - $start)
+    }
+    Set-Content -LiteralPath (Join-Path $temp 'StartupHandoff.inc') -Encoding utf8 -Value $handoffFunctions
     if ($lookupStart -lt 0 -or $lookupEnd -lt 0 -or
         $optionStart -lt 0 -or $optionEnd -lt 0 -or $multiStart -lt 0 -or !$multiEnd.Success -or
-        $reportStart -lt 0 -or !$reportEnd.Success -or $earlyStart -lt 0 -or $earlyEnd -lt 0 -or
-        $handoffFirst -lt 0 -or $handoffFirstEnd -lt 0 -or $handoffSecond -lt 0 -or $handoffSecondEnd -lt 0) { throw 'Missing startup caller' }
+        $reportStart -lt 0 -or !$reportEnd.Success -or $earlyStart -lt 0 -or $earlyEnd -lt 0) { throw 'Missing startup caller' }
     Set-Content -LiteralPath (Join-Path $temp 'StartupCallers.inc') -Encoding utf8 -Value @(
         $source.Substring($reportStart, $reportBody + $reportEnd.Index + 1 - $reportStart),
         'static int TestEarlyParse() {',
@@ -155,13 +159,7 @@ try {
         'break; } }',
         'static bool TestStartupNormalize() { HWND hwnd = nullptr;',
         $source.Substring($lookupStart, $lookupEnd - $lookupStart),
-        '} return false; }',
-        'static bool TestHandoffWithoutFile(bool bSetForground) { size_t cb = sizeof(np3params);',
-        $source.Substring($handoffFirst, $handoffFirstEnd - $handoffFirst),
-        'FreeMem(params); return false; }',
-        'static bool TestHandoffWithFile(bool bSetForground, LPWSTR output, size_t capacity) { size_t cb = sizeof(np3params) + (s_argFilePath.size() + 1) * sizeof(WCHAR);',
-        $source.Substring($handoffSecond, $handoffSecondEnd - $handoffSecond),
-        'StringCchCopyW(output, capacity, &params->wchData); FreeMem(params); return false; }'
+        '} return false; }'
     )
     Set-Content -LiteralPath (Join-Path $temp 'StartupMulti.inc') -Encoding utf8 -Value $source.Substring($multiStart, $multiBody + $multiEnd.Index + 1 - $multiStart)
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $nativeFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl $nativeFlags /std:c++20 /EHsc `"$PSScriptRoot\TestRelaunch.cpp`" PathLib.obj /Fe:TestRelaunch.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"

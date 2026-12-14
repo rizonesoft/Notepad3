@@ -380,6 +380,14 @@ struct THEMEFILES {
 
 static THEMEFILES Theme_Files[25] = {};
 
+// a style change since the current theme was loaded or saved: only then does a theme switch export the current theme
+static bool s_bThemeModified = false;
+
+void Style_SetThemeModified()
+{
+    s_bThemeModified = true;
+}
+
 unsigned ThemeItems_CountOf()
 {
     return COUNTOF(Theme_Files);
@@ -596,7 +604,7 @@ bool Style_DynamicThemesMenuCmd(int cmd)
         return true;
     }
 
-    if (Settings.SaveSettings) {
+    if (Settings.SaveSettings && s_bThemeModified) {
         if (Globals.uCurrentThemeIndex == 0) {
             if (!Flags.bSettingsFileSoftLocked) {
                 Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), nullptr);
@@ -640,6 +648,7 @@ bool Style_DynamicThemesMenuCmd(int cmd)
 
     if (result) {
 
+        s_bThemeModified = (iThemeIdx < 0); // a factory reset leaves styles the settings file does not hold
         Globals.uCurrentThemeIndex = ClampAnyBounds<int>(iThemeIdx, 0, static_cast<int>(ThemeItems_CountOf()) - 1);
         StringCchCopy(Settings.CurrentThemeName, COUNTOF(Settings.CurrentThemeName), Theme_Files[Globals.uCurrentThemeIndex].szName);
 
@@ -1212,7 +1221,11 @@ bool Style_ImportTheme(const int iThemeIdx) {
 bool Style_SaveSettings(bool bForceSaveSettings)
 {
     if (Settings.SaveSettings || bForceSaveSettings) {
-        return Style_ExportToFile(Theme_Files[Globals.uCurrentThemeIndex].styleFilePath.c_str(), false);
+        bool const saved = Style_ExportToFile(Theme_Files[Globals.uCurrentThemeIndex].styleFilePath.c_str(), false);
+        if (saved) {
+            s_bThemeModified = false;
+        }
+        return saved;
     }
     return true;
 }
@@ -3275,6 +3288,7 @@ void Style_ToggleUse2ndDefault(HWND hwnd)
 {
     bool const use2ndDefStyle = Style_GetUse2ndDefault();
     Style_SetUse2ndDefault(!use2ndDefStyle); // swap
+    s_bThemeModified = true;
     if (IsLexerStandard(s_pLexCurrent)) {
         s_pLexCurrent = GetCurrentStdLexer(); // sync
     }
@@ -3305,6 +3319,7 @@ void Style_SetDefaultFont(HWND hwnd, bool bGlobalDefault)
     if (Style_SelectFont(hwnd, newStyle, COUNTOF(newStyle), lexerName, styleName, defaultFontStyle)) {
         // set new styles to current lexer's default text
         StringCchCopyW(pLexerDefStyle->szValue, COUNTOF(pLexerDefStyle->szValue), newStyle);
+        s_bThemeModified = true;
         Style_ResetCurrentLexer(Globals.hwndEdit);
     }
 }
@@ -4553,7 +4568,13 @@ bool Style_SelectColor(HWND hwnd,bool bForeGround,LPWSTR lpszStyle,int cchStyle,
     cc.Flags |= CC_ENABLETEMPLATE | CC_ENABLETEMPLATEHANDLE;
     cc.lpTemplateName = MAKEINTRESOURCEW(IDD_MUI_SYSCOLOR_DLG);
 
-    if (!ChooseColor(&cc)) {
+    COLORREF customBefore[COUNTOF(g_colorCustom)];
+    memcpy(customBefore, g_colorCustom, sizeof(customBefore));
+    bool const chosen = ChooseColor(&cc);
+    if (memcmp(customBefore, g_colorCustom, sizeof(customBefore)) != 0) {
+        s_bThemeModified = true; // the custom colors are part of the theme
+    }
+    if (!chosen) {
         return false;
     }
     dRGBResult = cc.rgbResult;
@@ -4776,6 +4797,16 @@ static int _GetLexerIndex(PEDITLEXER pLexer)
     return -1;
 }
 
+int Style_GetHTMLLexerID()
+{
+    return _GetLexerIndex(&lexHTML);
+}
+
+int Style_GetXMLLexerID()
+{
+    return _GetLexerIndex(&lexXML);
+}
+
 static int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort) noexcept
 {
     UNREFERENCED_PARAMETER(lParamSort);
@@ -4977,6 +5008,9 @@ static bool  _ApplyDialogItemText(HWND hwnd, PEDITLEXER pDlgLexer, PEDITSTYLE pD
             StringCchCopy(pDlgLexer->szExtensions, COUNTOF(pDlgLexer->szExtensions), szBuf);
             bChgNfy = true;
         }
+    }
+    if (bChgNfy) {
+        s_bThemeModified = true;
     }
 
     char chDMHlContrast[96];
@@ -5591,6 +5625,7 @@ CASE_WM_CTLCOLOR_SET:
             hwndTV = GetDlgItem(hwnd, IDC_STYLELIST);
 
             if (Style_Import(hwnd)) {
+                s_bThemeModified = true;
                 SetDlgItemText(hwnd, IDC_STYLEEDIT, pCurrentStyle->szValue);
                 if (!bIsStyleSelected) {
                     SetDlgItemText(hwnd, IDC_STYLEEDIT_ROOT, pCurrentLexer->szExtensions);
@@ -5917,8 +5952,13 @@ CASE_WM_CTLCOLOR_SET:
             PEDITLEXER const pSelected = _GetListViewLexer(hwndLV, iSelected);
             if (pSelected) {
                 *pSelectedLexer = pSelected;
-                s_iDefaultLexer = _GetLexerIndex(pDefaultLexer);
-                s_bAutoSelect = IsButtonChecked(hwnd, IDC_AUTOSELECT);
+                int const iDefaultLexer = _GetLexerIndex(pDefaultLexer);
+                bool const bAutoSelect = IsButtonChecked(hwnd, IDC_AUTOSELECT);
+                if ((iDefaultLexer != s_iDefaultLexer) || (bAutoSelect != s_bAutoSelect)) {
+                    s_bThemeModified = true;
+                }
+                s_iDefaultLexer = iDefaultLexer;
+                s_bAutoSelect = bAutoSelect;
                 //@@@??? Flags.bHugeFileLoadState = false;  // user choice
                 EndDialog(hwnd,IDOK);
             }

@@ -364,7 +364,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 6: styles and lexers
 
-1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. With Save Settings Now while that theme is active: the write error appears.
+1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears.
 2. With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
 3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them.
 4. With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.
@@ -372,6 +372,12 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 6. Read-only `Notepad3.ini` with a theme whose file is read-only: Save Settings Now, agree to override: the write error appears, and the INI is read-only again afterwards.
 7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off.
 8. Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
+## Final review, layer 7: startup, window lifecycle and Shell
+
+1. `Notepad3.exe /h file.txt` selects Web Source Code, `/x file.txt` selects XML Document.
+2. With `ReuseWindow=1` and one instance open: `Notepad3.exe /s Python /m needle file.txt` opens the file in that instance with the Python scheme and finds `needle`; `/t "Excerpt" file.txt` shows the excerpt in the title. With `SingleFileInstance=1` and the file already open: `/s Python file.txt` keeps the scheme and the find pattern handoff works.
+3. Start a shutdown, cancel it in the "apps are preventing shutdown" screen (an unsaved document in another editor): Notepad3 keeps its tray icon, file watching (external change is noticed), AutoSave and drag and drop.
+4. With `MultiFileArg=1`: `Notepad3.exe - a.txt b.txt c.txt` opens three windows; icons in title bar, taskbar, message boxes and the grepWin menu entry look as before.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

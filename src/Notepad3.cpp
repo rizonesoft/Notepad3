@@ -1408,6 +1408,17 @@ static bool _InitializeStartupDirectories()
     return true;
 }
 
+// keeps an icon already loaded
+static void _LoadScaledIcon(HINSTANCE hInstance, LPCWSTR name, int cx, int cy, HICON* phIcon)
+{
+    if (*phIcon) {
+        return;
+    }
+    if (FAILED(LoadIconWithScaleDown(hInstance, name, cx, cy, phIcon))) {
+        *phIcon = static_cast<HICON>(LoadImage(hInstance, name, IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR | LR_SHARED));
+    }
+}
+
 int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPWSTR lpCmdLine, _In_ int nShowCmd)
 {
     UNREFERENCED_PARAMETER(lpCmdLine);
@@ -1583,70 +1594,23 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
     int const cxs = Scintilla_GetSystemMetricsForDpi(SM_CXSMICON, sysDpi);
     int const cys = Scintilla_GetSystemMetricsForDpi(SM_CYSMICON, sysDpi);
 
-    UINT const fuLoad = LR_DEFAULTCOLOR | LR_SHARED;
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDR_MAINWND), 256, 256, &Globals.hDlgIcon256);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDR_MAINWND), 128, 128, &Globals.hDlgIcon128);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxb, cyb, &Globals.hDlgIconBig);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxs, cys, &Globals.hDlgIconSmall);
 
-    if (!Globals.hDlgIcon256) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), 256, 256, &(Globals.hDlgIcon256))))
-            Globals.hDlgIcon256 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, 256, 256, fuLoad));
-    }
-    if (!Globals.hDlgIcon128) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), 128, 128, &(Globals.hDlgIcon128))))
-            Globals.hDlgIcon128 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, 128, 128, fuLoad));
-    }
-    if (!Globals.hDlgIconBig) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxb, cyb, &(Globals.hDlgIconBig))))
-            Globals.hDlgIconBig = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hDlgIconSmall) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxs, cys, &(Globals.hDlgIconSmall))))
-            Globals.hDlgIconSmall = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, cxs, cys, fuLoad));
-    }
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 256, 256, &Globals.hDlgIconPrefs256);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 128, 128, &Globals.hDlgIconPrefs128);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 64, 64, &Globals.hDlgIconPrefs64);
 
-    if (!Globals.hDlgIconPrefs256) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 256, 256, &(Globals.hDlgIconPrefs256))))
-            Globals.hDlgIconPrefs256 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), IMAGE_ICON, 256, 256, fuLoad));
-    }
-    if (!Globals.hDlgIconPrefs128) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 128, 128, &(Globals.hDlgIconPrefs128))))
-            Globals.hDlgIconPrefs128 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), IMAGE_ICON, 128, 128, fuLoad));
-    }
-    if (!Globals.hDlgIconPrefs64) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), 64, 64, &(Globals.hDlgIconPrefs64))))
-            Globals.hDlgIconPrefs64 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDI_MUI_STYLES), IMAGE_ICON, 64, 64, fuLoad));
-    }
-
-    if (!Globals.hIconMsgUser) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxb, cyb, &(Globals.hIconMsgUser))))
-            Globals.hIconMsgUser = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDR_MAINWND), IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgInfo) {
-        if (FAILED(LoadIconWithScaleDown(nullptr, IDI_INFORMATION, cxb, cyb, &(Globals.hIconMsgInfo))))
-            Globals.hIconMsgInfo = static_cast<HICON>(LoadImage(nullptr, IDI_INFORMATION, IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgWarn) {
-        if (FAILED(LoadIconWithScaleDown(nullptr, IDI_WARNING, cxb, cyb, &(Globals.hIconMsgWarn))))
-            Globals.hIconMsgWarn = static_cast<HICON>(LoadImage(nullptr, IDI_WARNING, IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgError) {
-        if (FAILED(LoadIconWithScaleDown(nullptr, IDI_ERROR, cxb, cyb, &(Globals.hIconMsgError))))
-            Globals.hIconMsgError = static_cast<HICON>(LoadImage(nullptr, IDI_ERROR, IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgQuest) {
-        if (FAILED(LoadIconWithScaleDown(nullptr, IDI_QUESTION, cxb, cyb, &(Globals.hIconMsgQuest))))
-            Globals.hIconMsgQuest = static_cast<HICON>(LoadImage(nullptr, IDI_QUESTION, IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgShield) {
-        if (FAILED(LoadIconWithScaleDown(nullptr, IDI_SHIELD, cxb, cyb, &(Globals.hIconMsgShield))))
-            Globals.hIconMsgShield = static_cast<HICON>(LoadImage(nullptr, IDI_SHIELD, IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconMsgWinCmd) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDI_MUI_RUN), cxb, cyb, &(Globals.hIconMsgWinCmd))))
-            Globals.hIconMsgWinCmd = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDI_MUI_RUN), IMAGE_ICON, cxb, cyb, fuLoad));
-    }
-    if (!Globals.hIconGrepWinNP3) {
-        if (FAILED(LoadIconWithScaleDown(hInstance, MAKEINTRESOURCE(IDI_MUI_GREPWINNP3), cxs, cys, &(Globals.hIconGrepWinNP3))))
-            Globals.hIconGrepWinNP3 = static_cast<HICON>(LoadImage(hInstance, MAKEINTRESOURCE(IDI_MUI_GREPWINNP3), IMAGE_ICON, cxs, cys, fuLoad));
-    }
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDR_MAINWND), cxb, cyb, &Globals.hIconMsgUser);
+    _LoadScaledIcon(nullptr, IDI_INFORMATION, cxb, cyb, &Globals.hIconMsgInfo);
+    _LoadScaledIcon(nullptr, IDI_WARNING, cxb, cyb, &Globals.hIconMsgWarn);
+    _LoadScaledIcon(nullptr, IDI_ERROR, cxb, cyb, &Globals.hIconMsgError);
+    _LoadScaledIcon(nullptr, IDI_QUESTION, cxb, cyb, &Globals.hIconMsgQuest);
+    _LoadScaledIcon(nullptr, IDI_SHIELD, cxb, cyb, &Globals.hIconMsgShield);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDI_MUI_RUN), cxb, cyb, &Globals.hIconMsgWinCmd);
+    _LoadScaledIcon(hInstance, MAKEINTRESOURCE(IDI_MUI_GREPWINNP3), cxs, cys, &Globals.hIconGrepWinNP3);
 
     if (s_IsThisAnElevatedRelaunch && !IsRunAsAdmin()) {
         InfoBoxLng(MB_ICONSHIELD, nullptr, IDS_MUI_ERR_ELEVATED_RIGHTS);
@@ -2235,6 +2199,9 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
         nullptr,
         hInstance,
         nullptr);
+    if (!hwndMain) {
+        return nullptr;
+    }
 
     InitWindowCommon(hwndMain, true);
     SetDialogIconNP3(hwndMain);
@@ -3954,8 +3921,11 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance)
 //
 LRESULT MsgEndSession(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 {
-    UNREFERENCED_PARAMETER(wParam);
     UNREFERENCED_PARAMETER(lParam);
+
+    if ((WM_ENDSESSION == umsg) && !wParam) {
+        return FALSE; // the session end was canceled: the editor keeps running
+    }
 
     static bool bShutdownOK = false;
 
@@ -4752,6 +4722,20 @@ static DWORD DropFilesProc(CLIPFORMAT cf, HGLOBAL hData, HWND hWnd, DWORD dwKeyS
 //  MsgCopyData() - Handles WM_COPYDATA
 //
 //
+// A copy of the sender's block, or nullptr for a block shorter than np3params; four zero WCHARs past
+// the copy terminate each of the four strings whatever the sender wrote.
+static LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
+{
+    if (!pcds->lpData || (pcds->cbData < sizeof(np3params))) {
+        return nullptr;
+    }
+    auto const params = static_cast<LPnp3params>(AllocMem(static_cast<size_t>(pcds->cbData) + (4 * sizeof(WCHAR)), HEAP_ZERO_MEMORY));
+    if (params) {
+        CopyMemory(params, pcds->lpData, pcds->cbData);
+    }
+    return params;
+}
+
 LRESULT MsgCopyData(HWND hwnd, WPARAM wParam, LPARAM lParam)
 {
     UNREFERENCED_PARAMETER(wParam);
@@ -4764,12 +4748,13 @@ LRESULT MsgCopyData(HWND hwnd, WPARAM wParam, LPARAM lParam)
     SetDlgItemInt(hwnd, IDC_REUSELOCK, static_cast<UINT>(GetTicks_ms()), false);
 
     if (pcds->dwData == DATA_NOTEPAD3_PARAMS) {
-        auto const params = static_cast<LPnp3params>(AllocMem(pcds->cbData, HEAP_ZERO_MEMORY));
+        auto const params = _CopyStartupParams(pcds);
         if (params) {
 
-            CopyMemory(params, pcds->lpData, pcds->cbData);
-
             LPCWSTR const filePath = &params->wchData;
+            LPCWSTR const schemeName = StrEndW(filePath, 0) + 1;
+            LPCWSTR const titleExcerpt = StrEndW(schemeName, 0) + 1;
+            LPCWSTR const findPattern = StrEndW(titleExcerpt, 0) + 1;
 
             if (params->flagLexerSpecified) {
                 s_flagLexerSpecified = true;
@@ -4823,17 +4808,14 @@ LRESULT MsgCopyData(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
                     if (params->flagLexerSpecified) {
                         if (params->iInitialLexer < 0) {
-                            WCHAR wchExt[32] = { L'\0' };
-                            StringCchCopy(wchExt, COUNTOF(wchExt), L".");
-                            StringCchCopyN(CharNextW(wchExt), 32, StrEndW(&params->wchData, 0) + 1, 31);
-                            Style_SetLexerFromName(Globals.hwndEdit, filePath, wchExt);
+                            Style_SetLexerFromName(Globals.hwndEdit, filePath, schemeName);
                         } else if (params->iInitialLexer >= 0 && params->iInitialLexer < Style_NumOfLexers()) {
                             Style_SetLexerFromID(Globals.hwndEdit, params->iInitialLexer);
                         }
                     }
 
                     if (params->flagTitleExcerpt) {
-                        StringCchCopyN(s_wchTitleExcerpt, COUNTOF(s_wchTitleExcerpt), StrEndW(&params->wchData, 0) + 1, COUNTOF(s_wchTitleExcerpt));
+                        StringCchCopy(s_wchTitleExcerpt, COUNTOF(s_wchTitleExcerpt), titleExcerpt);
                     }
                 }
                 // reset
@@ -4850,7 +4832,7 @@ LRESULT MsgCopyData(HWND hwnd, WPARAM wParam, LPARAM lParam)
             if (params->flagMatchText) {
                 g_flagMatchText = params->flagMatchText;
 
-                SetFindPattern(StrEndW(&params->wchData, 0) + 1);
+                SetFindPattern(findPattern);
                 LPEDITFINDREPLACE const lpefr = FindReplacePrepare();
 
                 if (lpefr && (g_flagMatchText & 2)) {
@@ -10110,7 +10092,13 @@ void HandleColorDefClicked(HWND hwnd, const DocPos position)
         cc.Flags |= CC_ENABLETEMPLATE | CC_ENABLETEMPLATEHANDLE;
         cc.lpTemplateName = MAKEINTRESOURCEW(IDD_MUI_SYSCOLOR_DLG);
 
-        if (!ChooseColor(&cc)) {
+        COLORREF customBefore[COUNTOF(g_colorCustom)];
+        memcpy(customBefore, g_colorCustom, sizeof(customBefore));
+        bool const chosen = ChooseColor(&cc);
+        if (memcmp(customBefore, g_colorCustom, sizeof(customBefore)) != 0) {
+            Style_SetThemeModified(); // the custom colors are part of the theme
+        }
+        if (!chosen) {
             return;
         }
 
@@ -11570,13 +11558,13 @@ static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
 
         case L'H':
             s_schemeArg.reset();
-            s_iInitialLexer = 35;
+            s_iInitialLexer = Style_GetHTMLLexerID();
             s_flagLexerSpecified = true;
             break;
 
         case L'X':
             s_schemeArg.reset();
-            s_iInitialLexer = 36;
+            s_iInitialLexer = Style_GetXMLLexerID();
             s_flagLexerSpecified = true;
             break;
 
@@ -13696,10 +13684,52 @@ int CountRunningInstances() {
 *
 ******************************************************************************/
 
+// The strings follow wchData in this order, each terminated: file path, scheme name, title excerpt, find pattern.
+static void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
+{
+    bool const fileSpecified = (filePath != nullptr);
+    std::wstring data(fileSpecified ? filePath : L"");
+    data += L'\0';
+    if (s_flagLexerSpecified && s_schemeArg) {
+        data += *s_schemeArg;
+    }
+    data += L'\0';
+    size_t const cchTitleExcerpt = fileSpecified ? StringCchLenW(s_wchTitleExcerpt, COUNTOF(s_wchTitleExcerpt)) : 0;
+    data.append(s_wchTitleExcerpt, cchTitleExcerpt);
+    data += L'\0';
+    if (!IsFindPatternEmpty()) {
+        data += GetFindPattern();
+    }
+    data += L'\0';
+
+    size_t const cb = offsetof(np3params, wchData) + (data.size() * sizeof(WCHAR));
+    LPnp3params const params = _AllocateStartupParams(std::max<size_t>(cb, sizeof(np3params)), report);
+    if (!params) { return; }
+    params->flagFileSpecified = fileSpecified;
+    params->flagChangeNotify = fileSpecified ? s_flagChangeNotify : FILE_WATCHING_MODE::FWM_DONT_CARE;
+    params->flagQuietCreate = (fileSpecified && s_flagQuietCreate) ? 1 : 0;
+    params->flagLexerSpecified = s_flagLexerSpecified ? 1 : 0;
+    params->iInitialLexer = (s_flagLexerSpecified && s_schemeArg) ? -1 : s_iInitialLexer;
+    params->flagJumpTo = s_flagJumpTo ? 1 : 0;
+    params->iInitialLine = s_iInitialLine;
+    params->iInitialColumn = s_iInitialColumn;
+    params->flagSetEncoding = s_flagSetEncoding;
+    params->flagSetEOLMode = s_flagSetEOLMode;
+    params->flagTitleExcerpt = (cchTitleExcerpt != 0) ? 1 : 0;
+    params->flagMatchText = g_flagMatchText;
+    CopyMemory(&params->wchData, data.data(), data.size() * sizeof(WCHAR));
+
+    COPYDATASTRUCT cds = { 0 };
+    cds.dwData = DATA_NOTEPAD3_PARAMS;
+    cds.cbData = static_cast<DWORD>(SizeOfMem(params));
+    cds.lpData = params;
+    SendMessage(hwnd, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&cds));
+    FreeMem(params);
+}
+
 bool ActivatePrevInst(const bool bSetForground)
 {
     HWND           hwnd = nullptr;
-    COPYDATASTRUCT cds = { 0 };
 
     if ((!Flags.bReuseWindow && !Flags.bSingleFileInstance) || s_flagStartAsTrayIcon || s_flagNewFromClipboard || s_flagPasteBoard) {
         return false;
@@ -13731,47 +13761,7 @@ bool ActivatePrevInst(const bool bSetForground)
                 if (bSetForground) {
                     SetForegroundWindow(hwnd);
                 }
-                size_t cb = sizeof(np3params);
-                if (s_schemeArg) {
-                    cb += (s_schemeArg->size() + 1) * sizeof(WCHAR);
-                }
-
-                if (!IsFindPatternEmpty()) {
-                    cb += ((LengthOfFindPattern() + 1) * sizeof(WCHAR));
-                }
-                LPnp3params params = _AllocateStartupParams(cb, bSetForground);
-                if (!params) { return true; }
-                params->flagFileSpecified = false;
-                params->flagChangeNotify = FILE_WATCHING_MODE::FWM_DONT_CARE; //(!)
-                params->flagQuietCreate = false;
-                params->flagLexerSpecified = s_flagLexerSpecified ? 1 : 0;
-                if (s_flagLexerSpecified && s_schemeArg) {
-                    StringCchCopyW(StrEndW(&params->wchData,0)+1, s_schemeArg->size() + 1, s_schemeArg->c_str());
-                    params->iInitialLexer = -1;
-                } else {
-                    params->iInitialLexer = s_iInitialLexer;
-                }
-                params->flagJumpTo = s_flagJumpTo ? 1 : 0;
-                params->iInitialLine = s_iInitialLine;
-                params->iInitialColumn = s_iInitialColumn;
-
-                params->flagSetEncoding = s_flagSetEncoding;
-                params->flagSetEOLMode = s_flagSetEOLMode;
-                params->flagTitleExcerpt = 0;
-
-                params->flagMatchText = g_flagMatchText;
-                if (!IsFindPatternEmpty()) {
-                    StringCchCopyW(StrEndW(&params->wchData, 0) + 1, (LengthOfFindPattern() + 1), GetFindPattern());
-                }
-
-                cds.dwData = DATA_NOTEPAD3_PARAMS;
-                cds.cbData = static_cast<DWORD>(SizeOfMem(params));
-                cds.lpData = params;
-
-                SendMessage(hwnd,WM_COPYDATA,0,reinterpret_cast<LPARAM>(&cds));
-                FreeMem(params);
-                params = nullptr;
-
+                _SendStartupParams(hwnd, nullptr, bSetForground);
                 return true;
             }
             // IsWindowEnabled()
@@ -13805,61 +13795,8 @@ bool ActivatePrevInst(const bool bSetForground)
             // always set foreground (ignoring: bSetForground here)
             SetForegroundWindow(hwnd);
 
-            if (!s_argFilePath.empty())
-            {
-                size_t cb = sizeof(np3params);
-                cb += (s_argFilePath.size() + 1) * sizeof(WCHAR);
-
-                if (s_schemeArg) {
-                    cb += (s_schemeArg->size() + 1) * sizeof(WCHAR);
-                }
-                size_t const cchTitleExcerpt = StringCchLenW(s_wchTitleExcerpt,COUNTOF(s_wchTitleExcerpt));
-                if (cchTitleExcerpt) {
-                    cb += (cchTitleExcerpt + 1) * sizeof(WCHAR);
-                }
-                if (!IsFindPatternEmpty()) {
-                    cb += ((LengthOfFindPattern() + 1) * sizeof(WCHAR));
-                }
-
-                LPnp3params params = _AllocateStartupParams(cb, bSetForground);
-                if (!params) { return true; }
-                params->flagFileSpecified = true;
-                StringCchCopyW(&params->wchData, s_argFilePath.size() + 1, s_argFilePath.c_str());
-                params->flagChangeNotify = s_flagChangeNotify;
-                params->flagQuietCreate = s_flagQuietCreate ? 1 : 0;
-                params->flagLexerSpecified = s_flagLexerSpecified ? 1 : 0;
-                if (s_flagLexerSpecified && s_schemeArg) {
-                    StringCchCopyW(StrEndW(&params->wchData,0)+1, s_schemeArg->size() + 1, s_schemeArg->c_str());
-                    params->iInitialLexer = -1;
-                } else {
-                    params->iInitialLexer = s_iInitialLexer;
-                }
-                params->flagJumpTo = s_flagJumpTo ? 1 : 0;
-                params->iInitialLine = s_iInitialLine;
-                params->iInitialColumn = s_iInitialColumn;
-
-                params->flagSetEncoding = s_flagSetEncoding;
-                params->flagSetEOLMode = s_flagSetEOLMode;
-
-                if (cchTitleExcerpt) {
-                    StringCchCopyW(StrEndW(&params->wchData,0)+1,cchTitleExcerpt+1,s_wchTitleExcerpt);
-                    params->flagTitleExcerpt = 1;
-                } else {
-                    params->flagTitleExcerpt = 0;
-                }
-
-                params->flagMatchText = g_flagMatchText;
-                if (!IsFindPatternEmpty()) {
-                    StringCchCopyW(StrEndW(&params->wchData, 0) + 1, (LengthOfFindPattern() + 1), GetFindPattern());
-                }
-
-                cds.dwData = DATA_NOTEPAD3_PARAMS;
-                cds.cbData = static_cast<DWORD>(SizeOfMem(params));
-                cds.lpData = params;
-
-                SendMessage(hwnd,WM_COPYDATA,0,reinterpret_cast<LPARAM>(&cds));
-                FreeMem(params);
-                params = nullptr;
+            if (!s_argFilePath.empty()) {
+                _SendStartupParams(hwnd, s_argFilePath.c_str(), bSetForground);
                 s_argFilePath.clear();
             }
             return true;
@@ -13986,6 +13923,7 @@ bool RelaunchMultiInst()
         s_cchiFileList = fileListOffset;
 
         int const offset = Settings2.LaunchInstanceWndPosOffset;
+        bool reported = false;
 
         for (int i = 0; i < s_cFileList; i++) {
 
@@ -14004,12 +13942,18 @@ bool RelaunchMultiInst()
             StringCchCopy(command.data() + insertAt, len - insertAt, L" /n - ");
             StringCchCat(command.data(), len, s_fileList[i].c_str());
 
-            s_fileList[i].clear();
-
             STARTUPINFO si = { sizeof(STARTUPINFO) };
             PROCESS_INFORMATION pi = {};
-            CreateProcessW(nullptr, command.data(), nullptr, nullptr, false, CREATE_NEW_PROCESS_GROUP, nullptr, Paths.WorkingDirectory.c_str(), &si, &pi);
-            //~WaitForSingleObject(pi.hProcess, INFINITE);
+            // one failed launch is reported, the remaining files are still tried
+            if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, false, CREATE_NEW_PROCESS_GROUP, nullptr, Paths.WorkingDirectory.c_str(), &si, &pi)) {
+                if (!reported) {
+                    InfoBoxLastError(s_fileList[i].c_str(), GetLastError());
+                    reported = true;
+                }
+                s_fileList[i].clear();
+                continue;
+            }
+            s_fileList[i].clear();
             WaitForSingleObject(pi.hProcess, 125); // pause 125ms to start next
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);

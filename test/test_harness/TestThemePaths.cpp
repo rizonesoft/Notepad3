@@ -177,6 +177,7 @@ int main() {
 
     Settings.SaveSettings = true;
     Globals.uCurrentThemeIndex = 1;
+    Style_SetThemeModified();
     // A failed query abandons the switch: of the selected theme after saving, of the current one before.
     failQueryPath = L"C:\\App\\themes\\Second.ini";
     CHECK(!Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 2));
@@ -205,18 +206,26 @@ int main() {
     failQueryPath.clear();
     CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG - 1));
     CHECK(Globals.uCurrentThemeIndex == 0 && imported == L"factory");
+    // a factory reset counts as a change: the settings file does not hold the reset styles
     int const beforeStandardExport = exports;
     CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 1));
     CHECK(exports == beforeStandardExport + 1 && exported == L"C:\\App\\Notepad3.ini");
     CHECK(Globals.uCurrentThemeIndex == 1);
 
-    // a failed export of the current theme is reported, and the switch goes on
+    // unchanged styles are not exported on a switch; a failed export of changed styles is reported, and the switch goes on
     exportSucceeds = false;
     int const beforeFailedExport = infoBoxes;
+    int const beforeUnchangedSwitch = exports;
     CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 2));
-    CHECK(infoBoxes == beforeFailedExport + 1 && exported == L"C:\\App\\themes\\First.ini");
-    CHECK(Globals.uCurrentThemeIndex == 2 && imported == L"C:\\App\\themes\\Second.ini");
+    CHECK(infoBoxes == beforeFailedExport && exports == beforeUnchangedSwitch && Globals.uCurrentThemeIndex == 2);
+    Style_SetThemeModified();
+    CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 1));
+    CHECK(infoBoxes == beforeFailedExport + 1 && exported == L"C:\\App\\themes\\Second.ini");
+    CHECK(Globals.uCurrentThemeIndex == 1 && imported == L"C:\\App\\themes\\First.ini");
+    CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 2)); // the switch cleared the change
+    CHECK(infoBoxes == beforeFailedExport + 1);
     Globals.uCurrentThemeIndex = 0;
+    Style_SetThemeModified();
     CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 1));
     CHECK(infoBoxes == beforeFailedExport + 2 && exported == L"C:\\App\\Notepad3.ini" && Globals.uCurrentThemeIndex == 1);
     CHECK(!Style_SaveSettings(false));
@@ -225,7 +234,12 @@ int main() {
     CHECK(Style_SaveSettings(false) && exports == beforeUnsavedExports);
     Settings.SaveSettings = true;
     exportSucceeds = true;
+    Style_SetThemeModified();
     CHECK(Style_SaveSettings(false));
+    exportSucceeds = false;
+    int const beforeSavedSwitch = exports;
+    CHECK(Style_DynamicThemesMenuCmd(IDM_THEMES_STD_CFG + 2) && exports == beforeSavedSwitch); // the save cleared the change
+    exportSucceeds = true;
 
     LPCWSTR const exportPath = L"C:\\App\\themes\\new.ini";
     fileExists = false;

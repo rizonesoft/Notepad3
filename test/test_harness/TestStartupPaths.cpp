@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+#include <optional>
 #include "..\..\src\Helpers.h"
 #include "..\..\src\PathLib.h"
 #include "..\..\src\Encoding.h"
@@ -85,6 +86,45 @@ static int WINAPI TestMessageBox(HWND, LPCWSTR message, LPCWSTR, UINT) {
 #include "StartupCallers.inc"
 static void ParseCmdLnOption(LPWSTR option, LPWSTR, size_t) { TestElevatedOption(option); }
 
+static bool s_flagLexerSpecified;
+static std::optional<std::wstring> s_schemeArg;
+static WCHAR s_wchTitleExcerpt[MIDSZ_BUFFER];
+static FILE_WATCHING_MODE s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
+static bool s_flagQuietCreate;
+static int s_iInitialLexer;
+static bool s_flagJumpTo;
+static int s_iInitialLine;
+static int s_iInitialColumn;
+static int s_flagSetEOLMode;
+static int g_flagMatchText;
+static std::wstring findPattern;
+static bool IsFindPatternEmpty() { return findPattern.empty(); }
+static LPCWSTR GetFindPattern() { return findPattern.c_str(); }
+static std::vector<BYTE> sentParams;
+static LRESULT TestSendMessage(HWND, UINT, WPARAM, LPARAM lParam)
+{
+    auto const cds = reinterpret_cast<PCOPYDATASTRUCT>(lParam);
+    BYTE const* const data = static_cast<BYTE const*>(cds->lpData);
+    sentParams.assign(data, data + cds->cbData);
+    return 0;
+}
+#undef SendMessage
+#define SendMessage TestSendMessage
+#include "StartupHandoff.inc"
+#undef SendMessage
+
+// The receiver's walk over the four strings after wchData.
+static std::vector<std::wstring> ReceivedStrings(LPnp3params params)
+{
+    std::vector<std::wstring> strings;
+    LPCWSTR text = &params->wchData;
+    for (int i = 0; i < 4; ++i) {
+        strings.emplace_back(text);
+        text = StrEndW(text, 0) + 1;
+    }
+    return strings;
+}
+
 static bool failModuleLookup;
 static bool failWorkingLookup;
 static bool emptyWorking;
@@ -122,8 +162,14 @@ static BOOL WINAPI TestSetCurrentDirectory(LPCWSTR path)
 
 WININFO g_IniWinInfo{};
 static std::vector<std::wstring> launched;
+static int failLaunches;
 static BOOL TestCreateProcess(LPCWSTR, LPWSTR command, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES,
                               BOOL, DWORD, LPVOID, LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION info) {
+    if (failLaunches > 0) {
+        --failLaunches;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
     launched.emplace_back(command);
     info->hProcess = reinterpret_cast<HANDLE>(1);
     info->hThread = reinterpret_cast<HANDLE>(2);
@@ -297,13 +343,68 @@ int main()
     FreeMem(params);
     int const handoffErrors = errors;
     failAppAllocAt = 1;
-    CHECK(TestHandoffWithoutFile(true) && !failAppAllocAt && errors == handoffErrors + 1);
-    WCHAR handedOff[128]{};
+    _SendStartupParams(nullptr, nullptr, true);
+    CHECK(!failAppAllocAt && errors == handoffErrors + 1 && sentParams.empty());
+
+    // the scheme, title excerpt and find pattern each keep their own slot after the file path
     s_argFilePath = L"\"C:\\startup\\some file.txt\"";
-    failAppAllocAt = 1;
-    CHECK(TestHandoffWithFile(true, handedOff, COUNTOF(handedOff)) && !failAppAllocAt && errors == handoffErrors + 2);
-    CHECK(!TestHandoffWithFile(true, handedOff, COUNTOF(handedOff)));
-    CHECK(wcscmp(handedOff, s_argFilePath.c_str()) == 0);
+    s_flagLexerSpecified = true;
+    s_schemeArg = L"Web Source Code";
+    StringCchCopyW(s_wchTitleExcerpt, COUNTOF(s_wchTitleExcerpt), L"excerpt");
+    findPattern = L"needle";
+    g_flagMatchText = 1;
+    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_AUTORELOAD;
+    s_flagQuietCreate = true;
+    _SendStartupParams(nullptr, s_argFilePath.c_str(), true);
+    CHECK(sentParams.size() >= sizeof(np3params));
+    COPYDATASTRUCT received = { DATA_NOTEPAD3_PARAMS, static_cast<DWORD>(sentParams.size()), sentParams.data() };
+    LPnp3params copy = _CopyStartupParams(&received);
+    CHECK(copy && copy->flagFileSpecified && copy->iInitialLexer == -1 && copy->flagTitleExcerpt && copy->flagMatchText == 1);
+    if (copy) {
+        CHECK(copy->flagChangeNotify == FILE_WATCHING_MODE::FWM_AUTORELOAD && copy->flagQuietCreate);
+        CHECK(ReceivedStrings(copy) == (std::vector<std::wstring>{ s_argFilePath, L"Web Source Code", L"excerpt", L"needle" }));
+        FreeMem(copy);
+    }
+
+    // without a file (single-file instance) the title excerpt and the file-only flags stay out
+    s_schemeArg.reset();
+    s_iInitialLexer = 7;
+    _SendStartupParams(nullptr, nullptr, true);
+    received = { DATA_NOTEPAD3_PARAMS, static_cast<DWORD>(sentParams.size()), sentParams.data() };
+    copy = _CopyStartupParams(&received);
+    CHECK(copy && !copy->flagFileSpecified && copy->iInitialLexer == 7 && !copy->flagTitleExcerpt && !copy->flagQuietCreate);
+    if (copy) {
+        CHECK(copy->flagChangeNotify == FILE_WATCHING_MODE::FWM_DONT_CARE);
+        CHECK(ReceivedStrings(copy) == (std::vector<std::wstring>{ L"", L"", L"", L"needle" }));
+        FreeMem(copy);
+    }
+    s_flagLexerSpecified = false;
+    s_wchTitleExcerpt[0] = L'\0';
+    findPattern.clear();
+    g_flagMatchText = 0;
+    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
+    s_flagQuietCreate = false;
+    s_iInitialLexer = 0;
+
+    // a short block is rejected; a block without terminators still yields four strings inside the copy
+    received.cbData = sizeof(np3params) - 1;
+    CHECK(!_CopyStartupParams(&received));
+    received.lpData = nullptr;
+    received.cbData = sizeof(np3params);
+    CHECK(!_CopyStartupParams(&received));
+    std::vector<BYTE> unterminated(sizeof(np3params) + 9, 0x41);
+    received = { DATA_NOTEPAD3_PARAMS, static_cast<DWORD>(unterminated.size()), unterminated.data() };
+    copy = _CopyStartupParams(&received);
+    CHECK(copy != nullptr);
+    if (copy) {
+        LPCWSTR last = &copy->wchData;
+        for (int i = 0; i < 3; ++i) {
+            last = StrEndW(last, 0) + 1;
+        }
+        CHECK(reinterpret_cast<BYTE const*>(last) < reinterpret_cast<BYTE const*>(copy) + unterminated.size() + (4 * sizeof(WCHAR)));
+        CHECK(*last == L'\0');
+        FreeMem(copy);
+    }
 
     commandLine = L"notepad3.exe - \"C:\\some folder\\one.txt\" \"C:\\two.txt\"";
     CHECK(ParseCommandLine() == ERROR_SUCCESS && s_cFileList == 2);
@@ -317,6 +418,17 @@ int main()
     CHECK(launched[0].find(L"\"C:\\some folder\\one.txt\"") != std::wstring::npos);
     CHECK(launched[1].find(L"C:\\two.txt") != std::wstring::npos);
     CHECK(s_argFilePath.empty() && s_fileList[0].empty() && s_fileList[1].empty());
+    ResetArguments();
+
+    // a failed launch is reported once and the remaining files are still launched
+    launched.clear();
+    commandLine = L"notepad3.exe - \"C:\\one.txt\" \"C:\\two.txt\" \"C:\\three.txt\"";
+    CHECK(ParseCommandLine() == ERROR_SUCCESS && s_cFileList == 3);
+    int const beforeLaunchErrors = errors;
+    failLaunches = 2;
+    CHECK(RelaunchMultiInst() && launched.size() == 1 && launched[0].find(L"three.txt") != std::wstring::npos);
+    CHECK(errors == beforeLaunchErrors + 1 && lastError == ERROR_ACCESS_DENIED && !failLaunches);
+    CHECK(s_fileList[0].empty() && s_fileList[1].empty() && s_fileList[2].empty());
     ResetArguments();
 
     launched.clear();

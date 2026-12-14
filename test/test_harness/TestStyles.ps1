@@ -77,9 +77,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Theme dialog tests failed' }
 
     $tableStart = $source.IndexOf('struct THEMEFILES {', [StringComparison]::Ordinal)
-    $tableEnd = $source.IndexOf('static THEMEFILES Theme_Files[25] = {};', $tableStart, [StringComparison]::Ordinal)
-    if ($tableStart -lt 0 -or $tableEnd -lt 0) { throw 'Missing theme table' }
-    $table = $source.Substring($tableStart, $tableEnd + 'static THEMEFILES Theme_Files[25] = {};'.Length - $tableStart)
+    $modifiedStart = $source.IndexOf('void Style_SetThemeModified()', $tableStart, [StringComparison]::Ordinal)
+    if ($tableStart -lt 0 -or $modifiedStart -lt 0) { throw 'Missing theme table' }
+    $modifiedEnd = [regex]::Match($source.Substring($modifiedStart), '(?m)^}')
+    $table = $source.Substring($tableStart, $modifiedStart + $modifiedEnd.Index + 1 - $tableStart)
     $pathFunctions = foreach ($signature in @('unsigned ThemeItems_CountOf(', 'void ThemesItems_Init(', 'void ThemesItems_Release(',
             'unsigned ThemesItems_MaxIndex(', 'static bool _BuildThemesDirectoryPath(std::wstring&',
             'static void _FillThemesMenuTable(', 'static void _ReportExportFailure(', 'bool Style_DynamicThemesMenuCmd(', 'bool Style_ImportTheme(', 'bool Style_SaveSettings(')) {

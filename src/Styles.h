@@ -45,6 +45,7 @@ void   Style_Prerequisites();
 bool   Style_ImportTheme(const int iThemeIdx);  // -1 => Factory Reset
 [[nodiscard]] bool   Style_ImportFromFile(LPCWSTR path);  // non-null; "" => no file
 bool   Style_SaveSettings(bool bForceSaveSettings);
+void   Style_SetThemeModified();
 bool   Style_Export(HWND hwnd);
 void   Style_FileExtToIniSection(bool bForceAll);
 void   Style_CanonicalSectionToIniCache();
@@ -79,6 +80,8 @@ void   Style_SetDefaultLexer(HWND hwnd);
 void   Style_SetHTMLLexer(HWND hwnd);
 void   Style_SetXMLLexer(HWND hwnd);
 void   Style_SetLexerFromID(HWND hwnd,int id);
+int    Style_GetHTMLLexerID();
+int    Style_GetXMLLexerID();
 void   Style_SetDefaultFont(HWND hwnd,bool);
 void   Style_ToggleUse2ndDefault(HWND hwnd);
 bool   Style_GetUse2ndDefault();
