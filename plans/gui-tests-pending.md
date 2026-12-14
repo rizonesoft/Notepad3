@@ -394,6 +394,21 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 - [ ] A theme switch (dark and light) with the About, Encoding, Find/Replace, Customize Schemes, Sort Lines and Column Wrap dialogs open: all buttons follow the theme.
 - [ ] Optional (needs a memory-limited process, for example a job object): Sort Lines and Column Wrap on a very large document show an out-of-memory box instead of doing nothing; a failed paste shows one "Edit" out-of-memory box, and the document can still be saved; a failure that recurs on repaint shows no further box until the next edit.
 
+## Final review, layer 9, batch B: one INI module for Notepad3 and MiniPath
+
+- [ ] Notepad3: change a few settings, Save Settings Now, restart: they are kept; Recent Files and the find history (with a multi-line pattern) survive a restart.
+- [ ] Notepad3: make `Notepad3.ini` read-only by another process holding it open exclusively, then Save Settings Now: the lock error box names the INI path.
+- [ ] MiniPath: change the favorites folder, the file filter, Reuse Window and the target application, close and restart: all are kept; the history and the toolbar labels load as before.
+- [ ] MiniPath: with `[Settings2] AutoRefreshRate` set and a `[Target Application]` section, both take effect; an INI held exclusively by another process shows MiniPath's error box naming the path.
+
+## Final review, layer 9, batch C1: owners and the wait cursor
+
+- [ ] Open a UTF-8, a UTF-16 BE, a UTF-32 and an encrypted file, a file above `FileLoadWarningMB` (decline and accept) and a file with an unknown extension (decline): each loads or stops as before, and the cursor, scroll bars and status bar are normal afterwards.
+- [ ] Save with `AtomicFileSave=1` and `=0`, in UTF-8, UTF-16 and an 8-bit code page, encrypted and plain: the file is written; save to a read-only file: the error box appears and the cursor is normal.
+- [ ] Sort Lines on more than 10,000 lines, Replace All, a code-page recoding and a line-break conversion on a large file: the wait cursor appears and goes away.
+- [ ] Mark Occurrences with a multi-line selection and with a word under the caret; Swap Clipboard with and without a selection; Column Wrap on a selection.
+- [ ] The About dialog and other dialogs with a custom font look as before; the toolbar images (resampled bitmaps) look as before at 150 % and 200 % scaling.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

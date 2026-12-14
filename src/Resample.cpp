@@ -225,23 +225,8 @@ HBITMAP _createResampledBitmap(HDC hdc, HBITMAP hBmpSource,
                                DWORD dwWidth, DWORD dwHeight,
                                PFN_FILTER pFnFilter, double dRadius)
 {
-    BOOL fResult = FALSE;
-
     BITMAPINFO binfoSource;
-    BYTE *     pbSource = nullptr;
-
-    HBITMAP    hBmpTarget = nullptr;
     BITMAPINFO binfoTarget;
-    BYTE *     pbTarget = nullptr;
-
-    /* Bare initialization */
-    fResult  = FALSE;
-    pbSource = nullptr;
-
-    hBmpTarget = nullptr;
-    pbTarget   = nullptr;
-
-    /*<- Bare initialization */
 
     if (!pFnFilter) {
         SetLastError(E_UNABLE_TO_SET_FILTER);
@@ -271,72 +256,51 @@ HBITMAP _createResampledBitmap(HDC hdc, HBITMAP hBmpSource,
     }
 
     /* Creating target bitmap */
-    hBmpTarget = CreateCompatibleBitmap(hdc, dwWidth, dwHeight);
+    GdiObjectPtr<HBITMAP> hBmpTarget(CreateCompatibleBitmap(hdc, dwWidth, dwHeight));
     if (!hBmpTarget) {
         SetLastError(E_UNABLE_TO_CREATE_BITMAP);
         return FALSE;
     }
 
     /* Getting info about the target bitmap */
-    if (_fillBITMAPINFO(hBmpTarget, &binfoTarget) == FALSE) {
+    if (_fillBITMAPINFO(hBmpTarget.get(), &binfoTarget) == FALSE) {
         SetLastError(E_INVALID_OUT_BITMAP_DATA);
-        goto Cleanup;
+        return nullptr;
     }
 
     /* Allocating buffer for the Source image bits */
-    pbSource = static_cast<BYTE *>(AllocMem(binfoSource.bmiHeader.biSizeImage, HEAP_ZERO_MEMORY));
+    HeapMemPtr<BYTE[]> const pbSource(static_cast<BYTE *>(AllocMem(binfoSource.bmiHeader.biSizeImage, HEAP_ZERO_MEMORY)));
     if (!pbSource) {
         SetLastError(E_MEMORY_ERROR);
-        goto Cleanup;
+        return nullptr;
     }
 
     /* Getting data of the source bitmap  */
-    if (binfoSource.bmiHeader.biHeight != GetDIBits(hdc, hBmpSource, 0, binfoSource.bmiHeader.biHeight, pbSource, &binfoSource, DIB_RGB_COLORS)) {
+    if (binfoSource.bmiHeader.biHeight != GetDIBits(hdc, hBmpSource, 0, binfoSource.bmiHeader.biHeight, pbSource.get(), &binfoSource, DIB_RGB_COLORS)) {
         SetLastError(E_UNABLE_TO_LOAD_BITMAP_BITS);
-        goto Cleanup;
+        return nullptr;
     }
 
     /* Allocating  buffer for the Target image bits */
-    pbTarget = static_cast<BYTE *>(AllocMem(binfoTarget.bmiHeader.biSizeImage, HEAP_ZERO_MEMORY));
+    HeapMemPtr<BYTE[]> const pbTarget(static_cast<BYTE *>(AllocMem(binfoTarget.bmiHeader.biSizeImage, HEAP_ZERO_MEMORY)));
     if (!pbTarget) {
         SetLastError(E_MEMORY_ERROR);
-        goto Cleanup;
+        return nullptr;
     }
 
-    if (_resample(pbSource, binfoSource.bmiHeader.biWidth, binfoSource.bmiHeader.biHeight,
-                  pbTarget, binfoTarget.bmiHeader.biWidth, binfoTarget.bmiHeader.biHeight,
+    if (_resample(pbSource.get(), binfoSource.bmiHeader.biWidth, binfoSource.bmiHeader.biHeight,
+                  pbTarget.get(), binfoTarget.bmiHeader.biWidth, binfoTarget.bmiHeader.biHeight,
                   pFnFilter, dRadius) == FALSE) {
         SetLastError(E_RESAMPLE_ERROR);
-        goto Cleanup;
+        return nullptr;
     }
 
-    if (binfoTarget.bmiHeader.biHeight != SetDIBits(hdc, hBmpTarget, 0, binfoTarget.bmiHeader.biHeight, pbTarget, &binfoTarget, DIB_RGB_COLORS)) {
+    if (binfoTarget.bmiHeader.biHeight != SetDIBits(hdc, hBmpTarget.get(), 0, binfoTarget.bmiHeader.biHeight, pbTarget.get(), &binfoTarget, DIB_RGB_COLORS)) {
         SetLastError(E_UNABLE_TO_SET_BITMAP);
-        goto Cleanup;
+        return nullptr;
     }
 
-    fResult = TRUE;
-
-Cleanup:
-
-    if (pbSource) {
-        FreeMem(pbSource);
-        pbSource = nullptr;
-    }
-
-    if (pbTarget) {
-        FreeMem(pbTarget);
-        pbTarget = nullptr;
-    }
-
-    if (fResult == FALSE) {
-        if (hBmpTarget) {
-            DeleteObject(hBmpTarget);
-            hBmpTarget = nullptr;
-        }
-    }
-
-    return hBmpTarget;
+    return hBmpTarget.release();
 } /* <- CreateResampledBitmap */
 
 /* _resample
@@ -355,8 +319,6 @@ Cleanup:
 */
 BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_FILTER pFnFilter, double dRadius)
 {
-    BOOL fSuccess = FALSE;
-
     LONG   i = 0, j = 0, n = 0, c = 0;
     double xScale = NAN, yScale = NAN;
 
@@ -369,17 +331,17 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     DWORD val = 0;
     int   col = 0; /* This should remain int (a bit tricky stuff) */
 
-    double *h_weight = nullptr; // Weight contribution    [ow][MAX_CONTRIBS]
-    LONG *  h_pixel = nullptr;  // Pixel that contributes [ow][MAX_CONTRIBS]
-    LONG *  h_count = nullptr;  // How many contribution for the pixel [ow]
-    double *h_wsum = nullptr;   // Sum of weights [ow]
+    HeapMemPtr<double[]> h_weight; // Weight contribution    [ow][MAX_CONTRIBS]
+    HeapMemPtr<LONG[]>   h_pixel;  // Pixel that contributes [ow][MAX_CONTRIBS]
+    HeapMemPtr<LONG[]>   h_count;  // How many contribution for the pixel [ow]
+    HeapMemPtr<double[]> h_wsum;   // Sum of weights [ow]
 
-    double *v_weight = nullptr; // Weight contribution    [oh][MAX_CONTRIBS]
-    LONG *  v_pixel = nullptr;  // Pixel that contributes [oh][MAX_CONTRIBS]
-    LONG *  v_count = nullptr;  // How many contribution for the pixel [oh]
-    double *v_wsum = nullptr;   // Sum of weights [oh]
+    HeapMemPtr<double[]> v_weight; // Weight contribution    [oh][MAX_CONTRIBS]
+    HeapMemPtr<LONG[]>   v_pixel;  // Pixel that contributes [oh][MAX_CONTRIBS]
+    HeapMemPtr<LONG[]>   v_count;  // How many contribution for the pixel [oh]
+    HeapMemPtr<double[]> v_wsum;   // Sum of weights [oh]
 
-    DWORD *tb = nullptr; // Temporary (intermediate buffer)
+    HeapMemPtr<DWORD[]> tb; // Temporary (intermediate buffer)
 
     double intensity[COLOR_COMPONENTS] = { 0.0, 0.0, 0.0, 0.0 }; // RGBA component intensities
 
@@ -412,22 +374,10 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     xScale = (static_cast<double>(ow) / iw);
     yScale = (static_cast<double>(oh) / ih);
 
-    h_weight = nullptr;
-    h_pixel  = nullptr;
-    h_count  = nullptr;
-    h_wsum   = nullptr;
-
-    v_weight = nullptr;
-    v_pixel  = nullptr;
-    v_count  = nullptr;
-    v_wsum   = nullptr;
-
-    tb = nullptr;
-
-    tb = static_cast<DWORD *>(AllocMem(static_cast<size_t>(ow) * ih * sizeof(DWORD), HEAP_ZERO_MEMORY));
+    tb.reset(static_cast<DWORD *>(AllocMem(static_cast<size_t>(ow) * ih * sizeof(DWORD), HEAP_ZERO_MEMORY)));
 
     if (!tb) {
-        goto Cleanup;
+        return FALSE;
     }
 
     if (xScale > 1.0) {
@@ -442,19 +392,19 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     MAX_CONTRIBS = static_cast<int>(2 * SCALED_RADIUS + 1);
 
     /* Pre-allocating all of the needed memory */
-    h_weight = static_cast<double *>(AllocMem(static_cast<size_t>(ow) * MAX_CONTRIBS * sizeof(double), HEAP_ZERO_MEMORY));  /* weights */
-    h_pixel  = static_cast<LONG *>(AllocMem(static_cast<size_t>(ow) * MAX_CONTRIBS * sizeof(int), HEAP_ZERO_MEMORY));       /* the contributing pixels */
-    h_count  = static_cast<LONG *>(AllocMem(static_cast<size_t>(ow) * sizeof(int), HEAP_ZERO_MEMORY));                      /* how may contributions for the target pixel */
-    h_wsum   = static_cast<double *>(AllocMem(static_cast<size_t>(ow) * sizeof(double), HEAP_ZERO_MEMORY));                 /* sum of the weights for the target pixel */
+    h_weight.reset(static_cast<double *>(AllocMem(static_cast<size_t>(ow) * MAX_CONTRIBS * sizeof(double), HEAP_ZERO_MEMORY)));  /* weights */
+    h_pixel.reset(static_cast<LONG *>(AllocMem(static_cast<size_t>(ow) * MAX_CONTRIBS * sizeof(int), HEAP_ZERO_MEMORY)));       /* the contributing pixels */
+    h_count.reset(static_cast<LONG *>(AllocMem(static_cast<size_t>(ow) * sizeof(int), HEAP_ZERO_MEMORY)));                      /* how may contributions for the target pixel */
+    h_wsum.reset(static_cast<double *>(AllocMem(static_cast<size_t>(ow) * sizeof(double), HEAP_ZERO_MEMORY)));                 /* sum of the weights for the target pixel */
 
     if (!(h_weight && h_pixel && h_count && h_wsum)) {
-        goto Cleanup;
+        return FALSE;
     }
 
     /* Pre-calculate weights contribution for a row */
     for (i = 0; i < ow; i++) {
-        p_weight = h_weight + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
-        p_pixel  = h_pixel + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+        p_weight = h_weight.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+        p_pixel  = h_pixel.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
 
         h_count[i] = 0;
         h_wsum[i]  = 0.0;
@@ -486,8 +436,8 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     for (n = 0; n < ih; n++) {
         /* Here 'n' runs on the vertical coordinate */
         for (i = 0; i < ow; i++) { /* i runs on the horizontal coordinate */
-            p_weight = h_weight + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
-            p_pixel  = h_pixel + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+            p_weight = h_weight.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+            p_pixel  = h_pixel.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
 
             for (c = 0; c < COLOR_COMPONENTS; c++) {
                 intensity[c] = 0.0;
@@ -528,18 +478,18 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     MAX_CONTRIBS = static_cast<int>(2 * SCALED_RADIUS + 1);
 
     /* Pre-calculate filter contributions for a column */
-    v_weight = static_cast<double *>(AllocMem(static_cast<size_t>(oh) * MAX_CONTRIBS * sizeof(double), HEAP_ZERO_MEMORY)); /* Weights */
-    v_pixel  = static_cast<LONG *>(AllocMem(static_cast<size_t>(oh) * MAX_CONTRIBS * sizeof(int), HEAP_ZERO_MEMORY));      /* The contributing pixels */
-    v_count  = static_cast<LONG *>(AllocMem(static_cast<size_t>(oh) * sizeof(int), HEAP_ZERO_MEMORY));                     /* How may contributions for the target pixel */
-    v_wsum   = static_cast<double *>(AllocMem(static_cast<size_t>(oh) * sizeof(double), HEAP_ZERO_MEMORY));                /* Sum of the weights for the target pixel */
+    v_weight.reset(static_cast<double *>(AllocMem(static_cast<size_t>(oh) * MAX_CONTRIBS * sizeof(double), HEAP_ZERO_MEMORY))); /* Weights */
+    v_pixel.reset(static_cast<LONG *>(AllocMem(static_cast<size_t>(oh) * MAX_CONTRIBS * sizeof(int), HEAP_ZERO_MEMORY)));      /* The contributing pixels */
+    v_count.reset(static_cast<LONG *>(AllocMem(static_cast<size_t>(oh) * sizeof(int), HEAP_ZERO_MEMORY)));                     /* How may contributions for the target pixel */
+    v_wsum.reset(static_cast<double *>(AllocMem(static_cast<size_t>(oh) * sizeof(double), HEAP_ZERO_MEMORY)));                /* Sum of the weights for the target pixel */
 
     if (!(v_weight && v_pixel && v_count && v_wsum)) {
-        goto Cleanup;
+        return FALSE;
     }
 
     for (i = 0; i < oh; i++) {
-        p_weight = v_weight + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
-        p_pixel  = v_pixel + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+        p_weight = v_weight.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+        p_pixel  = v_pixel.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
 
         v_count[i] = 0;
         v_wsum[i]  = 0.0;
@@ -569,8 +519,8 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
     /* Filter vertically from work to output */
     for (n = 0; n < ow; n++) {
         for (i = 0; i < oh; i++) {
-            p_weight = v_weight + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
-            p_pixel  = v_pixel + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+            p_weight = v_weight.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
+            p_pixel  = v_pixel.get() + static_cast<ptrdiff_t>(i) * MAX_CONTRIBS;
 
             for (c = 0; c < COLOR_COMPONENTS; c++) {
                 intensity[c] = 0.0;
@@ -601,50 +551,7 @@ BOOL _resample(BYTE *ibuf, LONG iw, LONG ih, BYTE *obuf, LONG ow, LONG oh, PFN_F
         } /* i */
     }   /* n */
 
-    fSuccess = TRUE;
-
-Cleanup: /* CLEANUP */
-
-    if (tb) {
-        FreeMem(tb);
-        tb = nullptr;
-    }
-
-    if (h_weight) {
-        FreeMem(h_weight);
-        h_weight = nullptr;
-    }
-    if (h_pixel) {
-        FreeMem(h_pixel);
-        h_pixel = nullptr;
-    }
-    if (h_count) {
-        FreeMem(h_count);
-        h_count = nullptr;
-    }
-    if (h_wsum) {
-        FreeMem(h_wsum);
-        h_wsum = nullptr;
-    }
-
-    if (v_weight) {
-        FreeMem(v_weight);
-        v_weight = nullptr;
-    }
-    if (v_pixel) {
-        FreeMem(v_pixel);
-        v_pixel = nullptr;
-    }
-    if (v_count) {
-        FreeMem(v_count);
-        v_count = nullptr;
-    }
-    if (v_wsum) {
-        FreeMem(v_wsum);
-        v_wsum = nullptr;
-    }
-
-    return fSuccess;
+    return TRUE;
 } /* _resample */
 
 /* _fillBITMAPINFO helper function

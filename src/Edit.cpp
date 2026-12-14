@@ -802,11 +802,11 @@ bool EditSwapClipboard(HWND hwnd, bool bSkipUnicodeCheck)
 {
     int lineCount = 0;
     int lenLastLine = 0;
-    char* const pClip = EditGetClipboardText(hwnd, !bSkipUnicodeCheck, &lineCount, &lenLastLine);
+    HeapMemPtr<char[]> const pClip(EditGetClipboardText(hwnd, !bSkipUnicodeCheck, &lineCount, &lenLastLine));
     if (!pClip) {
         return false; // recoding canceled
     }
-    auto const clipLen = static_cast<DocPos>(StringCchLenA(pClip,0));
+    auto const clipLen = static_cast<DocPos>(StringCchLenA(pClip.get(),0));
 
     DocPos const iCurPos = SciCall_GetCurrentPos();
     DocPos const iAnchorPos = SciCall_GetAnchor();
@@ -814,7 +814,6 @@ bool EditSwapClipboard(HWND hwnd, bool bSkipUnicodeCheck)
     size_t const len = SciCall_GetSelText(nullptr);
     char* const pszText = (len > 0) ? static_cast<char*>(AllocMem((len + 1), HEAP_ZERO_MEMORY)) : nullptr;
     if ((len > 0) && !pszText) {
-        FreeMem(pClip);
         return false;
     }
 
@@ -846,7 +845,6 @@ bool EditSwapClipboard(HWND hwnd, bool bSkipUnicodeCheck)
         // TODO: restore rectangular selection in case of swap clipboard
     }
 
-    FreeMem(pClip);
     return true;
 }
 
@@ -1047,20 +1045,20 @@ static inline WCHAR* StatDisplLoadFile(LPCWSTR path)
 //
 //  ConvertToSciCPAndSetText() - Convert from source codepage to Scintilla's
 //  UTF-8 via intermediate UTF-16, then set as editor text.
-//  On success: updates *ppData/*pcbData with new buffer, returns true.
-//  On failure: frees its own buffers, leaves *ppData/*pcbData untouched, returns false
+//  On success: replaces data and *pcbData with the new buffer, returns true.
+//  On failure: frees its own buffers, leaves data/*pcbData untouched, returns false
 //  with the error in GetLastError().
 //
 static bool ConvertToSciCPAndSetText(
     HWND hwnd,
     UINT uCodePage,
-    char** ppData,
+    HeapMemPtr<char[]>& data,
     size_t* pcbData,
     bool bClearUndoHistory,
     bool bReloadFile,
     EditFileIOStatus* const status)
 {
-    // Idempotent on failure: *ppData / *pcbData are left untouched if either Win32
+    // Idempotent on failure: data / *pcbData are left untouched if either Win32
     // conversion call returns 0, so the caller can retry with a different code page
     // (some IANA code pages — e.g. ISO-8859-10/CP 28600 — pass IsValidCodePage but
     // fail MultiByteToWideChar at runtime when the NLS file isn't installed).
@@ -1071,7 +1069,7 @@ static bool ConvertToSciCPAndSetText(
         return false;
     }
 
-    ptrdiff_t const cbDataWide = MultiByteToWideCharEx(uCodePage, 0, *ppData, cbData,
+    ptrdiff_t const cbDataWide = MultiByteToWideCharEx(uCodePage, 0, data.get(), cbData,
                                      lpDataWide.get(), (SizeOfMem(lpDataWide.get()) / sizeof(WCHAR)));
     if (cbDataWide == 0) {
         return false;
@@ -1089,12 +1087,11 @@ static bool ConvertToSciCPAndSetText(
     }
     lpDataWide.reset();
 
-    FreeMem(*ppData);
-    *ppData = newData.release();
+    data = std::move(newData);
     *pcbData = static_cast<size_t>(newCb);
 
-    EditSetNewText(hwnd, *ppData, *pcbData, bClearUndoHistory, bReloadFile);
-    EditDetectEOLMode(*ppData, *pcbData, status);
+    EditSetNewText(hwnd, data.get(), *pcbData, bClearUndoHistory, bReloadFile);
+    EditDetectEOLMode(data.get(), *pcbData, status);
     return true;
 }
 
@@ -1111,35 +1108,11 @@ bool EditIsLoadingFile()
 }
 #endif
 
-bool EditLoadFile(
-    HWND hwnd,
-    LPCWSTR path,
-    EditFileIOStatus* const status,
-    FileLoadFlags fLoadFlags,
-    bool bClearUndoHistory)
+static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status,
+                          FileLoadFlags fLoadFlags, bool bClearUndoHistory)
 {
-    if (!path || !status) {
-        assert("EditLoadFile: path and status must be non-null (FileIO checks the path)" && false);
-        return false;
-    }
-    status->iEncoding = Settings.DefaultEncoding;
-    status->bUnicodeErr = false;
-    status->bMaybeBinary = false;
-    status->bUTF8WithNul = false;
-    status->bUnknownExt = false;
-    status->bEncryptedRaw = false;
-    status->hasLoadedFileSnapshot = false;
-    status->bOutOfMemory = false;
-    status->bTextDiscarded = false;
-    status->bSizeReported = false;
-    Flags.bHugeFileLoadState = false;
-
     bool       bReadSuccess = false;
     bool const bReloadFile = (fLoadFlags & FLF_Reload);
-
-    SciCall_SetStatus(SC_STATUS_OK);  // a failure status at observe: then stems from this load
-    s_bLoadingFile = true;
-    BeginWaitCursor(false, L"");  // structural only: opens LimitNotifyEvents() block
 
     HANDLE const hFile = Path_CreateFilePath(path,
                                     GENERIC_READ,
@@ -1151,10 +1124,9 @@ bool EditLoadFile(
 
     Globals.dwLastError = GetLastError();
 
-    {
     if (!IS_VALID_HANDLE(hFile)) {
         Encoding_Forced(CPI_NONE);
-        goto observe;
+        return bReadSuccess;
     }
 
     // calculate buffer size and limits
@@ -1177,7 +1149,7 @@ bool EditLoadFile(
         if (!okay) {
             Globals.dwLastError = GetLastError();
             CloseHandle(hFile);
-            goto observe;
+            return bReadSuccess;
         } else {
 #ifdef _WIN64
             // can only handle ASCII/UTF-8 of this size
@@ -1197,7 +1169,7 @@ bool EditLoadFile(
                 Encoding_Forced(CPI_NONE);
                 Flags.bHugeFileLoadState = true;
                 status->bSizeReported = true;
-                goto observe;
+                return bReadSuccess;
             }
         }
     }
@@ -1216,7 +1188,7 @@ bool EditLoadFile(
             CloseHandle(hFile);
             Encoding_Forced(CPI_NONE);
             status->bSizeReported = true;
-            goto observe;
+            return bReadSuccess;
         }
     }
 
@@ -1235,22 +1207,23 @@ bool EditLoadFile(
             CloseHandle(hFile);
             Encoding_Forced(CPI_NONE);
             status->bUnknownExt = true;
-            goto observe;
+            return bReadSuccess;
         }
     }
 
     // new document text buffer
-    char* lpData = static_cast<char*>(AllocMem(fileSize + 2ULL, HEAP_ZERO_MEMORY));
+    HeapMemPtr<char[]> lpData(static_cast<char*>(AllocMem(fileSize + 2ULL, HEAP_ZERO_MEMORY)));
     if (!lpData) {
         Globals.dwLastError = GetLastError();
         CloseHandle(hFile);
         Encoding_Forced(CPI_NONE);
         status->bOutOfMemory = true;
-        goto observe;
+        return bReadSuccess;
     }
 
     size_t cbData = 0LL;
-    int const readFlag = ReadAndDecryptFile(hwnd, hFile, fileSize, reinterpret_cast<void **>(&lpData), &cbData);
+    void* lpRaw = lpData.get();
+    int const readFlag = ReadAndDecryptFile(hwnd, hFile, fileSize, &lpRaw, &cbData);
     Globals.dwLastError = GetLastError();
 
     CloseHandle(hFile);
@@ -1264,16 +1237,14 @@ bool EditLoadFile(
         bReadSuccess = IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgNoOrWrongPassphrase, IDS_MUI_NOPASS));
         if (!bReadSuccess) {
             Encoding_Forced(CPI_NONE);
-            FreeMem(lpData);
-            goto observe;
+            return bReadSuccess;
         } else {
             status->bEncryptedRaw =  true;
         }
     }
     if (!bReadSuccess) {
         Encoding_Forced(CPI_NONE);
-        FreeMem(lpData);
-        goto observe;
+        return bReadSuccess;
     }
     
     if (cbData == 0) {
@@ -1282,13 +1253,12 @@ bool EditLoadFile(
         EditSetNewText(hwnd, "", 0, false, false);
         SciCall_SetEOLMode(Settings.DefaultEOLMode);
         Encoding_Forced(CPI_NONE);
-        FreeMem(lpData);
-        goto observe;
+        return bReadSuccess;
     }
 
     // force very large file to be ASCII/UTF-8 (!) - Scintilla can't handle it otherwise
     if (bLargerThan2GB) {
-        bool const bIsUTF8Sig = IsUTF8Signature(lpData);
+        bool const bIsUTF8Sig = IsUTF8Signature(lpData.get());
         Encoding_Forced(bIsUTF8Sig ? CPI_UTF8SIGN : CPI_UTF8);
 
         FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init-reset
@@ -1296,19 +1266,18 @@ bool EditLoadFile(
         status->iEOLMode = Settings.DefaultEOLMode;
 
         if (bIsUTF8Sig) {
-            EditSetNewText(hwnd, UTF8StringStart(lpData), cbData - 3, bClearUndoHistory, bReloadFile);
+            EditSetNewText(hwnd, UTF8StringStart(lpData.get()), cbData - 3, bClearUndoHistory, bReloadFile);
         } else {
-            EditSetNewText(hwnd, lpData, cbData, bClearUndoHistory, bReloadFile);
+            EditSetNewText(hwnd, lpData.get(), cbData, bClearUndoHistory, bReloadFile);
         }
         SciCall_SetEOLMode(Settings.DefaultEOLMode);
 
-        FreeMem(lpData);
-        goto observe;
+        return bReadSuccess;
     }
 
     // --------------------------------------------------------------------------
 
-    ENC_DET_T const encDetection = Encoding_DetectEncoding(path, lpData, cbData,
+    ENC_DET_T const encDetection = Encoding_DetectEncoding(path, lpData.get(), cbData,
         Settings.UseDefaultForFileEncoding ? Settings.DefaultEncoding : CPI_ANSI_DEFAULT,
         (fLoadFlags & FLF_SkipUnicodeDetect), (fLoadFlags & FLF_SkipANSICPDetection), (fLoadFlags & FLF_ForceEncDetection));
 
@@ -1319,16 +1288,15 @@ bool EditLoadFile(
     if (encDetection.bIsUTF32) {
         // UTF-32 is converted to UTF-8 (saving will write UTF-8)
         bool const bBE = encDetection.bIsReverse;
-        const unsigned char* const pSrc = reinterpret_cast<const unsigned char*>(lpData) + (encDetection.bHasBOM ? 4 : 0);
+        const unsigned char* const pSrc = reinterpret_cast<const unsigned char*>(lpData.get()) + (encDetection.bHasBOM ? 4 : 0);
         size_t const cntUnits = (cbData - (encDetection.bHasBOM ? 4 : 0)) / 4;
 
         HeapMemPtr<WCHAR[]> lpwStr(static_cast<LPWSTR>(AllocMem((cntUnits * 2 + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
         if (!lpwStr) {
             Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
             status->bOutOfMemory = true;
-            FreeMem(lpData);
             bReadSuccess = false;
-            goto observe;
+            return bReadSuccess;
         }
         status->bUnicodeErr = ((cbData - (encDetection.bHasBOM ? 4 : 0)) & 3) != 0;
         size_t cchWide = 0;
@@ -1354,17 +1322,15 @@ bool EditLoadFile(
         if (!lpDataUTF8) {
             Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
             status->bOutOfMemory = true;
-            FreeMem(lpData);
             bReadSuccess = false;
-            goto observe;
+            return bReadSuccess;
         }
         ptrdiff_t const convCnt = WideCharToMultiByteEx(Encoding_SciCP, 0, lpwStr.get(), static_cast<ptrdiff_t>(cchWide), lpDataUTF8.get(), SizeOfMem(lpDataUTF8.get()), nullptr, nullptr);
         lpwStr.reset();
         if (cchWide && !convCnt) {
             Globals.dwLastError = ERROR_NO_UNICODE_TRANSLATION;
-            FreeMem(lpData);
             bReadSuccess = false;
-            goto observe;
+            return bReadSuccess;
         }
 
         status->iEncoding = encDetection.bHasBOM ? CPI_UTF8SIGN : CPI_UTF8;
@@ -1373,12 +1339,12 @@ bool EditLoadFile(
         EditSetNewText(hwnd, lpDataUTF8.get(), convCnt, bClearUndoHistory, bReloadFile);
         EditDetectEOLMode(lpDataUTF8.get(), convCnt, status);
         lpDataUTF8.reset();
-        FreeMem(lpData);
+        lpData.reset();
         if (Flags.bDevDebugMode) {
             SetAdditionalTitleInfo(Encoding_GetTitleInfo());
         }
         InfoBoxLng(MB_ICONWARNING, Constants.SuppressKey.MsgUTF32Unsupported, IDS_MUI_WARN_UTF32_CONVERTED);
-        goto observe;
+        return bReadSuccess;
     }
 
     // --------------------------------------------------------------------------
@@ -1429,15 +1395,15 @@ bool EditLoadFile(
         if (bIsUTF8Family) {
 
             if (encDetection.bIsUTF8Sig) {
-                EditSetNewText(hwnd, UTF8StringStart(lpData), cbData - 3, bClearUndoHistory, bReloadFile);
+                EditSetNewText(hwnd, UTF8StringStart(lpData.get()), cbData - 3, bClearUndoHistory, bReloadFile);
                 status->iEncoding = CPI_UTF8SIGN;
-                EditDetectEOLMode(UTF8StringStart(lpData), cbData - 3, status);
+                EditDetectEOLMode(UTF8StringStart(lpData.get()), cbData - 3, status);
                 status->bUTF8WithNul = encDetection.bUTF8WithNulls;
             }
             else if (bValidUTF8 && !bSkipUTF8) {
-                EditSetNewText(hwnd, lpData, cbData, bClearUndoHistory, bReloadFile);
+                EditSetNewText(hwnd, lpData.get(), cbData, bClearUndoHistory, bReloadFile);
                 status->iEncoding = CPI_UTF8;
-                EditDetectEOLMode(lpData, cbData, status);
+                EditDetectEOLMode(lpData.get(), cbData, status);
                 status->bUTF8WithNul = encDetection.bUTF8WithNulls;
             }
             else {
@@ -1447,12 +1413,11 @@ bool EditLoadFile(
                 // Fall back to ANSI codepage conversion.
                 status->iEncoding = CPI_ANSI_DEFAULT;
                 UINT const uCodePage = Encoding_GetCodePage(CPI_ANSI_DEFAULT);
-                if (!ConvertToSciCPAndSetText(hwnd, uCodePage, &lpData, &cbData,
+                if (!ConvertToSciCPAndSetText(hwnd, uCodePage, lpData, &cbData,
                                               bClearUndoHistory, bReloadFile, status)) {
                     Globals.dwLastError = GetLastError();
-                    FreeMem(lpData);
                     bReadSuccess = false;
-                    goto observe;
+                    return bReadSuccess;
                 }
             }
             // stray NUL bytes in text: no reliable inconsistent EOL / indentation checks
@@ -1463,40 +1428,36 @@ bool EditLoadFile(
             status->iEncoding = encDetection.bHasBOM ? (encDetection.bIsReverse ? CPI_UNICODEBEBOM : CPI_UNICODEBOM) : (encDetection.bIsReverse ? CPI_UNICODEBE : CPI_UNICODE);
 
             if (encDetection.bIsReverse) {
-                SwabEx(lpData, lpData, cbData);
+                SwabEx(lpData.get(), lpData.get(), cbData);
             }
 
-            char* const lpDataUTF8 = static_cast<char*>(AllocMem((cbData * 3) + 2, HEAP_ZERO_MEMORY));
+            HeapMemPtr<char[]> const lpDataUTF8(static_cast<char*>(AllocMem((cbData * 3) + 2, HEAP_ZERO_MEMORY)));
             if (!lpDataUTF8) {
                 Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
                 status->bOutOfMemory = true;
-                FreeMem(lpData);
                 bReadSuccess = false;
-                goto observe;
+                return bReadSuccess;
             }
 
             ptrdiff_t const wcharCount = cbData / sizeof(WCHAR);
             ptrdiff_t const cchWideChar = encDetection.bHasBOM ? (wcharCount - 1) : wcharCount;
-            LPCWSTR const   lpwStr = encDetection.bHasBOM ? reinterpret_cast<LPWSTR>(lpData) + 1 : reinterpret_cast<LPWSTR>(lpData);
+            LPCWSTR const   lpwStr = encDetection.bHasBOM ? reinterpret_cast<LPWSTR>(lpData.get()) + 1 : reinterpret_cast<LPWSTR>(lpData.get());
 
-            ptrdiff_t convCnt = WideCharToMultiByteEx(Encoding_SciCP, 0, lpwStr, cchWideChar, lpDataUTF8, SizeOfMem(lpDataUTF8), nullptr, nullptr);
+            ptrdiff_t convCnt = WideCharToMultiByteEx(Encoding_SciCP, 0, lpwStr, cchWideChar, lpDataUTF8.get(), SizeOfMem(lpDataUTF8.get()), nullptr, nullptr);
 
             if (convCnt == 0) {
-                convCnt = WideCharToMultiByteEx(CP_ACP, 0, lpwStr, cchWideChar, lpDataUTF8, SizeOfMem(lpDataUTF8), nullptr, nullptr);
+                convCnt = WideCharToMultiByteEx(CP_ACP, 0, lpwStr, cchWideChar, lpDataUTF8.get(), SizeOfMem(lpDataUTF8.get()), nullptr, nullptr);
                 status->bUnicodeErr = true;
             }
             if ((cchWideChar > 0) && (convCnt == 0)) {
                 Globals.dwLastError = GetLastError();
-                FreeMem(lpDataUTF8);
-                FreeMem(lpData);
                 bReadSuccess = false;
-                goto observe;
+                return bReadSuccess;
             }
 
-            FileVars_GetFromData(lpDataUTF8, convCnt, &Globals.fvCurFile);
-            EditSetNewText(hwnd, lpDataUTF8, convCnt, bClearUndoHistory, bReloadFile);
-            EditDetectEOLMode(lpDataUTF8, convCnt, status);
-            FreeMem(lpDataUTF8);
+            FileVars_GetFromData(lpDataUTF8.get(), convCnt, &Globals.fvCurFile);
+            EditSetNewText(hwnd, lpDataUTF8.get(), convCnt, bClearUndoHistory, bReloadFile);
+            EditDetectEOLMode(lpDataUTF8.get(), convCnt, status);
         }
 
     } else { // ===  ALL OTHERS  ===
@@ -1506,14 +1467,13 @@ bool EditLoadFile(
             status->iEncoding = CPI_ANSI_DEFAULT;
             status->bMaybeBinary = true;
             UINT const uCodePage = Encoding_GetCodePage(CPI_ANSI_DEFAULT);
-            if (!ConvertToSciCPAndSetText(hwnd, uCodePage, &lpData, &cbData,
+            if (!ConvertToSciCPAndSetText(hwnd, uCodePage, lpData, &cbData,
                                            bClearUndoHistory, bReloadFile, status)) {
                 Globals.dwLastError = GetLastError();
                 bReadSuccess = false;
             }
             status->iEOLMode = Settings.DefaultEOLMode;
-            FreeMem(lpData);
-            goto observe;
+            return bReadSuccess;
         }
 
         status->iEncoding = encDetection.Encoding;
@@ -1529,7 +1489,7 @@ bool EditLoadFile(
             // EXTERNAL_8BIT needs codepage conversion; null-byte data must also be
             // converted to avoid raw nulls in Scintilla (e.g. UTF-8 ANSI codepage
             // systems where CPI_ANSI_DEFAULT lacks NCP_EXTERNAL_8BIT).
-            if (!ConvertToSciCPAndSetText(hwnd, uCodePage, &lpData, &cbData,
+            if (!ConvertToSciCPAndSetText(hwnd, uCodePage, lpData, &cbData,
                                           bClearUndoHistory, bReloadFile, status)) {
                 // Some IANA-listed code pages (e.g. ISO-8859-10 / CP 28600) appear in
                 // g_Encodings and pass IsValidCodePage but lack the NLS file on most
@@ -1538,27 +1498,54 @@ bool EditLoadFile(
                 // load instead of showing a misleading "Error loading" dialog.
                 UINT const fallbackCP = Encoding_GetCodePage(CPI_ANSI_DEFAULT);
                 if ((fallbackCP != uCodePage) &&
-                    ConvertToSciCPAndSetText(hwnd, fallbackCP, &lpData, &cbData,
+                    ConvertToSciCPAndSetText(hwnd, fallbackCP, lpData, &cbData,
                                              bClearUndoHistory, bReloadFile, status)) {
                     status->iEncoding = CPI_ANSI_DEFAULT;
                 } else {
-                    FreeMem(lpData);
                     bReadSuccess = false;
-                    goto observe;
+                    return bReadSuccess;
                 }
             }
         } else {
-            EditSetNewText(hwnd, lpData, cbData, bClearUndoHistory, bReloadFile);
-            EditDetectEOLMode(lpData, cbData, status);
+            EditSetNewText(hwnd, lpData.get(), cbData, bClearUndoHistory, bReloadFile);
+            EditDetectEOLMode(lpData.get(), cbData, status);
         }
     }
 
     SciCall_SetCharacterCategoryOptimization(Encoding_IsCJK(encDetection.analyzedEncoding) ? 0x10000 : 0x1000);
 
-    FreeMem(lpData);
-    }
+    return bReadSuccess;
+}
 
-observe:
+bool EditLoadFile(
+    HWND hwnd,
+    LPCWSTR path,
+    EditFileIOStatus* const status,
+    FileLoadFlags fLoadFlags,
+    bool bClearUndoHistory)
+{
+    if (!path || !status) {
+        assert("EditLoadFile: path and status must be non-null (FileIO checks the path)" && false);
+        return false;
+    }
+    status->iEncoding = Settings.DefaultEncoding;
+    status->bUnicodeErr = false;
+    status->bMaybeBinary = false;
+    status->bUTF8WithNul = false;
+    status->bUnknownExt = false;
+    status->bEncryptedRaw = false;
+    status->hasLoadedFileSnapshot = false;
+    status->bOutOfMemory = false;
+    status->bTextDiscarded = false;
+    status->bSizeReported = false;
+    Flags.bHugeFileLoadState = false;
+
+    SciCall_SetStatus(SC_STATUS_OK);  // a failure status after the load stems from this load
+    s_bLoadingFile = true;
+    bool bReadSuccess = false;
+    BeginWaitCursor(false, L"");  // structural only: opens LimitNotifyEvents() block
+
+    bReadSuccess = _LoadFileText(hwnd, path, status, fLoadFlags, bClearUndoHistory);
 
     // Scintilla catches out-of-memory and reports it only in the status;
     // a partial document must not be saved over a file.
@@ -1659,7 +1646,7 @@ bool EditSaveFile(
     ///~ as a single sync point after all writes complete.
     ///~ (!) FILE_FLAG_NO_BUFFERING needs sector-size aligned buffer layout
     DWORD const dwWriteAttributes = FILE_ATTRIBUTE_NORMAL;
-    HANDLE hFile = INVALID_HANDLE_VALUE;
+    HandlePtr hFile;
 
     // SCI_GETCHARACTERPOINTER can allocate; fail before a direct write truncates the file.
     const char* const pchDoc = SciCall_GetCharacterPointer();
@@ -1668,18 +1655,18 @@ bool EditSaveFile(
         if (bUseTempFile) {
             DeleteFileW(wchTempFile);
         }
-        goto observe;
+        return bWriteSuccess;
     }
 
     if (bUseTempFile) {
         // Open the temp file created by GetTempFileNameW
-        hFile = CreateFileW(wchTempFile,
+        hFile = MakeHandlePtr(CreateFileW(wchTempFile,
                             GENERIC_READ | GENERIC_WRITE,
                             0, // exclusive access to temp file
                             nullptr, TRUNCATE_EXISTING,
-                            dwWriteAttributes, nullptr);
+                            dwWriteAttributes, nullptr));
         Globals.dwLastError = GetLastError();
-        if (!IS_VALID_HANDLE(hFile)) {
+        if (!hFile) {
             // Temp file open failed — fall back to direct write
             DeleteFileW(wchTempFile);
             bUseTempFile = false;
@@ -1688,43 +1675,41 @@ bool EditSaveFile(
 
     if (!bUseTempFile) {
         // Direct write to target file (original behavior / fallback)
-        hFile = Path_CreateFilePath(path,
+        hFile = MakeHandlePtr(Path_CreateFilePath(path,
                             GENERIC_READ | GENERIC_WRITE,
                             FILE_SHARE_READ | FILE_SHARE_WRITE,
                             nullptr, OPEN_ALWAYS,
-                            dwWriteAttributes, nullptr);
+                            dwWriteAttributes, nullptr));
         Globals.dwLastError = GetLastError();
 
         // failure could be due to missing attributes (2k/XP)
-        if (!IS_VALID_HANDLE(hFile)) {
+        if (!hFile) {
             DWORD dwSpecialAttributes = Path_GetFileAttributesPath(path);
             if (dwSpecialAttributes != INVALID_FILE_ATTRIBUTES) {
                 dwSpecialAttributes &= (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
-                hFile = Path_CreateFilePath(path,
+                hFile = MakeHandlePtr(Path_CreateFilePath(path,
                                     GENERIC_READ | GENERIC_WRITE,
                                     FILE_SHARE_READ | FILE_SHARE_WRITE,
                                     nullptr, OPEN_ALWAYS,
-                                    dwWriteAttributes | dwSpecialAttributes, nullptr);
+                                    dwWriteAttributes | dwSpecialAttributes, nullptr));
                 Globals.dwLastError = GetLastError();
             }
         }
     }
 
-    {
-    if (!IS_VALID_HANDLE(hFile)) {
-        goto observe;
+    if (!hFile) {
+        return bWriteSuccess;
     }
 
     if (!bHaveModTime) {
         // Capture modTime from the file handle (direct-write path or new file)
-        if (!GetFileTime(hFile, nullptr, nullptr, &modTime)) {
-            CloseHandle(hFile);
-            hFile = INVALID_HANDLE_VALUE;
+        if (!GetFileTime(hFile.get(), nullptr, nullptr, &modTime)) {
+            hFile.reset();
             if (bUseTempFile) {
                 DeleteFileW(wchTempFile);
                 bUseTempFile = false;
             }
-            goto observe;
+            return bWriteSuccess;
         }
         bHaveModTime = true;
     }
@@ -1744,7 +1729,7 @@ bool EditSaveFile(
     if (cbData >= DWORD_MAX) {
         Globals.dwLastError = ERROR_FILE_TOO_LARGE;
     } else if (cbData <= 0) {
-        bWriteSuccess = SetEndOfFile(hFile);
+        bWriteSuccess = SetEndOfFile(hFile.get());
         Globals.dwLastError = GetLastError();
     } else {
 
@@ -1763,8 +1748,8 @@ bool EditSaveFile(
                         CopyMemory(lpData, bom, bomoffset);
                     }
                     SciCall_GetText(cbData, &lpData[bomoffset]);
-                    SetEndOfFile(hFile);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
+                    SetEndOfFile(hFile.get());
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
                     Globals.dwLastError = GetLastError();
                     FreeMem(lpData);
                 } else {
@@ -1772,10 +1757,10 @@ bool EditSaveFile(
                 }
             } else { // raw data handling of UTF-8 or >2GB file size
                 DWORD dwBytesWritten = 0;
-                SetEndOfFile(hFile);
+                SetEndOfFile(hFile.get());
                 bool const bomWritten = !bom ||
-                    (WriteFile(hFile, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
-                bWriteSuccess = bomWritten && WriteFileXL(hFile, pchDoc, cbData, &bytesWritten);
+                    (WriteFile(hFile.get(), bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
+                bWriteSuccess = bomWritten && WriteFileXL(hFile.get(), pchDoc, cbData, &bytesWritten);
                 Globals.dwLastError = GetLastError();
             }
         }
@@ -1800,8 +1785,8 @@ bool EditSaveFile(
                     if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
                         SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
                     }
-                    SetEndOfFile(hFile);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
+                    SetEndOfFile(hFile.get());
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
                 }
                 Globals.dwLastError = GetLastError();
                 FreeMem(lpDataWide);
@@ -1842,8 +1827,8 @@ bool EditSaveFile(
                     if (cbDataConverted == 0) {
                         Globals.dwLastError = GetLastError();
                     } else if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
-                        SetEndOfFile(hFile);
-                        bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
+                        SetEndOfFile(hFile.get());
+                        bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
                         Globals.dwLastError = GetLastError();
                     } else {
                         bWriteSuccess = false;
@@ -1862,26 +1847,25 @@ bool EditSaveFile(
                 char* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
                 if (lpData) {
                     SciCall_GetText(cbData, lpData);
-                    SetEndOfFile(hFile);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
+                    SetEndOfFile(hFile.get());
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
                     Globals.dwLastError = GetLastError();
                     FreeMem(lpData);
                 } else {
                     Globals.dwLastError = GetLastError();
                 }
             } else {
-                SetEndOfFile(hFile);
-                bWriteSuccess = WriteFileXL(hFile, pchDoc, cbData, &bytesWritten);
+                SetEndOfFile(hFile.get());
+                bWriteSuccess = WriteFileXL(hFile.get(), pchDoc, cbData, &bytesWritten);
             }
         }
     }
 
     if (bPreserveTimeStamp && bHaveModTime) {
-        SetFileTime(hFile, nullptr, nullptr, &modTime);
+        SetFileTime(hFile.get(), nullptr, nullptr, &modTime);
     }
 
-    CloseHandle(hFile);
-    hFile = INVALID_HANDLE_VALUE;
+    hFile.reset();
 
     // --- Atomic replace: swap temp file into target path ---
     if (bUseTempFile) {
@@ -1916,9 +1900,6 @@ bool EditSaveFile(
     if (bWriteSuccess && (!(fSaveFlags & (FSF_SaveCopy | FSF_AutoSave)) || (fSaveFlags & FSF_EndSession))) {
         SetSaveDone();
     }
-    }
-
-observe:
 
     EndWaitCursor();
 
@@ -5422,13 +5403,13 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
 
     if (bModified) {
 
-        pszText = static_cast<char*>(AllocMem(cchConvW * 3, HEAP_ZERO_MEMORY));
-        if (pszText) {
+        HeapMemPtr<char[]> pszWrapped(static_cast<char*>(AllocMem(cchConvW * 3, HEAP_ZERO_MEMORY)));
+        if (pszWrapped) {
             DocPosU const cchConvM = WideCharToMultiByteEx(Encoding_SciCP, 0, pszConvW.get(), cchConvW,
-                                     pszText, SizeOfMem(pszText), nullptr, nullptr);
+                                     pszWrapped.get(), SizeOfMem(pszWrapped.get()), nullptr, nullptr);
             if (cchConvM == 0) {
                 DWORD const dwError = GetLastError();
-                FreeMem(pszText);
+                pszWrapped.reset();
                 InfoBoxLastError(L"EditWrapToColumnEx", dwError);
                 return;
             }
@@ -5445,12 +5426,10 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
             UndoTransActionBegin();
 
             SciCall_SetTargetRange(iSelStart, iSelEnd);
-            Sci_ReplaceTargetTestChgHist(cchConvM, pszText);
+            Sci_ReplaceTargetTestChgHist(cchConvM, pszWrapped.get());
             EditSetSelectionEx(iAnchorPos, iCurPos, -1, -1);
 
             EndUndoTransAction();
-
-            FreeMem(pszText);
         }
     }
 }

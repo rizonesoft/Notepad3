@@ -223,33 +223,20 @@ private:
 
 // ----------------------------------------------------------------------------
 
-#define BeginWaitCursor(cond, text) {                               \
-        if (cond) {                                                 \
-            SciCall_SetCursor(SC_CURSORWAIT);                       \
-            SciCall_SetVScrollbar(false);                           \
-            SciCall_SetHScrollbar(false);                           \
-            StatusSetText(Globals.hwndStatus, STATUS_HELP, (text)); \
-        }                                                           \
-        LimitNotifyEvents()
+// Shows the wait cursor (when cond) and restores the cursor, the scroll bars and the status bar.
+class WaitCursorGuard
+{
+public:
+    WaitCursorGuard(bool cond, LPCWSTR text);
+    WaitCursorGuard(bool cond, UINT uid);
+    ~WaitCursorGuard();
+    WaitCursorGuard(const WaitCursorGuard&) = delete;
+    WaitCursorGuard& operator=(const WaitCursorGuard&) = delete;
+};
 
-#define BeginWaitCursorUID(cond, uid) {                              \
-        if (cond) {                                                  \
-            SciCall_SetCursor(SC_CURSORWAIT);                        \
-            SciCall_SetVScrollbar(false);                            \
-            SciCall_SetHScrollbar(false);                            \
-            StatusSetTextID(Globals.hwndStatus, STATUS_HELP, (uid)); \
-        }                                                            \
-        LimitNotifyEvents()
-
-#define EndWaitCursor()                                        \
-        RestoreNotifyEvents();                                 \
-        SciCall_SetCursor(SC_CURSORNORMAL);                    \
-        POINT pt; GetCursorPos(&pt);                           \
-        SetCursorPos(pt.x, pt.y);                              \
-        SciCall_SetHScrollbar(true);                           \
-        SciCall_SetVScrollbar(true);                           \
-        UpdateStatusbar(true);                                 \
-    }
+#define BeginWaitCursor(cond, text)    { WaitCursorGuard const _wcg_((cond), static_cast<LPCWSTR>(text)); LimitNotifyEvents()
+#define BeginWaitCursorUID(cond, uid)  { WaitCursorGuard const _wcg_((cond), static_cast<UINT>(uid)); LimitNotifyEvents()
+#define EndWaitCursor()                RestoreNotifyEvents(); }
 
 // ----------------------------------------------------------------------------
 

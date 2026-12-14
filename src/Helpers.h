@@ -23,6 +23,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 #include "TypeDefs.h"
 #include "Win32Buffer.h"
@@ -110,6 +111,23 @@ struct FreeMemDeleter {
 };
 template <typename T>
 using HeapMemPtr = std::unique_ptr<T, FreeMemDeleter>;
+
+// Owns a Win32 handle that a function closes on several exits; MakeHandlePtr turns INVALID_HANDLE_VALUE into null.
+struct HandleCloser {
+    void operator()(HANDLE handle) const noexcept { CloseHandle(handle); }
+};
+using HandlePtr = std::unique_ptr<void, HandleCloser>;
+inline HandlePtr MakeHandlePtr(HANDLE handle) noexcept
+{
+    return HandlePtr((handle != INVALID_HANDLE_VALUE) ? handle : nullptr);
+}
+
+// Owns a GDI object (HBITMAP, HFONT, ...) that a function deletes on several exits.
+struct GdiObjectDeleter {
+    void operator()(HGDIOBJ object) const noexcept { DeleteObject(object); }
+};
+template <typename H>
+using GdiObjectPtr = std::unique_ptr<std::remove_pointer_t<H>, GdiObjectDeleter>;
 
 // ============================================================================
 

@@ -17,7 +17,7 @@ There are 26 locales under `language\np3_<LANG>_<COUNTRY>\`; language packs buil
 
 ## Lazy language discovery
 
-- Keep the full language-pack scan off the startup path: [`LoadLanguageResources`](../../src/MuiLanguage.cpp#L386-L403) probes only the preferred locale until the inventory is known. The first Settings popup or first use of preferred-locale date formatting calls [`EnsureLanguageDLLsChecked`](../../src/MuiLanguage.cpp#L328-L346), which caches the inventory and disables that date-format option if no additional pack exists. Keep the date-format call independent of the menu so shortcuts work before Settings opens ([date formatting](../../src/Edit.cpp#L2974-L2979)).
+- Keep the full language-pack scan off the startup path: [`LoadLanguageResources`](../../src/MuiLanguage.cpp#L386-L403) probes only the preferred locale until the inventory is known. The first Settings popup or first use of preferred-locale date formatting calls [`EnsureLanguageDLLsChecked`](../../src/MuiLanguage.cpp#L328-L346), which caches the inventory and disables that date-format option if no additional pack exists. Keep the date-format call independent of the menu so shortcuts work before Settings opens ([date formatting](../../src/Edit.cpp#L2960-L2964)).
 - Keep `IDM_SET_TABSASSPACES` first in every localized Settings menu. [`InitLanguageMenu`](../../src/MuiLanguage.cpp#L519-L557) uses it to recognize an unpopulated popup; insertion moves it down, preventing duplicates on later opens. Set the active-language and date-format checkmarks during insertion: [`WM_INITMENUPOPUP`](../../src/Notepad3.cpp#L2707-L2712) runs after the usual `WM_INITMENU` update. See the [English menu resource](../../language/np3_en_us/menu_en_us.rc#L477-L479).
 
 ## Adding a UI string

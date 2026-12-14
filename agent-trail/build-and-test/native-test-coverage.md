@@ -19,5 +19,5 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | FindReplace, Edit | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs |
 | Dialogs | Live Shell lookups, COM, grepWin execution and dialog UI |
 | Notepad3 | Expression parsing, full startup and editor UI |
-| MiniPath | `minipath.cpp`, `Dlapi.cpp`, `Dialogs.cpp` and UI: it compiles MiniPath's `Helpers.cpp` and `Config.cpp` with faked module and known-folder paths (PathLib's as well), and real INI files, links and `SearchPath` |
+| MiniPath | `minipath.cpp`, `Dlapi.cpp`, `Dialogs.cpp` and UI: it compiles MiniPath's `Helpers.cpp` and `Config.cpp` and the shared `src\Config\IniFile.cpp` with faked module and known-folder paths (PathLib's as well), and real INI files, links and `SearchPath` |
 | TinyExpr | See [TinyExpr++ and the Notepad3 interface](../domain/tinyexpr-wrapper.md#test) |

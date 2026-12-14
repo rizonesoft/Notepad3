@@ -2556,22 +2556,22 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
                 DocPos const iWordStart = SciCall_WordStartPosition(iCurPos, true);
                 DocPos const iWordEnd = SciCall_WordEndPosition(iCurPos, true);
                 if (iWordStart == iWordEnd) {
-                    goto observe;
+                    return;
                 }
                 iFindLength = (iWordEnd - iWordStart);
                 if (iFindLength >= static_cast<DocPos>(COUNTOF(chText))) {
-                    goto observe;
+                    return;
                 }
 
                 StringCchCopyNA(chText, COUNTOF(chText), SciCall_GetRangePointer(iWordStart, iFindLength), iFindLength);
 
             } else {
-                goto observe; // no pattern, no selection and no word mark chosen
+                return; // no pattern, no selection and no word mark chosen
             }
         } else { // we have a selection
 
             if (Sci_IsMultiSelection()) {
-                goto observe;
+                return;
             }
 
             // get current selection
@@ -2581,12 +2581,12 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
 
             // if multiple lines are selected exit
             if (SciCall_LineFromPosition(iSelStart) != SciCall_LineFromPosition(iSelEnd)) {
-                goto observe;
+                return;
             }
 
             DocPosU const iSelLen = SciCall_GetSelText(nullptr);
             if (iSelLen >= COUNTOF(chText)) {
-                goto observe;
+                return;
             }
 
             iFindLength = SciCall_GetSelText(chText);
@@ -2594,7 +2594,7 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
 
             // exit if selection is not a word and Match whole words only is enabled
             if ((sFlags & SCFIND_WHOLEWORD) && EditContainsWordDelimiter(chText, iSelLen + 1)) {
-                goto observe;
+                return;
             }
         }
 
@@ -2651,8 +2651,6 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
         Globals.iMarkOccurrencesCount = count;
         assert(!bMultiSel || (SciCall_GetSelections() == count));
     }
-
-observe:
 
     RestoreNotifyEvents();
 }

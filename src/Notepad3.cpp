@@ -12066,6 +12066,45 @@ constexpr int _tmpBufCnt = 128;
 
 //=============================================================================
 //
+//  WaitCursorGuard
+//
+static void _ShowWaitCursor()
+{
+    SciCall_SetCursor(SC_CURSORWAIT);
+    SciCall_SetVScrollbar(false);
+    SciCall_SetHScrollbar(false);
+}
+
+WaitCursorGuard::WaitCursorGuard(bool cond, LPCWSTR text)
+{
+    if (cond) {
+        _ShowWaitCursor();
+        StatusSetText(Globals.hwndStatus, STATUS_HELP, text);
+    }
+}
+
+WaitCursorGuard::WaitCursorGuard(bool cond, UINT uid)
+{
+    if (cond) {
+        _ShowWaitCursor();
+        StatusSetTextID(Globals.hwndStatus, STATUS_HELP, uid);
+    }
+}
+
+WaitCursorGuard::~WaitCursorGuard()
+{
+    SciCall_SetCursor(SC_CURSORNORMAL);
+    POINT pt;
+    GetCursorPos(&pt);
+    SetCursorPos(pt.x, pt.y);
+    SciCall_SetHScrollbar(true);
+    SciCall_SetVScrollbar(true);
+    UpdateStatusbar(true);
+}
+
+
+//=============================================================================
+//
 //  UpdateStatusbar()
 //
 //

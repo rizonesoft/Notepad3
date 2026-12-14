@@ -428,25 +428,27 @@ bool IsProcessElevated()
 bool IsUserInAdminGroup()
 {
     BOOL fInAdminGroup = FALSE;
-    HANDLE hToken = nullptr;
-    HANDLE hTokenToCheck = nullptr;
+    HandlePtr token;
+    HandlePtr tokenToCheck;
 
     Globals.dwLastError = ERROR_SUCCESS;
     const WCHAR* pLastErrMsg = L"";
 
     do {
         // Open the primary access token of the process for query and duplicate.
+        HANDLE hToken = nullptr;
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY | TOKEN_DUPLICATE, &hToken)) {
             Globals.dwLastError = GetLastError();
             pLastErrMsg = L"OpenProcessToken()";
             break;
         }
+        token.reset(hToken);
 
         DWORD cbSize = 0;
 
         // Determine token type: limited, elevated, or default.
         TOKEN_ELEVATION_TYPE elevType = TokenElevationTypeDefault;
-        if (!GetTokenInformation(hToken, TokenElevationType, &elevType, sizeof(elevType), &cbSize)) {
+        if (!GetTokenInformation(token.get(), TokenElevationType, &elevType, sizeof(elevType), &cbSize)) {
             Globals.dwLastError = GetLastError();
             pLastErrMsg = L"GetTokenInformation()";
             break;
@@ -454,23 +456,27 @@ bool IsUserInAdminGroup()
 
         // If limited, get the linked elevated token for further check.
         if (TokenElevationTypeLimited == elevType) {
-            if (!GetTokenInformation(hToken, TokenLinkedToken, &hTokenToCheck, sizeof(hTokenToCheck), &cbSize)) {
+            HANDLE hLinkedToken = nullptr;
+            if (!GetTokenInformation(token.get(), TokenLinkedToken, &hLinkedToken, sizeof(hLinkedToken), &cbSize)) {
                 Globals.dwLastError = GetLastError();
                 pLastErrMsg = L"GetTokenInformation()";
                 break;
             }
+            tokenToCheck.reset(hLinkedToken);
         }
 
         // CheckTokenMembership requires an impersonation token. If we just got a
         // linked token, it already is an impersonation token.  If we did not get
         // a linked token, duplicate the original into an impersonation token for
         // CheckTokenMembership.
-        if (!hTokenToCheck) {
-            if (!DuplicateToken(hToken, SecurityIdentification, &hTokenToCheck)) {
+        if (!tokenToCheck) {
+            HANDLE hDuplicate = nullptr;
+            if (!DuplicateToken(token.get(), SecurityIdentification, &hDuplicate)) {
                 Globals.dwLastError = GetLastError();
                 pLastErrMsg = L"DuplicateToken()";
                 break;
             }
+            tokenToCheck.reset(hDuplicate);
         }
 
         // Create the SID corresponding to the Administrators group.
@@ -486,22 +492,13 @@ bool IsUserInAdminGroup()
         // http://msdn.microsoft.com/en-us/library/aa379596(VS.85).aspx:
         // To determine whether a SID is enabled in a token, that is, whether it
         // has the SE_GROUP_ENABLED attribute, call CheckTokenMembership.
-        if (!CheckTokenMembership(hTokenToCheck, &adminSID, &fInAdminGroup)) {
+        if (!CheckTokenMembership(tokenToCheck.get(), &adminSID, &fInAdminGroup)) {
             Globals.dwLastError = GetLastError();
             pLastErrMsg = L"CheckTokenMembership()";
             break;
         }
 
-    } while (false); // Centralized cleanup for all allocated resources.
-
-    if (hToken) {
-        CloseHandle(hToken);
-        hToken = nullptr;
-    }
-    if (hTokenToCheck) {
-        CloseHandle(hTokenToCheck);
-        hTokenToCheck = nullptr;
-    }
+    } while (false);
 
     if (Globals.dwLastError != ERROR_SUCCESS) {
         InfoBoxLastError(pLastErrMsg, Globals.dwLastError);

@@ -7559,7 +7559,7 @@ HFONT CreateAndSetFontDlgItemDPI(HWND hdlg, const int idDlgItem, int fontSize, b
         if (idDlgItem > 0) {
             SendDlgItemMessageW(hdlg, idDlgItem, WM_SETFONT, static_cast<WPARAM>(hFont), true);
         }
-        ReleaseDC(hdlg, hdcSys);
+        ReleaseDC(nullptr, hdcSys);
         return hFont;
     }
     return nullptr;
