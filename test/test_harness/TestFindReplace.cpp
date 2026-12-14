@@ -26,7 +26,7 @@ typedef struct SearchResult {
 static SearchResult results[2];
 static int resultCount, searchCount, searchFlags, searchStatus, changeHistory;
 static DocPos targetStart, targetEnd;
-static char lastPattern[8192];
+static std::string lastPattern;
 
 DocPos SciCall_GetTargetStart(void) { return targetStart; }
 DocPos SciCall_GetTargetEnd(void) { return targetEnd; }
@@ -47,7 +47,7 @@ DocPos SciCall_SearchInTarget(DocPos length, const char* text)
     SearchResult result = results[searchCount++];
     CHECK(targetStart == result.expectedStart && targetEnd == result.expectedEnd);
     CHECK(length == (DocPos)strlen(text));
-    CHECK(SUCCEEDED(StringCchCopyA(lastPattern, ARRAYSIZE(lastPattern), text)));
+    lastPattern = text;
     targetStart = result.matchStart;
     targetEnd = result.matchEnd;
     searchStatus = result.status;
@@ -60,7 +60,7 @@ static void ResetSearch(void)
     searchStatus = SC_STATUS_WARN_REGEX;
     targetStart = 33;
     targetEnd = 44;
-    lastPattern[0] = '\0';
+    lastPattern.clear();
     Globals.FindReplaceMatchFoundState = FR_STATES::FND_NOP;
 }
 
@@ -92,7 +92,7 @@ int main(void)
     SetResult(0, 0, 20, 4, 4, 7, SC_STATUS_OK);
     CHECK(TestFindInTarget(L"\u00e9", SCFIND_MATCHCASE, &begin, &end, false, 1) == 4);
     CHECK(begin == 4 && end == 7 && searchCount == 1 && searchFlags == SCFIND_MATCHCASE);
-    CHECK(strcmp(lastPattern, "\xc3\xa9") == 0 && searchStatus == SC_STATUS_OK);
+    CHECK(lastPattern == "\xc3\xa9" && searchStatus == SC_STATUS_OK);
     CHECK(targetStart == 33 && targetEnd == 44 && Globals.FindReplaceMatchFoundState == FR_STATES::NXT_FND);
 
     ResetSearch();
@@ -146,9 +146,10 @@ int main(void)
     for (size_t i = 0; i < ARRAYSIZE(longPattern) - 1; ++i) longPattern[i] = L'a';
     longPattern[ARRAYSIZE(longPattern) - 1] = L'\0';
     begin = 0; end = 10;
-    CHECK(TestFindInTarget(longPattern, 0, &begin, &end, false, 1) == -1);
-    CHECK(searchCount == 0 && searchStatus == SC_STATUS_OK && Globals.FindReplaceMatchFoundState == FR_STATES::NXT_NOT_FND);
-    CHECK(targetStart == 33 && targetEnd == 44);
+    SetResult(0, 0, 10, 2, 2, 8201, SC_STATUS_OK);
+    CHECK(TestFindInTarget(longPattern, 0, &begin, &end, false, 1) == 2);
+    CHECK(searchCount == 1 && lastPattern.size() == ARRAYSIZE(longPattern) - 1 && begin == 2 && end == 8201);
+    CHECK(Globals.FindReplaceMatchFoundState == FR_STATES::NXT_FND && targetStart == 33 && targetEnd == 44);
 
     CheckReplacement("a\\nb", false, 0, "a\nb", SCI_REPLACETARGET);
     CheckReplacement("a\\tb", false, 1, "a\tb", SCI_REPLACETARGETMINIMAL);

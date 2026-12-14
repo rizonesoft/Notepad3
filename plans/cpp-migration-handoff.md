@@ -45,7 +45,7 @@ The continuation plan's [Order](cpp-migration-continuation.md#order) decides; it
    - **ARGB swap:** done in code (`ARGB_TO_COLREF` converts like its RGBA/BGRA siblings; only colour definitions in the document use it, no INI value); its GUI section is open.
    - **Investigation:** done: the Windows-1252 fixture (a euro sign in `setup.ps1`) and `%ENVVAR%` in `%s` web templates (`_EscapeWebTemplateEnvironment`); their GUI checks are open.
    Runners: these functions sit in `src\Notepad3.cpp`, `src\Edit.cpp`, `src\Styles.cpp`, `src\FindReplace.cpp` and `src\Config\Config.cpp`; grep `test\test_harness` per batch (`TestFileWatcher`, `TestWebTemplates`, `TestDialogs`, `TestNotepad3`, `TestToolbarPaths`, `TestDropPaths` and `TestRunDialog` mention some of them; `EditMarkAll`, `Style_SelectColor` and `CreateNewDocument` have no runner). The GUI fixtures are the real check and are the user's to run.
-6. **The [final step](cpp-migration-continuation.md#final-step-overall-code-review-simplification-and-cross-cutting-audit): next.** Planned: eight domain layers from foundations to MiniPath, then the cross-cutting audits as layer 9; each layer folds in its post-plan open points, Claude reports ranked findings, the user approves the fixes. Layers 1 (foundations), 2 (configuration and INI), 3 (file I/O and watcher) and 4 (dialogs) are done in code; next is layer 5 (find, regex and URLs). Unused helpers go into `#if 0 ... #endif`, not deleted (user's choice).
+6. **The [final step](cpp-migration-continuation.md#final-step-overall-code-review-simplification-and-cross-cutting-audit): next.** Planned: eight domain layers from foundations to MiniPath, then the cross-cutting audits as layer 9; each layer folds in its post-plan open points, Claude reports ranked findings, the user approves the fixes. Layers 1 (foundations), 2 (configuration and INI), 3 (file I/O and watcher), 4 (dialogs) and 5 (find, regex and URLs) are done in code; next is layer 6 (styles and lexers). Unused helpers go into `#if 0 ... #endif`, not deleted (user's choice).
 
 The remaining Visual Assist findings in `workspace\_inbox` are accepted nits: `modernize-use-auto` on short type names and `ListView_*` macros below clang-tidy's `MinTypeNameLength`, `readability-redundant-string-cstr` where `.c_str()` cuts at the first NUL on purpose, and `misc-include-cleaner` on headers that later headers or SDK umbrella headers need.
 
@@ -104,7 +104,7 @@ Harness patterns and traps:
 
 - `7b84c9b90` has a misleading Run Browse subject: it migrates `RelaunchElevated`; `f7b9784ac` is the Run Browse batch. The user accepted deferring the reserved-snapshot ownership race; do not claim exclusive ownership.
 - `3285df77d` and `c205dd63a` share a subject but are different batches; `8d5ea1b62` and `f137edd6e` share one and both are needed.
-- `228d3b291` keeps the unused `BackgroundWorker` behind `BACKGROUND_WORKER`; its cancellation waits indefinitely, so do not substitute it for the watcher or icon workers.
+- The unused `BackgroundWorker` (kept behind `BACKGROUND_WORKER` since `228d3b291`) is removed with its declarations; its cancellation waited indefinitely, so it was never a substitute for the watcher or icon workers.
 - For regex work the user chose the existing Scintilla/PCRE2 interface, not `std::regex`.
 - Open gates: stage-7 linked builds (Notepad3, MiniPath, resampler `8000b27f0`), linked and UI integration of find/replace, Dlapi's hidden-window mode (declined on the shared desktop).
 

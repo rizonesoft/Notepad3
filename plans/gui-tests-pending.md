@@ -351,6 +351,17 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 8. About: click a link; Copy Version Info shows the main window position as (left, top) and the rendering technology by name for each mode.
 9. Auto-Save settings: check "backup on auto-save" without "side by side", OK, reopen: the checkbox states are kept.
 
+## Final review, layer 5: find, regex and URLs
+
+1. Select about 1000 spaces or 700 CJK characters and run URL Encode: the selection is encoded completely; a selection of 5000 ASCII characters too. URL Decode reverses both.
+2. With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked.
+3. Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`.
+4. Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found.
+5. Select a line of 10,000 characters and press Ctrl+F3: its next occurrence is found. Then open Find: note whether the find box freezes or stays usable (decides the programmatic-text-limit open point).
+6. Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
+7. Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
+8. Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

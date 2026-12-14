@@ -38,7 +38,7 @@ try {
     if (!$patternState.Success) { throw 'Missing current find pattern state' }
     if ($patternState.Success) {
         $patternFunctions = foreach ($name in @('FindReplaceInit', 'FindReplaceRelease', 'IsFindPatternEmpty', 'GetFindPattern', 'SetFindPattern', 'SetFindPatternMB', 'LengthOfFindPattern', 'FindReplaceUseSelection', '_EditGetFindStrg')) {
-            $start = [regex]::Match($source, "(?m)^(?:static )?(?:void|bool|size_t|LPCWSTR|LPEDITFINDREPLACE)\s+$name\([^\r\n]*\)\s*(?=\{)")
+            $start = [regex]::Match($source, "(?m)^(?:static )?(?:void|bool|size_t|LPCWSTR|LPEDITFINDREPLACE|std::wstring)\s+$name\([^\r\n]*\)\s*(?=\{)")
             if (!$start.Success) { throw "Missing $name" }
             $body = $source.IndexOf('{', $start.Index)
             $end = [regex]::Match($source.Substring($body), '(?m)^}')
@@ -73,7 +73,7 @@ try {
             ($syncFunctions -join "`n"),
             '#include "TestFindPatternCases.h"'
         )
-        $prepareFunctions = foreach ($name in @('DuplicateEFR', 'ReleaseEFR', '_PersistFindReplaceData', 'FindReplacePrepare', 'FindReplaceShowDialog')) {
+        $prepareFunctions = foreach ($name in @('ReleaseEFR', '_PersistFindReplaceData', 'FindReplacePrepare', 'FindReplaceShowDialog')) {
             $start = [regex]::Match($source, "(?m)^(?:static )?(?:void|bool|LPEDITFINDREPLACE)\s+$name\([^\r\n]*\)\s*(?=\{)")
             if (!$start.Success) { throw "Missing $name" }
             $body = $source.IndexOf('{', $start.Index)
@@ -96,11 +96,10 @@ try {
             '#include "TestFindPatternSupport.h"',
             $patternState.Value,
             'static EDITFINDREPLACE s_FindReplaceData = INIT_EFR_DATA;',
-            'static bool DuplicateEFR(LPEDITFINDREPLACE, CLPCEDITFINDREPLACE);',
             'static bool _SetSearchFlags(HWND, LPEDITFINDREPLACE);',
             ($functions | Where-Object { $_ -match '(?s)^static\s+(?:void|bool)\s+_EscapeWildcards\(' }),
             ($syncFunctions -join "`n"),
-            ($prepareFunctions | Select-Object -First 3),
+            ($prepareFunctions | Select-Object -First 2),
             ($patternFunctions -join "`n"),
             ($prepareFunctions | Select-Object -Last 2),
             "static void TestSaveFindCommand(HWND hwnd, LPEDITFINDREPLACE s_pEfrData) {`n$saveFindBody`n}",

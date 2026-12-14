@@ -48,7 +48,6 @@ static int s_yFindReplaceDlgSave;
 static std::wstring s_currentFindPattern;
 static EDITFINDREPLACE s_FindReplaceData = INIT_EFR_DATA;
 
-static bool DuplicateEFR(LPEDITFINDREPLACE dst, CLPCEDITFINDREPLACE src);
 static bool _SetSearchFlags(HWND hwnd, LPEDITFINDREPLACE lpefr);
 static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos rangeEnd, bool bMultiSel);
 static void _TransformReplaceBackslashes(LPSTR pszInput, bool bRegEx, int* iReplaceMsg);
@@ -196,19 +195,6 @@ LPEDITFINDREPLACE FindReplaceUseSelection()
         return lpefr;
     }
     return nullptr;
-}
-
-
-static bool DuplicateEFR(LPEDITFINDREPLACE dst, CLPCEDITFINDREPLACE src)
-{
-    if (!dst || !src) {
-        return false;
-    }
-    if (dst == src) {
-        return true;
-    }
-    *dst = *src;
-    return true;
 }
 
 
@@ -515,7 +501,8 @@ static bool _EscapeWildcards(wchar_t* wchFind, size_t cch, LPEDITFINDREPLACE lpe
 //
 //  _EditGetFindStrg()
 //
-static LPCWSTR _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bFillEmpty, bool* failed = nullptr)
+// Empty when there is no pattern or its preparation failed.
+static std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bFillEmpty, bool* failed = nullptr)
 {
     UNREFERENCED_PARAMETER(hwnd);
 
@@ -523,9 +510,8 @@ static LPCWSTR _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool b
         *failed = true;
     }
     if (!lpefr) {
-        return nullptr;
+        return {};
     }
-    static std::wstring result;
     std::wstring find = (lpefr->chFindPattern.empty() && bFillEmpty)
         ? s_currentFindPattern : lpefr->chFindPattern;
 
@@ -544,12 +530,12 @@ static LPCWSTR _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool b
         if (failed) {
             *failed = false;
         }
-        return nullptr;
+        return {};
     }
 
     if (find.length() >= STRSAFE_MAX_CCH) {
         DiagLog(L"Find pattern preparation failed: unable to update dialog data\n");
-        return nullptr;
+        return {};
     }
     lpefr->chFindPattern = find;
     s_currentFindPattern = find;
@@ -559,7 +545,7 @@ static LPCWSTR _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool b
         find.resize(capacity, L'\0');
         if (!_EscapeWildcards(find.data(), find.size(), lpefr)) {
             DiagLog(L"Find pattern preparation failed: wildcard transformation\n");
-            return nullptr;
+            return {};
         }
         find.resize(wcslen(find.c_str()));
     }
@@ -568,11 +554,10 @@ static LPCWSTR _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool b
     if (lpefr->bTransformBS && !bIsRegEx) {
         find.resize(UnSlashW(find.data(), CP_UTF8));
     }
-    result.swap(find);
     if (failed) {
         *failed = false;
     }
-    return result.c_str();
+    return find;
 }
 
 
@@ -622,11 +607,10 @@ enum class FR_UPD_MODES : int { FRMOD_IGNORE = 0, FRMOD_NORM, FRMOD_WRAPED };
 static DocPos  _FindInTarget(LPCWSTR wchFind, int sFlags,
                              DocPos* begin, DocPos* end, bool bForceNext, FR_UPD_MODES fMode)
 {
-    static char chFind[8192] = { '\0' }; // max find buffer
-
     // mark-all and replace-all call this once per match with the same pattern: convert it only when it changed
-    static WCHAR s_wchLastFind[COUNTOF(chFind)] = { L'\0' };
-    static UINT  s_cpLastFind = 0; // code page of the pattern in chFind, 0 if chFind is not backed by s_wchLastFind
+    static std::string  s_chFind;
+    static std::wstring s_wchLastFind;
+    static UINT         s_cpLastFind = 0; // code page of s_chFind, 0 if it does not hold s_wchLastFind converted
 
     DocPos iPos = NOT_FOUND;
 
@@ -642,14 +626,23 @@ static DocPos  _FindInTarget(LPCWSTR wchFind, int sFlags,
     DocPos const stop  = *end;
     bool const bFindNext = (start <= stop); // else find previous
 
-    DocPos len = 0;
-    if ((s_cpLastFind == static_cast<UINT>(Encoding_SciCP)) && (wcscmp(wchFind, s_wchLastFind) == 0)) { // exact (ordinal) comparison
-        len = static_cast<DocPos>(strlen(chFind));
+    DocPos len = -1;
+    if ((s_cpLastFind == static_cast<UINT>(Encoding_SciCP)) && (s_wchLastFind == wchFind)) { // exact (ordinal) comparison
+        len = static_cast<DocPos>(s_chFind.size());
     } else {
-        len = static_cast<DocPos>(WideCharToMultiByte(Encoding_SciCP, 0, wchFind, -1, chFind, COUNTOF(chFind), nullptr, nullptr) - 1);
-        bool const bRemember = (len >= 0) && SUCCEEDED(StringCchCopyW(s_wchLastFind, COUNTOF(s_wchLastFind), wchFind));
-        s_cpLastFind = bRemember ? static_cast<UINT>(Encoding_SciCP) : 0;
+        s_cpLastFind = 0;
+        int const size = WideCharToMultiByte(Encoding_SciCP, 0, wchFind, -1, nullptr, 0, nullptr, nullptr);
+        if (size > 0) {
+            // size counts the terminator, which the string holds itself
+            s_chFind.assign(static_cast<size_t>(size) - 1, '\0');
+            if (WideCharToMultiByte(Encoding_SciCP, 0, wchFind, -1, s_chFind.data(), size, nullptr, nullptr) == size) {
+                s_wchLastFind = wchFind;
+                s_cpLastFind = static_cast<UINT>(Encoding_SciCP);
+                len = static_cast<DocPos>(s_chFind.size());
+            }
+        }
     }
+    LPCSTR const chFind = s_chFind.c_str();
 
     // Clear any lingering regex-warning status so the post-call state reflects
     // this search only. Without this, a stale SC_STATUS_WARN_REGEX from an
@@ -724,7 +717,8 @@ static RegExResult_t _FindHasMatch(HWND hwnd, const LPEDITFINDREPLACE lpefr, Doc
     DocPos end = iTextEnd;
 
     int const sFlags = static_cast<int>(lpefr->fuFlags);
-    LPCWSTR      wchFind = _EditGetFindStrg(hwnd, lpefr, false);
+    std::wstring const find = _EditGetFindStrg(hwnd, lpefr, false);
+    LPCWSTR const wchFind = find.c_str();
     DocPos const iPos = _FindInTarget(wchFind, sFlags, &start, &end, false, FR_UPD_MODES::FRMOD_IGNORE);
     bool const   bRegexInvalid = StrIsNotEmpty(wchFind) && (sFlags & SCFIND_REGEXP) && Sci_ConsumeRegexWarnStatus();
 
@@ -1402,11 +1396,13 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
                     // use most recent search pattern to find box
                     // in case of no history: paste clipboard
                     bool preparationFailed = false;
-                    LPCWSTR wchFind = _EditGetFindStrg(Globals.hwndEdit, s_pEfrData, true, &preparationFailed);
+                    // Fills the pattern from history or clipboard; the box gets it as typed, not prepared for search.
+                    bool const hasPattern = !_EditGetFindStrg(Globals.hwndEdit, s_pEfrData, true, &preparationFailed).empty();
                     if (preparationFailed) {
                         break;
                     }
-                    if (StrIsNotEmpty(wchFind)) {
+                    if (hasPattern) {
+                        LPCWSTR const wchFind = s_pEfrData->chFindPattern.c_str();
                         int const size = WideCharToMultiByte(Encoding_SciCP, 0, wchFind, -1, nullptr, 0, nullptr, nullptr);
                         if (size <= 0) {
                             DiagLog(L"Find/replace dialog text preparation failed\n");
@@ -1451,7 +1447,8 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             DocPos start = s_InitialSearchStart;
             DocPos end = Sci_GetDocEndPosition();
 
-            LPCWSTR wchFind = _EditGetFindStrg(s_pEfrData->hwnd, s_pEfrData, false);
+            std::wstring const find = _EditGetFindStrg(s_pEfrData->hwnd, s_pEfrData, false);
+            LPCWSTR const wchFind = find.c_str();
             DocPos const iPos = _FindInTarget(wchFind, static_cast<int>(s_pEfrData->fuFlags), &start, &end, false, FR_UPD_MODES::FRMOD_NORM);
 
             if (s_pEfrData->bInstantIncrementalSearch) {
@@ -1485,11 +1482,11 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             }
             bool const bRestoreFocusedView = s_bRestoreFocusedView;
             s_bRestoreFocusedView = false;
-            static wchar_t s_lastFind[FNDRPL_BUFFER] = { L'\0' };
+            static std::wstring s_lastFind;
             bool const bRefreshMarks = s_pEfrData->bMarkOccurences &&
-                (s_pEfrData->bStateChanged || (wcscmp(s_lastFind, s_pEfrData->chFindPattern.c_str()) != 0));
+                (s_pEfrData->bStateChanged || (s_lastFind != s_pEfrData->chFindPattern));
             if (bRefreshMarks) {
-                StringCchCopyW(s_lastFind, COUNTOF(s_lastFind), s_pEfrData->chFindPattern.c_str());
+                s_lastFind = s_pEfrData->chFindPattern;
             }
             s_anyMatch = _FindHasMatch(s_pEfrData->hwnd, s_pEfrData, 0, bRefreshMarks);
             InvalidateRect(GetDlgItem(hwnd, IDC_FINDTEXT), nullptr, TRUE); // coloring
@@ -1533,6 +1530,11 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         break;
 
         case IDC_INST_INCR_SEARCH:
+        case IDC_DOT_MATCH_ALL:
+        case IDC_FINDTRANSFORMBS:
+        case IDC_FINDCASE:
+        case IDC_FINDWORD:
+        case IDC_FINDSTART:
             _SetSearchFlags(hwnd, s_pEfrData);
             _DelayMarkAll(_MQ_STD);
             break;
@@ -1567,11 +1569,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             _DelayMarkAll(_MQ_STD);
             break;
 
-        case IDC_DOT_MATCH_ALL:
-            _SetSearchFlags(hwnd, s_pEfrData);
-            _DelayMarkAll(_MQ_STD);
-            break;
-
         case IDC_WILDCARDSEARCH: {
             if (IsButtonChecked(hwnd, IDC_WILDCARDSEARCH)) {
                 // Can not use wild-card search together with RegExp
@@ -1588,27 +1585,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             _DelayMarkAll(_MQ_STD);
         }
         break;
-
-        case IDC_FINDTRANSFORMBS: {
-            _SetSearchFlags(hwnd, s_pEfrData);
-            _DelayMarkAll(_MQ_STD);
-        }
-        break;
-
-        case IDC_FINDCASE:
-            _SetSearchFlags(hwnd, s_pEfrData);
-            _DelayMarkAll(_MQ_STD);
-            break;
-
-        case IDC_FINDWORD:
-            _SetSearchFlags(hwnd, s_pEfrData);
-            _DelayMarkAll(_MQ_STD);
-            break;
-
-        case IDC_FINDSTART:
-            _SetSearchFlags(hwnd, s_pEfrData);
-            _DelayMarkAll(_MQ_STD);
-            break;
 
         case IDC_TRANSPARENT:
             Settings.FindReplaceTransparentMode = IsButtonChecked(hwnd, IDC_TRANSPARENT);
@@ -1825,11 +1801,12 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
                 selection->bTransformBS = false;
                 text = GetFindPattern();
             }
-            ComboBox_SetTextW(hwnd, IDC_FINDTEXT, text);
+            // Setting the text runs the incremental search, which reads the checkboxes.
             CheckDlgButton(hwnd, IDC_FINDREGEXP, BST_UNCHECKED);
             CheckDlgButton(hwnd, IDC_DOT_MATCH_ALL, BST_UNCHECKED);
             CheckDlgButton(hwnd, IDC_WILDCARDSEARCH, BST_UNCHECKED);
             CheckDlgButton(hwnd, IDC_FINDTRANSFORMBS, BST_UNCHECKED);
+            ComboBox_SetTextW(hwnd, IDC_FINDTEXT, text);
             PostMessage(hwnd, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(GetDlgItem(hwnd, IDC_FINDTEXT)), 1);
             break;
         }
@@ -1958,11 +1935,11 @@ void FindReplaceShowDialog(bool bReplace)
     } else {
         bool const copySelection = (GetForegroundWindow() != hwndDlg);
         if ((GetDlgItem(hwndDlg, IDC_REPLACE) != nullptr) != bReplace) {
-            if (!_SetSearchFlags(hwndDlg, &s_FindReplaceData) ||
-                !DuplicateEFR(&Settings.EFR_Data, &s_FindReplaceData)) {
+            if (!_SetSearchFlags(hwndDlg, &s_FindReplaceData)) {
                 DiagLog(L"Find/replace dialog switch failed\n");
                 return;
             }
+            Settings.EFR_Data = s_FindReplaceData;
             Globals.bFindReplCopySelOrClip = copySelection;
             SendWMCommand(hwndDlg, bReplace ? IDMSG_SWITCHTOREPLACE : IDMSG_SWITCHTOFIND);
             DestroyWindow(Globals.hwndDlgFindReplace);
@@ -1990,10 +1967,7 @@ bool FindReplaceCaptureDialog(FindReplaceDlgRestore* pRestore)
 void FindReplaceRestoreDialog(const FindReplaceDlgRestore* pRestore)
 {
     if (!IsWindow(Globals.hwndDlgFindReplace)) {
-        if (!DuplicateEFR(&s_FindReplaceData, &Settings.EFR_Data)) {
-            DiagLog(L"Find/replace dialog restore failed\n");
-            return;
-        }
+        s_FindReplaceData = Settings.EFR_Data;
         Globals.bFindReplCopySelOrClip = false;
         EditFindReplaceDlg(pRestore->bReplace, pRestore);
     }
@@ -2013,7 +1987,8 @@ bool EditFindNext(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bExtendSelectio
         SetFocus(hwnd);
     }
 
-    LPCWSTR wchFind = _EditGetFindStrg(hwnd, lpefr, bFillEmpty);
+    std::wstring const find = _EditGetFindStrg(hwnd, lpefr, bFillEmpty);
+    LPCWSTR const wchFind = find.c_str();
 
     if (StrIsEmpty(wchFind)) {
         return false;
@@ -2115,7 +2090,8 @@ bool EditFindPrev(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bExtendSelection, boo
         SetFocus(hwnd);
     }
 
-    LPCWSTR wchFind = _EditGetFindStrg(hwnd, lpefr, bFillEmpty);
+    std::wstring const find = _EditGetFindStrg(hwnd, lpefr, bFillEmpty);
+    LPCWSTR const wchFind = find.c_str();
 
     if (StrIsEmpty(wchFind)) {
         return false;
@@ -2274,11 +2250,10 @@ static void _SelectAllMatching(LPCWSTR find, int flags)
 
 void EditSelectionMultiSelectAllEx(HWND hwnd, CLPCEDITFINDREPLACE edFndRpl)
 {
-    EDITFINDREPLACE efr = INIT_EFR_DATA;
-    if (!DuplicateEFR(&efr, edFndRpl)) {
-        DiagLog(L"Find/replace selection preparation failed\n");
+    if (!edFndRpl) { // FindReplacePrepare() failed
         return;
     }
+    EDITFINDREPLACE efr = *edFndRpl;
 
     if (IsWindow(Globals.hwndDlgFindReplace)) {
         if (!_SetSearchFlags(Globals.hwndDlgFindReplace, &efr)) {
@@ -2289,7 +2264,8 @@ void EditSelectionMultiSelectAllEx(HWND hwnd, CLPCEDITFINDREPLACE edFndRpl)
         efr.fuFlags = GetMarkAllOccSearchFlags();
     }
 
-    LPCWSTR wchFind = _EditGetFindStrg(hwnd, &efr, false);
+    std::wstring const find = _EditGetFindStrg(hwnd, &efr, false);
+    LPCWSTR const wchFind = find.c_str();
 
     if (StrIsNotEmpty(wchFind)) {
         _SelectAllMatching(wchFind, efr.fuFlags);
@@ -2314,7 +2290,8 @@ bool EditReplace(HWND hwnd, LPEDITFINDREPLACE lpefr)
     DocPos const _start = start;
     Globals.iReplacedOccurrences = 0;
 
-    LPCWSTR wchFind = _EditGetFindStrg(hwnd, lpefr, false);
+    std::wstring const find = _EditGetFindStrg(hwnd, lpefr, false);
+    LPCWSTR const wchFind = find.c_str();
 
     if (StrIsEmpty(wchFind)) {
         return false;
@@ -2381,7 +2358,8 @@ static DocPosU EditReplaceAllInRange(HWND hwnd, LPEDITFINDREPLACE lpefr, DocPos 
     }
     DocPos const iOrigEndPos = iEndPos; // remember
 
-    LPCWSTR wchFind = _EditGetFindStrg(hwnd, lpefr, false);
+    std::wstring const find = _EditGetFindStrg(hwnd, lpefr, false);
+    LPCWSTR const wchFind = find.c_str();
 
     if (StrIsEmpty(wchFind)) {
         return 0;
@@ -2569,6 +2547,9 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
                     goto observe;
                 }
                 iFindLength = (iWordEnd - iWordStart);
+                if (iFindLength >= static_cast<DocPos>(COUNTOF(chText))) {
+                    goto observe;
+                }
 
                 StringCchCopyNA(chText, COUNTOF(chText), SciCall_GetRangePointer(iWordStart, iFindLength), iFindLength);
 

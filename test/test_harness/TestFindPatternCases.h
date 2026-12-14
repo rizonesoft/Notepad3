@@ -77,12 +77,12 @@ static void TestPreparedFind()
     EDITFINDREPLACE efr = INIT_EFR_DATA;
     efr.chFindPattern = L"current";
     SetFindPattern(L"last");
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, true), L"current") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, true) == L"current");
     CHECK(std::wcscmp(GetFindPattern(), L"current") == 0);
 
     efr.chFindPattern = L"";
     SetFindPattern(L"last");
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, true), L"last") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, true) == L"last");
     CHECK(std::wcscmp(efr.chFindPattern.c_str(), L"last") == 0);
 
     efr.chFindPattern = L"";
@@ -91,25 +91,25 @@ static void TestPreparedFind()
     clipboardText = L"clipboard";
     mruText = L"history";
     clipboardReads = mruReads = 0;
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, true), L"clipboard") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, true) == L"clipboard");
     CHECK(clipboardReads == 1 && mruReads == 0);
 
     efr.chFindPattern = L"";
     SetFindPattern(L"");
     clipboardText = L"";
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, true), L"history") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, true) == L"history");
     CHECK(mruReads == 1);
     efr.chFindPattern = L"";
     SetFindPattern(L"");
     mruText = L"";
     bool preparationFailed = true;
-    CHECK(_EditGetFindStrg(NULL, &efr, true, &preparationFailed) == NULL && !preparationFailed);
+    CHECK(_EditGetFindStrg(NULL, &efr, true, &preparationFailed).empty() && !preparationFailed);
     mruText = L"history";
 
     efr.chFindPattern = L"a*b?c";
     efr.bWildcardSearch = true;
     efr.fuFlags = 0;
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, false), L"a.*b.c") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, false) == L"a.*b.c");
     CHECK((efr.fuFlags & SCFIND_REGEXP) != 0);
     CHECK(std::wcscmp(GetFindPattern(), L"a*b?c") == 0);
 
@@ -117,9 +117,9 @@ static void TestPreparedFind()
     efr.fuFlags = 0;
     efr.bTransformBS = true;
     efr.chFindPattern = L"a\\tb";
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, false), L"a\tb") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, false) == L"a\tb");
     efr.fuFlags = SCFIND_REGEXP;
-    CHECK(std::wcscmp(_EditGetFindStrg(NULL, &efr, false), L"a\\tb") == 0);
+    CHECK(_EditGetFindStrg(NULL, &efr, false) == L"a\\tb");
 
     wchar_t longText[5001];
     std::wmemset(longText, L'x', 5000);
@@ -127,24 +127,24 @@ static void TestPreparedFind()
     efr.fuFlags = 0;
     efr.bTransformBS = false;
     efr.chFindPattern = longText;
-    CHECK(std::wcslen(_EditGetFindStrg(NULL, &efr, false)) == 5000);
+    CHECK(_EditGetFindStrg(NULL, &efr, false).size() == 5000);
     efr.chFindPattern = L"";
     SetFindPattern(L"");
     clipboardText = longText;
-    CHECK(std::wcslen(_EditGetFindStrg(NULL, &efr, true)) == FNDRPL_BUFFER);
+    CHECK(_EditGetFindStrg(NULL, &efr, true).size() == FNDRPL_BUFFER);
     CHECK(clipboardCapacity == FNDRPL_BUFFER + 1);
     efr.chFindPattern = L"";
     SetFindPattern(L"");
     clipboardText = L"";
     mruText = longText;
-    CHECK(std::wcslen(_EditGetFindStrg(NULL, &efr, true)) == FNDRPL_BUFFER);
+    CHECK(_EditGetFindStrg(NULL, &efr, true).size() == FNDRPL_BUFFER);
 
     efr.chFindPattern = L"a*b";
     efr.bWildcardSearch = true;
     efr.fuFlags = 0;
     int const before = diagnostics;
     failPatternHeap = true;
-    CHECK(_EditGetFindStrg(NULL, &efr, false) == NULL);
+    CHECK(_EditGetFindStrg(NULL, &efr, false).empty());
     CHECK(!failPatternHeap && diagnostics == before + 1 && efr.fuFlags == 0);
     CHECK(std::wcscmp(GetFindPattern(), L"a*b") == 0);
     efr.chFindPattern.clear();

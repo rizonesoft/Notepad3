@@ -2176,42 +2176,56 @@ void EditURLEncode(const bool isPathConvert)
 
     const char* const pszText = reinterpret_cast<const char*>(SciCall_GetRangePointer(iSelStart, iSelLen));
 
-    WCHAR szTextW[INTERNET_MAX_URL_LENGTH+1];
-    ptrdiff_t const cchTextW = MultiByteToWideChar(Encoding_SciCP, 0, pszText, static_cast<int>(iSelLen), szTextW, INTERNET_MAX_URL_LENGTH);
-    szTextW[cchTextW] = L'\0';
-    StrTrim(szTextW, L" \r\n\t");
+    // A failed conversion leaves the selection unchanged.
+    std::wstring textW;
+    if (ReadConvertedText(textW, static_cast<size_t>(iSelLen), [pszText, iSelLen](LPWSTR buffer, int capacity) {
+            return MultiByteToWideChar(Encoding_SciCP, 0, pszText, static_cast<int>(iSelLen), buffer, capacity);
+        }) != ERROR_SUCCESS) {
+        return;
+    }
+    StrTrim(textW.data(), L" \r\n\t");
+    textW.resize(wcslen(textW.c_str()));
 
-    size_t const cchEscaped = iSelLen * 3 + 1;
-    std::string escaped(cchEscaped, '\0');
-    char* const pszEscaped = escaped.data();
-
-    size_t const lenEsc = std::min<size_t>(cchEscaped, INTERNET_MAX_URL_LENGTH) + 4;
-    std::wstring escapedW(lenEsc, L'\0');
-    LPWSTR const pszEscapedW = escapedW.data();
-
-    auto cchEscapedW = static_cast<DWORD>(lenEsc);
+    std::wstring escapedW(textW.size() * 3 + 1, L'\0'); // enough for ASCII; UrlEscape reports a larger need
+    auto cchEscapedW = static_cast<DWORD>(escapedW.size());
     if (isPathConvert) {
-        if (FAILED(PathCreateFromUrl(szTextW, pszEscapedW, &cchEscapedW, 0))) {
-            StringCchCopy(pszEscapedW, lenEsc, szTextW); // no op
-            cchEscapedW = static_cast<DWORD>(StringCchLenW(pszEscapedW, lenEsc - 1));
+        if (FAILED(PathCreateFromUrl(textW.c_str(), escapedW.data(), &cchEscapedW, 0))) {
+            escapedW = textW; // no op
+        } else {
+            escapedW.resize(cchEscapedW);
         }
-        if (StrStr(pszEscapedW, L" ") != nullptr) {
-            // quote paths with spaces in
-            StringCchCopy(szTextW, COUNTOF(szTextW), pszEscapedW);
-            StringCchPrintf(pszEscapedW, lenEsc, L"\"%s\"", szTextW);
-            cchEscapedW = static_cast<DWORD>(StringCchLenW(pszEscapedW, lenEsc - 1));
+        if (escapedW.find(L' ') != std::wstring::npos) {
+            escapedW = L"\"" + escapedW + L"\""; // quote paths with spaces in
         }
     } else {
-        UrlEscapeEx(szTextW, pszEscapedW, &cchEscapedW, true);
+        HRESULT result = UrlEscapeEx(textW.c_str(), escapedW.data(), &cchEscapedW, true);
+        if (result == E_POINTER) { // cchEscapedW holds the required size
+            escapedW.assign(cchEscapedW, L'\0');
+            result = UrlEscapeEx(textW.c_str(), escapedW.data(), &cchEscapedW, true);
+        }
+        if (FAILED(result)) {
+            return;
+        }
+        escapedW.resize(cchEscapedW);
     }
 
-    int const cchEscapedEnc = WideCharToMultiByte(Encoding_SciCP, 0, pszEscapedW, cchEscapedW,
-                                                  pszEscaped, static_cast<int>(cchEscaped), nullptr, nullptr);
+    std::string escaped;
+    if (!escapedW.empty()) {
+        int const size = WideCharToMultiByte(Encoding_SciCP, 0, escapedW.c_str(), static_cast<int>(escapedW.size()), nullptr, 0, nullptr, nullptr);
+        if (size <= 0) {
+            return;
+        }
+        escaped.assign(static_cast<size_t>(size), '\0');
+        if (WideCharToMultiByte(Encoding_SciCP, 0, escapedW.c_str(), static_cast<int>(escapedW.size()), escaped.data(), size, nullptr, nullptr) != size) {
+            return;
+        }
+    }
+    auto const cchEscapedEnc = static_cast<DocPos>(escaped.size());
 
     UndoTransActionBegin();
 
     SciCall_TargetFromSelection();
-    Sci_ReplaceTargetTestChgHist(cchEscapedEnc, pszEscaped);
+    Sci_ReplaceTargetTestChgHist(cchEscapedEnc, escaped.c_str());
 
     Sci_SetStreamSelection(iSelStart, iSelStart + cchEscapedEnc, bStraightSel);
 
@@ -2258,8 +2272,8 @@ void EditURLDecode(const bool isPathConvert)
             StringCchCopy(pszUnescapedW, cchUnescaped, pszTextW); // no op
             cchUnescapedW = static_cast<DWORD>(StringCchLenW(pszUnescapedW, INTERNET_MAX_URL_LENGTH));
         }
-    } else {
-        UrlUnescapeEx(pszTextW, pszUnescapedW, &cchUnescapedW);
+    } else if (FAILED(UrlUnescapeEx(pszTextW, pszUnescapedW, &cchUnescapedW))) {
+        return; // the selection stays unchanged
     }
 
     int const cchUnescapedDec = WideCharToMultiByte(Encoding_SciCP, 0, pszUnescapedW, cchUnescapedW,

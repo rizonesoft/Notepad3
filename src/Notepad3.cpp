@@ -7637,6 +7637,7 @@ static bool _HandleEditFind(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
             MRU_Add(Globals.pMRUfind, GetFindPattern(), 0, -1, -1, nullptr);
             lpefr->fuFlags &= (~(SCFIND_REGEXP | SCFIND_POSIX));
             lpefr->bTransformBS = false;
+            lpefr->bWildcardSearch = false;
 
             switch (iLoWParam) {
 
@@ -9860,10 +9861,11 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                 auto const pszEscapedW = static_cast<LPWSTR>(AllocMem(cchEscapedW * sizeof(WCHAR), HEAP_ZERO_MEMORY));
                 if (pszEscapedW) {
                     //~UrlEscape(szTextW, pszEscapedW, &cchEscapedW, (URL_BROWSER_MODE | URL_ESCAPE_AS_UTF8));
-                    UrlEscapeEx(szTextW, pszEscapedW, &cchEscapedW, false);
-                    SetClipboardText(Globals.hwndMain, pszEscapedW, cchEscapedW);
+                    if (SUCCEEDED(UrlEscapeEx(szTextW, pszEscapedW, &cchEscapedW, false))) {
+                        SetClipboardText(Globals.hwndMain, pszEscapedW, cchEscapedW);
+                        bHandled = true;
+                    }
                     FreeMem(pszEscapedW);
-                    bHandled = true;
                 }
             }
 
@@ -9888,7 +9890,11 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                 bool const bReuseWindow = Flags.bReuseWindow && !(operation & OPEN_NEW_NOTEPAD3);
 
                 if (isFileScheme) {
-                    PathCreateFromUrlW(szTextW, szUnEscW, &dCch, 0);
+                    HRESULT const urlResult = PathCreateFromUrlW(szTextW, szUnEscW, &dCch, 0);
+                    if (FAILED(urlResult)) {
+                        InfoBoxLastError(L"Hyperlink", HRESULT_FACILITY(urlResult) == FACILITY_WIN32 ? HRESULT_CODE(urlResult) : ERROR_INVALID_DATA);
+                        return true;
+                    }
                     szUnEscW[INTERNET_MAX_URL_LENGTH] = L'\0'; // limit length
                     StrTrim(szUnEscW, L"/");
 

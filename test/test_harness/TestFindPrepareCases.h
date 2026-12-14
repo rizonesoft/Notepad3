@@ -12,7 +12,7 @@ int main()
     CHECK(FindReplacePrepare() == &s_FindReplaceData);
     CHECK(std::wcscmp(s_FindReplaceData.chFindPattern.c_str(), L"initial") == 0);
     CHECK(std::wcscmp(Settings.EFR_Data.chFindPattern.c_str(), L"initial") == 0);
-    CHECK(_EditGetFindStrg(NULL, &s_FindReplaceData, false) != NULL);
+    CHECK(!_EditGetFindStrg(NULL, &s_FindReplaceData, false).empty());
     CHECK(_SetFindComboTextMB(reinterpret_cast<HWND>(1), "initial"));
 
     wchar_t longPattern[256];
@@ -85,6 +85,15 @@ int main()
         CHECK(!TestCopySelection(Globals.hwndDlgFindReplace, IDC_FINDTEXT, &s_FindReplaceData));
         CHECK(failWideConversionAt == 0);
     }
+    // The box gets the pattern as typed, not the one prepared for the search.
+    UINT const flags = s_FindReplaceData.fuFlags;
+    s_FindReplaceData.chFindPattern = L"*.txt";
+    s_FindReplaceData.bWildcardSearch = true;
+    Globals.bFindReplCopySelOrClip = true;
+    CHECK(TestCopySelection(Globals.hwndDlgFindReplace, IDC_FINDTEXT, &s_FindReplaceData));
+    CHECK(std::wcscmp(dialogSetText, L"*.txt") == 0);
+    s_FindReplaceData.bWildcardSearch = false;
+    s_FindReplaceData.fuFlags = flags;
     dialogFind = L"visible";
 
     dialogAllChecked = true;
