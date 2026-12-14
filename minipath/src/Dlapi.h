@@ -17,96 +17,97 @@
 #ifndef _DLAPI_H_
 #define _DLAPI_H_
 
-#ifdef __cplusplus
-extern "C" { // C-Declarations
-#endif //__cplusplus
+#include <string>
+
 
 
 
 //==== DirList ================================================================
 
 //==== LV_ITEMDATA Structure ==================================================
-typedef struct tagLV_ITEMDATA { // lvid
-    LPITEMIDLIST  pidl; // Item Id
+struct LV_ITEMDATA { // lvid
+    PITEMID_CHILD pidl; // Item Id
     LPSHELLFOLDER lpsf; // Parent IShellFolder Interface
 
-} LV_ITEMDATA, *LPLV_ITEMDATA;
+};
+using LPLV_ITEMDATA = LV_ITEMDATA*;
 
 
 //==== DlInit() ===============================================================
 
-BOOL DirList_Init(HWND,LPCWSTR);
+bool DirList_Init(HWND,LPCWSTR);
 
 
 //==== DlDestroy() ============================================================
 
-BOOL DirList_Destroy(HWND);
+bool DirList_Destroy(HWND);
 
 
 //==== DlStartIconThread() ====================================================
 
-BOOL DirList_StartIconThread(HWND);
+bool DirList_StartIconThread(HWND);
 
 
 //==== DlTerminateIconThread() ================================================
 
-BOOL DirList_TerminateIconThread(HWND);
+bool DirList_TerminateIconThread(HWND);
 
 
 //==== DlFill() ===============================================================
 
-#define DL_FOLDERS      32
-#define DL_NONFOLDERS   64
-#define DL_INCLHIDDEN  128
-#define DL_ALLOBJECTS  (32|64|128)
+inline constexpr DWORD DL_FOLDERS    = 32;
+inline constexpr DWORD DL_NONFOLDERS = 64;
+inline constexpr DWORD DL_INCLHIDDEN = 128;
+inline constexpr DWORD DL_ALLOBJECTS = DL_FOLDERS | DL_NONFOLDERS | DL_INCLHIDDEN;
 
-int DirList_Fill(HWND,LPCWSTR,DWORD,LPCWSTR,BOOL,BOOL,int,BOOL);
+int DirList_Fill(HWND,LPCWSTR,DWORD,LPCWSTR,bool,bool,int,bool);
 
 
 //==== DlIconThread() =========================================================
 
-void WINAPIV DirList_IconThread(LPVOID);
+void WINAPIV DirList_IconThread(LPVOID) noexcept;
 
 
 //==== DlGetDispInfo() ========================================================
 
-BOOL DirList_GetDispInfo(HWND,LPARAM,BOOL);
+bool DirList_GetDispInfo(HWND,LPARAM,bool);
 
 
 //==== DlDeleteItem() =========================================================
 
-BOOL DirList_DeleteItem(HWND,LPARAM);
+bool DirList_DeleteItem(HWND,LPARAM);
 
 
 //==== DlSort() ===============================================================
 
-#define DS_NAME     0
-#define DS_SIZE     1
-#define DS_TYPE     2
-#define DS_LASTMOD  3
+inline constexpr int DS_NAME    = 0;
+inline constexpr int DS_SIZE    = 1;
+inline constexpr int DS_TYPE    = 2;
+inline constexpr int DS_LASTMOD = 3;
 
-BOOL DirList_Sort(HWND,int,BOOL);
+bool DirList_Sort(HWND,int,bool);
 
 
 //==== DlGetItem() ============================================================
 
-#define DLE_NONE 0
-#define DLE_DIR  1
-#define DLE_FILE 2
+inline constexpr int DLE_NONE = 0;
+inline constexpr int DLE_DIR  = 1;
+inline constexpr int DLE_FILE = 2;
 
-#define DLI_FILENAME 1
-#define DLI_DISPNAME 2
-#define DLI_TYPE     4
-#define DLI_ALL (1|2|4)
+inline constexpr UINT DLI_FILENAME = 1;
+inline constexpr UINT DLI_DISPNAME = 2;
+inline constexpr UINT DLI_TYPE     = 4;
+inline constexpr UINT DLI_ALL      = DLI_FILENAME | DLI_DISPNAME | DLI_TYPE;
 
-typedef struct tagDLITEM { // dli
+struct DLITEM { // dli
 
     UINT mask;
-    WCHAR szFileName[MAX_PATH];
-    WCHAR szDisplayName[MAX_PATH];
+    std::wstring szFileName;
+    std::wstring szDisplayName;
     int  ntype;
 
-} DLITEM, *LPDLITEM;
+};
+using LPDLITEM = DLITEM*;
 
 int DirList_GetItem(HWND,int,LPDLITEM);
 
@@ -118,7 +119,7 @@ int DirList_GetItemEx(HWND,int,LPWIN32_FIND_DATA);
 
 //==== DlPropertyDlg() ========================================================
 
-BOOL DirList_PropertyDlg(HWND,int);
+bool DirList_PropertyDlg(HWND,int);
 
 
 //==== DlDoDragDrop() =========================================================
@@ -127,37 +128,38 @@ void DirList_DoDragDrop(HWND,LPARAM);
 
 //==== DlGetLongPathName() ====================================================
 
-BOOL DirList_GetLongPathName(HWND,LPWSTR);
+bool DirList_GetLongPathName(HWND,std::wstring&);
 
 //==== DlSelectItem() =========================================================
 
-BOOL DirList_SelectItem(HWND,LPCWSTR,LPCWSTR);
+bool DirList_SelectItem(HWND,LPCWSTR,LPCWSTR);
 
 //==== DlCreateFilter() and DlMatchFilter() ===================================
 
-#define DL_FILTER_BUFSIZE 256
+inline constexpr int DL_FILTER_BUFSIZE = 256;
 
-typedef struct tagDL_FILTER { //dlf
+struct DL_FILTER { //dlf
     int   nCount;
     WCHAR  tFilterBuf[DL_FILTER_BUFSIZE];
     WCHAR* pFilter[DL_FILTER_BUFSIZE];
-    BOOL  bExcludeFilter;
-} DL_FILTER, * PDL_FILTER;
+    bool  bExcludeFilter;
+};
+using PDL_FILTER = DL_FILTER*;
 
 
-void DirList_CreateFilter(PDL_FILTER,LPCWSTR,BOOL);
+void DirList_CreateFilter(PDL_FILTER,LPCWSTR,bool);
 
-BOOL DirList_MatchFilter(LPSHELLFOLDER,LPCITEMIDLIST,PDL_FILTER);
+bool DirList_MatchFilter(LPSHELLFOLDER,PCUITEMID_CHILD,PDL_FILTER);
 
 
 
 //==== DriveBox ===============================================================
 
-BOOL DriveBox_Init(HWND);
+bool DriveBox_Init(HWND);
 int  DriveBox_Fill(HWND);
-BOOL DriveBox_GetSelDrive(HWND,LPWSTR,int,BOOL);
-BOOL DriveBox_SelectDrive(HWND,LPCWSTR);
-BOOL DriveBox_PropertyDlg(HWND);
+bool DriveBox_GetSelDrive(HWND,std::wstring&,bool);
+bool DriveBox_SelectDrive(HWND,LPCWSTR);
+bool DriveBox_PropertyDlg(HWND);
 
 LRESULT DriveBox_DeleteItem(HWND,LPARAM);
 LRESULT DriveBox_GetDispInfo(HWND,LPARAM);
@@ -167,26 +169,24 @@ LRESULT DriveBox_GetDispInfo(HWND,LPARAM);
 //==== ItemID =================================================================
 
 //==== IL_Next() ==============================================================
-#define _IL_Next(pidl) ((LPITEMIDLIST)(((LPBYTE)(pidl)) + pidl->mkid.cb))
+inline LPITEMIDLIST _IL_Next(LPITEMIDLIST pidl) { return reinterpret_cast<LPITEMIDLIST>(reinterpret_cast<LPBYTE>(pidl) + pidl->mkid.cb); }
 
 //==== IL_Create() ============================================================
-LPITEMIDLIST IL_Create(LPCITEMIDLIST,UINT,
-                       LPCITEMIDLIST,UINT);
+PIDLIST_ABSOLUTE IL_Create(PCIDLIST_ABSOLUTE,UINT,
+                           PCUIDLIST_RELATIVE,UINT);
 
 //==== IL_GetSize() ===========================================================
 UINT IL_GetSize(LPCITEMIDLIST);
 
 //==== IL_GetDisplayName() ====================================================
-BOOL IL_GetDisplayName(LPSHELLFOLDER,
-                       LPCITEMIDLIST,
+bool IL_GetDisplayName(LPSHELLFOLDER,
+                       PCUITEMID_CHILD,
                        DWORD,LPWSTR,int);
+bool IL_GetDisplayName(LPSHELLFOLDER,PCUITEMID_CHILD,DWORD,std::wstring&);
 
 
 
 
-#ifdef __cplusplus
-}
-#endif //__cplusplus
 
 
 #endif // _DLAPI_H_

@@ -106,7 +106,6 @@ IDS_MUI_ABOUT_LIBS  "\
 \\cf0 Stefan Küng (grepWin)\\tab https://github.com/stefankueng/grepWin\\par\
 \\cf0 Dave Dyer (NotepadCrypt)\\tab https://www.real-me.net/ddyer/notepad/NotepadCrypt.html\\par\
 \\cf0 Brodie Thiesfield (SimpleIni)\\tab https://github.com/brofield/simpleini\\par\
-\\cf0 T.D.Hanson (uthash)\\tab https://troydhanson.github.io/uthash\\par\
 \\cf0 Carbo Kuo (Mozilla's uchardet)\\tab https://www.freedesktop.org/wiki/Software/uchardet\\par\
 \\cf0 Blake Madden (TinyExpr++)\\tab https://github.com/Blake-Madden/tinyexpr-plusplus\\par\
 \\cf0 Carlo Pallini (Resample BMP)\\tab https://www.codeproject.com/Articles/22271/Plain-C-Resampling-DLL\\par\
@@ -174,7 +173,6 @@ IDS_MUI_ABOUT_LICENSES  "\
 \\cf0 Scintilla\\tab https://www.scintilla.org/License.txt\\par\
 \\cf0 PCRE2 Regex\\tab https://github.com/PCRE2Project/pcre2/blob/main/LICENCE.md\\par\
 \\cf0 grepWin\\tab https://github.com/stefankueng/grepWin/blob/master/LICENSE\\par\
-\\cf0 uthash\\tab https://troydhanson.github.io/uthash/license.html\\par\
 \\cf0 uchardet\\tab https://www.freedesktop.org/wiki/Software/uchardet/#license\\par\
 \\cf0 TinyExpr++\\tab https://github.com/Blake-Madden/tinyexpr-plusplus/blob/master/LICENSE\\par\
 \\cf0 Notepad3 icon by Vexels.com\\tab https://www.vexels.com\\par\

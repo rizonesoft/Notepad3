@@ -742,7 +742,7 @@ static const u32 rcon[] =
 int rijndaelKeySetupEnc(u32 rk[/*4*(Nr + 1)*/], const u8 cipherKey[], int keyBits)
 {
     int i = 0;
-    u32 temp;
+    u32 temp = 0;
 
     rk[0] = GETU32(cipherKey);
     rk[1] = GETU32(cipherKey + 4);
@@ -840,7 +840,7 @@ int rijndaelKeySetupDec(u32 rk[/*4*(Nr + 1)*/], const u8 cipherKey[], int keyBit
     /* expand the cipher key: */
     int Nr = rijndaelKeySetupEnc(rk, cipherKey, keyBits);
     /* invert the order of the round keys: */
-    int i, j;
+    int i = 0, j = 0;
     for (i = 0, j = 4 * Nr; i < j; i += 4, j -= 4)
     {
         u32 temp = rk[i];
@@ -886,9 +886,9 @@ int rijndaelKeySetupDec(u32 rk[/*4*(Nr + 1)*/], const u8 cipherKey[], int keyBit
 
 void rijndaelEncrypt(const u32 rk[/*4*(Nr + 1)*/], int Nr, const u8 pt[16], u8 ct[16])
 {
-    u32 s0, s1, s2, s3, t0, t1, t2, t3;
+    u32 s0 = 0, s1 = 0, s2 = 0, s3 = 0, t0 = 0, t1 = 0, t2 = 0, t3 = 0;
 #ifndef FULL_UNROLL
-    int r;
+    int r = 0;
 #endif /* ?FULL_UNROLL */
 
     /*
@@ -1072,9 +1072,9 @@ void rijndaelEncrypt(const u32 rk[/*4*(Nr + 1)*/], int Nr, const u8 pt[16], u8 c
 
 void rijndaelDecrypt(const u32 rk[/*4*(Nr + 1)*/], int Nr, const u8 ct[16], u8 pt[16])
 {
-    u32 s0, s1, s2, s3, t0, t1, t2, t3;
+    u32 s0 = 0, s1 = 0, s2 = 0, s3 = 0, t0 = 0, t1 = 0, t2 = 0, t3 = 0;
 #ifndef FULL_UNROLL
-    int r;
+    int r = 0;
 #endif /* ?FULL_UNROLL */
 
     /*

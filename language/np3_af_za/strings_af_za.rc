@@ -337,7 +337,7 @@ Opsies:\r\n\
 /t\tStel venster titel\r\n\
 /i\tBegin as tray ikoon\r\n\
 /o\tHou venster bo-op\r\n\
-/f\tSpesifiseer ini-lêer (/f0 geen ini-lêer)\r\n\
+/f\tSpesifiseer ini-lêer (/fx exe-relative, /f0 geen ini-lêer)\r\n\
 /u\tBegin met verhoogde voorregte\r\n\
 /v\tDruk lêer dadelik en stop\r\n\
 /vd\tDruk lêer (maak drukker dialoog oop)\r\n\

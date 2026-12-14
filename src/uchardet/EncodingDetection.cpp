@@ -40,28 +40,29 @@
 #define STRSAFE_NO_CB_FUNCTIONS
 #define STRSAFE_NO_DEPRECATE      // don't allow deprecated functions
 #include <strsafe.h>
-#include <string_view>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
 
 //~#include <future>                 // async detection
 
-extern "C" {
 #include "Helpers.h"
 #include "PathLib.h"
 #include "Encoding.h"
 #include "SciCall.h"
-}
 
 // CED - Compact Encoding Detection (by Google)
 //~#include "compact_enc_det/compact_enc_det.h" ~ deprecated
 
 // UCHARDET - Universal Character Detection (by Mozilla)
-#include "uchardet/uchardet/src/uchardet.h"
+#include "uchardet/uchardet/src/nscore.h"
+#include "uchardet/uchardet/src/nsUniversalDetector.h"
 
 #include "resource.h"
 
 //=============================================================================
 
-extern "C" void Style_SetMultiEdgeLine(const int colVec[], const size_t count);
+void Style_SetMultiEdgeLine(const int colVec[], const size_t count);
 
 //=============================================================================
 
@@ -69,15 +70,15 @@ static WCHAR wchEncodingInfo[MIDSZ_BUFFER] = { L'\0' };
 
 static void _SetEncodingTitleInfo(const ENC_DET_T* pEncDetInfo);
 
-extern "C" const WCHAR* Encoding_GetTitleInfo()
+const WCHAR* Encoding_GetTitleInfo()
 {
     return wchEncodingInfo;
 }
 
-extern "C" const char* Encoding_GetTitleInfoA()
+const char* Encoding_GetTitleInfoA()
 {
     static char chEncodingInfo[MIDSZ_BUFFER] = { '\0' };
-    ::WideCharToMultiByte(CP_ACP, 0, wchEncodingInfo, -1, chEncodingInfo, (int)COUNTOF(chEncodingInfo), NULL, NULL);
+    ::WideCharToMultiByte(CP_ACP, 0, wchEncodingInfo, -1, chEncodingInfo, static_cast<int>(COUNTOF(chEncodingInfo)), nullptr, nullptr);
     return chEncodingInfo;
 }
 
@@ -85,7 +86,7 @@ extern "C" const char* Encoding_GetTitleInfoA()
 //=============================================================================
 
 //#define MIN_CONFIDENCE_ANSI_NOT_UTF8 0.98f // if confidence is above this threshold, we consider it ANSI, even if it could be UTF-8
-#define MIN_CONFIDENCE_ANSI_NOT_UTF8 0.995f // if confidence is above this threshold, we consider it ANSI, even if it could be UTF-8
+constexpr float MIN_CONFIDENCE_ANSI_NOT_UTF8 = 0.995f; // if confidence is above this threshold, we consider it ANSI, even if it could be UTF-8
 
 #define ENC_PARSE_NAM_ASCII                ",ASCII,ascii,"
 #define ENC_PARSE_NAM_ANSI                 ",ANSI,ansi,SYSTEM,system" ENC_PARSE_NAM_ASCII
@@ -183,7 +184,7 @@ extern "C" const char* Encoding_GetTitleInfoA()
 // "ISO-8859-10"
 // "ISO-8859-11"
 
-extern "C" NP2ENCODING g_Encodings[] = {
+NP2ENCODING g_Encodings[] = {
     /* 000 */{ NCP_ASCII_7BIT | NCP_ANSI | NCP_RECODE,              CP_ACP,   ENC_PARSE_NAM_ANSI,              IDS_ENC_ANSI,              L"" }, // CPI_ANSI_DEFAULT       0
     /* 001 */{ NCP_ASCII_7BIT | NCP_OEM | NCP_RECODE,               CP_OEMCP, ENC_PARSE_NAM_OEM,               IDS_ENC_OEM,               L"" }, // CPI_OEM                1
     /* 002 */{ NCP_UNICODE | NCP_UNICODE_BOM,                       CP_UTF8,  ENC_PARSE_NAM_UTF16LEBOM,        IDS_ENC_UTF16LEBOM,        L"" }, // CPI_UNICODEBOM         2
@@ -287,12 +288,12 @@ constexpr cpi_enc_t _CountOfEncodings()
     return static_cast<cpi_enc_t>(ARRAYSIZE(g_Encodings));
 }
 
-extern "C" cpi_enc_t Encoding_CountOf()
+cpi_enc_t Encoding_CountOf()
 {
     return _CountOfEncodings();
 }
 
-extern "C" void ChangeEncodingCodePage(const cpi_enc_t cpi, UINT newCP)
+void ChangeEncodingCodePage(const cpi_enc_t cpi, UINT newCP)
 {
     if (Encoding_IsValidIdx(cpi)) {
         g_Encodings[cpi].uCodePage = newCP;
@@ -314,7 +315,7 @@ static bool IsValidUTF16(const char* pBuffer, size_t len, bool bBigEndian)
 {
     bool bHighSurrogate = false;
     for (size_t i = 0; i + 1 < len; i += 2) {
-        const unsigned char* const p = (const unsigned char*)pBuffer + i;
+        const unsigned char* const p = reinterpret_cast<const unsigned char*>(pBuffer) + i;
         unsigned int const unit = bBigEndian ? ((p[0] << 8) | p[1]) : ((p[1] << 8) | p[0]);
         if (bHighSurrogate) {
             if (unit < 0xDC00 || unit > 0xDFFF) {
@@ -346,8 +347,8 @@ static cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, 
         return CPI_NONE;
     }
 
-    size_t const cb = min_s(len & ~(size_t)1, 4096LL);
-    const unsigned char* p = (const unsigned char*)pBuffer;
+    size_t const cb = std::min<size_t>(len & ~static_cast<size_t>(1), 4096LL);
+    const auto* p = reinterpret_cast<const unsigned char*>(pBuffer);
 
     size_t nullsEven = 0;  // null bytes at even positions (0, 2, 4, ...)
     size_t nullsOdd = 0;   // null bytes at odd positions (1, 3, 5, ...)
@@ -359,7 +360,7 @@ static cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, 
 
     // In valid UTF-16, nulls appear (almost) exclusively at one byte position (even XOR odd).
     // We need a minimum count to avoid false positives from stray null bytes in binary data.
-    size_t const minNulls = max_s(2, cb / 256LL);
+    size_t const minNulls = std::max<size_t>(2, cb / 256LL);
     size_t const units = cb / 2;
 
     if (nullsOdd >= minNulls && nullsEven <= (nullsOdd >> 5) && IsValidUTF16(pBuffer, len, false)) {
@@ -384,7 +385,7 @@ static cpi_enc_t DetectUTF16ByWindows(const char* pBuffer, size_t len)
                       IS_TEXT_UNICODE_NOT_UNICODE_MASK | IS_TEXT_UNICODE_NOT_ASCII_MASK;
     int flags = tests;
     // The Boolean result can be false even when reverse-order evidence is present.
-    IsTextUnicode(pBuffer, (int)min_s(len, 4096LL), &flags);
+    IsTextUnicode(pBuffer, static_cast<int>(std::min<size_t>(len, 4096LL)), &flags);
     if (flags == tests || (flags & IS_TEXT_UNICODE_ILLEGAL_CHARS)) {
         return CPI_NONE;
     }
@@ -406,8 +407,8 @@ static bool DetectUTF32ByRange(const char* pBuffer, size_t len, bool* pbBigEndia
     if (!pBuffer || len < 8 || (len & 3)) {
         return false;
     }
-    size_t const cb = min_s(len, 4096LL) & ~(size_t)3;
-    const unsigned char* p = (const unsigned char*)pBuffer;
+    size_t const cb = std::min<size_t>(len, 4096LL) & ~static_cast<size_t>(3);
+    const auto* p = reinterpret_cast<const unsigned char*>(pBuffer);
 
     bool bLE = true;
     bool bBE = true;
@@ -457,6 +458,29 @@ constexpr cpi_enc_t _MapStdEncodingString2CPI(const char* encStrg, float* pConfi
 //   UCHARDET (Universal CharacterSet Detector)
 // ============================================================================
 
+class AppCharsetDetector final : public nsUniversalDetector {
+public:
+    explicit AppCharsetDetector(PRUint32 languageFilter)
+        : nsUniversalDetector(NS_FILTER_ALL)
+    {
+        SetLanguageFilter(languageFilter);
+    }
+
+    const char* Charset() const noexcept { return charset_ ? charset_.get() : ""; }
+    float Confidence() const noexcept { return confidence_; }
+
+private:
+    void Report(const char* charset, float confidence) override
+    {
+        charset_.reset();
+        charset_.reset(_strdup(charset));
+        confidence_ = confidence;
+    }
+
+    std::unique_ptr<char, decltype(&std::free)> charset_{nullptr, &std::free};
+    float confidence_ = 0.0f;
+};
+
 cpi_enc_t AnalyzeText_UCHARDET(
     const char* const text, const size_t len,
     float* pConfidence, char* encodingStrg, int cch)
@@ -464,33 +488,17 @@ cpi_enc_t AnalyzeText_UCHARDET(
     cpi_enc_t cpiEncoding = CPI_NONE;
     float confidence = 0.0f;
 
-    uchardet_t hUcharDet = uchardet_new();
+    AppCharsetDetector detector(static_cast<PRUint32>(Settings2.UchardetLanguageFilter));
+    nsresult const result = detector.HandleData(text, static_cast<PRUint32>(len));
+    detector.DataEnd();
 
-    uchardet_set_language_filter(hUcharDet, static_cast<unsigned int>(Settings2.UchardetLanguageFilter));
-
-    int const result = uchardet_handle_data(hUcharDet, text, len);
-
-    uchardet_data_end(hUcharDet); // transfer report
-
-    switch (result) {
-    case HANDLE_DATA_RESULT_NEED_MORE_DATA:  // need more data is a result too
-    case HANDLE_DATA_RESULT_DETECTED: {
-        const char* charset = uchardet_get_charset(hUcharDet);
+    if (result != NS_ERROR_OUT_OF_MEMORY) {
+        const char* charset = detector.Charset();
         StringCchCopyA(encodingStrg, cch, charset);  // UCHARDET
 
-        confidence = uchardet_get_confidence(hUcharDet);
+        confidence = detector.Confidence();
         cpiEncoding = _MapStdEncodingString2CPI(charset, &confidence);
     }
-    break;
-
-    case HANDLE_DATA_RESULT_ERROR:
-    default:
-        cpiEncoding = CPI_NONE;
-        confidence = 0.0f;
-        break;
-    }
-
-    uchardet_delete(hUcharDet);
 
     *pConfidence = clampf(confidence, 0.0f, 1.0f);
     return cpiEncoding;
@@ -505,12 +513,12 @@ static bool _MayBeStateful7Bit(const char* text, size_t len)
     if (memchr(text, 0x1B, len)) {
         return true;
     }
-    for (const char* p = (const char*)memchr(text, '~', len); p; ) {
-        size_t const rest = len - (size_t)(p - text);
+    for (const char* p = static_cast<const char*>(memchr(text, '~', len)); p; ) {
+        size_t const rest = len - static_cast<size_t>(p - text);
         if ((rest > 1) && (p[1] == '{')) {
             return true;
         }
-        p = (rest > 1) ? (const char*)memchr(p + 1, '~', rest - 1) : NULL;
+        p = (rest > 1) ? static_cast<const char*>(memchr(p + 1, '~', rest - 1)) : nullptr;
     }
     return false;
 }
@@ -623,8 +631,8 @@ static void _SetEncodingTitleInfo(const ENC_DET_T* result)
 static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
 {
     static const char* const markers[] = { "vim:", "ex:", "vi:" };
-    const char* mlStart = NULL;
-    for (int m = 0; m < (int)COUNTOF(markers) && !mlStart; ++m) {
+    const char* mlStart = nullptr;
+    for (int m = 0; m < static_cast<int>(COUNTOF(markers)) && !mlStart; ++m) {
         size_t const mLen = StringCchLenA(markers[m], 0);
         const char* p = StrStrIA_UTF8(buffer, markers[m]);
         while (p) {
@@ -650,10 +658,10 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
     }
 
     bool bSetForm = false;
-    if ((p + 4 <= mlEnd) && (_strnicmp(p, "set ", 4) == 0)) {
+    if ((p + 4 <= mlEnd) && StrEqualsAsciiI(std::string_view(p, 4), "set ")) {
         bSetForm = true;
         p += 4;
-    } else if ((p + 3 <= mlEnd) && (_strnicmp(p, "se ", 3) == 0)) {
+    } else if ((p + 3 <= mlEnd) && StrEqualsAsciiI(std::string_view(p, 3), "se ")) {
         bSetForm = true;
         p += 3;
     }
@@ -672,7 +680,7 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
         while (p < mlEnd && *p != '=' && *p != ':' && *p != ' ' && *p != '\t') {
             ++p;
         }
-        size_t nameLen = (size_t)(p - nameStart);
+        auto nameLen = static_cast<size_t>(p - nameStart);
         if (nameLen == 0) {
             break;
         }
@@ -689,7 +697,7 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
             while (p < mlEnd && *p != ':' && (!bSetForm || (*p != ' ' && *p != '\t'))) {
                 ++p;
             }
-            size_t valLen = (size_t)(p - valStart);
+            auto valLen = static_cast<size_t>(p - valStart);
             if (valLen >= COUNTOF(valBuf)) {
                 valLen = COUNTOF(valBuf) - 1;
             }
@@ -697,29 +705,29 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
             valBuf[valLen] = '\0';
         }
 
-        if ((_stricmp(nameBuf, "ts") == 0) || (_stricmp(nameBuf, "tabstop") == 0)) {
+        if (StrEqualsAsciiI(nameBuf, "ts") || StrEqualsAsciiI(nameBuf, "tabstop")) {
             int const i = atoi(valBuf);
             if (i > 0) {
-                lpfv->iTabWidth = clampi(i, 1, 256);
+                lpfv->iTabWidth = std::clamp<int>(i, 1, 256);
                 lpfv->mask |= FV_TABWIDTH;
             }
-        } else if ((_stricmp(nameBuf, "sw") == 0) || (_stricmp(nameBuf, "shiftwidth") == 0)) {
+        } else if (StrEqualsAsciiI(nameBuf, "sw") || StrEqualsAsciiI(nameBuf, "shiftwidth")) {
             int const i = atoi(valBuf);
-            lpfv->iIndentWidth = clampi(i, 0, 256);
+            lpfv->iIndentWidth = std::clamp<int>(i, 0, 256);
             lpfv->mask |= FV_INDENTWIDTH;
-        } else if ((_stricmp(nameBuf, "et") == 0) || (_stricmp(nameBuf, "expandtab") == 0)) {
+        } else if (StrEqualsAsciiI(nameBuf, "et") || StrEqualsAsciiI(nameBuf, "expandtab")) {
             lpfv->bTabsAsSpaces = true;
             lpfv->mask |= FV_TABSASSPACES;
-        } else if ((_stricmp(nameBuf, "noet") == 0) || (_stricmp(nameBuf, "noexpandtab") == 0)) {
+        } else if (StrEqualsAsciiI(nameBuf, "noet") || StrEqualsAsciiI(nameBuf, "noexpandtab")) {
             lpfv->bTabsAsSpaces = false;
             lpfv->mask |= FV_TABSASSPACES;
-        } else if (_stricmp(nameBuf, "wrap") == 0) {
+        } else if (StrEqualsAsciiI(nameBuf, "wrap")) {
             lpfv->bWordWrap = true;
             lpfv->mask |= FV_WORDWRAP;
-        } else if (_stricmp(nameBuf, "nowrap") == 0) {
+        } else if (StrEqualsAsciiI(nameBuf, "nowrap")) {
             lpfv->bWordWrap = false;
             lpfv->mask |= FV_WORDWRAP;
-        } else if ((_stricmp(nameBuf, "tw") == 0) || (_stricmp(nameBuf, "textwidth") == 0)) {
+        } else if (StrEqualsAsciiI(nameBuf, "tw") || StrEqualsAsciiI(nameBuf, "textwidth")) {
             int const i = atoi(valBuf);
             if (i > 0) {
                 WCHAR wbuf[16];
@@ -727,7 +735,7 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
                 StringCchCopy(lpfv->wchMultiEdgeLines, COUNTOF(lpfv->wchMultiEdgeLines), wbuf);
                 lpfv->mask |= FV_LONGLINESLIMIT;
             }
-        } else if ((_stricmp(nameBuf, "ft") == 0) || (_stricmp(nameBuf, "filetype") == 0)) {
+        } else if (StrEqualsAsciiI(nameBuf, "ft") || StrEqualsAsciiI(nameBuf, "filetype")) {
             if (valBuf[0] && !(lpfv->mask & FV_MODE)) {
                 StringCchCopyA(lpfv->chMode, COUNTOF(lpfv->chMode), valBuf);
                 lpfv->mask |= FV_MODE;
@@ -746,7 +754,7 @@ static void _ParseVimModeline(const char* buffer, LPFILEVARS lpfv)
 //
 static void _CopyScanBuffer(char* dst, size_t dstSize, const char* src, size_t cnt)
 {
-    size_t const n = min_s(cnt, dstSize - 1);
+    size_t const n = std::min<size_t>(cnt, dstSize - 1);
     for (size_t i = 0; i < n; ++i) {
         dst[i] = src[i] ? src[i] : ' ';
     }
@@ -767,19 +775,19 @@ static void _SetFileVars(const char* buffer, bool bHasSignature, LPFILEVARS lpfv
     bool bEnableFileVar = !Flags.NoFileVariables;
 
     if (bEnableFileVar) {
-        int i;
+        int i = 0;
         if (FileVars_ParseInt(buffer, "enable-local-variables", &i) && (!i)) {
             bEnableFileVar = false;
         }
         if (bEnableFileVar) {
 
             if (FileVars_ParseInt(buffer, "tab-width", &i)) {
-                lpfv->iTabWidth = clampi(i, 1, 256);
+                lpfv->iTabWidth = std::clamp<int>(i, 1, 256);
                 lpfv->mask |= FV_TABWIDTH;
             }
 
             if (FileVars_ParseInt(buffer, "c-basic-indent", &i)) {
-                lpfv->iIndentWidth = clampi(i, 0, 256);
+                lpfv->iIndentWidth = std::clamp<int>(i, 0, 256);
                 lpfv->mask |= FV_INDENTWIDTH;
             }
 
@@ -838,7 +846,7 @@ static void _SetFileVars(const char* buffer, bool bHasSignature, LPFILEVARS lpfv
 //
 //  FileVars_Init()
 //
-extern "C" bool FileVars_GetFromData(const char* lpData, size_t cbData, LPFILEVARS lpfv)
+bool FileVars_GetFromData(const char* lpData, size_t cbData, LPFILEVARS lpfv)
 {
     ZeroMemory(lpfv, sizeof(FILEVARS));
     lpfv->bTabIndents = Settings.TabIndents;
@@ -853,7 +861,7 @@ extern "C" bool FileVars_GetFromData(const char* lpData, size_t cbData, LPFILEVA
         return true;
     }
 
-    size_t const scanBytes = (size_t)clampi(Settings2.FileVarScanBytes, MIDSZ_BUFFER, XHUGE_BUFFER);
+    auto const scanBytes = static_cast<size_t>(std::clamp<int>(Settings2.FileVarScanBytes, MIDSZ_BUFFER, XHUGE_BUFFER));
     char tmpbuf[XHUGE_BUFFER];
 
     // an encoding tag must not override a signature (BOM) at the very start of the file
@@ -876,7 +884,7 @@ extern "C" bool FileVars_GetFromData(const char* lpData, size_t cbData, LPFILEVA
 //
 //  FileVars_Apply()
 //
-extern "C" bool FileVars_Apply(LPFILEVARS lpfv)
+bool FileVars_Apply(LPFILEVARS lpfv)
 {
     int const _iTabWidth = (lpfv->mask & FV_TABWIDTH) ? lpfv->iTabWidth : Settings.TabWidth;
     SciCall_SetTabWidth(_iTabWidth);
@@ -906,12 +914,12 @@ extern "C" bool FileVars_Apply(LPFILEVARS lpfv)
 //
 //  FileVars_ParseInt()
 //
-extern "C" bool FileVars_ParseInt(const char* pszData, const char* pszName, int* piValue)
+bool FileVars_ParseInt(const char* pszData, const char* pszName, int* piValue)
 {
 
-    char* pvStart = StrStrIA_UTF8(pszData, pszName);
+    char const* pvStart = StrStrIA_UTF8(pszData, pszName);
     while (pvStart) {
-        char chPrev = (pvStart > pszData) ? *(pvStart - 1) : 0;
+        char const chPrev = (pvStart > pszData) ? *(pvStart - 1) : 0;
         if (!IsCharAlphaNumericA(chPrev) && chPrev != '-' && chPrev != '_') {
             pvStart += StringCchLenA(pszName, 0);
             while (*pvStart == ' ') {
@@ -941,7 +949,7 @@ extern "C" bool FileVars_ParseInt(const char* pszData, const char* pszName, int*
         *pvEnd = 0;
         StrTrimUTF8(tch, " \t:=\"'");
 
-        int itok = sscanf_s(tch, "%i", piValue);
+        int const itok = sscanf_s(tch, "%i", piValue);
         if (itok == 1) {
             return true;
         }
@@ -962,12 +970,12 @@ extern "C" bool FileVars_ParseInt(const char* pszData, const char* pszName, int*
 //
 //  FileVars_ParseStr()
 //
-extern "C" bool FileVars_ParseStr(const char* pszData, const char* pszName, char* pszValue, int cchValue)
+bool FileVars_ParseStr(const char* pszData, const char* pszName, char* pszValue, int cchValue)
 {
 
     const char* pvStart = StrStrIA_UTF8(pszData, pszName);
     while (pvStart) {
-        char chPrev = (pvStart > pszData) ? *(pvStart - 1) : 0;
+        char const chPrev = (pvStart > pszData) ? *(pvStart - 1) : 0;
         if (!IsCharAlphaNumericA(chPrev) && chPrev != '-' && chPrev != '_') {
             pvStart += StringCchLenA(pszName, 0);
             while (*pvStart == ' ') {
@@ -1014,10 +1022,10 @@ extern "C" bool FileVars_ParseStr(const char* pszData, const char* pszName, char
 //
 //  FileVars_IsUTF8()
 //
-extern "C" bool FileVars_IsUTF8(LPFILEVARS lpfv)
+bool FileVars_IsUTF8(LPFILEVARS lpfv)
 {
     if (lpfv->mask & FV_ENCODING) {
-        if (StrCmpIA(lpfv->chEncoding, "utf-8") == 0 || StrCmpIA(lpfv->chEncoding, "utf8") == 0) {
+        if (StrEqualsAsciiI(lpfv->chEncoding, "utf-8") || StrEqualsAsciiI(lpfv->chEncoding, "utf8")) {
             return true;
         }
     }
@@ -1029,7 +1037,7 @@ extern "C" bool FileVars_IsUTF8(LPFILEVARS lpfv)
 //
 //  FileVars_IsValidEncoding()
 //
-extern "C" bool FileVars_IsValidEncoding(LPFILEVARS lpfv)
+bool FileVars_IsValidEncoding(LPFILEVARS lpfv)
 {
     CPINFO cpi;
     if (lpfv->mask & FV_ENCODING && Encoding_IsValidIdx(lpfv->iEncoding)) {
@@ -1047,7 +1055,7 @@ extern "C" bool FileVars_IsValidEncoding(LPFILEVARS lpfv)
 //
 //  FileVars_GetEncoding()
 //
-extern "C" cpi_enc_t FileVars_GetEncoding(LPFILEVARS lpfv)
+cpi_enc_t FileVars_GetEncoding(LPFILEVARS lpfv)
 {
     if (lpfv->mask & FV_ENCODING) {
         return(lpfv->iEncoding);
@@ -1058,7 +1066,7 @@ extern "C" cpi_enc_t FileVars_GetEncoding(LPFILEVARS lpfv)
 //=============================================================================
 //=============================================================================
 
-__forceinline static cpi_enc_t _SetAnsiDefaultEncoding(const ENC_DET_T* const encDetRes)
+static cpi_enc_t _SetAnsiDefaultEncoding(const ENC_DET_T* const encDetRes)
 {
     // Pure ASCII (7-bit) - use UTF-8 if configured, otherwise ANSI default
     if (Settings.LoadASCIIasUTF8 && encDetRes->bPureASCII7Bit) {
@@ -1175,7 +1183,7 @@ static char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcb
     constexpr size_t HEAD = 100000, MID = 50000, TAIL = 50000;
 
     auto lineStart = [&](size_t pos) -> size_t { // first position after the next LF within 512 bytes
-        size_t const lim = min_s(pos + 512, cbData);
+        size_t const lim = std::min<size_t>(pos + 512, cbData);
         for (size_t i = pos; i < lim; ++i) {
             if (lpData[i] == '\n') {
                 return i + 1;
@@ -1193,9 +1201,9 @@ static char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcb
         return pos;
     };
 
-    char* const buf = (char*)AllocMem(HEAD + MID + TAIL + 1, HEAP_ZERO_MEMORY);
+    char* const buf = static_cast<char*>(AllocMem(HEAD + MID + TAIL + 1, HEAP_ZERO_MEMORY));
     if (!buf) {
-        return NULL;
+        return nullptr;
     }
     size_t n = 0;
     size_t const headEnd = lineEnd(HEAD, 0);
@@ -1217,7 +1225,7 @@ static char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcb
 
 // ============================================================================
 
-extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
+ENC_DET_T Encoding_DetectEncoding(LPCWSTR path,
                                              const char* lpData, const size_t cbData,
                                              cpi_enc_t iAnalyzeHint,
                                              bool bSkipUTFDetection,
@@ -1226,7 +1234,7 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
 {
     ENC_DET_T encDetRes = INIT_ENC_DET_T;
 
-    #define IS_ENC_ENFORCED() (!Encoding_IsNONE(encDetRes.forcedEncoding))
+    auto const isEncEnforced = [&encDetRes]() { return !Encoding_IsNONE(encDetRes.forcedEncoding); };
 
     FileVars_GetFromData(lpData, cbData, &Globals.fvCurFile);
 
@@ -1236,15 +1244,15 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
 
     // --- 1st check for force encodings ---
 
-    LPCWSTR    lpszExt = Path_FindExtension(hpath);
-    bool const bNfoDizDetected = (lpszExt && ((StringCchCompareXI(lpszExt, L".nfo") == 0) || (StringCchCompareXI(lpszExt, L".diz") == 0)));
+    LPCWSTR    lpszExt = Path_FindExtensionPath(path);
+    bool const bNfoDizDetected = (lpszExt && (StrEqualsOrdinalI(lpszExt, L".nfo") || StrEqualsOrdinalI(lpszExt, L".diz")));
 
     encDetRes.forcedEncoding = (Settings.LoadNFOasOEM && bNfoDizDetected) ? Globals.DOSEncoding : Encoding_Forced(CPI_GET);
-    if (IS_ENC_ENFORCED()) {
+    if (isEncEnforced()) {
         encDetRes.selectionReason = (Settings.LoadNFOasOEM && bNfoDizDetected) ? L"NFO/OEM" : L"OVR";
     }
 
-    if (!IS_ENC_ENFORCED()) {
+    if (!isEncEnforced()) {
         // force file vars ?
         encDetRes.fileVarEncoding = (FileVars_IsValidEncoding(&Globals.fvCurFile)) ? FileVars_GetEncoding(&Globals.fvCurFile) : CPI_NONE;
         if (Encoding_IsValid(encDetRes.fileVarEncoding) && (Globals.fvCurFile.mask & FV_ENCODING)) {
@@ -1258,7 +1266,7 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
     encDetRes.bIsReverse = bBOM_BE;
     encDetRes.bIsUTF8Sig = bUTF8Sig;
 
-    if (!IS_ENC_ENFORCED() && Has_UTF32_BOM(lpData, cbData)) {
+    if (!isEncEnforced() && Has_UTF32_BOM(lpData, cbData)) {
         bool const bBE = Has_UTF32_BE_BOM(lpData, cbData);
         encDetRes.bIsUTF32 = true;
         encDetRes.bHasBOM = true;
@@ -1276,16 +1284,16 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
 
     // --- 2nd Use Encoding Analysis if applicable
 
-    size_t const cbNbytes4Analysis = min_s(cbData, 200000LL);
+    size_t const cbNbytes4Analysis = std::min<size_t>(cbData, 200000LL);
 
     encDetRes.confidence = 0.0f;
     bool bStrongUTF16 = false;
 
-    if (!IS_ENC_ENFORCED() || bForceEncDetection) {
+    if (!isEncEnforced() || bForceEncDetection) {
 
         // --- BOM-less UTF-32
         bool bUTF32BE = false;
-        if (!IS_ENC_ENFORCED() && !bSkipUTFDetection && !encDetRes.bHasBOM && !bUTF8Sig && encDetRes.bHasNullBytes &&
+        if (!isEncEnforced() && !bSkipUTFDetection && !encDetRes.bHasBOM && !bUTF8Sig && encDetRes.bHasNullBytes &&
             DetectUTF32ByRange(lpData, cbData, &bUTF32BE)) {
             encDetRes.bIsUTF32 = true;
             encDetRes.bIsReverse = bUTF32BE;
@@ -1338,7 +1346,7 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
         if (!bSkipANSICPDetection && (!bHasUnicodeEvidence || bForceEncDetection || Flags.bDevDebugMode)) {
             // ---------------------------------------------------------------------------
             size_t cbSample = 0;
-            char* const lpSample = (cbData > 2 * 200000LL) ? _BuildAnalysisSample(lpData, cbData, &cbSample) : NULL;
+            char* const lpSample = (cbData > 2 * 200000LL) ? _BuildAnalysisSample(lpData, cbData, &cbSample) : nullptr;
             if (lpSample) {
                 Encoding_AnalyzeText(lpSample, cbSample, &encDetRes, iAnalyzeHint);
                 FreeMem(lpSample);
@@ -1348,7 +1356,7 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
             // ---------------------------------------------------------------------------
         }
 
-        if (bForceEncDetection && !IS_ENC_ENFORCED() && !bHasUnicodeEvidence) {
+        if (bForceEncDetection && !isEncEnforced() && !bHasUnicodeEvidence) {
             if (Encoding_IsValid(encDetRes.analyzedEncoding)) {
                 // no bIsReliable check (forced unreliable detection)
                 encDetRes.forcedEncoding = encDetRes.analyzedEncoding;
@@ -1367,12 +1375,12 @@ extern "C" ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath,
     // ---  choose best encoding guess  ----
     // --------------------------------------------------------------------------
 
-    encDetRes.bIsAnalysisReliable = (encDetRes.confidence >= ((float)Settings.AnalyzeReliableConfidenceLevel / 100.0f));
+    encDetRes.bIsAnalysisReliable = (encDetRes.confidence >= (static_cast<float>(Settings.AnalyzeReliableConfidenceLevel) / 100.0f));
 
     // init resulting encoding
     encDetRes.Encoding = CPI_NONE;
 
-    if (IS_ENC_ENFORCED()) {
+    if (isEncEnforced()) {
         encDetRes.Encoding = encDetRes.forcedEncoding;
         encDetRes.bIsReverse = Encoding_IsUNICODE_REVERSE(encDetRes.forcedEncoding);
         encDetRes.bHasBOM = encDetRes.bIsReverse ? bBOM_BE : bBOM_LE;

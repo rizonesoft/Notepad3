@@ -85,13 +85,9 @@ STDMETHODIMP CDropSource::GiveFeedback(DWORD dwEffect) noexcept
     return DRAGDROP_S_USEDEFAULTCURSORS;
 }
 
-extern "C" {
-
-    LPDROPSOURCE CreateDropSource(void)
-    {
-        return ((LPDROPSOURCE) new CDropSource);
-    }
-
+LPDROPSOURCE CreateDropSource(void)
+{
+    return (static_cast<LPDROPSOURCE>(new CDropSource));
 }
 
 // End of DropSource.cpp

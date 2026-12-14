@@ -16,16 +16,20 @@ Notepad3 is a Windows-only Win32 C/C++ editor built on Scintilla/Lexilla. Start 
 - Before implementing a feature, inspect the closest existing implementation and its tests. Reuse the established pattern and implement at the common point where relevant call paths converge.
 - Make the smallest change that fixes the root cause. Keep unrelated refactoring, formatting, and cleanup out of the diff.
 - Add or update focused tests for changed behavior, then run the narrowest relevant test or build. Check existing test failures against current behavior before treating them as regressions.
+- Place maintained product regression tests in `test\test_regression` and module characterization harnesses in `test\test_harness`, AutoHotkey GUI tests (CI runs only `ci-smoke`) in `test\test_gui`; place temporary harnesses and their generated build files in ignored `test\test_tmp`. Preserve other work in these directories.
 - For C/C++ changes, read [Codebase and conventions](agent-trail/architecture/codebase-and-conventions.md) for wrapper, buffer-lifetime, undo, and dialog-result constraints.
 - Preserve user changes in the worktree. Do not revert unrelated edits.
 - If intended behavior is unclear or the change requires unrelated refactoring, dependency changes, or altering a vendored patch, stop and ask with a recommended approach.
 - Ask before installing dependencies, committing, pushing, dispatching CI, or running commands not listed here or in the relevant linked procedure. A documented command is not permission to bypass its stop conditions or perform network/destructive operations.
+- Python tooling: check whether the optional `.venv` exists; if used, activate and deactivate it in the same shell call. See [Python environment](agent-trail/build-and-test/windows-build-and-test.md#python-environment).
 - Never print, copy, or commit credentials or secrets; report only where they are.
 - Done means the requested behavior is addressed, focused checks pass, and the diff contains no unrelated changes. State baseline failures, unrun checks, and remaining uncertainty rather than claiming success.
 
 ## Focused checks
 
 - Docs: `pwsh -NoProfile -File Build\scripts\Test-Docs.ps1`.
+- C++ idioms, after C++ changes: `pwsh -NoProfile -File Build\scripts\Test-CppIdioms.ps1`.
+- Settings load/save drift, after adding or changing a `[Settings]` key: `pwsh -NoProfile -File Build\scripts\Test-SettingsDrift.ps1`.
 - Checker regression: `pwsh -NoProfile -File Build\scripts\tests\Test-Docs.Tests.ps1` (creates and removes disposable Git fixture repositories; fixture-only writes are allowed).
 - Build, other tests, and tool prerequisites: [Windows build and test](agent-trail/build-and-test/windows-build-and-test.md). Compile-only feedback is not a linked application build.
 

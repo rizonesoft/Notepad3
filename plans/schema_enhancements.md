@@ -54,7 +54,7 @@ low-to-moderate effort; several are trivial single-call-site fixes.
 | I-13 | Low | Validation | Silent load of malformed theme files — no minimum-viable-theme check |
 | I-14 | Low | Validation | Stale `Settings.CurrentThemeName` silently falls back to Standard Config |
 | I-15 | Low | Consistency | Dialog-cancel restores styles but *not* extension-list edits (they hit the array directly via `_ApplyDialogItemText`) — verify & fix if confirmed |
-| I-16 | Low | Dead code | `//~bool ChooseFontDirectWrite(...)` (`Styles.c:~50`) — decide delete vs enable |
+| I-16 | Low | Dead code | Done: `ChooseFontDirectWrite`, its disabled caller and the unbuilt `src\ChooseFont\` sample are deleted |
 | I-17 | Low | Feature | Dark-mode 16-colour defaults (`s_colorLightDefault[]`, `s_colorDarkDefault[]`) are hard-coded with no load/save path |
 | I-18 | Low | Feature | Style names are compile-time fixed — no user-defined styles, no extension lists on custom detection beyond extension/regex |
 | I-19 | Low | Performance | Schema auto-detect is O(n) per file open across ~60 schemas × multi-token extension lists |
@@ -177,9 +177,6 @@ uses a custom parser) don't choke.
 **Motivation.** `//~`-prefixed lines accumulate without a decision.
 
 **Change.**
-- Delete the commented `ChooseFontDirectWrite` declaration near
-  `Styles.c:50` if the MUI/ChooseFont path is the intended permanent
-  solution.
 - Either implement the commented `Style_StrGetAlpha` alpha2 branch for
   the Whitespace style (`src/Styles.c:~1626`, `~4489`) or delete it
   along with the matching "expose alpha2 for Whitespace" TODO. A

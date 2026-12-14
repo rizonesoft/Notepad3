@@ -337,7 +337,7 @@ Opcje:\r\n\
 /t\tSet window title\r\n\
 /i\tStart as tray icon\r\n\
 /o\tKeep window on top\r\n\
-/f\tSpecify ini-file (/f0 no ini-file)\r\n\
+/f\tSpecify ini-file (/fx exe-relative, /f0 no ini-file)\r\n\
 /u\tLaunch with elevated privileges\r\n\
 /v\tPrint file immediately and quit\r\n\
 /vd\tPrint file (open printer dialog)\r\n\

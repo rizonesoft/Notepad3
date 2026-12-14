@@ -39,8 +39,8 @@ msgid "%ld more matches"
 msgstr "%ld meer overeenkomsten"
 
 #. Resource IDs: (1069)
-msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset"
-msgstr "%path% wordt vervangen door het pad van het bestand, %line% met de regel om naar te springen, %column% met positie in de regel"
+msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset, %pattern% with the search pattern"
+msgstr "%path% wordt vervangen door het pad van het bestand, %line% met de regel om naar te springen, %column% met positie in de regel, %pattern% met het zoekpatroon"
 
 #. Resource IDs: (175)
 #, c-format
@@ -297,6 +297,10 @@ msgstr "Inclusief systeembestanden"
 msgid "Invalid path!"
 msgstr "Ongeldig pad!"
 
+#. Resource IDs: (183)
+msgid "Invalid search text"
+msgstr ""
+
 #. Resource IDs: (161)
 msgid "Inverse search"
 msgstr "Omgekeerde zoekrichting"
@@ -470,6 +474,10 @@ msgstr "Zoeken in"
 msgid "Search in found files"
 msgstr "Zoek in gevonden bestanden"
 
+#. Resource IDs: (184)
+msgid "Replace in found files"
+msgstr ""
+
 #. Resource IDs: (1018)
 msgid "Search results"
 msgstr "Zoekresultaat"
@@ -477,6 +485,10 @@ msgstr "Zoekresultaat"
 #. Resource IDs: (105)
 msgid "Search string"
 msgstr "Tekenreeks"
+
+#. Resource IDs: (182)
+msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
+msgstr ""
 
 #. Resource IDs: (128)
 #, c-format

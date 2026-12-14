@@ -337,7 +337,7 @@ Options :\r\n\
 /t\tDéfinit un titre de fenêtre\r\n\
 /i\tDémarre en icône dans la zone de notifications\r\n\
 /o\tGarde la fenêtre toujours visible\r\n\
-/f\tSpécifie le fichier ini (/f0 pas de fichier ini)\r\n\
+/f\tSpécifie le fichier ini (/fx exe-relative, /f0 pas de fichier ini)\r\n\
 /u\tDémarre avec des privilèges élevés\r\n\
 /v\tImprime le fichier immédiatement et quitte\r\n\
 /vd\tImprime le fichier (ouvre le dialogue de l'imprimante)\r\n\

@@ -94,8 +94,8 @@ int AES_setup
  int keyLen,				// @parm the length of the key in bits (better be 256)
  char *TheKey)			// @parm the key itself, a hex string
 {
-    int i;
-    char *keyMat;
+    int i = 0;
+    char *keyMat = NULL;
     u8 cipherKey[MAXKB];
 
     if (TheKey != NULL)
@@ -108,7 +108,7 @@ int AES_setup
     keyMat = key->TheKey;
     for (i = 0; i < keyLen / 8; i++)
     {
-        int t, v;
+        int t = 0, v = 0;
 
         t = *keyMat++;
         if ((t >= '0') && (t <= '9')) v = (t - '0') << 4;
@@ -222,10 +222,10 @@ int AES_cipherInit
     }
     if (IV != NULL)
     {
-        int i;
+        int i = 0;
         for (i = 0; i < AES_MAX_IV_SIZE; i++)
         {
-            int t, j;
+            int t = 0, j = 0;
 
             t = IV[2 * i];
             if ((t >= '0') && (t <= '9')) j = (t - '0') << 4;
@@ -265,7 +265,7 @@ ptrdiff_t AES_blockEncrypt
  BYTE *outBuffer) //@parm a buffer to receive the encrypted data
 {
     u8 block[16];
-    u8* iv;
+    u8* iv = NULL;
 
     if (cipher == NULL ||
             key == NULL ||
@@ -358,7 +358,7 @@ ptrdiff_t AES_padEncrypt
  BYTE *outBuffer) //@parm a buffer to receive the encrypted data
 {
     u8 block[16];
-    u8* iv;
+    u8* iv = NULL;
 
     if (cipher == NULL ||
             key == NULL ||
@@ -453,7 +453,7 @@ ptrdiff_t AES_blockDecrypt
 {
     //int lim = 32;
     u8 block[16];
-    u8* iv;
+    u8* iv = NULL;
 
     if (cipher == NULL ||
             key == NULL ||
@@ -539,7 +539,7 @@ ptrdiff_t AES_padDecrypt
  BYTE *outBuffer) //@parm a buffer to receive the decrypted buffer
 {
     u8 block[16];
-    unsigned int padLen;
+    unsigned int padLen = 0;
 
     if (cipher == NULL ||
             key == NULL ||

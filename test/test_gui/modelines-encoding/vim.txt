@@ -1,0 +1,2 @@
+Vim modeline fixture
+# vim: set ts=3 sw=6 noet wrap tw=50 :

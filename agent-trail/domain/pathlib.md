@@ -1,46 +1,30 @@
 ---
 status: agent-observed
-verified-at: 874b714d748a2003b7b71e7a4d07fcf6f6b978af
+verified-at: 862d2b8b886837ef5ed42a6e53b407673efc1b2d
 owner: "@RaiKoHoff"
 anchors:
-  - path: src/PathLib.c
-    symbol: PrependLongPathPrefix
-  - path: src/PathLib.c
-    symbol: Path_StrgComparePath
-  - path: src/PathLib.c
-    symbol: Path_CreateDirectoryEx
-  - path: src/PathLib.c
-    symbol: Path_ReplaceFile
-  - path: src/PathLib.c
-    symbol: Path_MoveFileEx
-  - path: src/Config/Config.cpp
-    symbol: CreateIniFile
-  - path: src/Notepad3.c
-    symbol: Path_CreateDirectoryEx
+  - path: src/PathLib.cpp
+    symbol: Path_StrgComparePathText
+  - path: src/PathLib.cpp
+    symbol: Path_NormalizeText
 ---
 
-# PathLib and Long Paths
+# PathLib Path Text
 
-When to read: Any Win32 file/path call on `HPATHL`
+When to read: Comparing, canonicalizing, normalizing or appending path text, or the cached directories
 
-Evidence scope: code inspection of long-path prefix conditions, comparison normalization/empty inputs, and two-path wrapper limitations; the `Path_CreateDirectoryEx` result contract is additionally exercised by `test\TestCreateDirectory.ps1` (agent-run at the commit above; the sub-248-character real-file-system cases only). The wrapper table is navigation, not a separately tested API guarantee. Human review is pending.
+Evidence scope: code inspection of comparison normalization and empty inputs. Human review is pending.
 
-Do not call Win32 file APIs directly with `Path_Get(hpth)`. Use PathLib wrappers, which conditionally apply the `\\?\` prefix when long paths are not enabled and the path is at least 260 characters.
+Win32 and `<filesystem>` calls on path text follow [Long paths and Win32 wrappers](long-paths.md).
 
-| Wrapper | Win32 API |
-|---|---|
-| `Path_CreateFile` | `CreateFileW` |
-| `Path_DeleteFile` | `DeleteFileW` |
-| `Path_GetFileAttributes` / `Path_GetFileAttributesEx` | `GetFileAttributes[Ex]W` |
-| `Path_SetFileAttributes` | `SetFileAttributesW` |
-| `Path_ReplaceFile` | `ReplaceFileW` |
-| `Path_MoveFileEx` | `MoveFileExW` |
-| `Path_FindFirstFile` | `FindFirstFileW` |
-| `Path_CreateDirectoryEx` | `SHCreateDirectoryExW` |
-| `Path_IsExistingFile` / `Path_IsExistingDirectory` | `GetFileAttributesW` plus a type check |
+`src\PathLib.h` and `src\PathLib.cpp` include no Notepad3 header, because `minipath\minipath.vcxproj` compiles `PathLib.cpp` as well. Code that uses `TypeDefs.h` names (`SETTINGS_T`, `MAX_PATH_EXPLICIT`) or `<strsafe.h>` includes them itself, test harnesses too.
 
-- `Path_ReplaceFile()` prefixes only the replaced path; its replacement string is passed through. `Path_MoveFileEx()` prefixes only the destination; its source string is passed through. These wrappers do not make both arguments long-path safe.
-- Compare nonempty paths with `Path_StrgComparePath()` (`src\PathLib.c`): it normalizes only when `bNormalize` is true, then uses locale-independent, case-insensitive `CompareStringOrdinal`. Empty inputs are special: an empty first path returns `-1`, otherwise an empty second path returns `+1`; two empty paths do not compare equal. For raw wide strings, prefer `CompareStringOrdinal(s1, -1, s2, -1, TRUE)` to retain ordinal rather than locale-dependent comparison.
-- `Path_CreateDirectoryEx(hpth)` in `src\PathLib.c` converts the raw Win32 status of `SHCreateDirectoryExW` to a real `HRESULT`: `S_OK` when created; `HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)` only when the path is an existing directory; `HRESULT_FROM_WIN32(ERROR_FILE_EXISTS)` when a file occupies the path; otherwise `HRESULT_FROM_WIN32(status)`. `SHCreateDirectoryExW` reports `ERROR_ALREADY_EXISTS` (183) for an existing file too, so the wrapper checks `Path_IsExistingDirectory()` before reporting an existing directory. "Already exists" is still a failure code: accept it with an explicit `hr == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)` comparison next to `FAILED(hr)`, as `src\Config\Config.cpp:CreateIniFile`, `_BuildSnapshotPath` and the directory recreation in `src\Notepad3.c` do. `src\Styles.c:_EnsureThemesDirectory` deliberately ignores the result.
-- `test\TestCreateDirectory.ps1` compiles the production wrapper and those three callers against the real file system (created, existing directory, conflicting file, path failures) and injects raw statuses such as access denied; see [Windows build and test](../build-and-test/windows-build-and-test.md).
-- [Microsoft's `SHCreateDirectoryExW` contract](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shcreatedirectoryexw) documents a fully qualified path of at most 248 characters, including the terminating null. Prefixing in the wrapper is not evidence that this Shell API supports arbitrary long paths; its runtime limit has not been tested here.
+Shell's [`StrRetToBufW`](https://learn.microsoft.com/en-us/windows/win32/api/shlwapi/nf-shlwapi-strrettobufw) truncates names that do not fit; a successful conversion does not by itself establish a complete path. `src\Dlapi.cpp:IL_GetDisplayName` uses this API for selected filenames.
+
+- Compare nonempty paths with `Path_StrgComparePathText()` (`src\PathLib.cpp`): it normalizes only when `normalize` is true, then uses locale-independent, case-insensitive `CompareStringOrdinal`. Empty inputs are special: an empty first path returns `-1`, otherwise an empty second path returns `+1`; two empty paths do not compare equal. With `normalize`, both copies are normalized first, best-effort as below, and two names of one existing file (hard link, short name, mapped drive and its UNC path) compare equal through `Path_IsSameFileText` (`std::filesystem::equivalent`); a missing path falls back to the text result. For raw wide strings, prefer `CompareStringOrdinal(s1, -1, s2, -1, TRUE)` to retain ordinal rather than locale-dependent comparison. Never compare paths with `StrCmpIW` (`StringCchCompareXI`): it is linguistic and ignores characters such as the soft hyphen, so it can equate two different file names; `Path_IsPrefixText`, `Path_RelativePathToText` and the MRU lookup use the ordinal rule.
+- Canonicalization (`Path_CanonicalizeText`, `Path_NormalizeText`, `Path_IsPrefixText`) stops `..` at the drive or share root, as `GetFullPathNameW` does; `Path_IsPrefixText` matches whole path components only (`C:\folder` is not a prefix of `C:\folder2`). See the `canonicalCases` and `prefixCases` tables in `test\test_harness\TestPathLib.cpp`.
+- `Path_RelativeToAppText` leaves a relative path unchanged: its folder and application-directory conversions apply only to absolute paths. Resolve an application-relative path with `Path_AbsoluteFromAppText` (relative INI rows in `test\test_harness\TestIniFallback.cpp`). Its relative form, from `Path_RelativePathToText`, has no leading `.\` (`fav`, not shlwapi's `.\fav`) and ends a target passed as a directory with `\`, so a file path passed with `sourceIsFile` false gains a trailing separator (Quick View round trip in `test\test_harness\TestMiniPath.cpp`).
+- `Path_IsRelativePath` is true for drive-relative (`C:x`) and root-relative (`\x`) paths, and `Path_AppendText` joins like `std::filesystem::path`'s slash operator: a fully qualified `more` (drive root, UNC, `\\?\`) replaces the base, a root-relative `more` takes the base's root, and a drive-relative `more` replaces the base unless it names the base's drive (`TestAppendText` in `test\test_harness\TestPathLibCpp.cpp`).
+- `Path_GetCurrentDirectoryText` returns the launch directory, not the process's: its cache is filled before `wWinMain` changes the current directory to the application directory (`src\Notepad3.cpp:_InitializeStartupDirectories`). The `%CSIDL:*%` folder fallbacks read the cached current and application directories; a test that injects `GetCurrentDirectoryW` or `GetModuleFileNameW` faults must call `Path_ReleaseCaches()` first, or the faults are never reached.
+- `Path_NormalizeText` is best-effort and returns nothing: a failed expansion, canonicalization, long-path, shortcut or final-path step logs and continues with the path so far ([declaration](../../src/PathLib.h#L34-L38)). Only with `resolveUNC` (`ResolveToUNCPaths`, off by default) does the final-path step resolve a mapped drive letter, to the namespace UNC path of `FILE_NAME_OPENED`. Do not replace that step with `std::filesystem::canonical` or `weakly_canonical`: on a DFS-mapped drive they return the physical file server, and `weakly_canonical` leaves a missing file on a mapped drive unresolved.
+- `Path_ResolveShortcutText` checks the `.lnk` extension and validates the link with `Path_GetLnkPathText(link, nullptr)`; a failed validation leaves the path unchanged and cannot distinguish an invalid link from a Shell failure. A successful validation does not guarantee that the following target extraction succeeds ([`Path_GetLnkPathText`](../../src/PathLib.cpp), with mocked Shell cases in `test\test_harness\TestPathBrowse.cpp`).

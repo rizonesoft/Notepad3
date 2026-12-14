@@ -4,7 +4,7 @@
  * @brief integrate PCRE2 regex engine for Scintilla library
  *        (Scintilla Lib is copyright 1998-2017 by Neil Hodgson <neilh@scintilla.org>)
  *
- *        uses PCRE2 - Perl Compatible Regular Expressions (v10.47)
+ *        uses PCRE2 - Perl Compatible Regular Expressions (version: ../version.txt)
  *        https://github.com/PCRE2Project/pcre2
  *
  *        Replaces Oniguruma (archived April 2025)
@@ -376,6 +376,7 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
         OutputDebugStringA("PCRE2 match error: ");
         OutputDebugStringA(m_ErrorInfo);
         OutputDebugStringA("\n");
+        throw RegexError();   // e.g. match/depth limit: report, don't show "not found"
       }
     }
     else {
@@ -423,6 +424,7 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
             m_MatchContext
           );
 
+          if (rc < 0 && rc != PCRE2_ERROR_NOMATCH) throw RegexError();  // e.g. match/depth limit
           if (rc <= 0) break;  // no more matches (offset_limit enforces upper bound)
 
           PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(m_MatchData);
@@ -476,6 +478,9 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
     }
   }
   catch (...) {
+    // a failed search must not be served from the same-range cache
+    m_RangeBeg = SciPos(-1);
+    m_RangeEnd = SciPos(-1);
     throw RegexError();   // signals SC_STATUS_WARN_REGEX via Editor::FindText catch
   }
 

@@ -90,6 +90,8 @@ class LexerCSV : public DefaultLexer
     OptionsCSV options;
     OptionSetCSV osCSV;
 
+    int lastDelimiter = 0;
+
 public:
     LexerCSV()
         : DefaultLexer("CSV", SCLEX_CSV, lexicalClasses, ELEMENTS(lexicalClasses))
@@ -234,27 +236,73 @@ constexpr Sci_PositionU CountCharOccTillLineEnd(StyleContext& sc, const Sci_Posi
 // ----------------------------------------------------------------------------
 
 
-static inline bool HandleQuoteContext(StyleContext& sc, bool& isInSQString, bool& isInDQString, const Sci_PositionU endPos)
+// quote state of the current line
+struct QuoteState
 {
+	bool isInSQString = false;
+	bool isInDQString = false;
+	bool isAtFieldStart = true;
+	Sci_Position aheadSQ = -1; // single quotes till line end, -1: line not scanned
+	Sci_Position aheadDQ = -1;
+};
+// ----------------------------------------------------------------------------
+
+
+// quotes like sc.ch between the current one and the line end; must see every such quote, so a line is scanned once
+static inline Sci_Position QuotesAhead(StyleContext& sc, Sci_Position& ahead, const Sci_PositionU endPos)
+{
+	if (ahead < 0)
+	{
+		ahead = static_cast<Sci_Position>(CountCharOccTillLineEnd(sc, endPos));
+	}
+	else if (ahead > 0)
+	{
+		--ahead;
+	}
+	return ahead;
+}
+// ----------------------------------------------------------------------------
+
+
+static inline bool HandleQuoteContext(StyleContext& sc, QuoteState& quote, const Sci_PositionU endPos)
+{
+	// a quote opens a string only at the start of a field, so an apostrophe inside text is plain text
+	bool const atFieldStart = quote.isAtFieldStart;
+	quote.isAtFieldStart = (IsDelimiter(sc.ch) < eMax) || (atFieldStart && (sc.ch == ' '));
+
 	if (IsSingleQuoteChar(sc.ch))
 	{
-		// consistent count of possible end-quotes ?
-		Sci_PositionU const focc = isInSQString ? 1 : CountCharOccTillLineEnd(sc, endPos);
-
-		if (!isInDQString && (focc % 2 == 1))
+		Sci_Position const ahead = QuotesAhead(sc, quote.aheadSQ, endPos);
+		if (quote.isInSQString && IsSingleQuoteChar(sc.chNext))
 		{
-			isInSQString = !isInSQString; // toggle
+			sc.Forward(); // doubled quote is an escaped quote
+			QuotesAhead(sc, quote.aheadSQ, endPos);
+			return true;
+		}
+		// consistent count of possible end-quotes ?
+		Sci_Position const focc = quote.isInSQString ? 1 : (atFieldStart ? ahead : 0);
+
+		if (!quote.isInDQString && (focc % 2 == 1))
+		{
+			quote.isInSQString = !quote.isInSQString; // toggle
 		}
 		return true;
 	}
 	if (IsDoubleQuoteChar(sc.ch))
 	{
-		// consistent count of possible end-quotes ?
-		Sci_PositionU const focc = isInDQString ? 1 : CountCharOccTillLineEnd(sc, endPos);
-
-		if (!isInSQString && (focc % 2 == 1))
+		Sci_Position const ahead = QuotesAhead(sc, quote.aheadDQ, endPos);
+		if (quote.isInDQString && IsDoubleQuoteChar(sc.chNext))
 		{
-			isInDQString = !isInDQString; // toggle
+			sc.Forward(); // doubled quote is an escaped quote
+			QuotesAhead(sc, quote.aheadDQ, endPos);
+			return true;
+		}
+		// consistent count of possible end-quotes ?
+		Sci_Position const focc = quote.isInDQString ? 1 : (atFieldStart ? ahead : 0);
+
+		if (!quote.isInSQString && (focc % 2 == 1))
+		{
+			quote.isInDQString = !quote.isInDQString; // toggle
 		}
 		return true;
 	}
@@ -262,6 +310,23 @@ static inline bool HandleQuoteContext(StyleContext& sc, bool& isInSQString, bool
 }
 // ----------------------------------------------------------------------------
 
+
+
+// spreadsheet convention: a first document line "sep=<delimiter>" names the delimiter
+static inline int GetDeclaredDelimiter(Accessor& styler)
+{
+	if (!styler.Match(0, "sep="))
+	{
+		return 0;
+	}
+	int const ch = styler.SafeGetCharAt(4, '\0');
+	if ((IsDelimiter(ch) < eMax) && IsNewline(styler.SafeGetCharAt(5, '\0')))
+	{
+		return ch;
+	}
+	return 0;
+}
+// ----------------------------------------------------------------------------
 
 
 constexpr int GetStateByColumn(const int col) noexcept
@@ -296,6 +361,12 @@ constexpr int GetStateByColumn(const int col) noexcept
 // ----------------------------------------------------------------------------
 
 
+// extent of the document start that delimiter detection reads
+constexpr Sci_Position SampleLines = 1000;
+constexpr Sci_PositionU SampleBytes = 1024 * 1024;
+// ----------------------------------------------------------------------------
+
+
 void SCI_METHOD LexerCSV::Lex(Sci_PositionU startPos, Sci_Position length, int initStyle, IDocument* pAccess)
 {
     PropSetSimple props;
@@ -305,57 +376,50 @@ void SCI_METHOD LexerCSV::Lex(Sci_PositionU startPos, Sci_Position length, int i
 
 	Sci_PositionU endPos = startPos + length;
     Sci_PositionU delimCount[eMax] = { 0 };
-    Sci_PositionU countPerPrevLine[eMax] = { 0 };
+    std::map<Sci_PositionU, Sci_PositionU> linesPerCount[eMax]; // delimiters per line -> number of such lines
 
-    //Sci_PositionU totalCount[eMax] = { 0 };
-    //Sci_PositionU lineCount[eMax] = { 0 };
-
-    Sci_PositionU smartDelimVote[eMax] = { 0 };
-    Sci_PositionU columnAvg = 0;
+    auto tallyLine = [&delimCount, &linesPerCount]()
+    {
+        for (unsigned int i = 0; i < eMax; ++i)
+        {
+            if (delimCount[i] > 0)
+            {
+                ++linesPerCount[i][delimCount[i]];
+            }
+            delimCount[i] = 0;
+        }
+    };
 
     // 1st PASS:
 
-    bool isInSQString = false;
-    bool isInDQString = false;
+    QuoteState quote;
+    bool isCommentLine = false;
 
-    StyleContext sc(startPos, length, initStyle, styler);
+    // the leading lines of the document are the sample, so every lexed range gets the same delimiter
+    Sci_PositionU sampleEnd = static_cast<Sci_PositionU>(styler.LineStart(SampleLines));
+    if (sampleEnd > SampleBytes)
+    {
+        sampleEnd = SampleBytes;
+    }
+
+    // counts only: without Complete(), this pass writes no styles
+    StyleContext sc(0, sampleEnd, initStyle, styler);
     for (; sc.More(); sc.Forward())
     {
         // reset column infos
         if (sc.atLineStart)
         {
-            isInSQString = false;
-            isInDQString = false;
-
-            for (unsigned int i = 0; i < eMax; ++i)
-            {
-                Sci_PositionU const dlm = delimCount[i];
-                if (dlm > 0)
-                {
-                    smartDelimVote[i] += 1;
-
-                    if ((dlm == countPerPrevLine[i]))
-                    {
-                        smartDelimVote[i] += dlm; // bonus for column number
-                    }
-
-                    // e.g. delim=TAB, all columns decimal numbers with comma(,) as decimal-point => comma wins over TAB
-                    if (dlm == columnAvg)
-                    {
-                        smartDelimVote[i] += dlm; // correction for  #delimiter = (#columns - 1);
-                    }
-                    columnAvg = (columnAvg == 0) ? dlm : (columnAvg + dlm - 1) >> 1;
-
-                }
-                countPerPrevLine[i] = dlm;
-                delimCount[i] = 0;
-
-                //totalCount[i] += dlm;
-                //++lineCount[i];
-            }
+            quote = QuoteState();
+            tallyLine();
+            isCommentLine = (sc.ch == '#');
         } // sc.atLineStart
 
-		if (!HandleQuoteContext(sc, isInSQString, isInDQString, endPos) && (!isInSQString && !isInDQString))
+        if (isCommentLine)
+        {
+            continue; // a comment line has no vote
+        }
+
+		if (!HandleQuoteContext(sc, quote, sampleEnd) && (!quote.isInSQString && !quote.isInDQString))
         {
             unsigned int i = IsDelimiter(sc.ch);
             if (i < eMax)
@@ -364,32 +428,46 @@ void SCI_METHOD LexerCSV::Lex(Sci_PositionU startPos, Sci_Position length, int i
             }
         }
     }
-    sc.Complete();
+    tallyLine(); // the last line has no following line start
 
     // --------------------------
-    // smar delimiter selection
+    // smart delimiter selection
     // --------------------------
-    int delim = DelimList[0];
-    Sci_PositionU maxVote = smartDelimVote[0];
-    for (unsigned int i = 1; i < eMax; ++i)
+    // the delimiter is the candidate with the most lines sharing one count;
+    // on a tie, the candidate least likely to occur inside field text wins
+    static const delim priority[eMax] = { eTab, ePipe, eSemic, eComma };
+    int delim = DelimList[eComma];
+    Sci_PositionU maxLines = 0;
+    for (unsigned int const d : priority)
     {
-        if (maxVote < smartDelimVote[i])
+        for (auto const& entry : linesPerCount[d])
         {
-            delim = DelimList[i];
-            maxVote = smartDelimVote[i];
+            if (maxLines < entry.second)
+            {
+                delim = DelimList[d];
+                maxLines = entry.second;
+            }
         }
     }
     // --------------------------
 
-    int const delimiter = delim;
+    int const declared = GetDeclaredDelimiter(styler);
+    int const delimiter = (declared != 0) ? declared : delim;
+
+    // a changed delimiter also recolours the lines before the lexed range
+    if ((delimiter != lastDelimiter) && (startPos > 0))
+    {
+        length += static_cast<Sci_Position>(startPos);
+        startPos = 0;
+    }
+    lastDelimiter = delimiter;
 
     // ------------------------------------------------------------------------------
     // 2nd PASS
     // ------------------------------------------------------------------------------
 
     int csvColumn = 0;
-    isInSQString = false;
-    isInDQString = false;
+    quote = QuoteState();
 
     StyleContext sc2(startPos, length, initStyle, styler);
 
@@ -399,14 +477,13 @@ void SCI_METHOD LexerCSV::Lex(Sci_PositionU startPos, Sci_Position length, int i
         if (sc2.atLineStart)
         {
             csvColumn = 0;
-            isInSQString = false;
-            isInDQString = false;
+            quote = QuoteState();
             sc2.SetState(GetStateByColumn(csvColumn));
         }
 
-		if (!HandleQuoteContext(sc2, isInSQString, isInDQString, endPos) && (delimiter == sc2.ch))
+		if (!HandleQuoteContext(sc2, quote, endPos) && (delimiter == sc2.ch))
         {
-            if (!isInSQString && !isInDQString)
+            if (!quote.isInSQString && !quote.isInDQString)
             {
                 sc2.SetState(GetStateByColumn(++csvColumn));
             }

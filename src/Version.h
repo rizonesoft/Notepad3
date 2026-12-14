@@ -63,10 +63,10 @@
 
 #define VERSION_SCIVERSION             _SCI_BUILD _W(_STRG(_V(SCINTILLA_VER)))
 #define VERSION_LXIVERSION             _LXI_BUILD _W(_STRG(_V(LEXILLA_VER)))
-#define VERSION_PCRE2                  L"PCRE2 " _W(_STRG(_V(PCRE2_VER)))
-#define VERSION_UCHARDET               L"UChardet " _W(_STRG(_V(UCHARDET_VER)))
-#define VERSION_TINYEXPR               L"TinyExpr " _W(_STRG(_V(TINYEXPR_VER)))
-#define VERSION_UTHASH                 L"UTHash " _W(_STRG(_V(UTHASH_VER)))
+// dotted versions are no valid token after pasting 'v' (_V), so prefix the string instead
+#define VERSION_PCRE2                  L"PCRE2 v" _W(_STRG(PCRE2_VER))
+#define VERSION_UCHARDET               L"UChardet v" _W(_STRG(UCHARDET_VER))
+#define VERSION_TINYEXPR               L"TinyExpr v" _W(_STRG(TINYEXPR_VER))
 
 // ============================================================================
 

@@ -33,7 +33,11 @@
 
 #ifndef assert
 #include <cassert>
+#include <new>
 #endif
+
+#include <string>
+#include <type_traits>
 
 #define VC_EXTRALEAN 1
 #define WIN32_LEAN_AND_MEAN 1
@@ -49,7 +53,6 @@
 // Scintilla
 #include "ILoader.h"
 
-extern "C" {
 #include "VersionEx.h"
 #include "Helpers.h"
 #include "Styles.h"
@@ -57,38 +60,25 @@ extern "C" {
 #include "Encoding.h"
 #include "FindReplace.h"
 #include "Notepad3.h"
+#include "Edit.h"
 #include "MuiLanguage.h"
-#include "DynStrg.h"
-#include "uthash/utstack.h"
-}
 
 #include "DarkMode/DarkMode.h"
 
-extern "C" WCHAR              TBBUTTON_DEFAULT_IDS[];
-extern "C" const WCHAR* const TBBUTTON_DEFAULT_IDS_OLD;
+extern WCHAR              TBBUTTON_DEFAULT_IDS[];
+extern const WCHAR* const TBBUTTON_DEFAULT_IDS_OLD;
 
-extern "C" bool      g_iStatusbarVisible[STATUS_SECTOR_COUNT];
-extern "C" int       g_iStatusbarWidthSpec[STATUS_SECTOR_COUNT];
-extern "C" int       g_vSBSOrder[STATUS_SECTOR_COUNT];
+extern sectors_t<bool> g_iStatusbarVisible;
+extern sectors_t<int>  g_iStatusbarWidthSpec;
+extern sectors_t<int>  g_vSBSOrder;
 
-extern "C" HPATHL    g_tchToolbarBitmap;
-extern "C" HPATHL    g_tchToolbarBitmapHot;
-extern "C" HPATHL    g_tchToolbarBitmapDisabled;
-
-extern "C"           THEMEFILES Theme_Files[];
+extern std::wstring g_tchToolbarBitmap;
+extern std::wstring g_tchToolbarBitmapHot;
+extern std::wstring g_tchToolbarBitmapDisabled;
 
 // ----------------------------------------------------------------------------
 
-#include "SimpleIni.h"
 #include "Config.h"
-
-// ============================================================================
-
-constexpr bool const s_bIsUTF8 = true;
-constexpr bool const s_bWriteSIG = true; // IniFileSetXXX()
-constexpr bool const s_bUseMultiKey = false;
-constexpr bool const s_bUseMultiLine = true; // find/replace with line breaks
-constexpr bool const s_bSetSpaces = false;
 
 // ----------------------------------------------------------------------------
 
@@ -104,26 +94,19 @@ const WCHAR* const g_CodeFontPrioList[10] = { L"Cascadia Code", L"Cascadia Mono"
 const WCHAR* const g_TextFontPrioList[7] = { L"Cascadia Mono", L"Cousine", L"Roboto Mono", L"DejaVu Sans Mono",
     L"Inconsolata", L"Consolas", L"Lucida Console" };
 
-WCHAR CodeFontPrioListStrgBuf[LARGE_BUFFER] = { 0 };
-WCHAR TextFontPrioListStrgBuf[LARGE_BUFFER] = { 0 };
+WCHAR CodeFontPrioListStrgBuf[LARGE_BUFFER] = {};
+WCHAR TextFontPrioListStrgBuf[LARGE_BUFFER] = {};
 
 // ----------------------------------------------------------------------------
 
-static int s_iStatusbarSections[STATUS_SECTOR_COUNT] = SBS_INIT_MINUS;
-
-// ----------------------------------------------------------------------------
-
-constexpr bool SI_Success(const SI_Error rc) noexcept
-{
-    return ((rc == SI_Error::SI_OK) || (rc == SI_Error::SI_UPDATED) || (rc == SI_Error::SI_INSERTED));
-};
+static sectors_t<int> s_iStatusbarSections = SectorsFilledWith(-1);
 
 // ============================================================================
 
 
-bool CanAccessPath(const HPATHL hpth, DWORD genericAccessRights)
+bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
 {
-    if (Path_IsEmpty(hpth)) {
+    if (StrIsEmpty(path)) {
         return false;
     }
     DWORD                      length  = 0;
@@ -131,22 +114,29 @@ bool CanAccessPath(const HPATHL hpth, DWORD genericAccessRights)
 
     // check for read-only file attribute
     if (genericAccessRights & GENERIC_WRITE) {
-        if (IsReadOnly(Path_GetFileAttributes(hpth))) {
+        // A failed query reads as not writable.
+        WIN32_FILE_ATTRIBUTE_DATA attributes;
+        DWORD const queried = Path_QueryAttributesPath(path, &attributes);
+        if (queried != ERROR_SUCCESS) {
+            DiagLog(L"Settings: attribute query failed: %lu\n", queried);
+            return false;
+        }
+        if (IsReadOnly(attributes.dwFileAttributes)) {
             return false;
         }
     }
 
     bool bRet = false;
     // check security tokens
-    if (!::GetFileSecurityW(Path_Get(hpth), secInfo, NULL, 0, &length) && (ERROR_INSUFFICIENT_BUFFER == GetLastError())) {
+    if (!::GetFileSecurityW(path, secInfo, nullptr, 0, &length) && (ERROR_INSUFFICIENT_BUFFER == GetLastError())) {
         auto const security = static_cast<PSECURITY_DESCRIPTOR>(AllocMem(length, HEAP_ZERO_MEMORY));
-        if (security && ::GetFileSecurityW(Path_Get(hpth), secInfo, security, length, &length)) {
-            HANDLE hToken = NULL;
+        if (security && ::GetFileSecurityW(path, secInfo, security, length, &length)) {
+            HANDLE hToken = nullptr;
             if (::OpenProcessToken(::GetCurrentProcess(), TOKEN_IMPERSONATE | TOKEN_QUERY | TOKEN_DUPLICATE | STANDARD_RIGHTS_READ, &hToken)) {
-                HANDLE hImpersonatedToken = NULL;
+                HANDLE hImpersonatedToken = nullptr;
                 if (::DuplicateToken(hToken, SecurityImpersonation, &hImpersonatedToken)) {
                     GENERIC_MAPPING mapping       = {0xFFFFFFFF};
-                    PRIVILEGE_SET   privileges    = {0};
+                    PRIVILEGE_SET   privileges    = {};
                     DWORD           grantedAccess = 0, privilegesLength = sizeof(privileges);
                     BOOL            result = FALSE;
 
@@ -172,91 +162,21 @@ bool CanAccessPath(const HPATHL hpth, DWORD genericAccessRights)
 
 
 // ----------------------------------------------------------------------------
-// No mechanism for  EXCLUSIVE WRITE / SHARD READ:
-// cause we need completely synchronized exclusive access for READ _and_ WRITE
-// of complete file to preserve integrity of any transaction
-// ----------------------------------------------------------------------------
-
-HANDLE AcquireWriteFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
+void ReportIniFileError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error)
 {
-    if (StrIsEmpty(lpIniFilePath)) {
-        return INVALID_HANDLE_VALUE;
-    }
-
-    bool bLocked = false;
-
-    HANDLE hFile = CreateFile(lpIniFilePath,
-                              GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                              OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    if (IS_VALID_HANDLE(hFile)) {
-        bLocked = LockFileEx(hFile, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, 0, &rOvrLpd); // wait for exclusive lock
-        if (!bLocked) {
-            HSTRINGW msg = StrgCreate(NULL);
-            StrgFormat(msg, L"AcquireWriteFileLock(%s): NO EXCLUSIVE LOCK ACQUIRED!", lpIniFilePath);
-            InfoBoxLastError(StrgGet(msg), 0);
-            StrgDestroy(msg);
-        }
-    } else {
-        HSTRINGW msg = StrgCreate(NULL);
-        StrgFormat(msg, L"AcquireWriteFileLock(%s): INVALID FILE HANDLE!", lpIniFilePath);
-        InfoBoxLastError(StrgGet(msg), 0);
-        StrgDestroy(msg);
-    }
-    return (bLocked ? hFile : INVALID_HANDLE_VALUE);
-}
-
-// ----------------------------------------------------------------------------
-
-#define LOCKFILE_SHARED_LOCK (0x00000000)
-
-HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
-{
-    if (StrIsEmpty(lpIniFilePath)) {
-        return INVALID_HANDLE_VALUE;
-    }
-
-    bool bLocked = false;
-
-    HANDLE hFile = CreateFile(lpIniFilePath,
-                              GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    if (IS_VALID_HANDLE(hFile)) {
-        bLocked = LockFileEx(hFile, LOCKFILE_SHARED_LOCK, 0, MAXDWORD, 0, &rOvrLpd);
-        if (!bLocked) {
-            HSTRINGW msg = StrgCreate(NULL);
-            StrgFormat(msg, L"AcquireReadFileLock(%s): NO READER LOCK ACQUIRED!", lpIniFilePath);
-            InfoBoxLastError(StrgGet(msg), 0);
-            StrgDestroy(msg);
-        }
-    } else {
-        HSTRINGW msg = StrgCreate(NULL);
-        StrgFormat(msg, L"AcquireReadFileLock(%s): INVALID FILE HANDLE!", lpIniFilePath);
-        InfoBoxLastError(StrgGet(msg), 0);
-        StrgDestroy(msg);
-    }
-    return (bLocked ? hFile : INVALID_HANDLE_VALUE);
-}
-
-// ----------------------------------------------------------------------------
-
-bool ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
-{
-    bool bUnLocked = true;
-    if (IS_VALID_HANDLE(hFile)) {
-        FlushFileBuffers(hFile);
-        bUnLocked = !UnlockFileEx(hFile, 0, MAXDWORD, 0, &rOvrLpd);
-        CloseHandle(hFile);
-    }
-    return bUnLocked;
+    std::wstring message(operation);
+    message += L'(';
+    message += path;
+    message += L"): ";
+    message += detail;
+    InfoBoxLastError(message.c_str(), error);
 }
 
 // ============================================================================
 //
 //  Cross-instance INI save serialization
 //
-static HANDLE s_hMtxIniFileSave = NULL;
+static HANDLE s_hMtxIniFileSave = nullptr;
 
 static unsigned long _HashIniPath(LPCWSTR path)
 {
@@ -265,164 +185,62 @@ static unsigned long _HashIniPath(LPCWSTR path)
         WCHAR ch = *path;
         if (ch >= L'A' && ch <= L'Z') { ch += 32; }
         if (ch == L'/') { ch = L'\\'; }
-        hash = ((hash << 5) + hash) ^ (unsigned long)ch;
+        hash = ((hash << 5) + hash) ^ static_cast<unsigned long>(ch);
     }
     return hash;
 }
 
-extern "C" void InitIniFileSaveMutex(void)
+void InitIniFileSaveMutex()
 {
-    if (Path_IsEmpty(Paths.IniFile)) {
+    if (Paths.IniFile.empty()) {
         return;
     }
     if (IS_VALID_HANDLE(s_hMtxIniFileSave)) {
         CloseHandle(s_hMtxIniFileSave);
-        s_hMtxIniFileSave = NULL;
+        s_hMtxIniFileSave = nullptr;
     }
     WCHAR szMutexName[80];
-    unsigned long const hash = _HashIniPath(Path_Get(Paths.IniFile));
+    unsigned long const hash = _HashIniPath(Paths.IniFile.c_str());
     StringCchPrintfW(szMutexName, COUNTOF(szMutexName),
                      L"Local\\Notepad3_INI_%08lX", hash);
-    s_hMtxIniFileSave = CreateMutexW(NULL, FALSE, szMutexName);
+    s_hMtxIniFileSave = CreateMutexW(nullptr, FALSE, szMutexName);
 }
 
-extern "C" void CloseIniFileSaveMutex(void)
+void CloseIniFileSaveMutex()
 {
     if (IS_VALID_HANDLE(s_hMtxIniFileSave)) {
         CloseHandle(s_hMtxIniFileSave);
-        s_hMtxIniFileSave = NULL;
+        s_hMtxIniFileSave = nullptr;
     }
 }
 
 // ============================================================================
-
-static CSimpleIni s_TMPINI(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-extern "C" bool CopyToTmpCache(LPCSTR lpIniFileResource) {
-    if (StrIsEmptyA(lpIniFileResource)) {
-        return false;
-    }
-    // should be UTF-8 or CP-437
-    return SI_Success(s_TMPINI.LoadData(lpIniFileResource));
-}
-
-extern "C" size_t TmpCacheGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-    LPWSTR lpReturnedString, const size_t cchReturnedString) {
-    bool bHasMultiple = false;
-    StringCchCopy(lpReturnedString, cchReturnedString,
-        s_TMPINI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple));
-    //assert(!bHasMultiple);
-    return StringCchLen(lpReturnedString, cchReturnedString);
-}
-
-extern "C" bool TmpCacheSetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString) {
-    SI_Error const rc = s_TMPINI.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-extern "C" bool ResetTmpCache() {
-    s_TMPINI.Reset();
-    return true;
-}
-
-// ============================================================================
-
-static bool s_bIniFileCacheLoaded = false;
-static CSimpleIni s_INI(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-extern "C" bool ResetIniFileCache()
-{
-    s_INI.Reset();
-    s_bIniFileCacheLoaded = false;
-    return true;
-}
-
-
-extern "C" bool LoadIniFileCache(const HPATHL hpthIniFile)
-{
-    if (Path_IsEmpty(hpthIniFile) || !Path_IsExistingFile(hpthIniFile)) {
-        return false;
-    }
-
-    s_INI.SetSpaces(s_bSetSpaces);
-    s_INI.SetMultiLine(s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hIniFile = AcquireReadFileLock(Path_Get(hpthIniFile), ovrLpd);
-
-    if (!IS_VALID_HANDLE(hIniFile)) {
-        return false;
-    }
-
-    s_bIniFileCacheLoaded = SI_Success(s_INI.LoadFile(hIniFile));
-
-    ReleaseFileLock(hIniFile, ovrLpd);
-
-    return s_bIniFileCacheLoaded;
-}
-
-
-extern "C" bool IsIniFileCached()
-{
-    return s_bIniFileCacheLoaded;
-}
-
-
-extern "C" bool SaveIniFileCache(const HPATHL hpthIniFile)
-{
-    if (!s_bIniFileCacheLoaded || Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE hIniFile = AcquireWriteFileLock(Path_Get(hpthIniFile), ovrLpd);
-
-    if (!IS_VALID_HANDLE(hIniFile)) {
-        return false;
-    }
-
-    s_INI.SetSpaces(s_bSetSpaces);
-    s_INI.SetMultiLine(s_bUseMultiLine);
-
-    bool const res = SI_Success(s_INI.SaveFile(hIniFile, s_bWriteSIG));
-
-    ReleaseFileLock(hIniFile, ovrLpd);
-
-    return res;
-}
-
-
-// =============================================================================
 //
 //  OpenSettingsFile()
 //
 
-typedef struct iniOpen_t {
-    CHAR fctname[80];
-    struct iniOpen_t* next;
-} iniOpen_t;
-
-static iniOpen_t * s_pOpenStackHead = NULL; /* important- initialize to NULL! */
-static bool s_bIFCReadOnly = true;
+// The depth cannot fail to grow. Openers pass string literals; their names feed only the Debug nesting check.
+static LPCSTR s_OpenStackNames[8] = { nullptr };
+static int    s_iOpenStackDepth = 0;
+static bool   s_bIFCReadOnly = true;
 
 static inline void pushStackHead(LPCSTR fctname)
 {
-    auto* pOpenBy = (iniOpen_t*)AllocMem(sizeof(iniOpen_t), HEAP_ZERO_MEMORY);
-    if (pOpenBy) {
-        StringCchCopyA(pOpenBy->fctname, COUNTOF(pOpenBy->fctname), fctname);
-        STACK_PUSH(s_pOpenStackHead, pOpenBy);
+    if (s_iOpenStackDepth < static_cast<int>(COUNTOF(s_OpenStackNames))) {
+        s_OpenStackNames[s_iOpenStackDepth] = fctname;
     }
+    ++s_iOpenStackDepth;
 }
 
-extern "C" bool OpenSettingsFile(LPCSTR fctname)
+bool OpenSettingsFile(LPCSTR fctname)
 {
-    if (Path_IsNotEmpty(Paths.IniFile)) {
+    if (!Paths.IniFile.empty()) {
 
-        Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile, NULL);
+        Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), nullptr);
 
         if (!IsIniFileCached()) {
             ResetIniFileCache();
-            LoadIniFileCache(Paths.IniFile);
+            LoadIniFileCache(Paths.IniFile.c_str());
             s_bIFCReadOnly = true; 
         }
     } else {
@@ -443,21 +261,22 @@ extern "C" bool OpenSettingsFile(LPCSTR fctname)
 static inline void popCheckStackHead(LPCSTR fctname)
 {
     UNREFERENCED_PARAMETER(fctname); // NDEBUG mode
-    iniOpen_t* pOpenBy = NULL;
-    STACK_POP(s_pOpenStackHead, pOpenBy);
-    assert(StrCmpA(fctname, pOpenBy->fctname) == 0);
-    FreeMem(pOpenBy);
+    if (s_iOpenStackDepth <= 0) {
+        return;
+    }
+    --s_iOpenStackDepth;
+    assert((s_iOpenStackDepth >= static_cast<int>(COUNTOF(s_OpenStackNames))) || (strcmp(fctname, s_OpenStackNames[s_iOpenStackDepth]) == 0));
 }
 
-extern "C" bool CloseSettingsFile(LPCSTR fctname, bool bSaveSettings)
+bool CloseSettingsFile(LPCSTR fctname, bool bSaveSettings)
 {
     UNREFERENCED_PARAMETER(fctname);
 
     if (!IsIniFileCached()) {
-        assert(STACK_EMPTY(s_pOpenStackHead));
+        assert(s_iOpenStackDepth == 0);
         return false;
     }
-    assert(!STACK_EMPTY(s_pOpenStackHead));
+    assert(s_iOpenStackDepth > 0);
     popCheckStackHead(fctname);
 
     if (Globals.bCanSaveIniFile) {
@@ -467,448 +286,42 @@ extern "C" bool CloseSettingsFile(LPCSTR fctname, bool bSaveSettings)
         }
 
         bool bSaved = false;
-        if (STACK_EMPTY(s_pOpenStackHead)) {
+        if (s_iOpenStackDepth == 0) {
             if (!s_bIFCReadOnly) {
-                bSaved = SaveIniFileCache(Paths.IniFile);
+                bSaved = SaveIniFileCache(Paths.IniFile.c_str());
             }
             ResetIniFileCache();
         }
         return bSaved;
     }
-    assert(STACK_EMPTY(s_pOpenStackHead));
+    assert(s_iOpenStackDepth == 0);
     return false;
 }
-
-
-
-// =============================================================================
-//
-//  Manipulation of (cached) ini file
-//
-// =============================================================================
-
-
-extern "C" size_t IniSectionGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                                      LPWSTR lpReturnedString, const size_t cchReturnedString)
-{
-    bool bHasMultiple = false;
-    StringCchCopy(lpReturnedString, cchReturnedString,
-                   s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple));
-    //assert(!bHasMultiple);
-    return StringCchLen(lpReturnedString, cchReturnedString);
-}
-// ============================================================================
-
-
-extern "C" size_t IniSectionGetStringNoQuotes(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                                              LPWSTR lpReturnedString, const size_t cchReturnedString)
-{
-    bool bHasMultiple = false;
-    StringCchCopy(lpReturnedString, cchReturnedString,
-                   s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple));
-    //assert(!bHasMultiple);
-    StrTrim(lpReturnedString, L"\"'");
-    return StringCchLen(lpReturnedString, cchReturnedString);
-}
-// ============================================================================
-
-
-extern "C" int IniSectionGetInt(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iDefault)
-{
-    bool bHasMultiple = false;
-    auto const iValue = (int)s_INI.GetLongValue(lpSectionName, lpKeyName, (long)iDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return iValue;
-}
-// ============================================================================
-
-
-extern "C" long IniSectionGetLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lDefault)
-{
-    bool bHasMultiple = false;
-    auto const lValue = s_INI.GetLongValue(lpSectionName, lpKeyName, lDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return lValue;
-}
-// ============================================================================
-
-
-extern "C" long long IniSectionGetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long long llDefault)
-{
-    bool bHasMultiple = false;
-    auto const lValue = s_INI.GetLongLongValue(lpSectionName, lpKeyName, llDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return lValue;
-}
-// ============================================================================
-
-
-extern "C" double IniSectionGetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dDefault)
-{
-    bool bHasMultiple = false;
-    double const dValue = s_INI.GetDoubleValue(lpSectionName, lpKeyName, dDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return dValue;
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionGetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
-{
-    bool bHasMultiple = false;
-    bool const bValue = s_INI.GetBoolValue(lpSectionName, lpKeyName, bDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return bValue;
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionSetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString)
-{
-    SI_Error const rc = s_INI.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionSetInt(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, (long)iValue, nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-extern "C" bool IniSectionSetLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-extern "C" bool IniSectionSetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long long llValue)
-{
-    SI_Error const rc = s_INI.SetLongLongValue(lpSectionName, lpKeyName, llValue, nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-extern "C" bool IniSectionSetHex(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, (long)iValue, nullptr, true, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionSetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dValue)
-{
-    SI_Error const rc = s_INI.SetDoubleValue(lpSectionName, lpKeyName, dValue, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionSetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
-{
-    SI_Error const rc = s_INI.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionDelete(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bRemoveEmpty)
-{
-    return s_INI.Delete(lpSectionName, lpKeyName, bRemoveEmpty);
-}
-// ============================================================================
-
-
-extern "C" bool IniSectionClear(LPCWSTR lpSectionName, bool bRemoveEmpty)
-{
-    bool const ok = s_INI.Delete(lpSectionName, nullptr, bRemoveEmpty);
-    if (!bRemoveEmpty) {
-        SI_Error const rc = s_INI.SetValue(lpSectionName, nullptr, nullptr);
-        return SI_Success(rc);
-    }
-    return ok;
-}
-// ============================================================================
-
-extern "C" int IniSectionGetKeyCount(LPCWSTR lpSectionName)
-{
-    return s_INI.GetSectionSize(lpSectionName);
-}
-// ============================================================================
-
-extern "C" bool IniClearAllSections(LPCWSTR lpPrefix, bool bRemoveEmpty)
-{
-    CSimpleIni::TNamesDepend Sections;
-    s_INI.GetAllSections(Sections);
-    for (const auto& section : Sections) {
-        if (StrCmpIW(section.pItem, lpPrefix) == 0) {
-            IniSectionClear(section.pItem, bRemoveEmpty);
-        }
-    }
-    return true;
-}
-// ============================================================================
-
-
-// ============================================================================
-// ============================================================================
-
-
-extern "C" size_t IniFileGetString(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                                   LPWSTR lpReturnedString, size_t cchReturnedString)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-        return StringCchLen(lpReturnedString, cchReturnedString);
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-        return StringCchLen(lpReturnedString, cchReturnedString);
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        StringCchCopy(lpReturnedString, cchReturnedString, Ini.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple));
-        //assert(!bHasMultiple);
-    } else {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-    }
-    return StringCchLen(lpReturnedString, cchReturnedString);
-}
-// ============================================================================
-
-
-extern "C" bool IniFileSetString(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        SI_Error const res = Ini.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-        rc = SI_Success(res) ? SI_Error::SI_OK : SI_Error::SI_FAIL;
-        if (SI_Success(rc)) {
-            rc = Ini.SaveFile(hFile, s_bWriteSIG);
-        }
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" long IniFileGetLong(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lDefault)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return lDefault;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return lDefault;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        int const iValue = Ini.GetLongValue(lpSectionName, lpKeyName, lDefault, &bHasMultiple);
-        //assert(!bHasMultiple);
-        return iValue;
-    }
-    return lDefault;
-}
-// ============================================================================
-
-
-extern "C" bool IniFileSetLong(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lValue)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniFileGetBool(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return bDefault;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return bDefault;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-        bool const bValue = Ini.GetBoolValue(lpSectionName, lpKeyName, bDefault, &bHasMultiple);
-        //assert(!bHasMultiple);
-        return bValue;
-    }
-    return bDefault;
-}
-// ============================================================================
-
-
-extern "C" bool IniFileSetBool(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniFileDelete(const HPATHL hpthIniFile, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bRemoveEmpty)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireWriteFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    if (SI_Success(rc)) {
-        Ini.Delete(lpSectionName, lpKeyName, bRemoveEmpty);
-        rc = Ini.SaveFile(hFile, s_bWriteSIG);
-    }
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-extern "C" bool IniFileIterateSection(const HPATHL hpthIniFile, LPCWSTR lpSectionName, IterSectionFunc_t callBack)
-{
-    if (Path_IsEmpty(hpthIniFile)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hFile = AcquireReadFileLock(Path_Get(hpthIniFile), ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    SI_Error rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    if (SI_Success(rc)) {
-        bool bHasMultiple = false;
-
-        // get all keys in a section
-        CSimpleIniW::TNamesDepend keyList;
-        Ini.GetAllKeys(lpSectionName, keyList);
-        keyList.sort(CSimpleIniW::Entry::LoadOrder());
-
-        for (const auto& key : keyList) {
-            callBack(key.pItem, Ini.GetValue(lpSectionName, key.pItem, L"", &bHasMultiple));
-        }
-    }
-    return SI_Success(rc);
-}
-// ============================================================================
-
 
 
 // =============================================================================
 //
 //  AddFilePathToRecentDocs()
 //
-extern "C" void AddFilePathToRecentDocs(const HPATHL hpthFile)
+void AddFilePathToRecentDocs(LPCWSTR path)
 {
-    if (Path_IsEmpty(hpthFile)) {
+    if (StrIsEmpty(path)) {
         return;
     }
-    HPATHL const hpth = Path_Copy(hpthFile);
-    Path_CanonicalizeEx(hpth, NULL);
+    std::wstring canonical(path);
+    if (Path_CanonicalizeText(canonical, nullptr) != ERROR_SUCCESS) {
+        DiagLog(L"Recent documents: path preparation failed\n");
+        return;
+    }
 
     if (Flags.ShellUseSystemMRU) {
 #if TRUE
-        SHAddToRecentDocs(SHARD_PATHW, Path_Get(hpth));
+        SHAddToRecentDocs(SHARD_PATHW, canonical.c_str());
 #else
-        (void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_SPEED_OVER_MEMORY | COINIT_DISABLE_OLE1DDE);
+        (void)CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_SPEED_OVER_MEMORY | COINIT_DISABLE_OLE1DDE);
 
-        IShellItem* pShellItem = NULL;
-        HRESULT const hr = SHCreateItemFromParsingName(szFilePath, NULL, IID_PPV_ARGS(&pShellItem));
+        IShellItem* pShellItem = nullptr;
+        HRESULT const hr = SHCreateItemFromParsingName(szFilePath, nullptr, IID_PPV_ARGS(&pShellItem));
 
         if (SUCCEEDED(hr)) {
             SHARDAPPIDINFO info;
@@ -920,7 +333,6 @@ extern "C" void AddFilePathToRecentDocs(const HPATHL hpthFile)
         CoUninitialize();
 #endif
     }
-    Path_Release(hpth);
 }
 
 
@@ -929,12 +341,12 @@ extern "C" void AddFilePathToRecentDocs(const HPATHL hpthFile)
 //
 //  ClearDestinationsOnRecentDocs()
 //
-extern "C" void ClearDestinationsOnRecentDocs()
+void ClearDestinationsOnRecentDocs()
 {
-    (void)CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_SPEED_OVER_MEMORY | COINIT_DISABLE_OLE1DDE);
+    (void)CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_SPEED_OVER_MEMORY | COINIT_DISABLE_OLE1DDE);
 
-    IApplicationDestinations* pDestinations = NULL;
-    HRESULT hr = CoCreateInstance(CLSID_ApplicationDestinations, NULL, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pDestinations));
+    IApplicationDestinations* pDestinations = nullptr;
+    HRESULT hr = CoCreateInstance(CLSID_ApplicationDestinations, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&pDestinations));
 
     if (SUCCEEDED(hr)) {
         hr = pDestinations->SetAppID(Settings2.AppUserModelID);
@@ -948,272 +360,311 @@ extern "C" void ClearDestinationsOnRecentDocs()
 #endif
 
 
+// True for an existing file and for a failed query: another INI must not replace one that may exist.
+static bool _IniFileMayExist(LPCWSTR path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA attributes;
+    DWORD const queried = Path_QueryAttributesPath(path, &attributes);
+    if (queried != ERROR_SUCCESS) {
+        DiagLog(L"Settings: INI attribute query failed: %lu\n", queried);
+        return true;
+    }
+    return IsExistingFile(attributes.dwFileAttributes);
+}
+
+
 // =============================================================================
 //
 //  _CheckAndSetIniFile()
 //
-static bool _CheckAndSetIniFile(HPATHL hpth_in_out)
+// Stores the existing INI file for path in path: path itself (expanded, relative to the application),
+// else its file name in %APPDATA%\Rizonesoft\Notepad3 or in the user's profile. Path stays unchanged
+// when none exists or preparing a candidate fails.
+static bool _CheckAndSetIniFile(std::wstring& path)
 {
-    HPATHL hPathEx = Path_Copy(hpth_in_out);
-    Path_ExpandEnvStrings(hPathEx);
-
-    bool result = false;
-    if (Path_IsRelative(hPathEx)) {
-        //Path_RelativeToApp(hPathEx, true, false, true); // already expanded
-        Path_RelativeToApp(hPathEx, false, false, true);
-        result = Path_IsExistingFile(hPathEx);
+    std::wstring candidate(path);
+    // A failed expansion or conversion reads as missing: the current directory is not the base.
+    bool result = Path_ExpandEnvStringsText(candidate);
+    if (result && Path_IsRelativePath(candidate.c_str())) {
+        result = Path_AbsoluteFromAppText(candidate, false) == ERROR_SUCCESS;
     }
-    else if (Path_IsExistingFile(hPathEx)) {
-        result = true;
-    }
+    result = result && _IniFileMayExist(candidate.c_str());
 
     // ---  Alternate Search Paths  ---
 
-    const wchar_t* const wchMore = Path_IsNotEmpty(hpth_in_out) ? Path_FindFileName(hpth_in_out) : SAPPNAME L".ini";
+    LPCWSTR const wchMore = !path.empty() ? Path_FindFileNamePath(path.c_str()) : SAPPNAME L".ini";
 
     if (!result) {
         // Application Data (%APPDATA%)
-        HPATHL happdata = Path_Allocate(NULL);
-        if (Path_GetKnownFolder(FOLDERID_RoamingAppData, happdata)) {
-            Path_Append(happdata, L"Rizonesoft");
-            Path_Append(happdata, L"Notepad3");
-            Path_Append(happdata, wchMore);
-            result = Path_IsExistingFile(happdata);
-            if (result) {
-                Path_Swap(hPathEx, happdata);
+        std::wstring appdata;
+        if (Path_GetKnownFolderText(FOLDERID_RoamingAppData, appdata) == ERROR_SUCCESS) {
+            Path_AppendText(appdata, L"Rizonesoft");
+            Path_AppendText(appdata, L"Notepad3");
+            Path_AppendText(appdata, wchMore);
+            if (_IniFileMayExist(appdata.c_str())) {
+                candidate.swap(appdata);
                 result = true;
             }
         }
-        Path_Release(happdata);
     }
 
     if (!result) {
         // Home (%HOMEPATH%) user's profile dir
-        HPATHL hprofile = Path_Allocate(NULL);
-        if (Path_GetKnownFolder(FOLDERID_Profile, hprofile)) {
-            Path_Append(hprofile, wchMore);
-            result = Path_IsExistingFile(hprofile);
-            if (result) {
-                Path_Swap(hPathEx, hprofile);
+        std::wstring profile;
+        if (Path_GetKnownFolderText(FOLDERID_Profile, profile) == ERROR_SUCCESS) {
+            Path_AppendText(profile, wchMore);
+            if (_IniFileMayExist(profile.c_str())) {
+                candidate.swap(profile);
                 result = true;
             }
         }
-        Path_Release(hprofile);
     }
 
-#if 0
-    if (!result) {
-        // in general search path
-        Path_Reset(hPathEx, Path_IsNotEmpty(hpth_in_out) ? Path_FindFileName(hpth_in_out) : SAPPNAME L".ini");
-        Path_ExpandEnvStrings(hPathEx);
-        HPATHL hsearchpth = Path_Allocate(NULL);
-        LPWSTR const buf = Path_WriteAccessBuf(hsearchpth, PATHLONG_MAX_CCH);
-        if (SearchPathW(NULL, Path_Get(hPathEx), L".ini", PATHLONG_MAX_CCH, buf, NULL)) {
-            Path_Sanitize(hsearchpth);
-            Path_FreeExtra(hsearchpth, MAX_PATH_EXPLICIT);
-            Path_Swap(hPathEx, hsearchpth);
-            result = true;
-        }
-        Path_Release(hsearchpth);
-    }
-#endif
-    
     if (result) {
-        Path_Swap(hpth_in_out, hPathEx);
+        path.swap(candidate);
     }
-
-    Path_Release(hPathEx);
     return result;
 }
 // ============================================================================
 
 
-static bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, HPATHL hpth_in_out, int maxDepth)
+static bool _PrepareDefaultDirectory(std::wstring& target, LPCWSTR source, LPCWSTR key,
+                                     bool trimQuotes, bool canonicalize, bool keepEmpty)
+{
+    bool prepared = false;
+    size_t length = 0;
+    if (source && SUCCEEDED(StringCchLengthW(source, PATHLONG_MAX_CCH, &length))) {
+        std::wstring value(source, length);
+        if (trimQuotes && !value.empty()) {
+            StrTrimW(value.data(), L"\"'");
+            value.resize(wcslen(value.c_str()));
+        }
+        if (value.empty()) {
+            if (!keepEmpty) { target.clear(); }
+            prepared = true;
+        }
+        else if (canonicalize) {
+            if (Path_CanonicalizeText(value, Paths.ModuleDirectory.c_str()) == ERROR_SUCCESS && value.size() < PATHLONG_MAX_CCH) {
+                target.swap(value);
+                prepared = true;
+            }
+        }
+        else if (Path_ExpandToolSetting(value) == ERROR_SUCCESS && value.size() < PATHLONG_MAX_CCH) {
+            target.swap(value);
+            prepared = true;
+        }
+    }
+    if (!prepared) { DiagLog(L"Settings: unable to prepare %s\n", key); }
+    return prepared;
+}
+
+static void _LoadRedirectDefaultDirectory(LPCWSTR ini)
+{
+    std::wstring buffer(PATHLONG_MAX_CCH + 1, L'\0');
+    size_t const length = IniFileGetString(ini, Constants.Settings2_Section, L"DefaultDirectory",
+                                           L"", buffer.data(), buffer.size());
+    if (length >= PATHLONG_MAX_CCH) {
+        DiagLog(L"Settings: unable to prepare DefaultDirectory\n");
+    }
+    else if (length) {
+        _PrepareDefaultDirectory(Settings2.DefaultDirectory, buffer.c_str(), L"DefaultDirectory", false, false, true);
+    }
+}
+
+static void _SetIniFileFallback(LPCWSTR path)
+{
+    Paths.IniFileDefault.assign(path);
+}
+
+static DWORD _ReadIniRedirect(LPCWSTR ini, LPCWSTR section, LPCWSTR key, std::wstring& value)
+{
+    std::wstring buffer(PATHLONG_MAX_CCH + 1, L'\0');
+    size_t const length = IniFileGetString(ini, section, key, L"", buffer.data(), buffer.size());
+    if (length >= PATHLONG_MAX_CCH) { return ERROR_INSUFFICIENT_BUFFER; }
+    buffer.resize(length);
+    value.swap(buffer);
+    return ERROR_SUCCESS;
+}
+
+static bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std::wstring& path, int maxDepth)
 {
     bool result = false;
     for (int depth = 0; depth < maxDepth; ++depth) {
-        if (!Path_IsExistingFile(hpth_in_out)) {
+        if (!_IniFileMayExist(path.c_str())) {
             break;
         }
 
         // pick up DefaultDirectory from each redirecting INI (later files override earlier ones)
-        HPATHL hdefDir = Path_Allocate(NULL);
-        LPWSTR const defDirBuf = Path_WriteAccessBuf(hdefDir, PATHLONG_MAX_CCH);
-        if (IniFileGetString(hpth_in_out, Constants.Settings2_Section, L"DefaultDirectory", L"", defDirBuf, PATHLONG_MAX_CCH)) {
-            Path_Sanitize(hdefDir);
-            Path_FreeExtra(hdefDir, 0);
-            Path_Reset(Settings2.DefaultDirectory, Path_Get(hdefDir));
-            Path_ExpandEnvStrings(Settings2.DefaultDirectory);
-        }
-        Path_Release(hdefDir);
+        _LoadRedirectDefaultDirectory(path.c_str());
 
-        HPATHL hredirect = Path_Allocate(NULL);
-        LPWSTR const buf = Path_WriteAccessBuf(hredirect, PATHLONG_MAX_CCH);
-        if (IniFileGetString(hpth_in_out, lpszSecName, lpszKeyName, L"", buf, PATHLONG_MAX_CCH)) {
-            Path_Sanitize(hredirect);
-            Path_FreeExtra(hredirect, 0);
-            if (_CheckAndSetIniFile(hredirect)) {
-                // Redirect target exists — use it
-                Path_Swap(hpth_in_out, hredirect);
-            }
-            else {
-                // Redirect target doesn't exist — try to create it
-                // (admin explicitly configured this redirect)
-                Path_ExpandEnvStrings(hredirect);
-                if (Path_IsRelative(hredirect)) {
-                    Path_RelativeToApp(hredirect, false, false, true);
-                }
-                if (CreateIniFile(hredirect, NULL)) {
-                    Path_Swap(hpth_in_out, hredirect);
-                } else {
-                    // Creation failed — remember target for "Save Settings Now"
-                    Path_Reset(Paths.IniFileDefault, Path_Get(hredirect));
-                    Path_CanonicalizeEx(hpth_in_out, Paths.ModuleDirectory);
-                }
-            }
-            result = true;
+        std::wstring redirect;
+        if (_ReadIniRedirect(path.c_str(), lpszSecName, lpszKeyName, redirect) != ERROR_SUCCESS) {
+            DiagLog(L"Settings: unable to prepare INI redirect\n");
+            break;
         }
-        else {
-            Path_Release(hredirect);
+        if (redirect.empty()) {
             break;  // no redirect entry found, stop chaining
         }
-        Path_Release(hredirect);
+        if (_CheckAndSetIniFile(redirect)) {
+            // Redirect target exists — use it
+            path.swap(redirect);
+        }
+        else {
+            // Redirect target doesn't exist — try to create it
+            // (admin explicitly configured this redirect)
+            if (!Path_ExpandEnvStringsText(redirect) ||
+                (Path_IsRelativePath(redirect.c_str()) && Path_AbsoluteFromAppText(redirect, false) != ERROR_SUCCESS)) {
+                DiagLog(L"Settings: unable to prepare INI redirect\n");
+                break;
+            }
+            if (CreateIniFile(redirect.c_str(), nullptr)) {
+                path.swap(redirect);
+            } else {
+                // Creation failed — retain the target as a fallback; another pass would repeat the attempt and its error box.
+                _SetIniFileFallback(redirect.c_str());
+                (void)Path_CanonicalizeText(path, Paths.ModuleDirectory.c_str());
+                result = true;
+                break;
+            }
+        }
+        result = true;
     }
     return result;
 }
 // =============================================================================
 
 
-extern "C" bool FindIniFile()
+bool FindIniFile()
 {
     bool bFound = false;
 
-    HPATHL hdir_pth = Path_Allocate(NULL);
-    Path_GetAppDirectory(hdir_pth);
-    SetEnvironmentVariableW(NOTEPAD3_MODULE_DIR_ENV_VAR, Path_Get(hdir_pth));
-    Path_Release(hdir_pth);
+    SetEnvironmentVariableW(NOTEPAD3_MODULE_DIR_ENV_VAR, Paths.ModuleDirectory.c_str());
 
-    if (Path_IsNotEmpty(Paths.IniFile)) {
-        if (wcscmp(Path_Get(Paths.IniFile), L"*?") == 0) {
-            return bFound;
-        }
-        Path_CanonicalizeEx(Paths.IniFile, Paths.ModuleDirectory);
-        bFound = _CheckAndSetIniFile(Paths.IniFile);
+    if (Globals.CmdLnFlag_NoIniFile) {
+        return false;
+    }
+    std::wstring ini(Paths.IniFile);
+    if (!ini.empty()) {
+        (void)Path_CanonicalizeText(ini, Paths.ModuleDirectory.c_str());
+        bFound = _CheckAndSetIniFile(ini);
     } else {
-        // Notepad3.ini
-        Path_GetModuleFilePath(Paths.IniFile);
-        Path_RenameExtension(Paths.IniFile, L".ini");
-        bFound = _CheckAndSetIniFile(Paths.IniFile);
+        // Notepad3.ini; _InitializeStartupDirectories() ends startup without a module path
+        if (!Path_GetModuleFilePathText(ini)) {
+            return false;
+        }
+        Path_RenameExtensionText(ini, L".ini");
+        std::wstring const defaultIni(ini);
+        bFound = _CheckAndSetIniFile(ini);
 
-        if (!bFound) {
-            Path_GetAppDirectory(Paths.IniFile);
-            Path_Append(Paths.IniFile, _W(SAPPNAME) L".ini");
-            bFound = _CheckAndSetIniFile(Paths.IniFile);
+        if (!bFound && Path_GetAppDirectoryText(ini)) {
+            Path_AppendText(ini, _W(SAPPNAME) L".ini");
+            bFound = _CheckAndSetIniFile(ini);
         }
 
         if (bFound) {
             // allow up to two redirections: administrator -> user -> custom
-            if (_HandleIniFileRedirect(_W(SAPPNAME), _W(SAPPNAME) L".ini", Paths.IniFile, 2)) {
-                bFound = _CheckAndSetIniFile(Paths.IniFile);
+            if (_HandleIniFileRedirect(_W(SAPPNAME), _W(SAPPNAME) L".ini", ini, 2)) {
+                bFound = _CheckAndSetIniFile(ini);
             }
 
         } else { // force default name
 
-            Path_GetModuleFilePath(Paths.IniFile);
-            Path_RenameExtension(Paths.IniFile, L".ini");
+            ini = defaultIni;
         }
     }
 
-    Path_NormalizeEx(Paths.IniFile, Paths.ModuleDirectory, true, false);
-
+    Path_NormalizeText(ini, Paths.ModuleDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
+    Paths.IniFile.swap(ini);
     return bFound;
 }
 // =============================================================================
 
 
-extern "C" bool TestIniFile()
+bool TestIniFile()
 {
-    if (wcscmp(Path_Get(Paths.IniFile), L"*?") == 0) {
-        Path_Empty(Paths.IniFileDefault, false);
-        Path_Empty(Paths.IniFile, false);
+    if (Globals.CmdLnFlag_NoIniFile) {
+        Paths.IniFileDefault.clear();
+        Paths.IniFile.clear();
         return false;
     }
+    std::wstring ini(Paths.IniFile);
+    Path_NormalizeText(ini, Paths.ModuleDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
 
-    Path_NormalizeEx(Paths.IniFile, Paths.ModuleDirectory, true, false);
-
-    if (!Path_IsExistingFile(Paths.IniFile)) {
-        Path_Reset(Paths.IniFileDefault, Path_Get(Paths.IniFile));
-        Path_Empty(Paths.IniFile, false);
+    if (!_IniFileMayExist(ini.c_str())) {
+        _SetIniFileFallback(ini.c_str());
+        Paths.IniFile.clear();
         return false;
     }
-
+    Paths.IniFile.swap(ini);
     return true;
 }
 // =============================================================================
 
 
-extern "C" bool CreateIniFile(const HPATHL hini_pth, DWORD* pdwFileSize_out)
+bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
 {
-    if (Path_IsNotEmpty(hini_pth)) {
-
-        HPATHL hdir_path = Path_Copy(hini_pth);
-        Path_RemoveFileSpec(hdir_path);
-        if (Path_IsNotEmpty(hdir_path)) {
-            // Use SHCreateDirectoryExW to create all intermediate directories - fixes #5075
-            HRESULT const hr = Path_CreateDirectoryEx(hdir_path);
-            if (FAILED(hr) && (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))) {
-                Path_Release(hdir_path);
-                if (pdwFileSize_out) { *pdwFileSize_out = 0UL; }
-                return false;
-            }
-        }
-        Path_Release(hdir_path);
-
-        DWORD dwFileSize = 0UL;
-
-        if (!Path_IsExistingFile(hini_pth)) {
-            HANDLE hFile = Path_CreateFile(hini_pth,
-                                       GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-            if (IS_VALID_HANDLE(hFile)) {
-                CloseHandle(hFile); // done
-            } else {
-                WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
-                Path_GetDisplayName(fileName, COUNTOF(fileName), hini_pth, NULL, true);
-                HSTRINGW msg = StrgCreate(NULL);
-                StrgFormat(msg, L"CreateIniFile(%s): FAILED TO CREATE INITIAL INI FILE!", fileName);
-                InfoBoxLastError(StrgGet(msg), 0);
-                StrgDestroy(msg);
-                if (pdwFileSize_out) { *pdwFileSize_out = 0UL; }
-                return false;
-            }
-        } else {
-            HANDLE hFile = Path_CreateFile(hini_pth,
-                                       GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-            if (IS_VALID_HANDLE(hFile)) {
-                DWORD dwFSHigh = 0UL;
-                dwFileSize = GetFileSize(hFile, &dwFSHigh);
-                CloseHandle(hFile);
-            } else {
-                WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
-                Path_GetDisplayName(fileName, COUNTOF(fileName), hini_pth, NULL, true);
-                HSTRINGW msg = StrgCreate(NULL);
-                StrgFormat(msg, L"CreateIniFile(%s): FAILED TO READ FILESIZE!", fileName);
-                InfoBoxLastError(StrgGet(msg), 0);
-                StrgDestroy(msg);
-                dwFileSize = INVALID_FILE_SIZE;
-            }
-        }
-        if (pdwFileSize_out) {
-            *pdwFileSize_out = dwFileSize;
-        }
-
-        return CanAccessPath(hini_pth, GENERIC_WRITE);
+    if (StrIsEmpty(iniPath)) {
+        return false;
     }
-    return false;
+    if (pdwFileSize_out) { *pdwFileSize_out = 0UL; }
+
+    HRESULT hr = S_OK;
+    std::wstring const directory(Path_DirectoryViewText(iniPath));
+    if (!directory.empty()) {
+        // create all intermediate directories - fixes #5075
+        hr = Path_CreateDirectoryExPath(directory.c_str());
+    }
+    if (FAILED(hr) && (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))) {
+        return false;
+    }
+
+    DWORD dwFileSize = 0UL;
+
+    // A failed query must not reach CREATE_ALWAYS, which would truncate an existing INI.
+    WIN32_FILE_ATTRIBUTE_DATA attributes;
+    DWORD const queried = Path_QueryAttributesPath(iniPath, &attributes);
+    if (queried != ERROR_SUCCESS) {
+        WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
+        Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
+        ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO QUERY INI FILE!", queried);
+        return false;
+    }
+    if (!IsExistingFile(attributes.dwFileAttributes)) {
+        HANDLE hFile = Path_CreateFilePath(iniPath,
+                                           GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        if (IS_VALID_HANDLE(hFile)) {
+            CloseHandle(hFile); // done
+        } else {
+            DWORD const error = GetLastError();
+            WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
+            Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
+            ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO CREATE INITIAL INI FILE!", error);
+            return false;
+        }
+    } else {
+        HANDLE hFile = Path_CreateFilePath(iniPath,
+                                           GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        if (IS_VALID_HANDLE(hFile)) {
+            DWORD dwFSHigh = 0UL;
+            dwFileSize = GetFileSize(hFile, &dwFSHigh);
+            CloseHandle(hFile);
+        } else {
+            DWORD const error = GetLastError();
+            WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
+            Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
+            ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO READ FILESIZE!", error);
+            dwFileSize = INVALID_FILE_SIZE;
+        }
+    }
+    if (pdwFileSize_out) {
+        *pdwFileSize_out = dwFileSize;
+    }
+
+    return CanAccessPath(iniPath, GENERIC_WRITE);
 }
 // =============================================================================
 
@@ -1222,11 +673,117 @@ extern "C" bool CreateIniFile(const HPATHL hini_pth, DWORD* pdwFileSize_out)
 //
 //  LoadSettings()
 //
+static bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key)
+{
+    LPCWSTR const source = IniSectionGetValue(section, key, L"");
+    size_t length = 0;
+    if (!source || FAILED(StringCchLengthW(source, PATHLONG_MAX_CCH, &length))) {
+        DiagLog(L"Settings: unable to prepare %s\n", key);
+        return false;
+    }
+    std::wstring value(source, length);
+    std::wstring trimmed(value);
+    if (!trimmed.empty()) {
+        StrTrimW(trimmed.data(), L"\"'");
+        trimmed.resize(wcslen(trimmed.c_str()));
+    }
+    // a quoted program followed by switches keeps its quotes; its users split it with ExtractFirstArgument
+    bool const hasSwitches = trimmed.find(L'"') != std::wstring::npos;
+    if (!hasSwitches) { value.swap(trimmed); }
+    DWORD const error = hasSwitches ? Path_ExpandCommandLine(value) : Path_ExpandToolSetting(value);
+    if (error != ERROR_SUCCESS || value.size() >= PATHLONG_MAX_CCH) {
+        DiagLog(L"Settings: unable to prepare %s\n", key);
+        return false;
+    }
+    target.swap(value);
+    return true;
+}
+
+static bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTarget,
+                                  REFKNOWNFOLDERID folder, LPCWSTR fallback,
+                                  LPCWSTR section, LPCWSTR key)
+{
+    std::wstring defaultValue;
+    DWORD const error = Path_GetKnownFolderText(folder, defaultValue);
+    if (error != ERROR_SUCCESS) {
+        if (error == ERROR_OUTOFMEMORY || error == ERROR_INSUFFICIENT_BUFFER || !fallback || !*fallback) {
+            DiagLog(L"Settings: unable to prepare %s\n", key);
+            return false;
+        }
+        std::wstring value(fallback);
+        target.swap(value);
+        return true;
+    }
+
+    LPCWSTR const source = IniSectionGetValue(section, key, defaultValue.c_str());
+    size_t length = 0;
+    if (!source || FAILED(StringCchLengthW(source, PATHLONG_MAX_CCH, &length))) {
+        DiagLog(L"Settings: unable to prepare %s\n", key);
+        return false;
+    }
+    std::wstring value(source, length);
+    if (!value.empty()) {
+        StrTrimW(value.data(), L"\"'");
+        value.resize(wcslen(value.c_str()));
+    }
+    if (!value.empty() && Path_AbsoluteFromAppText(value, true) != ERROR_SUCCESS) {
+        DiagLog(L"Settings: unable to prepare %s\n", key);
+        return false;
+    }
+    defaultTarget.swap(defaultValue);
+    target.swap(value);
+    return true;
+}
+
+static bool s_bPrintColorModeInIni = false;
+
+// Call after the dark-mode probe: IsSettingDarkMode() is false before it.
+void ApplyPrintColorModeDefault()
+{
+    Defaults.PrintColorMode = IsSettingDarkMode() ? SC_PRINT_INVERTLIGHT : SC_PRINT_COLOURONWHITE;
+    if (!s_bPrintColorModeInIni) {
+        Settings.PrintColorMode = Defaults.PrintColorMode;
+    }
+}
+
+// A [Settings] value is read and written by the type of its member: bool as a boolean, int and
+// enumerations as an integer. A member of another type does not compile.
+template <typename Default>
+static void _LoadSetting(LPCWSTR section, LPCWSTR key, bool& value, bool& defaultValue, Default initial)
+{
+    defaultValue = static_cast<bool>(initial);
+    value = IniSectionGetBool(section, key, defaultValue);
+}
+
+template <typename T, typename Default, typename Min, typename Max>
+    requires std::is_same_v<T, int> || std::is_enum_v<T>
+static void _LoadSetting(LPCWSTR section, LPCWSTR key, T& value, T& defaultValue, Default initial, Min minValue, Max maxValue)
+{
+    defaultValue = static_cast<T>(initial);
+    value = static_cast<T>(std::clamp(IniSectionGetInt(section, key, static_cast<int>(defaultValue)),
+                                      static_cast<int>(minValue), static_cast<int>(maxValue)));
+}
+
+template <typename T>
+    requires std::is_same_v<T, bool>
+static bool _SaveSetting(LPCWSTR section, LPCWSTR key, T value)
+{
+    return IniSectionSetBool(section, key, value);
+}
+
+template <typename T>
+    requires std::is_same_v<T, int> || std::is_enum_v<T>
+static bool _SaveSetting(LPCWSTR section, LPCWSTR key, T value)
+{
+    return IniSectionSetInt(section, key, static_cast<int>(value));
+}
+
 void LoadSettings()
 {
     WCHAR tchKeyName[MIDSZ_BUFFER] = { L'\0' };
 
-    auto* const pPathBuffer = (wchar_t*)AllocMem(PATHLONG_MAX_CCH * sizeof(wchar_t), HEAP_ZERO_MEMORY);
+    std::wstring pathBuffer(PATHLONG_MAX_CCH, L'\0');
+    wchar_t* const pPathBuffer = pathBuffer.data();
 
     bool bDirtyFlag = false; // do we have to save the file on done
 
@@ -1240,7 +797,7 @@ void LoadSettings()
     // prerequisites - assume current version if SettingsVersion is not defined
     Globals.iCfgVersionRead = IniSectionGetInt(IniSecSettings, L"SettingsVersion", CFG_VER_CURRENT);
 
-    Defaults.SaveSettings = Path_IsNotEmpty(Paths.IniFile);
+    Defaults.SaveSettings = !Paths.IniFile.empty();
     Settings.SaveSettings = Defaults.SaveSettings && IniSectionGetBool(IniSecSettings, L"SaveSettings", Defaults.SaveSettings);
 
     // ---  first set "hard coded" .ini-Settings  ---
@@ -1281,7 +838,7 @@ void LoadSettings()
     Flags.NoFadeHidden = IniSectionGetBool(IniSecSettings2, L"NoFadeHidden", DefaultFlags.NoFadeHidden);
 
     Flags.ToolbarLook = IniSectionGetInt(IniSecSettings2, L"ToolbarLook", DefaultFlags.ToolbarLook);
-    Flags.ToolbarLook = clampi(Flags.ToolbarLook, 0, 2);
+    Flags.ToolbarLook = std::clamp<int>(Flags.ToolbarLook, 0, 2);
 
     Flags.SimpleIndentGuides = IniSectionGetBool(IniSecSettings2, L"SimpleIndentGuides", DefaultFlags.SimpleIndentGuides);
     Flags.NoHTMLGuess = IniSectionGetBool(IniSecSettings2, L"NoHTMLGuess", DefaultFlags.NoHTMLGuess);
@@ -1309,15 +866,13 @@ void LoadSettings()
         Settings2.DefaultExtension, COUNTOF(Settings2.DefaultExtension));
     StrTrim(Settings2.DefaultExtension, L" \t.");
 
-    IniSectionGetStringNoQuotes(IniSecSettings2, L"DefaultDirectory", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    if (StrIsNotEmpty(pPathBuffer)) {
-        Path_Reset(Settings2.DefaultDirectory, pPathBuffer);
-        Path_ExpandEnvStrings(Settings2.DefaultDirectory);
-    }
+    _PrepareDefaultDirectory(Settings2.DefaultDirectory,
+                             IniSectionGetValue(IniSecSettings2, L"DefaultDirectory", L""),
+                             L"DefaultDirectory", true, false, true);
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"FileDlgFilters", L"", pPathBuffer, XHUGE_BUFFER);
     if (StrIsNotEmpty(pPathBuffer)) {
-        StrgReset(Settings2.FileDlgFilters, pPathBuffer);
+        Settings2.FileDlgFilters.assign(pPathBuffer);
     }
 
     // handle deprecated (typo) key 'FileCheckInverval'
@@ -1337,14 +892,15 @@ void LoadSettings()
         IniSectionDelete(IniSecSettings2, deprecatedKeyFCI, true); // deprecated wrong (typo) name
         bDirtyFlag = true;
     }
-    LONG64 const adpDefaultFCI = (max_ll(autoReload, dfci) == NOTSETFCI) ? defaultFCI : 
-        clampll(max_ll(autoReload, dfci), MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
+    LONG64 const adpDefaultFCI = (std::max<long long>(autoReload, dfci) == NOTSETFCI) ? defaultFCI : 
+        std::clamp<long long>(std::max<long long>(autoReload, dfci), MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
 
-    Settings2.FileCheckInterval = clampll(IniSectionGetLongLong(IniSecSettings2, correctKeyFCI, adpDefaultFCI), MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
+    Settings2.FileCheckInterval = std::clamp<long long>(IniSectionGetLongLong(IniSecSettings2, correctKeyFCI, adpDefaultFCI), MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
 
     if (Settings2.FileCheckInterval == defaultFCI) {
-        IniSectionDelete(IniSecSettings2, correctKeyFCI, true); // is default
-        bDirtyFlag = true;
+        if (IniSectionDelete(IniSecSettings2, correctKeyFCI, true)) { // is default
+            bDirtyFlag = true;
+        }
     }
     else if (Settings2.FileCheckInterval == adpDefaultFCI) {
         IniSectionSetLongLong(IniSecSettings2, correctKeyFCI, adpDefaultFCI);
@@ -1353,7 +909,7 @@ void LoadSettings()
     
     FileWatching.FileCheckInterval = Settings2.FileCheckInterval;
 
-    Settings2.FileWatchingMethod = clampi(IniSectionGetInt(IniSecSettings2, L"FileWatchingMethod", 0), 0, 2);
+    Settings2.FileWatchingMethod = static_cast<FILE_WATCHING_METHOD>(std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FileWatchingMethod", 0), 0, 2));
 
     IniSectionGetString(IniSecSettings2, L"FileChangedIndicator", L"[@]", Settings2.FileChangedIndicator, COUNTOF(Settings2.FileChangedIndicator));
 
@@ -1363,8 +919,15 @@ void LoadSettings()
 
     IniSectionGetString(IniSecSettings2, L"DocViewOnlyIndicator", L"(VO)", Settings2.DocViewOnlyIndicator, COUNTOF(Settings2.DocViewOnlyIndicator));
 
-    Settings2.UndoTransactionTimeout = clampul(IniSectionGetInt(IniSecSettings2, L"UndoTransactionTimeout", 0UL), 0UL, 86400000UL);
+    Settings2.UndoTransactionTimeout = static_cast<unsigned long>(std::clamp(IniSectionGetInt(IniSecSettings2, L"UndoTransactionTimeout", 0), 0, 86400000)); // a negative value is 0, not the maximum
 
+#if defined(_M_ARM64)
+    // ARM64: use DirectWriteRetain to preserve back buffer between frames,
+    // avoiding flicker with Qualcomm Adreno GPUs and Win11 25H2 DWM compositor
+    constexpr int platformRenderingTechnology = SC_TECHNOLOGY_DIRECTWRITERETAIN;
+#else
+    constexpr int platformRenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE;
+#endif
     // Settings2 SciDirectWriteTech deprecated
     Defaults.RenderingTechnology = IniSectionGetInt(IniSecSettings2, L"SciDirectWriteTech", -111);
     if (Defaults.RenderingTechnology != -111) {
@@ -1373,16 +936,10 @@ void LoadSettings()
             IniSectionDelete(IniSecSettings2, L"SciDirectWriteTech", false); // old deprecated
             bDirtyFlag = true;
         }
-        Defaults.RenderingTechnology = clampi(Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC);
+        Defaults.RenderingTechnology = std::clamp<int>(Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC);
     }
     else {
-#if defined(_M_ARM64)
-        // ARM64: use DirectWriteRetain to preserve back buffer between frames,
-        // avoiding flicker with Qualcomm Adreno GPUs and Win11 25H2 DWM compositor
-        Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITERETAIN;
-#else
-        Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE; // new default DirectWrite (D2D)
-#endif
+        Defaults.RenderingTechnology = platformRenderingTechnology;
     }
 
     // Settings2 EnableBidirectionalSupport deprecated
@@ -1392,9 +949,9 @@ void LoadSettings()
         IniSectionDelete(IniSecSettings2, L"EnableBidirectionalSupport", false);
         bDirtyFlag = true;
     }
-    Defaults.Bidirectional = (clampi(Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L) > 0) ? SC_BIDIRECTIONAL_R2L : SC_BIDIRECTIONAL_DISABLED;
+    Defaults.Bidirectional = (std::clamp<int>(Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L) > 0) ? SC_BIDIRECTIONAL_R2L : SC_BIDIRECTIONAL_DISABLED;
 
-    Settings2.IMEInteraction = clampi(IniSectionGetInt(IniSecSettings2, L"IMEInteraction", -1), -1, SC_IME_INLINE);
+    Settings2.IMEInteraction = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"IMEInteraction", -1), -1, SC_IME_INLINE);
     // Korean IME use inline mode by default
     if (Settings2.IMEInteraction == -1) { // auto detection once
         // ScintillaWin::KoreanIME()
@@ -1402,24 +959,24 @@ void LoadSettings()
         Settings2.IMEInteraction = ((codePage == 949 || codePage == 1361) ? SC_IME_INLINE : SC_IME_WINDOWED);
     }
 
-    Settings2.LaunchInstanceWndPosOffset = clampi(IniSectionGetInt(IniSecSettings2, L"LaunchInstanceWndPosOffset", 28), -10000, 10000);
+    Settings2.LaunchInstanceWndPosOffset = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"LaunchInstanceWndPosOffset", 28), -10000, 10000);
     Settings2.LaunchInstanceFullVisible = IniSectionGetBool(IniSecSettings2, L"LaunchInstanceFullVisible", true);
-    Settings2.MaxFileDropInstances = clampi(IniSectionGetInt(IniSecSettings2, L"MaxFileDropInstances", 20), -1, 100);
+    Settings2.MaxFileDropInstances = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"MaxFileDropInstances", 20), -1, 100);
     if (Settings2.MaxFileDropInstances < 0) {
         Settings2.MaxFileDropInstances = INT_MAX;
     }
 
-    Settings2.SciFontQuality = clampi(IniSectionGetInt(IniSecSettings2, L"SciFontQuality", SC_EFF_QUALITY_LCD_OPTIMIZED), SC_EFF_QUALITY_DEFAULT, SC_EFF_QUALITY_LCD_OPTIMIZED);
+    Settings2.SciFontQuality = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"SciFontQuality", SC_EFF_QUALITY_LCD_OPTIMIZED), SC_EFF_QUALITY_DEFAULT, SC_EFF_QUALITY_LCD_OPTIMIZED);
 
-    Settings2.UpdateDelayMarkAllOccurrences = clampi(IniSectionGetInt(IniSecSettings2, L"UpdateDelayMarkAllOccurrences", USER_TIMER_MINIMUM << 2), (USER_TIMER_MINIMUM << 1), 10000);
+    Settings2.UpdateDelayMarkAllOccurrences = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"UpdateDelayMarkAllOccurrences", USER_TIMER_MINIMUM << 2), (USER_TIMER_MINIMUM << 1), 10000);
 
     Settings2.DenyVirtualSpaceAccess = IniSectionGetBool(IniSecSettings2, L"DenyVirtualSpaceAccess", false);
 
     Settings2.UseOldStyleBraceMatching = IniSectionGetBool(IniSecSettings2, L"UseOldStyleBraceMatching", false);
 
-    Settings2.CurrentLineHorizontalSlop = clampi(IniSectionGetInt(IniSecSettings2, L"CurrentLineHorizontalSlop", 40), 0, 240);
+    Settings2.CurrentLineHorizontalSlop = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"CurrentLineHorizontalSlop", 40), 0, 240);
 
-    Settings2.CurrentLineVerticalSlop = clampi(IniSectionGetInt(IniSecSettings2, L"CurrentLineVerticalSlop", 5), 0, 100);
+    Settings2.CurrentLineVerticalSlop = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"CurrentLineVerticalSlop", 5), 0, 100);
 
     Settings2.NoCopyLineOnEmptySelection = IniSectionGetBool(IniSecSettings2, L"NoCopyLineOnEmptySelection", false);
 
@@ -1432,34 +989,28 @@ void LoadSettings()
         // Drop any stale opt-out so re-enabling the feature later starts with a fresh prompt.
         // Use the cache-aware IniSectionDelete (not IniFileDelete) — LoadSettings runs inside
         // an OpenSettingsFile/CloseSettingsFile bracket that flushes the cache back at the end;
-        // a direct file write here would be overwritten. Mark dirty so the flush happens.
-        IniSectionDelete(Constants.SectionSuppressedMessages, Constants.SuppressKey.MsgDiscardUntitled, false);
-        bDirtyFlag = true;
+        // a direct file write here would be overwritten. Mark dirty only when the key was there:
+        // a dirty load rewrites the INI on every start, outside the cross-instance save mutex.
+        if (IniSectionDelete(Constants.SectionSuppressedMessages, Constants.SuppressKey.MsgDiscardUntitled, false)) {
+            bDirtyFlag = true;
+        }
     }
 
-    int const iAnsiCPBonusSet = clampi(IniSectionGetInt(IniSecSettings2, L"LocaleAnsiCodePageAnalysisBonus", 20), 0, 100);
-    Settings2.LocaleAnsiCodePageAnalysisBonus = (float)iAnsiCPBonusSet / 100.0f;
+    int const iAnsiCPBonusSet = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"LocaleAnsiCodePageAnalysisBonus", 20), 0, 100);
+    Settings2.LocaleAnsiCodePageAnalysisBonus = static_cast<float>(iAnsiCPBonusSet) / 100.0f;
 
-    Settings2.UchardetLanguageFilter = clampi(IniSectionGetInt(IniSecSettings2, L"UchardetLanguageFilter", 0x1F), 0, 0x1F);
+    Settings2.UchardetLanguageFilter = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"UchardetLanguageFilter", 0x1F), 0, 0x1F);
 
-    Settings2.FileLoadWarningMB = clampi(IniSectionGetInt(IniSecSettings2, L"FileLoadWarningMB", 4), 0, 2048);
-    Settings2.FileVarScanBytes = clampi(IniSectionGetInt(IniSecSettings2, L"FileVarScanBytes", LARGE_BUFFER), MIDSZ_BUFFER, XHUGE_BUFFER);
+    Settings2.FileLoadWarningMB = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FileLoadWarningMB", 4), 0, 2048);
+    Settings2.FileVarScanBytes = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FileVarScanBytes", LARGE_BUFFER), MIDSZ_BUFFER, XHUGE_BUFFER);
 
-    Settings2.OpacityLevel = clampi(IniSectionGetInt(IniSecSettings2, L"OpacityLevel", 75), 10, 100);
+    Settings2.OpacityLevel = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"OpacityLevel", 75), 10, 100);
 
-    Settings2.FindReplaceOpacityLevel = clampi(IniSectionGetInt(IniSecSettings2, L"FindReplaceOpacityLevel", 50), 10, 100);
+    Settings2.FindReplaceOpacityLevel = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"FindReplaceOpacityLevel", 50), 10, 100);
 
-    IniSectionGetStringNoQuotes(IniSecSettings2, L"filebrowser.exe", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(Settings2.FileBrowserPath, pPathBuffer);
-    Path_ExpandEnvStrings(Settings2.FileBrowserPath);
-
-    IniSectionGetStringNoQuotes(IniSecSettings2, L"grepWin.exe", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(Settings2.GrepWinPath, pPathBuffer);
-    Path_ExpandEnvStrings(Settings2.GrepWinPath);
-
-    IniSectionGetStringNoQuotes(IniSecSettings2, L"AdministrationTool.exe", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(Settings2.AdministrationTool, pPathBuffer);
-    Path_ExpandEnvStrings(Settings2.AdministrationTool);
+    _LoadToolSetting(Settings2.FileBrowserPath, IniSecSettings2, L"filebrowser.exe");
+    _LoadToolSetting(Settings2.GrepWinPath, IniSecSettings2, L"grepWin.exe");
+    _LoadToolSetting(Settings2.AdministrationTool, IniSecSettings2, L"AdministrationTool.exe");
 
     if (StrIsEmpty(Settings2.AppUserModelID)) { // set via CmdLine ?
         IniSectionGetString(IniSecSettings2, L"ShellAppUserModelID", _W("Rizonesoft." SAPPNAME), Settings2.AppUserModelID, COUNTOF(Settings2.AppUserModelID));
@@ -1483,40 +1034,41 @@ void LoadSettings()
     IniSectionGetStringNoQuotes(IniSecSettings2, L"TimeStampFormat", L"$Date: %s $", Settings2.TimeStampFormat, COUNTOF(Settings2.TimeStampFormat));
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTemplate1", L"https://google.com/search?q=%s", pPathBuffer, PATHLONG_MAX_CCH);
-    StrgReset(Settings2.WebTemplate1, pPathBuffer);
+    Settings2.WebTemplate1.assign(pPathBuffer);
     //~GetMenuStringW(Globals.hCtxMenu, CMD_WEBACTION1, WebTmpl1MenuName, COUNTOF(WebTmpl1MenuName), MF_BYCOMMAND))
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTmpl1MenuName", L"", Settings2.WebTmpl1MenuName, COUNTOF(Settings2.WebTmpl1MenuName));
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTemplate2", L"https://en.wikipedia.org/w/index.php?search=%s", pPathBuffer, PATHLONG_MAX_CCH);
-    StrgReset(Settings2.WebTemplate2, pPathBuffer);
+    Settings2.WebTemplate2.assign(pPathBuffer);
     //~GetMenuStringW(Globals.hMainMenu, CMD_WEBACTION2, WebTmpl2MenuName, COUNTOF(WebTmpl2MenuName), MF_BYCOMMAND))
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTmpl2MenuName", L"", Settings2.WebTmpl2MenuName, COUNTOF(Settings2.WebTmpl2MenuName));
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTemplate3", L"${FILE_URL}", pPathBuffer, PATHLONG_MAX_CCH);
-    StrgReset(Settings2.WebTemplate3, pPathBuffer);
+    Settings2.WebTemplate3.assign(pPathBuffer);
     IniSectionGetStringNoQuotes(IniSecSettings2, L"WebTmpl3MenuName", L"", Settings2.WebTmpl3MenuName, COUNTOF(Settings2.WebTmpl3MenuName));
 
     Settings2.LexerSQLNumberSignAsComment = IniSectionGetBool(IniSecSettings2, L"LexerSQLNumberSignAsComment", true);
 
     Settings2.AtomicFileSave = IniSectionGetBool(IniSecSettings2, L"AtomicFileSave", true);
 
-    Settings2.ExitOnESCSkipLevel = clampi(IniSectionGetInt(IniSecSettings2, L"ExitOnESCSkipLevel", Default_ExitOnESCSkipLevel), 0, 2);
+    Settings2.ExitOnESCSkipLevel = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"ExitOnESCSkipLevel", Default_ExitOnESCSkipLevel), 0, 2);
 
-    Settings2.ZoomTooltipTimeout = clampi(IniSectionGetInt(IniSecSettings2, L"ZoomTooltipTimeout", 3200), 0, 10000);
+    Settings2.ZoomTooltipTimeout = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"ZoomTooltipTimeout", 3200), 0, 10000);
 
-    Settings2.ZoomTooltipPosition = IniSectionGetInt(IniSecSettings2, L"ZoomTooltipPosition", ZOOM_TOOLTIP_UPPER_LEFT);
-    if (Settings2.ZoomTooltipPosition < ZOOM_TOOLTIP_UPPER_LEFT || Settings2.ZoomTooltipPosition > ZOOM_TOOLTIP_MOUSE) {
-        Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_UPPER_LEFT;
+    int const zoomTooltipPosition = IniSectionGetInt(IniSecSettings2, L"ZoomTooltipPosition", 0);
+    Settings2.ZoomTooltipPosition = static_cast<ZOOM_TOOLTIP_POSITION>(zoomTooltipPosition);
+    if ((zoomTooltipPosition < 0) || (zoomTooltipPosition > static_cast<int>(ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_MOUSE))) {
+        Settings2.ZoomTooltipPosition = ZOOM_TOOLTIP_POSITION::ZOOM_TOOLTIP_UPPER_LEFT;
     }
 
-    Settings2.WrapAroundTooltipTimeout = clampi(IniSectionGetInt(IniSecSettings2, L"WrapAroundTooltipTimeout", 2000), 0, 10000);
+    Settings2.WrapAroundTooltipTimeout = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"WrapAroundTooltipTimeout", 2000), 0, 10000);
 
-    Settings2.LargeIconScalePrecent = clampi(IniSectionGetInt(IniSecSettings2, L"LargeIconScalePrecent", 150), 100, 1000);
+    Settings2.LargeIconScalePrecent = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"LargeIconScalePrecent", 150), 100, 1000);
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"HyperlinkShellExURLWithApp", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    StrgReset(Settings2.HyperlinkShellExURLWithApp, pPathBuffer);
+    Settings2.HyperlinkShellExURLWithApp.assign(pPathBuffer);
     IniSectionGetStringNoQuotes(IniSecSettings2, L"HyperlinkShellExURLCmdLnArgs", URLPLACEHLDR, pPathBuffer, PATHLONG_MAX_CCH);
-    StrgReset(Settings2.HyperlinkShellExURLCmdLnArgs, pPathBuffer);
+    Settings2.HyperlinkShellExURLCmdLnArgs.assign(pPathBuffer);
 
     constexpr const WCHAR* const allowedVerbs[] = { L"edit", L"explore", L"find", L"open", L"print", L"properties", L"runas" };
     Settings2.HyperlinkFileProtocolVerb[0] = L'\0';
@@ -1539,11 +1091,11 @@ void LoadSettings()
     if (Settings2.PasteBoardSeparator[0] != L'\x01') {
         UnSlashW(Settings2.PasteBoardSeparator, Encoding_SciCP);  // interpret \n, \t, \xHH, etc.
     }
-    Settings2.PasteBoardDebounceMs = clampi(IniSectionGetInt(IniSecSettings2, L"PasteBoardDebounceMs", 200), 0, 5000);
+    Settings2.PasteBoardDebounceMs = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"PasteBoardDebounceMs", 200), 0, 5000);
     Settings2.PasteBoardAddTimestamp = IniSectionGetBool(IniSecSettings2, L"PasteBoardAddTimestamp", false);
-    Settings2.PasteBoardInitialShowMs = clampi(IniSectionGetInt(IniSecSettings2, L"PasteBoardInitialShowMs", 1500), 500, 5000);
+    Settings2.PasteBoardInitialShowMs = std::clamp<int>(IniSectionGetInt(IniSecSettings2, L"PasteBoardInitialShowMs", 1500), 500, 5000);
 
-    for (int i = 0; i < COUNTOF(Settings2.CodeFontPrefPrioList); ++i) {
+    for (size_t i = 0; i < COUNTOF(Settings2.CodeFontPrefPrioList); ++i) {
         if (i < COUNTOF(g_CodeFontPrioList))
             Settings2.CodeFontPrefPrioList[i] = g_CodeFontPrioList[i];
         else
@@ -1552,7 +1104,7 @@ void LoadSettings()
     if (IniSectionGetStringNoQuotes(IniSecSettings2, L"CodeFontPrefPrioList", L"", CodeFontPrioListStrgBuf, COUNTOF(CodeFontPrioListStrgBuf))) {
         // split string and assign pointer array
         WCHAR* p = &CodeFontPrioListStrgBuf[0];
-        int    i = 0;
+        size_t i = 0;
         while (p && *p && (i < COUNTOF(Settings2.CodeFontPrefPrioList))) {
             Settings2.CodeFontPrefPrioList[i] = p;
             while (p && *p) {
@@ -1563,7 +1115,7 @@ void LoadSettings()
         }
     }
 
-    for (int i = 0; i < COUNTOF(Settings2.TextFontPrefPrioList); ++i) {
+    for (size_t i = 0; i < COUNTOF(Settings2.TextFontPrefPrioList); ++i) {
         if (i < COUNTOF(g_TextFontPrioList))
             Settings2.TextFontPrefPrioList[i] = g_TextFontPrioList[i];
         else
@@ -1572,7 +1124,7 @@ void LoadSettings()
     if (IniSectionGetStringNoQuotes(IniSecSettings2, L"TextFontPrefPrioList", L"", TextFontPrioListStrgBuf, COUNTOF(TextFontPrioListStrgBuf))) {
         // split string and assign pointer array
         WCHAR* p = &TextFontPrioListStrgBuf[0];
-        int    i = 0;
+        size_t i = 0;
         while (p && *p && (i < COUNTOF(Settings2.TextFontPrefPrioList))) {
             Settings2.TextFontPrefPrioList[i] = p;
             while (p && *p) {
@@ -1630,33 +1182,26 @@ void LoadSettings()
     // Settings: IniSecSettings
     // --------------------------------------------------------------------------
 
-#define GET_BOOL_VALUE_FROM_INISECTION(VARNAME, DEFAULT) \
-  Defaults.VARNAME = DEFAULT;                            \
-  Settings.VARNAME = IniSectionGetBool(IniSecSettings, _W(_STRG(VARNAME)), Defaults.VARNAME)
-
-#define GET_INT_VALUE_FROM_INISECTION(VARNAME, DEFAULT, MIN, MAX) \
-  Defaults.VARNAME = DEFAULT;                                     \
-  Settings.VARNAME = clampi(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), Defaults.VARNAME), MIN, MAX)
-
-#define GET_CAST_INT_VALUE_FROM_INISECTION(CAST, VARNAME, DEFAULT, MIN, MAX) \
-  Defaults.VARNAME = static_cast<CAST>(DEFAULT);                             \
-  Settings.VARNAME = static_cast<CAST>(clampi(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), Defaults.VARNAME), MIN, MAX))
+// LOAD_SETTING(name, default) for a bool member, LOAD_SETTING(name, default, min, max) for an int or enumeration.
+// It sets Defaults.name too.
+#define LOAD_SETTING(VARNAME, ...) \
+  _LoadSetting(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME, Defaults.VARNAME, __VA_ARGS__)
 
 // encoding: internal<->external mapping
-#define GET_ENC_VALUE_FROM_INISECTION(VARNAME, DEFAULT, MIN, MAX)    \
-  Defaults.VARNAME = (cpi_enc_t)DEFAULT;                             \
-  int const defEncMap = Encoding_MapIniSetting(false, (int)DEFAULT); \
-  int const setEncNoMap = clampi(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), defEncMap), (int)MIN, (int)MAX); \
-  Settings.VARNAME = (cpi_enc_t)Encoding_MapIniSetting(true, setEncNoMap)
+#define LOAD_ENCODING_SETTING(VARNAME, DEFAULT, MIN, MAX)    \
+  Defaults.VARNAME = static_cast<cpi_enc_t>(DEFAULT);                             \
+  int const defEncMap = Encoding_MapIniSetting(false, static_cast<int>(DEFAULT)); \
+  int const setEncNoMap = std::clamp<int>(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), defEncMap), static_cast<int>(MIN), static_cast<int>(MAX)); \
+  Settings.VARNAME = static_cast<cpi_enc_t>(Encoding_MapIniSetting(true, setEncNoMap))
 
 
     // ---  remove deprecated  --------------------------------------------------
 
-    GET_INT_VALUE_FROM_INISECTION(DarkModeHiglightContrast, 75, 0, 6000);
+    LOAD_SETTING(DarkModeHiglightContrast, 75, 0, 6000);
     constexpr const WCHAR* const dmhlctrst = L"DarkModeHiglightContrast";
     int const deprecatedDmHlC = IniSectionGetInt(IniSecSettings2, dmhlctrst, 0);
     if (deprecatedDmHlC != 0) {
-        Settings.DarkModeHiglightContrast = clampi(deprecatedDmHlC, 0, 6000);
+        Settings.DarkModeHiglightContrast = std::clamp<int>(deprecatedDmHlC, 0, 6000);
         IniSectionDelete(IniSecSettings2, dmhlctrst, true);
         bDirtyFlag = true;
     }
@@ -1670,10 +1215,10 @@ void LoadSettings()
     // --------------------------------------------------------------------------
 
 
-    GET_BOOL_VALUE_FROM_INISECTION(SaveRecentFiles, true);
-    GET_BOOL_VALUE_FROM_INISECTION(PreserveCaretPos, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SaveFindReplace, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoLoadMRUFile, false);
+    LOAD_SETTING(SaveRecentFiles, true);
+    LOAD_SETTING(PreserveCaretPos, false);
+    LOAD_SETTING(SaveFindReplace, false);
+    LOAD_SETTING(AutoLoadMRUFile, false);
     // Keep the existing INI key for compatibility with user settings.
     Defaults.DocViewOnlyMode = false;
     Settings.DocViewOnlyMode = IniSectionGetBool(IniSecSettings, L"DocReadOnlyMode", Defaults.DocViewOnlyMode);
@@ -1697,67 +1242,42 @@ void LoadSettings()
     Defaults.EFR_Data.bHideNonMatchedLines = false;
     Settings.EFR_Data.bHideNonMatchedLines = IniSectionGetBool(IniSecSettings, L"HideNonMatchedLines", Defaults.EFR_Data.bHideNonMatchedLines);
     Defaults.EFR_Data.fuFlags = 0;
-    Settings.EFR_Data.fuFlags = (UINT)IniSectionGetLong(IniSecSettings, L"efrData_fuFlags", (long)Defaults.EFR_Data.fuFlags);
+    Settings.EFR_Data.fuFlags = static_cast<UINT>(IniSectionGetLong(IniSecSettings, L"efrData_fuFlags", static_cast<long>(Defaults.EFR_Data.fuFlags)));
 
-    if (Path_GetKnownFolder(FOLDERID_Desktop, Defaults.OpenWithDir)) {
-        LPWSTR const wchOpenWithDir = Path_WriteAccessBuf(Settings.OpenWithDir, PATHLONG_MAX_CCH);
-        if (IniSectionGetStringNoQuotes(IniSecSettings, L"OpenWithDir", Path_Get(Defaults.OpenWithDir), wchOpenWithDir, PATHLONG_MAX_CCH)) {
-            Path_Sanitize(Settings.OpenWithDir);
-            Path_FreeExtra(Settings.OpenWithDir, 0);
-            Path_AbsoluteFromApp(Settings.OpenWithDir, true);
-        }
-    }
-    else {
-        Path_Reset(Settings.OpenWithDir, Path_Get(Paths.ModuleDirectory));
-    }
-
-    if (Path_GetKnownFolder(FOLDERID_Favorites, Defaults.FavoritesDir)) {
-        LPWSTR const wchFavoritesDir = Path_WriteAccessBuf(Settings.FavoritesDir, PATHLONG_MAX_CCH);
-        if (IniSectionGetStringNoQuotes(IniSecSettings, L"Favorites", Path_Get(Defaults.FavoritesDir), wchFavoritesDir, PATHLONG_MAX_CCH)) {
-            Path_Sanitize(Settings.FavoritesDir);
-            Path_FreeExtra(Settings.FavoritesDir, 0);
-            Path_AbsoluteFromApp(Settings.FavoritesDir, true);
-        }
-    }
-    else {
-        Path_Reset(Settings.FavoritesDir, Path_Get(Paths.WorkingDirectory));
-    }
+    _LoadDirectorySetting(Settings.OpenWithDir, Defaults.OpenWithDir, FOLDERID_Desktop,
+                          Paths.ModuleDirectory.c_str(), IniSecSettings, L"OpenWithDir");
+    _LoadDirectorySetting(Settings.FavoritesDir, Defaults.FavoritesDir, FOLDERID_Favorites,
+                          Paths.WorkingDirectory.c_str(), IniSecSettings, L"Favorites");
 
     // DefaultDirectoryOverride (user-settable override for Settings2.DefaultDirectory)
-    {
-        LPWSTR const wchDefDirOvrd = Path_WriteAccessBuf(Settings.DefaultDirectoryOverride, PATHLONG_MAX_CCH);
-        if (IniSectionGetStringNoQuotes(IniSecSettings, L"DefaultDirectoryOverride", L"",
-                                         wchDefDirOvrd, PATHLONG_MAX_CCH)) {
-            Path_Sanitize(Settings.DefaultDirectoryOverride);
-            Path_FreeExtra(Settings.DefaultDirectoryOverride, 0);
-            Path_CanonicalizeEx(Settings.DefaultDirectoryOverride, Paths.ModuleDirectory);
-        }
-    }
+    _PrepareDefaultDirectory(Settings.DefaultDirectoryOverride,
+                             IniSectionGetValue(IniSecSettings, L"DefaultDirectoryOverride", L""),
+                             L"DefaultDirectoryOverride", true, true, false);
 
-    GET_INT_VALUE_FROM_INISECTION(PathNameFormat, 1, 0, 2);
-    GET_INT_VALUE_FROM_INISECTION(WordWrapMode, 0, 0, 1);
-    GET_INT_VALUE_FROM_INISECTION(WordWrapIndent, 0, 0, 6);
+    LOAD_SETTING(PathNameFormat, 1, 0, 2);
+    LOAD_SETTING(WordWrapMode, 0, 0, 1);
+    LOAD_SETTING(WordWrapIndent, 0, 0, 6);
 
-    GET_BOOL_VALUE_FROM_INISECTION(WordWrap, true);
+    LOAD_SETTING(WordWrap, true);
     Globals.fvCurFile.bWordWrap = Settings.WordWrap;
-    GET_BOOL_VALUE_FROM_INISECTION(TabsAsSpaces, false);
+    LOAD_SETTING(TabsAsSpaces, false);
     Globals.fvCurFile.bTabsAsSpaces = Settings.TabsAsSpaces;
-    GET_BOOL_VALUE_FROM_INISECTION(TabIndents, true);
+    LOAD_SETTING(TabIndents, true);
     Globals.fvCurFile.bTabIndents = Settings.TabIndents;
-    GET_INT_VALUE_FROM_INISECTION(TabWidth, 4, 1, 1024);
+    LOAD_SETTING(TabWidth, 4, 1, 1024);
     Globals.fvCurFile.iTabWidth = Settings.TabWidth;
-    GET_INT_VALUE_FROM_INISECTION(IndentWidth, 4, 0, 1024);
+    LOAD_SETTING(IndentWidth, 4, 0, 1024);
     Globals.fvCurFile.iIndentWidth = Settings.IndentWidth;
 
-    GET_BOOL_VALUE_FROM_INISECTION(MarkLongLines, (Globals.iCfgVersionRead < CFG_VER_0002));
+    LOAD_SETTING(MarkLongLines, (Globals.iCfgVersionRead < CFG_VER_0002));
     Defaults.MarkLongLines = false; // new default
-    GET_INT_VALUE_FROM_INISECTION(LongLineMode, EDGE_LINE, EDGE_LINE, EDGE_MULTILINE);
-    GET_INT_VALUE_FROM_INISECTION(LongLinesLimit, 80, 0, LONG_LINES_MARKER_LIMIT);
+    LOAD_SETTING(LongLineMode, EDGE_LINE, EDGE_LINE, EDGE_MULTILINE);
+    LOAD_SETTING(LongLinesLimit, 80, 0, LONG_LINES_MARKER_LIMIT);
     Globals.iWrapCol = Settings.LongLinesLimit;
 
     _itow_s(Settings.LongLinesLimit, Defaults.MultiEdgeLines, COUNTOF(Defaults.MultiEdgeLines), 10);
     IniSectionGetStringNoQuotes(IniSecSettings, L"MultiEdgeLines", Defaults.MultiEdgeLines, Settings.MultiEdgeLines, COUNTOF(Settings.MultiEdgeLines));
-    size_t const n = NormalizeColumnVector(NULL, Settings.MultiEdgeLines, COUNTOF(Settings.MultiEdgeLines));
+    size_t const n = NormalizeColumnVector(nullptr, Settings.MultiEdgeLines, COUNTOF(Settings.MultiEdgeLines));
     StringCchCopy(Globals.fvCurFile.wchMultiEdgeLines, COUNTOF(Globals.fvCurFile.wchMultiEdgeLines), Settings.MultiEdgeLines);
     if (n > 1) {
         Settings.LongLineMode = EDGE_MULTILINE;
@@ -1765,171 +1285,172 @@ void LoadSettings()
 
     Defaults.WordWrapSymbols = 2;
     int const iWS = IniSectionGetInt(IniSecSettings, L"WordWrapSymbols", Defaults.WordWrapSymbols);
-    Settings.WordWrapSymbols = clampi(iWS % 10, 0, 2) + clampi((iWS % 100 - iWS % 10) / 10, 0, 2) * 10;
+    Settings.WordWrapSymbols = std::clamp<int>(iWS % 10, 0, 2) + std::clamp<int>((iWS % 100 - iWS % 10) / 10, 0, 2) * 10;
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowWordWrapSymbols, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MatchBraces, true);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseTags, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseQuotes, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseBrackets, false);
-    GET_INT_VALUE_FROM_INISECTION(HighlightCurrentLine, 1, 0, 2);
-    GET_INT_VALUE_FROM_INISECTION(ChangeHistoryMode, SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS, 0, 7);
-    GET_BOOL_VALUE_FROM_INISECTION(HyperlinkHotspot, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowHypLnkToolTip, false);
-    GET_INT_VALUE_FROM_INISECTION(ColorDefHotspot, 2, 0, 3);
-    GET_BOOL_VALUE_FROM_INISECTION(ScrollPastEOF, false);
-    GET_BOOL_VALUE_FROM_INISECTION(HighlightUnicodePoints, true);
+    LOAD_SETTING(ShowWordWrapSymbols, true);
+    LOAD_SETTING(MatchBraces, true);
+    LOAD_SETTING(AutoCloseTags, false);
+    LOAD_SETTING(AutoCloseQuotes, false);
+    LOAD_SETTING(AutoCloseBrackets, false);
+    LOAD_SETTING(HighlightCurrentLine, 1, 0, 2);
+    LOAD_SETTING(ChangeHistoryMode, SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS, 0, 7);
+    LOAD_SETTING(HyperlinkHotspot, true);
+    LOAD_SETTING(ShowHypLnkToolTip, false);
+    LOAD_SETTING(ColorDefHotspot, 2, 0, 3);
+    LOAD_SETTING(ScrollPastEOF, false);
+    LOAD_SETTING(HighlightUnicodePoints, true);
 
-    GET_BOOL_VALUE_FROM_INISECTION(AutoIndent, true);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCompleteWords, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCLexerKeyWords, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AccelWordNavigation, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowIndentGuides, false);
-    GET_BOOL_VALUE_FROM_INISECTION(BackspaceUnindents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(TabBackspaceAlwaysIndents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(WarnInconsistentIndents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoDetectIndentSettings, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MultipleSelection, true);
+    LOAD_SETTING(AutoIndent, true);
+    LOAD_SETTING(AutoCompleteWords, false);
+    LOAD_SETTING(AutoCLexerKeyWords, false);
+    LOAD_SETTING(AccelWordNavigation, false);
+    LOAD_SETTING(ShowIndentGuides, false);
+    LOAD_SETTING(BackspaceUnindents, false);
+    LOAD_SETTING(TabBackspaceAlwaysIndents, false);
+    LOAD_SETTING(WarnInconsistentIndents, false);
+    LOAD_SETTING(AutoDetectIndentSettings, false);
+    LOAD_SETTING(MultipleSelection, true);
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowBookmarkMargin, IniSectionGetBool(IniSecSettings, L"ShowSelectionMargin", true));
-    GET_BOOL_VALUE_FROM_INISECTION(ShowLineNumbers, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowCodeFolding, true);
+    LOAD_SETTING(ShowBookmarkMargin, IniSectionGetBool(IniSecSettings, L"ShowSelectionMargin", true));
+    LOAD_SETTING(ShowLineNumbers, true);
+    LOAD_SETTING(ShowCodeFolding, true);
     FocusedView.ShowCodeFolding = Settings.ShowCodeFolding;
 
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrences, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesBookmark, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchVisible, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchCase, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchWholeWords, true);
+    LOAD_SETTING(MarkOccurrences, true);
+    LOAD_SETTING(MarkOccurrencesBookmark, false);
+    LOAD_SETTING(MarkOccurrencesMatchVisible, false);
+    LOAD_SETTING(MarkOccurrencesMatchCase, false);
+    LOAD_SETTING(MarkOccurrencesMatchWholeWords, true);
 
     Defaults.MarkOccurrencesCurrentWord = !Defaults.MarkOccurrencesMatchWholeWords;
     Settings.MarkOccurrencesCurrentWord = IniSectionGetBool(IniSecSettings, L"MarkOccurrencesCurrentWord", Defaults.MarkOccurrencesCurrentWord);
     Settings.MarkOccurrencesCurrentWord = Settings.MarkOccurrencesCurrentWord && !Settings.MarkOccurrencesMatchWholeWords;
 
-    GET_BOOL_VALUE_FROM_INISECTION(ViewWhiteSpace, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ViewEOLs, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ViewNonPrintingChars, false);
+    LOAD_SETTING(ViewWhiteSpace, false);
+    LOAD_SETTING(ViewEOLs, false);
+    LOAD_SETTING(ViewNonPrintingChars, false);
 
 #ifdef D_NP3_WIN10_DARK_MODE
-    GET_CAST_INT_VALUE_FROM_INISECTION(WIN_DISPL_MODE, WinThemeDarkMode, 0, 0, 2);
+    LOAD_SETTING(WinThemeDarkMode, 0, 0, 2);
 #endif
 
-    GET_ENC_VALUE_FROM_INISECTION(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
+    LOAD_ENCODING_SETTING(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
     Globals.fvCurFile.iEncoding = Settings.DefaultEncoding;
 
     bool const bDefaultEncUTF8 = (Settings.DefaultEncoding == CPI_UTF8 || Settings.DefaultEncoding == CPI_UTF8SIGN);
 
-    GET_BOOL_VALUE_FROM_INISECTION(UseDefaultForFileEncoding, false);
-    GET_BOOL_VALUE_FROM_INISECTION(LoadASCIIasUTF8, bDefaultEncUTF8);
-    GET_BOOL_VALUE_FROM_INISECTION(LoadNFOasOEM, true);
-    GET_BOOL_VALUE_FROM_INISECTION(NoEncodingTags, true);
-    GET_BOOL_VALUE_FROM_INISECTION(SkipUnicodeDetection, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SkipANSICodePageDetection, !bDefaultEncUTF8);
-    GET_INT_VALUE_FROM_INISECTION(AnalyzeReliableConfidenceLevel, 60, 0, 100);
+    LOAD_SETTING(UseDefaultForFileEncoding, false);
+    LOAD_SETTING(LoadASCIIasUTF8, bDefaultEncUTF8);
+    LOAD_SETTING(LoadNFOasOEM, true);
+    LOAD_SETTING(NoEncodingTags, true);
+    LOAD_SETTING(SkipUnicodeDetection, false);
+    LOAD_SETTING(SkipANSICodePageDetection, !bDefaultEncUTF8);
+    LOAD_SETTING(AnalyzeReliableConfidenceLevel, 60, 0, 100);
     constexpr const WCHAR* const arcl_s2 = L"AnalyzeReliableConfidenceLevel";
     int const deprecatedARCL = IniSectionGetInt(IniSecSettings2, arcl_s2, -1);
     if (deprecatedARCL >= 0) {
-        Settings.AnalyzeReliableConfidenceLevel = clampi(deprecatedARCL, 0, 100);
+        Settings.AnalyzeReliableConfidenceLevel = std::clamp<int>(deprecatedARCL, 0, 100);
         IniSectionDelete(IniSecSettings2, arcl_s2, true);
         bDirtyFlag = true;
     }
-    GET_INT_VALUE_FROM_INISECTION(DefaultEOLMode, SC_EOL_CRLF, SC_EOL_CRLF, SC_EOL_LF);
-    GET_BOOL_VALUE_FROM_INISECTION(WarnInconsistEOLs, true);
-    GET_BOOL_VALUE_FROM_INISECTION(FixLineEndings, false);
-    GET_BOOL_VALUE_FROM_INISECTION(FixTrailingBlanks, false);
-    GET_INT_VALUE_FROM_INISECTION(PrintHeader, 1, 0, 3);
-    GET_INT_VALUE_FROM_INISECTION(PrintFooter, 0, 0, 1);
-    int const defPrtColMod = IsSettingDarkMode() ? SC_PRINT_INVERTLIGHT : SC_PRINT_COLOURONWHITE;
-    GET_INT_VALUE_FROM_INISECTION(PrintColorMode, defPrtColMod, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
+    LOAD_SETTING(DefaultEOLMode, SC_EOL_CRLF, SC_EOL_CRLF, SC_EOL_LF);
+    LOAD_SETTING(WarnInconsistEOLs, true);
+    LOAD_SETTING(FixLineEndings, false);
+    LOAD_SETTING(FixTrailingBlanks, false);
+    LOAD_SETTING(PrintHeader, 1, 0, 3);
+    LOAD_SETTING(PrintFooter, 0, 0, 1);
+    // the default depends on dark mode, which is probed after LoadSettings(): ApplyPrintColorModeDefault()
+    LOAD_SETTING(PrintColorMode, SC_PRINT_COLOURONWHITE, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
+    s_bPrintColorModeInIni = (IniSectionGetInt(IniSecSettings, L"PrintColorMode", -1) != -1);
 
     //int const zoomScale = 100;
     int const baseZoom = 100;
     int const prtFontSize = 10;
     int const zoomScale = MulDiv(baseZoom, prtFontSize, f2int(GLOBAL_INITIAL_FONTSIZE));
     Defaults.PrintZoom = (Globals.iCfgVersionRead < CFG_VER_0001) ? (zoomScale / 10) : zoomScale;
-    int iPrintZoom = clampi(IniSectionGetInt(IniSecSettings, L"PrintZoom", Defaults.PrintZoom), 0, NP3_MAX_ZOOM_PERCENT);
+    int iPrintZoom = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"PrintZoom", Defaults.PrintZoom), 0, NP3_MAX_ZOOM_PERCENT);
     if (Globals.iCfgVersionRead < CFG_VER_0001) {
         iPrintZoom = 100 + (iPrintZoom - 10) * 10;
     }
-    Settings.PrintZoom = clampi(iPrintZoom, NP3_MIN_ZOOM_PERCENT, NP3_MAX_ZOOM_PERCENT);
+    Settings.PrintZoom = std::clamp<int>(iPrintZoom, NP3_MIN_ZOOM_PERCENT, NP3_MAX_ZOOM_PERCENT);
 
     GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_IMEASURE, tchKeyName, COUNTOF(tchKeyName));
     LONG const _margin = (tchKeyName[0] == L'0') ? 2000L : 1000L; // Metric system. L'1' is US System
     Defaults.PrintMargin.left = _margin;
-    Settings.PrintMargin.left = clampi(IniSectionGetInt(IniSecSettings, L"PrintMarginLeft", Defaults.PrintMargin.left), 0, 40000);
+    Settings.PrintMargin.left = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"PrintMarginLeft", Defaults.PrintMargin.left), 0, 40000);
     Defaults.PrintMargin.top = _margin;
-    Settings.PrintMargin.top = clampi(IniSectionGetInt(IniSecSettings, L"PrintMarginTop", Defaults.PrintMargin.top), 0, 40000);
+    Settings.PrintMargin.top = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"PrintMarginTop", Defaults.PrintMargin.top), 0, 40000);
     Defaults.PrintMargin.right = _margin;
-    Settings.PrintMargin.right = clampi(IniSectionGetInt(IniSecSettings, L"PrintMarginRight", Defaults.PrintMargin.right), 0, 40000);
+    Settings.PrintMargin.right = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"PrintMarginRight", Defaults.PrintMargin.right), 0, 40000);
     Defaults.PrintMargin.bottom = _margin;
-    Settings.PrintMargin.bottom = clampi(IniSectionGetInt(IniSecSettings, L"PrintMarginBottom", Defaults.PrintMargin.bottom), 0, 40000);
+    Settings.PrintMargin.bottom = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"PrintMarginBottom", Defaults.PrintMargin.bottom), 0, 40000);
 
     if (Globals.iCfgVersionRead < CFG_VER_0005) {
         constexpr const WCHAR* const fwm = L"FileWatchingMode";
         int const fwm_mode = IniSectionGetInt(IniSecSettings, fwm, -1);
-        if (fwm_mode > static_cast<int>(FWM_DONT_CARE)) {
+        if (fwm_mode > static_cast<int>(FILE_WATCHING_MODE::FWM_DONT_CARE)) {
             IniSectionSetInt(IniSecSettings, fwm, fwm_mode + 1);
             bDirtyFlag = true;
         }
     }
-    GET_CAST_INT_VALUE_FROM_INISECTION(FILE_WATCHING_MODE, FileWatchingMode, FWM_MSGBOX, FWM_DONT_CARE, FWM_EXCLUSIVELOCK);
+    LOAD_SETTING(FileWatchingMode, FILE_WATCHING_MODE::FWM_MSGBOX, FILE_WATCHING_MODE::FWM_DONT_CARE, FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK);
 
-    GET_INT_VALUE_FROM_INISECTION(AutoSaveInterval, 60000, 2000, (24 * 60 * 60 * 1000)); // 2s - 24h
-    GET_CAST_INT_VALUE_FROM_INISECTION(AutoSaveBackupOptions, AutoSaveOptions, ASB_Default, ASB_None, INT_MAX);
+    LOAD_SETTING(AutoSaveInterval, 60000, 2000, (24 * 60 * 60 * 1000)); // 2s - 24h
+    LOAD_SETTING(AutoSaveOptions, ASB_Default, ASB_None, INT_MAX);
 
-    GET_BOOL_VALUE_FROM_INISECTION(SaveBeforeRunningTools, false);
-    GET_BOOL_VALUE_FROM_INISECTION(EvalTinyExprOnSelection, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ResetFileWatching, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MonitoringLog, false);  // View -> Monitoring Log - fixes #5037
-    GET_INT_VALUE_FROM_INISECTION(EscFunction, 0, 0, 2);
-    GET_BOOL_VALUE_FROM_INISECTION(AlwaysOnTop, false);
+    LOAD_SETTING(SaveBeforeRunningTools, false);
+    LOAD_SETTING(EvalTinyExprOnSelection, true);
+    LOAD_SETTING(ResetFileWatching, true);
+    LOAD_SETTING(MonitoringLog, false);  // View -> Monitoring Log - fixes #5037
+    LOAD_SETTING(EscFunction, 0, 0, 2);
+    LOAD_SETTING(AlwaysOnTop, false);
     if (Globals.CmdLnFlag_AlwaysOnTop) { Settings.AlwaysOnTop = (Globals.CmdLnFlag_AlwaysOnTop == 2); }
-    GET_BOOL_VALUE_FROM_INISECTION(MinimizeToTray, false);
-    GET_BOOL_VALUE_FROM_INISECTION(TransparentMode, false);
-    GET_BOOL_VALUE_FROM_INISECTION(FindReplaceTransparentMode, true);
-    GET_INT_VALUE_FROM_INISECTION(RenderingTechnology, Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC); // default set before
-    Defaults.RenderingTechnology = SC_TECHNOLOGY_DIRECTWRITE;                                                                             // DirectWrite (D2D) - reset, if set by deprecated SciDirectWriteTech
-    GET_INT_VALUE_FROM_INISECTION(Bidirectional, Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L);                // set before
+    LOAD_SETTING(MinimizeToTray, false);
+    LOAD_SETTING(TransparentMode, false);
+    LOAD_SETTING(FindReplaceTransparentMode, true);
+    LOAD_SETTING(RenderingTechnology, Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC); // default set before
+    Defaults.RenderingTechnology = platformRenderingTechnology; // reset, if set by deprecated SciDirectWriteTech; a choice equal to it is not saved
+    LOAD_SETTING(Bidirectional, Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L);                // set before
     Defaults.Bidirectional = SC_BIDIRECTIONAL_DISABLED;                                                                                   // reset
-    GET_BOOL_VALUE_FROM_INISECTION(MuteMessageBeep, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SplitUndoTypingSeqOnLnBreak, true);
-    GET_BOOL_VALUE_FROM_INISECTION(EditLayoutRTL, false);
-    GET_BOOL_VALUE_FROM_INISECTION(DialogsLayoutRTL, false);
-    GET_BOOL_VALUE_FROM_INISECTION(PreferredLocale4DateFmt, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SearchByClipboardIfEmpty, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ReplaceByClipboardTag, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ResolveToUNCPaths, false);
+    LOAD_SETTING(MuteMessageBeep, false);
+    LOAD_SETTING(SplitUndoTypingSeqOnLnBreak, true);
+    LOAD_SETTING(EditLayoutRTL, false);
+    LOAD_SETTING(DialogsLayoutRTL, false);
+    LOAD_SETTING(PreferredLocale4DateFmt, false);
+    LOAD_SETTING(SearchByClipboardIfEmpty, true);
+    LOAD_SETTING(ReplaceByClipboardTag, true);
+    LOAD_SETTING(ResolveToUNCPaths, false);
 
-    ///~Settings2.IMEInteraction = clampi(IniSectionGetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction), SC_IME_WINDOWED, SC_IME_INLINE);
+    ///~Settings2.IMEInteraction = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction), SC_IME_WINDOWED, SC_IME_INLINE);
 
     // see TBBUTTON  s_tbbMainWnd[] for initial/reset set of buttons
     StringCchCopy(Defaults.ToolbarButtons, COUNTOF(Defaults.ToolbarButtons), (Globals.iCfgVersionRead < CFG_VER_0002) ? TBBUTTON_DEFAULT_IDS_OLD : TBBUTTON_DEFAULT_IDS);
     IniSectionGetStringNoQuotes(IniSecSettings, L"ToolbarButtons", Defaults.ToolbarButtons, Settings.ToolbarButtons, COUNTOF(Settings.ToolbarButtons));
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowTitlebar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowMenubar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowToolbar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowStatusbar, true);
+    LOAD_SETTING(ShowTitlebar, true);
+    LOAD_SETTING(ShowMenubar, true);
+    LOAD_SETTING(ShowToolbar, true);
+    LOAD_SETTING(ShowStatusbar, true);
 
-    GET_INT_VALUE_FROM_INISECTION(EncodingDlgSizeX, 340, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(EncodingDlgSizeY, 292, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(RecodeDlgSizeX, 340, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(RecodeDlgSizeY, 292, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FileMRUDlgSizeX, 487, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FileMRUDlgSizeY, 377, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(OpenWithDlgSizeX, 305, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(OpenWithDlgSizeY, 281, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FavoritesDlgSizeX, 305, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FavoritesDlgSizeY, 281, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(AddToFavDlgSizeX, 317, INT_MIN, INT_MAX);
+    LOAD_SETTING(EncodingDlgSizeX, 340, INT_MIN, INT_MAX);
+    LOAD_SETTING(EncodingDlgSizeY, 292, INT_MIN, INT_MAX);
+    LOAD_SETTING(RecodeDlgSizeX, 340, INT_MIN, INT_MAX);
+    LOAD_SETTING(RecodeDlgSizeY, 292, INT_MIN, INT_MAX);
+    LOAD_SETTING(FileMRUDlgSizeX, 487, INT_MIN, INT_MAX);
+    LOAD_SETTING(FileMRUDlgSizeY, 377, INT_MIN, INT_MAX);
+    LOAD_SETTING(OpenWithDlgSizeX, 305, INT_MIN, INT_MAX);
+    LOAD_SETTING(OpenWithDlgSizeY, 281, INT_MIN, INT_MAX);
+    LOAD_SETTING(FavoritesDlgSizeX, 305, INT_MIN, INT_MAX);
+    LOAD_SETTING(FavoritesDlgSizeY, 281, INT_MIN, INT_MAX);
+    LOAD_SETTING(AddToFavDlgSizeX, 317, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(FindReplaceDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FindReplaceDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(FindReplaceDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(FindReplaceDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(CustomSchemesDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(CustomSchemesDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(CustomSchemesDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(CustomSchemesDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(FocusViewMarkerMode, FVMM_FOLD, FVMM_MARGIN, (FVMM_LN_BACKGR | FVMM_FOLD));
+    LOAD_SETTING(FocusViewMarkerMode, FVMM_FOLD, FVMM_MARGIN, (FVMM_LN_BACKGR | FVMM_FOLD));
     Settings.FocusViewMarkerMode = (Settings.FocusViewMarkerMode == (FVMM_MARGIN | FVMM_LN_BACKGR) ? FVMM_FOLD : Settings.FocusViewMarkerMode);
 
 
@@ -1938,7 +1459,7 @@ void LoadSettings()
     // --------------------------------------------------------------------------
 
     IniSectionGetStringNoQuotes(StatusBar_Section, L"VisibleSections", STATUSBAR_DEFAULT_IDS, tchKeyName, COUNTOF(tchKeyName));
-    ReadVectorFromString(tchKeyName, s_iStatusbarSections, STATUS_SECTOR_COUNT, 0, (STATUS_SECTOR_COUNT - 1), -1, false);
+    ReadVectorFromString(tchKeyName, s_iStatusbarSections.data(), STATUS_SECTOR_COUNT, 0, (STATUS_SECTOR_COUNT - 1), -1, false);
 
     // cppcheck-suppress useStlAlgorithm
     for (bool &sbv : g_iStatusbarVisible) {
@@ -1955,7 +1476,7 @@ void LoadSettings()
     }
 
     IniSectionGetStringNoQuotes(StatusBar_Section, L"SectionWidthSpecs", STATUSBAR_SECTION_WIDTH_SPECS, tchKeyName, COUNTOF(tchKeyName));
-    ReadVectorFromString(tchKeyName, g_iStatusbarWidthSpec, STATUS_SECTOR_COUNT, -4096, 4096, 0, false);
+    ReadVectorFromString(tchKeyName, g_iStatusbarWidthSpec.data(), STATUS_SECTOR_COUNT, -4096, 4096, 0, false);
 
     Globals.bZeroBasedColumnIndex = IniSectionGetBool(StatusBar_Section, L"ZeroBasedColumnIndex", false);
     Globals.bZeroBasedCharacterCount = IniSectionGetBool(StatusBar_Section, L"ZeroBasedCharacterCount", false);
@@ -1965,11 +1486,11 @@ void LoadSettings()
     // --------------------------------------------------------------------------
 
     IniSectionGetStringNoQuotes(ToolbarImg_Section, L"BitmapDefault", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(g_tchToolbarBitmap, pPathBuffer);
+    g_tchToolbarBitmap.assign(pPathBuffer);
     IniSectionGetStringNoQuotes(ToolbarImg_Section, L"BitmapHot", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(g_tchToolbarBitmapHot, pPathBuffer);
+    g_tchToolbarBitmapHot.assign(pPathBuffer);
     IniSectionGetStringNoQuotes(ToolbarImg_Section, L"BitmapDisabled", L"", pPathBuffer, PATHLONG_MAX_CCH);
-    Path_Reset(g_tchToolbarBitmapDisabled, pPathBuffer);
+    g_tchToolbarBitmapDisabled.assign(pPathBuffer);
 
     // --------------------------------------------------------------------------
     const WCHAR * const IniSecWindow = Constants.Window_Section;
@@ -1983,7 +1504,7 @@ void LoadSettings()
 
     Defaults.ToolBarTheme = -1;
     Settings.ToolBarTheme = IniSectionGetInt(IniSecWindow, tchHighDpiToolBar, Defaults.ToolBarTheme);
-    Settings.ToolBarTheme = clampi(Settings.ToolBarTheme, -1, Path_IsNotEmpty(g_tchToolbarBitmap) ? 2 : 1);
+    Settings.ToolBarTheme = ClampAnyBounds<int>(Settings.ToolBarTheme, -1, !g_tchToolbarBitmap.empty() ? 2 : 1);
 
     StringCchPrintf(tchHighDpiToolBar, COUNTOF(tchHighDpiToolBar), L"%ix%i DpiScaleToolBar", ResX, ResY);
     Defaults.DpiScaleToolBar = false;
@@ -2021,7 +1542,7 @@ void LoadSettings()
         if (Globals.iCfgVersionRead < CFG_VER_0001) {
             winInfo.zoom = (winInfo.zoom + 10) * 10;
         }
-        winInfo.zoom = clampi(winInfo.zoom, NP3_MIN_ZOOM_PERCENT, NP3_MAX_ZOOM_PERCENT);
+        winInfo.zoom = std::clamp<int>(winInfo.zoom, NP3_MIN_ZOOM_PERCENT, NP3_MAX_ZOOM_PERCENT);
         winInfo.dpi = IniSectionGetInt(IniSecWindow, tchDPI, USER_DEFAULT_SCREEN_DPI);
 
         int const offset = Settings2.LaunchInstanceWndPosOffset;
@@ -2042,10 +1563,10 @@ void LoadSettings()
 
     // ---  override by resolution specific settings  ---
     StringCchPrintf(tchKeyName, COUNTOF(tchKeyName), L"%ix%i RenderingTechnology", ResX, ResY);
-    Settings.RenderingTechnology = clampi(IniSectionGetInt(IniSecWindow, tchKeyName, Settings.RenderingTechnology), 0, 3);
+    Settings.RenderingTechnology = std::clamp<int>(IniSectionGetInt(IniSecWindow, tchKeyName, Settings.RenderingTechnology), 0, 3);
 
     StringCchPrintf(tchKeyName, COUNTOF(tchKeyName), L"%ix%i SciFontQuality", ResX, ResY);
-    Settings2.SciFontQuality = clampi(IniSectionGetInt(IniSecWindow, tchKeyName, Settings2.SciFontQuality), SC_EFF_QUALITY_DEFAULT, SC_EFF_QUALITY_LCD_OPTIMIZED);
+    Settings2.SciFontQuality = std::clamp<int>(IniSectionGetInt(IniSecWindow, tchKeyName, Settings2.SciFontQuality), SC_EFF_QUALITY_DEFAULT, SC_EFF_QUALITY_LCD_OPTIMIZED);
 
     // ------------------------------------------------------------------------
 
@@ -2065,7 +1586,7 @@ void LoadSettings()
     Globals.pMRUfind = MRU_Create(_s_RecentFind, (/*IsWindowsNT()*/ true) ? MRU_UTF8 : 0, MRU_ITEMSFNDRPL);
     MRU_Load(Globals.pMRUfind, false);
     if (IsFindPatternEmpty()) {
-        SetFindPattern(Globals.pMRUfind->pszItems[0]);
+        SetFindPattern(MRU_Enum(Globals.pMRUfind, 0).c_str());
     }
 
     Globals.pMRUreplace = MRU_Create(_s_RecentReplace, (/*IsWindowsNT()*/ true) ? MRU_UTF8 : 0, MRU_ITEMSFNDRPL);
@@ -2079,8 +1600,6 @@ void LoadSettings()
     Style_Prerequisites();
 
     CloseSettingsFile(__func__, bDirtyFlag);
-
-    FreeMem(pPathBuffer);
 }
 // =============================================================================
 
@@ -2091,24 +1610,17 @@ void LoadSettings()
 //  _SaveSettings()
 //
 
-#define SAVE_VALUE_IF_NOT_EQ_DEFAULT(TYPE, VARNAME)                               \
+// A value equal to its default is removed from the file.
+#define SAVE_SETTING(VARNAME)                                                     \
   if (Settings.VARNAME != Defaults.VARNAME) {                                     \
-    IniSectionSet##TYPE(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME);    \
+    _SaveSetting(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME);           \
   }                                                                               \
   else {                                                                          \
     IniSectionDelete(IniSecSettings, _W(_STRG(VARNAME)), false);                  \
   }
 
-#define SAVE_VALUE2_IF_NOT_EQ_DEFAULT2(TYPE, VARNAME)                             \
-  if (Settings2.VARNAME != Defaults2.VARNAME) {                                   \
-    IniSectionSet##TYPE(IniSecSettings2, _W(_STRG(VARNAME)), Settings.VARNAME);   \
-  }                                                                               \
-  else {                                                                          \
-    IniSectionDelete(IniSecSettings2, _W(_STRG(VARNAME)), false);                 \
-  }
-
 // encoding: internal<->external mapping
-#define SAVE_ENC_IF_NOT_EQ_DEFAULT(TYPE, VARNAME)                                 \
+#define SAVE_ENCODING_SETTING(VARNAME)                                            \
   if (Settings.VARNAME != Defaults.VARNAME) {                                     \
     int const encValMapped = Encoding_MapIniSetting(false, (int)Settings.VARNAME); \
     IniSectionSetInt(IniSecSettings, _W(_STRG(VARNAME)), encValMapped);           \
@@ -2117,6 +1629,16 @@ void LoadSettings()
     IniSectionDelete(IniSecSettings, _W(_STRG(VARNAME)), false);                  \
   }
 
+
+static bool _SavePathSettingText(LPCWSTR section, LPCWSTR key, LPCWSTR value, bool relative)
+{
+    std::wstring path(value ? value : L"");
+    DWORD const error = relative ? Path_RelativeToAppText(path, false, true, Flags.PortableMyDocs)
+                                 : Path_CanonicalizeText(path, Paths.ModuleDirectory.c_str());
+    bool const saved = error == ERROR_SUCCESS && IniSectionSetString(section, key, path.c_str());
+    if (!saved) { DiagLog(L"Settings path: unable to prepare or store %s\n", key); }
+    return saved;
+}
 
 static bool _SaveSettings(bool bForceSaveSettings)
 {
@@ -2129,8 +1651,11 @@ static bool _SaveSettings(bool bForceSaveSettings)
     // --------------------------------------------------------------------------
 
     if (!(Settings.SaveSettings || bForceSaveSettings)) {
+        // only the "Save Settings on Exit" toggle itself persists; an equal stored value ("0", "no") stays as written
         if (Settings.SaveSettings != Defaults.SaveSettings) {
-            IniSectionSetBool(IniSecSettings, L"SaveSettings", Settings.SaveSettings);
+            if (IniSectionGetBool(IniSecSettings, L"SaveSettings", Defaults.SaveSettings) != Settings.SaveSettings) {
+                IniSectionSetBool(IniSecSettings, L"SaveSettings", Settings.SaveSettings);
+            }
         } else {
             IniSectionDelete(IniSecSettings, L"SaveSettings", false);
         }
@@ -2139,11 +1664,11 @@ static bool _SaveSettings(bool bForceSaveSettings)
 
     IniSectionSetInt(IniSecSettings, L"SettingsVersion", CFG_VER_CURRENT);  // new settings
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveSettings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveRecentFiles);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, PreserveCaretPos);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveFindReplace);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoLoadMRUFile);
+    SAVE_SETTING(SaveSettings);
+    SAVE_SETTING(SaveRecentFiles);
+    SAVE_SETTING(PreserveCaretPos);
+    SAVE_SETTING(SaveFindReplace);
+    SAVE_SETTING(AutoLoadMRUFile);
     if (Settings.DocViewOnlyMode != Defaults.DocViewOnlyMode) {
         IniSectionSetBool(IniSecSettings, L"DocReadOnlyMode", Settings.DocViewOnlyMode);
     } else {
@@ -2201,65 +1726,56 @@ static bool _SaveSettings(bool bForceSaveSettings)
         IniSectionDelete(IniSecSettings, L"efrData_fuFlags", false);
     }
 
-    HPATHL hpth = Path_Allocate(NULL);
-    if (StringCchCompareXI(Path_Get(Settings.OpenWithDir), Path_Get(Defaults.OpenWithDir)) != 0) {
-        Path_Reset(hpth, Path_Get(Settings.OpenWithDir));
-        Path_RelativeToApp(hpth, false, true, Flags.PortableMyDocs);
-        IniSectionSetString(IniSecSettings, L"OpenWithDir", Path_Get(hpth));
+    if (!StrEqualsOrdinalI(Settings.OpenWithDir.c_str(), Defaults.OpenWithDir.c_str())) {
+        _SavePathSettingText(IniSecSettings, L"OpenWithDir", Settings.OpenWithDir.c_str(), true);
     } else {
         IniSectionDelete(IniSecSettings, L"OpenWithDir", false);
     }
-    if (StringCchCompareXI(Path_Get(Settings.FavoritesDir), Path_Get(Defaults.FavoritesDir)) != 0) {
-        Path_Reset(hpth, Path_Get(Settings.FavoritesDir));
-        Path_RelativeToApp(hpth, false, true, Flags.PortableMyDocs);
-        IniSectionSetString(IniSecSettings, L"Favorites", Path_Get(hpth));
+    if (!StrEqualsOrdinalI(Settings.FavoritesDir.c_str(), Defaults.FavoritesDir.c_str())) {
+        _SavePathSettingText(IniSecSettings, L"Favorites", Settings.FavoritesDir.c_str(), true);
     } else {
         IniSectionDelete(IniSecSettings, L"Favorites", false);
     }
-    if (Path_IsNotEmpty(Settings.DefaultDirectoryOverride)) {
-        Path_Reset(hpth, Path_Get(Settings.DefaultDirectoryOverride));
-        Path_CanonicalizeEx(hpth, Paths.ModuleDirectory);
-        IniSectionSetString(IniSecSettings, L"DefaultDirectoryOverride", Path_Get(hpth));
+    if (!Settings.DefaultDirectoryOverride.empty()) {
+        _SavePathSettingText(IniSecSettings, L"DefaultDirectoryOverride", Settings.DefaultDirectoryOverride.c_str(), false);
     } else {
         IniSectionDelete(IniSecSettings, L"DefaultDirectoryOverride", false);
     }
-    Path_Release(hpth);
-
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PathNameFormat);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WordWrap);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabsAsSpaces);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, TabWidth);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, IndentWidth);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, BackspaceUnindents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabBackspaceAlwaysIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapIndent);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapSymbols);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowWordWrapSymbols);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MatchBraces);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseTags);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseQuotes);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseBrackets);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, HighlightCurrentLine);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, ChangeHistoryMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, HyperlinkHotspot);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, ColorDefHotspot);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ScrollPastEOF);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowHypLnkToolTip);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, HighlightUnicodePoints);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoIndent);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCompleteWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCLexerKeyWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AccelWordNavigation);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowIndentGuides);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WarnInconsistentIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoDetectIndentSettings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MultipleSelection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkLongLines);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int,  LongLineMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int,  LongLinesLimit);
-    if (StringCchCompareX(Settings.MultiEdgeLines, Defaults.MultiEdgeLines) != 0) {
+    SAVE_SETTING(PathNameFormat);
+    SAVE_SETTING(WordWrap);
+    SAVE_SETTING(TabsAsSpaces);
+    SAVE_SETTING(TabIndents);
+    SAVE_SETTING(TabWidth);
+    SAVE_SETTING(IndentWidth);
+    SAVE_SETTING(BackspaceUnindents);
+    SAVE_SETTING(TabBackspaceAlwaysIndents);
+    SAVE_SETTING(WordWrapMode);
+    SAVE_SETTING(WordWrapIndent);
+    SAVE_SETTING(WordWrapSymbols);
+    SAVE_SETTING(ShowWordWrapSymbols);
+    SAVE_SETTING(MatchBraces);
+    SAVE_SETTING(AutoCloseTags);
+    SAVE_SETTING(AutoCloseQuotes);
+    SAVE_SETTING(AutoCloseBrackets);
+    SAVE_SETTING(HighlightCurrentLine);
+    SAVE_SETTING(ChangeHistoryMode);
+    SAVE_SETTING(HyperlinkHotspot);
+    SAVE_SETTING(ColorDefHotspot);
+    SAVE_SETTING(ScrollPastEOF);
+    SAVE_SETTING(ShowHypLnkToolTip);
+    SAVE_SETTING(HighlightUnicodePoints);
+    SAVE_SETTING(AutoIndent);
+    SAVE_SETTING(AutoCompleteWords);
+    SAVE_SETTING(AutoCLexerKeyWords);
+    SAVE_SETTING(AccelWordNavigation);
+    SAVE_SETTING(ShowIndentGuides);
+    SAVE_SETTING(WarnInconsistentIndents);
+    SAVE_SETTING(AutoDetectIndentSettings);
+    SAVE_SETTING(MultipleSelection);
+    SAVE_SETTING(MarkLongLines);
+    SAVE_SETTING(LongLineMode);
+    SAVE_SETTING(LongLinesLimit);
+    if (wcscmp(Settings.MultiEdgeLines, Defaults.MultiEdgeLines) != 0) {
         if (StrIsNotEmpty(Settings.MultiEdgeLines)) {
             IniSectionSetString(IniSecSettings, L"MultiEdgeLines", Settings.MultiEdgeLines);
         } else {
@@ -2268,43 +1784,43 @@ static bool _SaveSettings(bool bForceSaveSettings)
     } else {
         IniSectionDelete(IniSecSettings, L"MultiEdgeLines", false);
     }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowBookmarkMargin);
+    SAVE_SETTING(ShowBookmarkMargin);
     IniSectionDelete(IniSecSettings, L"ShowSelectionMargin", false); // old
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowLineNumbers);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowCodeFolding);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrences);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesBookmark);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchVisible);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchCase);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchWholeWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesCurrentWord);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewWhiteSpace);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewEOLs);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewNonPrintingChars);
+    SAVE_SETTING(ShowLineNumbers);
+    SAVE_SETTING(ShowCodeFolding);
+    SAVE_SETTING(MarkOccurrences);
+    SAVE_SETTING(MarkOccurrencesBookmark);
+    SAVE_SETTING(MarkOccurrencesMatchVisible);
+    SAVE_SETTING(MarkOccurrencesMatchCase);
+    SAVE_SETTING(MarkOccurrencesMatchWholeWords);
+    SAVE_SETTING(MarkOccurrencesCurrentWord);
+    SAVE_SETTING(ViewWhiteSpace);
+    SAVE_SETTING(ViewEOLs);
+    SAVE_SETTING(ViewNonPrintingChars);
 
     // recalculate encoding-dependent defaults before save comparison
     bool const bCurrentEncUTF8 = (Settings.DefaultEncoding == CPI_UTF8 || Settings.DefaultEncoding == CPI_UTF8SIGN);
     Defaults.LoadASCIIasUTF8 = bCurrentEncUTF8;
     Defaults.SkipANSICodePageDetection = !bCurrentEncUTF8;
 
-    SAVE_ENC_IF_NOT_EQ_DEFAULT(Int, DefaultEncoding);
+    SAVE_ENCODING_SETTING(DefaultEncoding);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, UseDefaultForFileEncoding);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, LoadASCIIasUTF8);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, LoadNFOasOEM);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, NoEncodingTags);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SkipUnicodeDetection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SkipANSICodePageDetection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AnalyzeReliableConfidenceLevel);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, DefaultEOLMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WarnInconsistEOLs);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FixLineEndings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FixTrailingBlanks);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintHeader);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintFooter);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintColorMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintZoom);
+    SAVE_SETTING(UseDefaultForFileEncoding);
+    SAVE_SETTING(LoadASCIIasUTF8);
+    SAVE_SETTING(LoadNFOasOEM);
+    SAVE_SETTING(NoEncodingTags);
+    SAVE_SETTING(SkipUnicodeDetection);
+    SAVE_SETTING(SkipANSICodePageDetection);
+    SAVE_SETTING(AnalyzeReliableConfidenceLevel);
+    SAVE_SETTING(DefaultEOLMode);
+    SAVE_SETTING(WarnInconsistEOLs);
+    SAVE_SETTING(FixLineEndings);
+    SAVE_SETTING(FixTrailingBlanks);
+    SAVE_SETTING(PrintHeader);
+    SAVE_SETTING(PrintFooter);
+    SAVE_SETTING(PrintColorMode);
+    SAVE_SETTING(PrintZoom);
 
     if (Settings.PrintMargin.left != Defaults.PrintMargin.left) {
         IniSectionSetInt(IniSecSettings, L"PrintMarginLeft", Settings.PrintMargin.left);
@@ -2328,40 +1844,40 @@ static bool _SaveSettings(bool bForceSaveSettings)
     }
 
     if (bForceSaveSettings) { Settings.FileWatchingMode = FileWatching.FileWatchingMode; }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileWatchingMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ResetFileWatching);
+    SAVE_SETTING(FileWatchingMode);
+    SAVE_SETTING(ResetFileWatching);
     if (bForceSaveSettings) { Settings.MonitoringLog = FileWatching.MonitoringLog; }  // fixes #5037
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MonitoringLog);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AutoSaveInterval);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AutoSaveOptions);
+    SAVE_SETTING(MonitoringLog);
+    SAVE_SETTING(AutoSaveInterval);
+    SAVE_SETTING(AutoSaveOptions);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveBeforeRunningTools);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, EvalTinyExprOnSelection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EscFunction);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AlwaysOnTop);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MinimizeToTray);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TransparentMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FindReplaceTransparentMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RenderingTechnology);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, Bidirectional);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MuteMessageBeep);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SplitUndoTypingSeqOnLnBreak);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, EditLayoutRTL);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, DialogsLayoutRTL);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, PreferredLocale4DateFmt);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SearchByClipboardIfEmpty);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ReplaceByClipboardTag);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ResolveToUNCPaths);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, DarkModeHiglightContrast);
+    SAVE_SETTING(SaveBeforeRunningTools);
+    SAVE_SETTING(EvalTinyExprOnSelection);
+    SAVE_SETTING(EscFunction);
+    SAVE_SETTING(AlwaysOnTop);
+    SAVE_SETTING(MinimizeToTray);
+    SAVE_SETTING(TransparentMode);
+    SAVE_SETTING(FindReplaceTransparentMode);
+    SAVE_SETTING(RenderingTechnology);
+    SAVE_SETTING(Bidirectional);
+    SAVE_SETTING(MuteMessageBeep);
+    SAVE_SETTING(SplitUndoTypingSeqOnLnBreak);
+    SAVE_SETTING(EditLayoutRTL);
+    SAVE_SETTING(DialogsLayoutRTL);
+    SAVE_SETTING(PreferredLocale4DateFmt);
+    SAVE_SETTING(SearchByClipboardIfEmpty);
+    SAVE_SETTING(ReplaceByClipboardTag);
+    SAVE_SETTING(ResolveToUNCPaths);
+    SAVE_SETTING(DarkModeHiglightContrast);
 
 #ifdef D_NP3_WIN10_DARK_MODE
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WinThemeDarkMode);
+    SAVE_SETTING(WinThemeDarkMode);
 #endif
 
     ///~IniSectionSetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction);
 
     Toolbar_GetButtons(Globals.hwndToolbar, IDT_FILE_NEW, Settings.ToolbarButtons, COUNTOF(Settings.ToolbarButtons));
-    if (StringCchCompareX(Settings.ToolbarButtons, Defaults.ToolbarButtons) != 0) {
+    if (wcscmp(Settings.ToolbarButtons, Defaults.ToolbarButtons) != 0) {
         if (StrIsNotEmpty(Settings.ToolbarButtons)) {
             IniSectionSetString(IniSecSettings, L"ToolbarButtons", Settings.ToolbarButtons);
         } else {
@@ -2370,30 +1886,30 @@ static bool _SaveSettings(bool bForceSaveSettings)
     } else {
         IniSectionDelete(IniSecSettings, L"ToolbarButtons", false);
     }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowTitlebar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowMenubar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowToolbar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowStatusbar);
+    SAVE_SETTING(ShowTitlebar);
+    SAVE_SETTING(ShowMenubar);
+    SAVE_SETTING(ShowToolbar);
+    SAVE_SETTING(ShowStatusbar);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EncodingDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EncodingDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RecodeDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RecodeDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileMRUDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileMRUDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, OpenWithDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, OpenWithDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FavoritesDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FavoritesDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AddToFavDlgSizeX);
+    SAVE_SETTING(EncodingDlgSizeX);
+    SAVE_SETTING(EncodingDlgSizeY);
+    SAVE_SETTING(RecodeDlgSizeX);
+    SAVE_SETTING(RecodeDlgSizeY);
+    SAVE_SETTING(FileMRUDlgSizeX);
+    SAVE_SETTING(FileMRUDlgSizeY);
+    SAVE_SETTING(OpenWithDlgSizeX);
+    SAVE_SETTING(OpenWithDlgSizeY);
+    SAVE_SETTING(FavoritesDlgSizeX);
+    SAVE_SETTING(FavoritesDlgSizeY);
+    SAVE_SETTING(AddToFavDlgSizeX);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FindReplaceDlgPosX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FindReplaceDlgPosY);
+    SAVE_SETTING(FindReplaceDlgPosX);
+    SAVE_SETTING(FindReplaceDlgPosY);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, CustomSchemesDlgPosX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, CustomSchemesDlgPosY);
+    SAVE_SETTING(CustomSchemesDlgPosX);
+    SAVE_SETTING(CustomSchemesDlgPosY);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FocusViewMarkerMode);
+    SAVE_SETTING(FocusViewMarkerMode);
 
     // --------------------------------------------------------------------------
     //const WCHAR* const IniSecSettings2 = Constants.Settings2_Section;
@@ -2457,7 +1973,7 @@ bool SaveWindowPositionSettings(bool bClearSettings)
     }
 
     // set current window position as new initial window
-    WININFO const winInfo = GetMyWindowPlacement(Globals.hwndMain, NULL, 0, false);
+    WININFO const winInfo = GetMyWindowPlacement(Globals.hwndMain, nullptr, 0, false);
 
     int const ResX = GetSystemMetrics(SM_CXVIRTUALSCREEN);
     int const ResY = GetSystemMetrics(SM_CYVIRTUALSCREEN);
@@ -2529,7 +2045,7 @@ bool SaveAllSettings(bool bForceSaveSettings)
     if (ok) {
 
         if (Globals.bIniFileFromScratch) {
-            IniSectionSetString(_W(SAPPNAME), NULL, NULL);
+            IniSectionSetString(_W(SAPPNAME), nullptr, nullptr);
         }
 
         _SaveSettings(bForceSaveSettings);
@@ -2560,12 +2076,15 @@ bool SaveAllSettings(bool bForceSaveSettings)
     if (Globals.bIniFileFromScratch) {
         Style_CanonicalSectionToIniCache();
     }
-    if (Globals.uCurrentThemeIndex == 0) {
-        Style_ToIniSection(false);
+    // like Style_SaveSettings() for theme files: styles reach the INI only when settings are saved
+    if (Settings.SaveSettings || bForceSaveSettings) {
+        if (Globals.uCurrentThemeIndex == 0) {
+            Style_ToIniSection(false);
+        }
+        Style_FileExtToIniSection(false);
     }
-    Style_FileExtToIniSection(false);
 
-    ok = (ok ? CloseSettingsFile(__func__, true) : true);
+    ok = ok && CloseSettingsFile(__func__, true);
 
     Globals.bIniFileFromScratch = false; // INI has content now
 
@@ -2578,7 +2097,7 @@ bool SaveAllSettings(bool bForceSaveSettings)
 
     // maybe separate INI files for Style-Themes
     if (Globals.uCurrentThemeIndex > 0) {
-        Style_SaveSettings(bForceSaveSettings);
+        ok = Style_SaveSettings(bForceSaveSettings) && ok;
     }
 
     EndWaitCursor();
@@ -2594,16 +2113,16 @@ bool SaveAllSettings(bool bForceSaveSettings)
 void CmdSaveSettingsNow()
 {
     bool bCreateFailure = false;
-    if (Path_IsEmpty(Paths.IniFile)) {
-        if (Path_IsNotEmpty(Paths.IniFileDefault)) {
-            Path_Reset(Paths.IniFile, Path_Get(Paths.IniFileDefault));
+    if (Paths.IniFile.empty()) {
+        if (!Paths.IniFileDefault.empty()) {
+            Paths.IniFile = Paths.IniFileDefault;
             DWORD dwFileSize        = 0UL;
-            Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile, &dwFileSize);
+            Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), &dwFileSize);
             if (Globals.bCanSaveIniFile) {
                 Globals.bIniFileFromScratch = (dwFileSize == 0UL);
-                Path_Empty(Paths.IniFileDefault, false);
+                Paths.IniFileDefault.clear();
             } else {
-                Path_Empty(Paths.IniFile, false);
+                Paths.IniFile.clear();
                 Globals.bCanSaveIniFile = false;
                 bCreateFailure          = true;
             }
@@ -2612,35 +2131,45 @@ void CmdSaveSettingsNow()
         }
     }
     if (bCreateFailure) {
-        InfoBoxLng(MB_ICONWARNING, NULL, IDS_MUI_CREATEINI_FAIL);
+        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_CREATEINI_FAIL);
         return;
     }
     DWORD dwFileAttributes = 0;
     if (!Globals.bCanSaveIniFile) {
-        dwFileAttributes = Path_GetFileAttributes(Paths.IniFile);
+        WIN32_FILE_ATTRIBUTE_DATA attributes;
+        DWORD const queried = Path_QueryAttributesPath(Paths.IniFile.c_str(), &attributes);
+        if (queried != ERROR_SUCCESS) {
+            InfoBoxLastError(Paths.IniFile.c_str(), queried);
+            return;
+        }
+        dwFileAttributes = attributes.dwFileAttributes;
         if (dwFileAttributes == INVALID_FILE_ATTRIBUTES) {
-            InfoBoxLng(MB_ICONWARNING, NULL, IDS_MUI_CREATEINI_FAIL);
+            InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_CREATEINI_FAIL);
             return;
         }
         if (dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-            if (IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING, NULL, IDS_MUI_INIFILE_READONLY))) {
-                Path_SetFileAttributes(Paths.IniFile, FILE_ATTRIBUTE_NORMAL); // override read-only attrib
-                Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile, GENERIC_WRITE);
+            if (IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_INIFILE_READONLY))) {
+                // override read-only attrib; CanAccessPath() below reads whether it worked
+                (void)Path_SetFileAttributesPath(Paths.IniFile.c_str(), FILE_ATTRIBUTE_NORMAL);
+                Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
             }
         } else {
             dwFileAttributes = 0; // no need to change the file attributes
         }
     }
-    if (Globals.bCanSaveIniFile && SaveAllSettings(true)) {
+    bool const saved = Globals.bCanSaveIniFile && SaveAllSettings(true);
+    DWORD const saveError = GetLastError();
+    // A failed save restores the attributes too: the theme file can fail after the INI was written.
+    if ((dwFileAttributes != 0) && (dwFileAttributes != INVALID_FILE_ATTRIBUTES)) {
+        // reset; on failure the INI stays writable, which the CanAccessPath() below records
+        (void)Path_SetFileAttributesPath(Paths.IniFile.c_str(), dwFileAttributes);
+    }
+    Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
+    if (saved) {
         InfoBoxLng(MB_ICONINFORMATION, Constants.SuppressKey.MsgSaveSettingsInfo, IDS_MUI_SAVEDSETTINGS);
-        if ((dwFileAttributes != 0) && (dwFileAttributes != INVALID_FILE_ATTRIBUTES)) {
-            Path_SetFileAttributes(Paths.IniFile, dwFileAttributes); // reset
-        }
-        Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile, GENERIC_WRITE);
     } else {
-        Globals.dwLastError = GetLastError();
-        InfoBoxLng(MB_ICONWARNING, NULL, IDS_MUI_WRITEINI_FAIL);
-        return;
+        Globals.dwLastError = saveError;
+        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_WRITEINI_FAIL);
     }
 }
 
@@ -2655,11 +2184,11 @@ void CmdSaveSettingsNow()
 //
 LPMRULIST MRU_Create(LPCWSTR pszRegKey, int iFlags, int iSize)
 {
-    auto pmru = (LPMRULIST)AllocMem(sizeof(MRULIST), HEAP_ZERO_MEMORY);
+    auto pmru = new (std::nothrow) MRULIST{};
     if (pmru) {
         pmru->szRegKey = pszRegKey;
         pmru->iFlags = iFlags;
-        pmru->iSize = min_i(iSize, MRU_MAXITEMS);
+        pmru->iSize = std::min<int>(iSize, MRU_MAXITEMS);
     }
     return(pmru);
 }
@@ -2668,32 +2197,22 @@ LPMRULIST MRU_Create(LPCWSTR pszRegKey, int iFlags, int iSize)
 bool MRU_Destroy(LPMRULIST pmru)
 {
     if (pmru) {
-        for (int i = 0; i < pmru->iSize; i++) {
-            if (pmru->pszItems[i]) {
-                LocalFree(pmru->pszItems[i]);    // StrDup()
-                pmru->pszItems[i] = NULL;
-            }
-            if (pmru->pszBookMarks[i]) {
-                LocalFree(pmru->pszBookMarks[i]);    // StrDup()
-                pmru->pszBookMarks[i] = NULL;
-            }
-        }
-        FreeMem(pmru);
+        delete pmru;
         return true;
     }
     return false;
 }
 
 
-static int _MRU_Compare(LPMRULIST pmru, LPCWSTR psz1, LPCWSTR psz2)
+static bool _MRU_IsSame(LPMRULIST pmru, LPCWSTR psz1, LPCWSTR psz2)
 {
     if (pmru) {
         if (pmru->iFlags & MRU_NOCASE) {
-            return(StringCchCompareXI(psz1, psz2));
+            return StrEqualsOrdinalI(psz1, psz2);
         }
-        return(StringCchCompareX(psz1, psz2));
+        return (wcscmp(psz1, psz2) == 0);
     }
-    return 0;
+    return true;
 }
 
 
@@ -2702,121 +2221,122 @@ bool MRU_Add(LPMRULIST pmru, LPCWSTR pszNew, cpi_enc_t iEnc, DocPos iPos, DocPos
     if (pmru) {
         int i = 0;
         for (; i < pmru->iSize; ++i) {
-            if (_MRU_Compare(pmru, pmru->pszItems[i], pszNew) == 0) {
+            if (pmru->items[i] && _MRU_IsSame(pmru, pmru->items[i]->c_str(), pszNew)) {
                 break;
             }
         }
-        i = min_i(i, pmru->iSize - 1);
-        // Detach the outgoing entry at slot i (deferred free — pszBookMarks parameter
-        // may alias pmru->pszBookMarks[i], so we must not free until after StrDup).
-        LPWSTR pszOldItem      = pmru->pszItems[i];
-        pmru->pszItems[i]      = NULL;
-        LPWSTR pszOldBookMarks = pmru->pszBookMarks[i];
-        pmru->pszBookMarks[i]  = NULL;
+        i = std::min<int>(i, pmru->iSize - 1);
+        // The arguments may alias the entry being replaced.
+        std::wstring item(pszNew);
+        std::wstring bookMarks(pszBookMarks ? pszBookMarks : L"");
 
         for (; i > 0; i--) {
-            pmru->pszItems[i] = pmru->pszItems[i - 1];
+            pmru->items[i] = std::move(pmru->items[i - 1]);
             pmru->iEncoding[i] = pmru->iEncoding[i - 1];
             pmru->iCaretPos[i] = pmru->iCaretPos[i - 1];
             pmru->iSelAnchPos[i] = pmru->iSelAnchPos[i - 1];
-            pmru->pszBookMarks[i] = pmru->pszBookMarks[i - 1];
+            pmru->bookMarks[i] = std::move(pmru->bookMarks[i - 1]);
             pmru->bDirty[i] = pmru->bDirty[i - 1];
         }
-        pmru->pszItems[0] = StrDup(pszNew); // LocalAlloc()
-
+        pmru->items[0] = std::move(item);
         pmru->iEncoding[0] = iEnc;
         pmru->iCaretPos[0] = (Settings.PreserveCaretPos ? iPos : -1);
         pmru->iSelAnchPos[0] = (Settings.PreserveCaretPos ? iSelAnc : -1);
-        pmru->pszBookMarks[0] = (pszBookMarks ? StrDup(pszBookMarks) : NULL);  // LocalAlloc()
+        pmru->bookMarks[0] = std::move(bookMarks);
         pmru->bDirty[0] = true;
-
-        // Now safe to free old pointers (StrDup above made independent copies)
-        if (pszOldItem) { LocalFree(pszOldItem); }
-        if (pszOldBookMarks) { LocalFree(pszOldBookMarks); }
-
         return true;
     }
     return false;
 }
 
 
-bool MRU_FindPath(LPMRULIST pmru, const HPATHL hpth, int* iIndex)
+static bool _MRU_FindPathChecked(LPMRULIST pmru, LPCWSTR path, int* iIndex, bool* found)
 {
     *iIndex = 0;
-    bool res = false;
-    if (pmru) {
-
-        HPATHL hcpy = Path_Copy(hpth);
-        Path_AbsoluteFromApp(hcpy, true);
-
-        HPATHL hcmp = Path_Allocate(NULL);
-        int    i = 0;
-        for (i = 0; i < pmru->iSize; ++i) {
-            if (pmru->pszItems[i] == NULL) {
+    *found = false;
+    if (!pmru) { return true; }
+    if (!path) { return false; }
+    std::wstring target(path);
+    bool complete = Path_AbsoluteFromAppText(target, true) == ERROR_SUCCESS;
+    if (complete) {
+        std::wstring candidate;
+        int i = 0;
+        for (; i < pmru->iSize; ++i) {
+            if (!pmru->items[i]) { break; }
+            candidate.assign(*pmru->items[i]);
+            if (Path_AbsoluteFromAppText(candidate, true) != ERROR_SUCCESS) {
+                complete = false;
                 break;
             }
-            Path_Reset(hcmp, pmru->pszItems[i]);
-            Path_AbsoluteFromApp(hcmp, true);
-            if (StringCchCompareXI(Path_Get(hcmp), Path_Get(hcpy)) == 0) {
-                res = true;
+            if (Path_StrgComparePathText(candidate.c_str(), target.c_str()) == 0) {
+                *found = true;
                 break;
             }
         }
         *iIndex = i;
-
-        Path_Release(hcmp);
-        Path_Release(hcpy);
     }
-    return res;
+    if (!complete) { DiagLog(L"MRU path: lookup preparation failed\n"); }
+    return complete;
+}
+
+bool MRU_FindPath(LPMRULIST pmru, LPCWSTR path, int* iIndex)
+{
+    bool found = false;
+    return _MRU_FindPathChecked(pmru, path, iIndex, &found) && found;
 }
 
 
-bool MRU_AddPath(LPMRULIST pmru, const HPATHL hpth, bool bRelativePath, bool bUnexpandMyDocs,
+static bool _MRU_StorePath(LPMRULIST pmru, int i, LPCWSTR text, bool bRelativePath, bool bUnexpandMyDocs,
+                          cpi_enc_t iEnc, DocPos iPos, DocPos iSelAnc, LPCWSTR pszBookMarks)
+{
+    std::wstring item(text);
+    if (bRelativePath && Path_RelativeToAppText(item, true, true, bUnexpandMyDocs) != ERROR_SUCCESS) {
+        DiagLog(L"MRU path: storage preparation failed\n");
+        return false;
+    }
+    // The incoming bookmarks may alias the entry being replaced.
+    std::wstring bookMarks(pszBookMarks ? pszBookMarks : L"");
+    i = std::min<int>(i, pmru->iSize - 1);
+
+    for (; i > 0; --i) {
+        pmru->items[i] = std::move(pmru->items[i - 1]);
+        pmru->iEncoding[i] = pmru->iEncoding[i - 1];
+        pmru->iCaretPos[i] = pmru->iCaretPos[i - 1];
+        pmru->iSelAnchPos[i] = pmru->iSelAnchPos[i - 1];
+        pmru->bookMarks[i] = std::move(pmru->bookMarks[i - 1]);
+        pmru->bDirty[i] = pmru->bDirty[i - 1];
+    }
+
+    pmru->items[0] = std::move(item);
+    pmru->iEncoding[0] = iEnc;
+    pmru->iCaretPos[0] = (Settings.PreserveCaretPos ? iPos : -1);
+    pmru->iSelAnchPos[0] = (Settings.PreserveCaretPos ? iSelAnc : -1);
+    pmru->bookMarks[0] = std::move(bookMarks);
+    pmru->bDirty[0] = true;
+    return true;
+}
+
+bool MRU_AddPathChecked(LPMRULIST pmru, LPCWSTR path, bool bRelativePath, bool bUnexpandMyDocs,
+                 cpi_enc_t iEnc, DocPos iPos, DocPos iSelAnc, LPCWSTR pszBookMarks, bool* alreadyInList)
+{
+    if (alreadyInList) { *alreadyInList = false; }
+    int index = 0;
+    bool found = false;
+    if (!pmru || pmru->iSize <= 0 ||
+        !_MRU_FindPathChecked(pmru, path, &index, &found) ||
+        !_MRU_StorePath(pmru, index, path, bRelativePath, bUnexpandMyDocs, iEnc, iPos, iSelAnc, pszBookMarks)) {
+        return false;
+    }
+    if (alreadyInList) { *alreadyInList = found; }
+    return true;
+}
+
+bool MRU_AddPath(LPMRULIST pmru, LPCWSTR path, bool bRelativePath, bool bUnexpandMyDocs,
                  cpi_enc_t iEnc, DocPos iPos, DocPos iSelAnc, LPCWSTR pszBookMarks)
 {
-    if (pmru) {
-        int i = 0;
-        bool const bAlreadyInList = MRU_FindPath(pmru, hpth, &i);
-        if (!bAlreadyInList) {
-            i = (i < pmru->iSize) ? i : (pmru->iSize - 1);
-        }
-        // Detach the outgoing entry at slot i (deferred free — pszBookMarks parameter
-        // may alias pmru->pszBookMarks[i], so we must not free until after StrDupW).
-        LPWSTR pszOldItem      = pmru->pszItems[i];
-        pmru->pszItems[i]      = NULL;
-        LPWSTR pszOldBookMarks = pmru->pszBookMarks[i];
-        pmru->pszBookMarks[i]  = NULL;
-
-        for (; i > 0; i--) {
-            pmru->pszItems[i] = pmru->pszItems[i - 1];
-            pmru->iEncoding[i] = pmru->iEncoding[i - 1];
-            pmru->iCaretPos[i] = pmru->iCaretPos[i - 1];
-            pmru->iSelAnchPos[i] = pmru->iSelAnchPos[i - 1];
-            pmru->pszBookMarks[i] = pmru->pszBookMarks[i - 1];
-            pmru->bDirty[i] = pmru->bDirty[i - 1];
-        }
-
-        HPATHL hpth_cpy = Path_Copy(hpth);
-
-        if (bRelativePath) {
-            Path_RelativeToApp(hpth_cpy, true, true, bUnexpandMyDocs);
-        }
-        pmru->pszItems[0] = StrDupW(Path_Get(hpth_cpy)); // LocalAlloc()
-        pmru->iEncoding[0] = iEnc;
-        pmru->iCaretPos[0] = (Settings.PreserveCaretPos ? iPos : -1);
-        pmru->iSelAnchPos[0] = (Settings.PreserveCaretPos ? iSelAnc : -1);
-        pmru->pszBookMarks[0] = (pszBookMarks ? StrDupW(pszBookMarks) : NULL);  // LocalAlloc()
-        pmru->bDirty[0] = true;
-
-        Path_Release(hpth_cpy);
-
-        // Now safe to free old pointers (StrDupW above made independent copies)
-        if (pszOldItem) { LocalFree(pszOldItem); }
-        if (pszOldBookMarks) { LocalFree(pszOldBookMarks); }
-
-        return bAlreadyInList;
-    }
-    return false;
+    bool alreadyInList = false;
+    return MRU_AddPathChecked(pmru, path, bRelativePath, bUnexpandMyDocs,
+        iEnc, iPos, iSelAnc, pszBookMarks, &alreadyInList) && alreadyInList;
 }
 
 
@@ -2829,7 +2349,7 @@ static void _MRU_DeleteItemInIniFile(LPCWSTR section, LPMRULIST pmru, const int 
 
         WCHAR wchName[32] = { L'\0' };
 
-        if (pmru->pszItems[iIndex]) {
+        if (pmru->items[iIndex]) {
 
             StringCchPrintf(wchName, COUNTOF(wchName), L"%.2i", iIndex + 1);
             IniSectionDelete(section, wchName, false);
@@ -2846,7 +2366,7 @@ static void _MRU_DeleteItemInIniFile(LPCWSTR section, LPMRULIST pmru, const int 
                 StringCchPrintf(wchName, COUNTOF(wchName), L"ANC%.2i", iIndex + 1);
                 IniSectionDelete(section, wchName, false);
             }
-            if (StrIsNotEmpty(pmru->pszBookMarks[iIndex])) {
+            if (!pmru->bookMarks[iIndex].empty()) {
                 StringCchPrintf(wchName, COUNTOF(wchName), L"BMRK%.2i", iIndex + 1);
                 IniSectionDelete(section, wchName, false);
             }
@@ -2863,29 +2383,25 @@ bool MRU_Delete(LPMRULIST pmru, int iIndex)
             
             _MRU_DeleteItemInIniFile(pmru->szRegKey, pmru, iIndex);
 
-            if (pmru->pszItems[iIndex]) {
-                LocalFree(pmru->pszItems[iIndex]);  // StrDup()
-                pmru->pszItems[iIndex] = NULL;
-            }
-            if (pmru->pszBookMarks[iIndex]) {
-                LocalFree(pmru->pszBookMarks[iIndex]); // StrDup()
-                pmru->pszBookMarks[iIndex] = NULL;
-            }
+            pmru->items[iIndex].reset();
+            pmru->bookMarks[iIndex].clear();
             bool bZeroMoved = false;
             for (int i = iIndex; (i < pmru->iSize - 1) && !bZeroMoved; ++i) {
-                pmru->pszItems[i] = pmru->pszItems[i + 1];
+                pmru->items[i] = std::move(pmru->items[i + 1]);
                 pmru->iEncoding[i] = pmru->iEncoding[i + 1];
                 pmru->iCaretPos[i] = pmru->iCaretPos[i + 1];
                 pmru->iSelAnchPos[i] = pmru->iSelAnchPos[i + 1];
-                pmru->pszBookMarks[i] = pmru->pszBookMarks[i + 1];
+                pmru->bookMarks[i] = std::move(pmru->bookMarks[i + 1]);
+                pmru->bDirty[i] = pmru->bDirty[i + 1];
 
-                bZeroMoved = (NULL == pmru->pszItems[i + 1]);
+                bZeroMoved = !pmru->items[i];
 
-                pmru->pszItems[i + 1] = NULL;
+                pmru->items[i + 1].reset();
                 pmru->iEncoding[i + 1] = 0;
                 pmru->iCaretPos[i + 1] = -1;
                 pmru->iSelAnchPos[i + 1] = -1;
-                pmru->pszBookMarks[i + 1] = NULL;
+                pmru->bookMarks[i + 1].clear();
+                pmru->bDirty[i + 1] = false;
             }
             return true;
         }
@@ -2903,20 +2419,16 @@ bool MRU_Empty(LPMRULIST pmru, bool bExceptLeast, bool bDelete)
 
             int const beg = bExceptLeast ? 1 : 0;
             for (int i = beg; i < pmru->iSize; ++i) {
-                if (pmru->pszItems[i]) {
+                if (pmru->items[i]) {
                     if (bDelete) {
                         _MRU_DeleteItemInIniFile(pmru->szRegKey, pmru, i);
                     }
-                    LocalFree(pmru->pszItems[i]); // StrDup()
-                    pmru->pszItems[i] = NULL;
+                    pmru->items[i].reset();
                     pmru->iEncoding[i] = 0;
                     pmru->iCaretPos[i] = -1;
                     pmru->iSelAnchPos[i] = -1;
                     pmru->bDirty[i] = false;
-                    if (pmru->pszBookMarks[i]) {
-                        LocalFree(pmru->pszBookMarks[i]); // StrDup()
-                        pmru->pszBookMarks[i] = NULL;
-                    }
+                    pmru->bookMarks[i].clear();
                 }
             }
             CloseSettingsFile(__func__, bDelete);
@@ -2927,23 +2439,22 @@ bool MRU_Empty(LPMRULIST pmru, bool bExceptLeast, bool bDelete)
 }
 
 
-int MRU_Enum(LPMRULIST pmru, int iIndex, LPWSTR pszItem, int cchItem)
+int MRU_Count(LPMRULIST pmru)
 {
-    if (pmru) {
-        if (pszItem == NULL || cchItem == 0) {
-            int i = 0;
-            while (i < pmru->iSize && pmru->pszItems[i]) {
-                ++i;
-            }
-            return(i);
-        }
-        if (iIndex < 0 || iIndex > pmru->iSize - 1 || !pmru->pszItems[iIndex]) {
-            return(-1);
-        }
-        StringCchCopyN(pszItem, cchItem, pmru->pszItems[iIndex], cchItem);
-        return((int)StringCchLen(pszItem, cchItem));
+    int i = 0;
+    while (pmru && i < pmru->iSize && pmru->items[i]) {
+        ++i;
     }
-    return 0;
+    return i;
+}
+
+
+std::wstring MRU_Enum(LPMRULIST pmru, int iIndex)
+{
+    if (!pmru || iIndex < 0 || iIndex >= pmru->iSize || !pmru->items[iIndex]) {
+        return {};
+    }
+    return *pmru->items[iIndex];
 }
 
 
@@ -2955,41 +2466,41 @@ bool MRU_Load(LPMRULIST pmru, bool bFileProps)
             MRU_Empty(pmru, false, false);
 
             const WCHAR* const RegKey_Section = pmru->szRegKey;
-            int n = 0; 
+            int n = 0;
             for (int i = 0; i < pmru->iSize; ++i) {
                 WCHAR tchName[32] = { L'\0' };
                 StringCchPrintf(tchName, COUNTOF(tchName), L"%.2i", i + 1);
-                WCHAR tchItem[MRU_FNDRPL_ITEM_LEN] = { L'\0' };
-                if (IniSectionGetString(RegKey_Section, tchName, L"", tchItem, COUNTOF(tchItem))) {
-                    size_t const len = StringCchLen(tchItem, 0);
-                    if ((len > 1) && (tchItem[0] == L'"') && (tchItem[len - 1] == L'"')) {
-                        MoveMemory(tchItem, (tchItem + 1), len * sizeof(WCHAR));
-                        tchItem[len - 2] = L'\0'; // clear dangling '"'
+                std::wstring item;
+                if (IniSectionGetString(RegKey_Section, tchName, L"", item)) {
+                    if ((item.size() > 1) && (item.front() == L'"') && (item.back() == L'"')) {
+                        item = item.substr(1, item.size() - 2);
                     }
-                    pmru->pszItems[n] = StrDup(tchItem);
+                    pmru->items[n] = std::move(item);
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"ENC%.2i", i + 1);
-                    auto const iCP = (cpi_enc_t)IniSectionGetInt(RegKey_Section, tchName, 0);
-                    pmru->iEncoding[n] = bFileProps ? (cpi_enc_t)Encoding_MapIniSetting(true, iCP) : 0;
+                    auto const iCP = static_cast<cpi_enc_t>(IniSectionGetInt(RegKey_Section, tchName, 0));
+                    pmru->iEncoding[n] = bFileProps ? static_cast<cpi_enc_t>(Encoding_MapIniSetting(true, iCP)) : 0;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"POS%.2i", i + 1);
-                    pmru->iCaretPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetInt(RegKey_Section, tchName, 0) : -1) : -1;
+                    pmru->iCaretPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetPos(RegKey_Section, tchName, 0) : -1) : -1;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"ANC%.2i", i + 1);
-                    pmru->iSelAnchPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetInt(RegKey_Section, tchName, 0) : -1) : -1;
+                    pmru->iSelAnchPos[n] = bFileProps ? ((Settings.PreserveCaretPos) ? IniSectionGetPos(RegKey_Section, tchName, 0) : -1) : -1;
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"BMRK%.2i", i + 1);
 
-                    WCHAR wchBookMarks[MRU_BMRK_SIZE] = { L'\0' };
-                    IniSectionGetString(RegKey_Section, tchName, L"", wchBookMarks, COUNTOF(wchBookMarks));
-                    pmru->pszBookMarks[n] = bFileProps ? StrDup(wchBookMarks) : nullptr;
+                    std::wstring bookMarks;
+                    IniSectionGetString(RegKey_Section, tchName, L"", bookMarks);
+                    if (bFileProps) {
+                        pmru->bookMarks[n] = std::move(bookMarks);
+                    }
 
                     ++n;
                 }
             }
             CloseSettingsFile(__func__, false); // read only
+            return true;
         }
-        return true;
     }
     return false;
 }
@@ -3001,20 +2512,19 @@ void MRU_Save(LPMRULIST pmru)
         if (OpenSettingsFile(__func__)) {
 
             WCHAR tchName[32] = { L'\0' };
-            WCHAR tchItem[MRU_FNDRPL_ITEM_LEN] = { L'\0' };
 
             const WCHAR* const RegKey_Section = pmru->szRegKey;
             IniSectionClear(pmru->szRegKey, false);
 
             for (int i = 0; i < pmru->iSize; ++i) {
-                if (pmru->pszItems[i]) {
+                if (pmru->items[i]) {
                     StringCchPrintf(tchName, COUNTOF(tchName), L"%.2i", i + 1);
-                    StringCchPrintf(tchItem, COUNTOF(tchItem), L"\"%s\"", pmru->pszItems[i]);
-                    IniSectionSetString(RegKey_Section, tchName, tchItem);
+                    std::wstring const item = L"\"" + *pmru->items[i] + L"\"";
+                    IniSectionSetString(RegKey_Section, tchName, item.c_str());
 
                     if (pmru->iEncoding[i] > 0) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"ENC%.2i", i + 1);
-                        auto const iCP = (int)Encoding_MapIniSetting(false, (int)pmru->iEncoding[i]);
+                        auto const iCP = Encoding_MapIniSetting(false, static_cast<int>(pmru->iEncoding[i]));
                         IniSectionSetInt(RegKey_Section, tchName, iCP);
                     }
                     if (pmru->iCaretPos[i] >= 0) {
@@ -3025,9 +2535,9 @@ void MRU_Save(LPMRULIST pmru)
                         StringCchPrintf(tchName, COUNTOF(tchName), L"ANC%.2i", i + 1);
                         IniSectionSetPos(RegKey_Section, tchName, pmru->iSelAnchPos[i]);
                     }
-                    if (StrIsNotEmpty(pmru->pszBookMarks[i])) {
+                    if (!pmru->bookMarks[i].empty()) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"BMRK%.2i", i + 1);
-                        IniSectionSetString(RegKey_Section, tchName, pmru->pszBookMarks[i]);
+                        IniSectionSetString(RegKey_Section, tchName, pmru->bookMarks[i].c_str());
                     }
                 }
             }
@@ -3043,50 +2553,48 @@ bool MRU_MergeSave(LPMRULIST pmru, bool bAddFiles, bool bRelativePath, bool bUne
         if (OpenSettingsFile(__func__)) {
 
             LPMRULIST pmruBase = MRU_Create(pmru->szRegKey, pmru->iFlags, pmru->iSize);
-            MRU_Load(pmruBase, bAddFiles);
+            if (!pmruBase || !MRU_Load(pmruBase, bAddFiles)) {
+                MRU_Destroy(pmruBase);
+                CloseSettingsFile(__func__, false);
+                DiagLog(L"MRU: merge base unavailable\n");
+                return false;
+            }
 
             if (bAddFiles) {
-                HPATHL hpth = Path_Allocate(NULL);
+                std::wstring item;
                 for (int i = pmru->iSize - 1; i >= 0; i--) {
-                    if (pmru->pszItems[i]) {
-                        Path_Reset(hpth, pmru->pszItems[i]);
-                        Path_AbsoluteFromApp(hpth, true);
+                    if (pmru->items[i]) {
+                        item.assign(*pmru->items[i]);
+                        if (Path_AbsoluteFromAppText(item, true) != ERROR_SUCCESS) {
+                            DiagLog(L"MRU path: merge preparation failed\n");
+                            continue;
+                        }
 
                         int  idxInBase  = 0;
-                        bool bInBase    = MRU_FindPath(pmruBase, hpth, &idxInBase);
+                        bool bInBase = false;
+                        if (!_MRU_FindPathChecked(pmruBase, item.c_str(), &idxInBase, &bInBase)) { continue; }
 
-                        if (!bInBase || pmru->bDirty[i]) {
-                            // New entry not in INI, or entry whose metadata was updated
-                            // during this session (visited file): use in-memory props.
-                            MRU_AddPath(pmruBase, hpth, bRelativePath, bUnexpandMyDocs,
-                                        pmru->iEncoding[i], pmru->iCaretPos[i],
-                                        pmru->iSelAnchPos[i], pmru->pszBookMarks[i]);
-                        } else {
-                            // File is in INI and was NOT visited this session:
-                            // its INI props may have been updated by another instance.
-                            // Preserve the INI values so only ordering is updated.
-                            cpi_enc_t const iBaseEnc   = pmruBase->iEncoding[idxInBase];
-                            DocPos    const iBasePos   = pmruBase->iCaretPos[idxInBase];
-                            DocPos    const iBaseAnc   = pmruBase->iSelAnchPos[idxInBase];
-                            LPCWSTR   const pBaseMarks = pmruBase->pszBookMarks[idxInBase];
-                            MRU_AddPath(pmruBase, hpth, bRelativePath, bUnexpandMyDocs,
-                                        iBaseEnc, iBasePos, iBaseAnc, pBaseMarks);
-                        }
+                        // Preserve metadata from the INI if this session did not visit the file.
+                        bool const useBase = bInBase && !pmru->bDirty[i];
+                        LPMRULIST const props = useBase ? pmruBase : pmru;
+                        int const slot = useBase ? idxInBase : i;
+                        _MRU_StorePath(pmruBase, idxInBase, item.c_str(), bRelativePath, bUnexpandMyDocs,
+                                       props->iEncoding[slot], props->iCaretPos[slot],
+                                       props->iSelAnchPos[slot], props->bookMarks[slot].c_str());
                     }
                 }
-                Path_Release(hpth);
             }
             else {
                 for (int i = pmru->iSize - 1; i >= 0; i--) {
-                    if (pmru->pszItems[i])
-                        MRU_Add(pmruBase, pmru->pszItems[i],
-                                pmru->iEncoding[i], pmru->iCaretPos[i], pmru->iSelAnchPos[i], pmru->pszBookMarks[i]);
+                    if (pmru->items[i])
+                        MRU_Add(pmruBase, pmru->items[i]->c_str(),
+                                pmru->iEncoding[i], pmru->iCaretPos[i], pmru->iSelAnchPos[i], pmru->bookMarks[i].c_str());
                 }
             }
 
             MRU_Save(pmruBase);
             MRU_Destroy(pmruBase);
-            pmruBase = NULL;
+            pmruBase = nullptr;
 
             CloseSettingsFile(__func__, true);
 
@@ -3103,87 +2611,63 @@ bool MRU_MergeSave(LPMRULIST pmru, bool bAddFiles, bool bRelativePath, bool bUne
 
 // =============================================================================
 //
+//  EditSetDocumentOptions() - Swap in an empty document when the text needs other document options
+//
+//  FileLoadWarningMB=0 turns the reduced mode off, as it does the load warning.
+//  Per-document state that is not set again on every load moves to the new document;
+//  the caller prepares it (file variables, undo history, read-only state) afterwards.
+//
+void EditSetDocumentOptions(HWND hwnd, DocPosU lenText)
+{
+    DocPosU const reducedFrom = static_cast<DocPosU>(Settings2.FileLoadWarningMB) << 20;
+    bool const bLargeFileLoaded = (reducedFrom != 0) && (lenText >= reducedFrom);
+    bool const bLargerThan2GB = (lenText >= (static_cast<DocPosU>(INT32_MAX)));
+    int const  docOptions = bLargeFileLoaded ? (bLargerThan2GB ? SC_DOCUMENTOPTION_TEXT_LARGE : SC_DOCUMENTOPTION_STYLES_NONE)
+                                             : SC_DOCUMENTOPTION_DEFAULT;
+    if (SciCall_GetDocumentOptions() == docOptions) {
+        return;
+    }
+    int const  eolMode = SciCall_GetEOLMode();
+    int const  charCategoryOpt = SciCall_GetCharacterCategoryOptimization();
+    bool const bUndoCollection = SciCall_GetUndoCollection();
+    int const  changeHistory = SciCall_GetChangeHistory();
+
+    LimitNotifyEvents();
+    sptr_t const pNewDocumentPtr = SciCall_CreateDocument(lenText, docOptions);
+    SciCall_SetDocPointer(pNewDocumentPtr); // 0: a default document
+    if (pNewDocumentPtr) {
+        SciCall_ReleaseDocument(pNewDocumentPtr);
+    }
+    SciCall_SetEOLMode(eolMode);
+    SciCall_SetCharacterCategoryOptimization(charCategoryOpt);
+    EditReducedWordSeparatorSet(hwnd, Settings.AccelWordNavigation);
+    SciCall_SetUndoCollection(bUndoCollection);
+    SciCall_SetChangeHistory(changeHistory);
+    RestoreNotifyEvents();
+}
+
+
+// =============================================================================
+//
 //  EditSetDocumentBuffer() - Set Document Buffer for Scintilla Edit Component
 //
-
-#if TRUE
-static bool CreateNewDocument(const char* lpstrText, DocPosU lenText, int docOptions, bool reload)
+void EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload)
 {
-    bool const bReadOnly = SciCall_GetReadOnly();
-    SciCall_SetReadOnly(false);
-
-    if (!lpstrText || (lenText == 0)) {
-        SciCall_SetDocPointer(0);
-    } else {
-        sptr_t const pNewDocumentPtr = SciCall_CreateDocument(lenText, docOptions);
-        if (pNewDocumentPtr) {
-            SciCall_SetDocPointer(pNewDocumentPtr);
-            SciCall_ReleaseDocument(pNewDocumentPtr);
-        }
-        else {
-            SciCall_SetDocPointer(0);
-        }
-        SciCall_TargetWholeDocument();
-        if (reload) {
-            SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-        } else {
-            SciCall_ReplaceTarget(lenText, lpstrText);
-        }
-    }
-    SciCall_SetReadOnly(bReadOnly);
-    return true;
-}
-#else
-static bool CreateNewDocument(const char* lpstrText, DocPosU lenText, int docOptions, bool reload)
-{
-    UNREFERENCED_PARAMETER(docOptions);
+    LimitNotifyEvents();
     bool const bReadOnly = SciCall_GetReadOnly();
     SciCall_SetReadOnly(false);
     if (!lpstrText || (lenText == 0)) {
         SciCall_ClearAll();
-    } else {
+    }
+    else {
         SciCall_TargetWholeDocument();
         if (reload) {
             SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-        } else {
+        }
+        else {
             SciCall_ReplaceTarget(lenText, lpstrText);
         }
     }
     SciCall_SetReadOnly(bReadOnly);
-    return true;
-}
-#endif
-
-
-extern "C" bool EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload)
-{
-    bool const bLargerThan2GB = (lenText >= ((DocPosU)INT32_MAX));
-    bool const bLargeFileLoaded = (lenText >= ((DocPosU)Settings2.FileLoadWarningMB << 20));
-    int const  docOptions = bLargeFileLoaded ? (bLargerThan2GB ? SC_DOCUMENTOPTION_TEXT_LARGE : SC_DOCUMENTOPTION_STYLES_NONE)
-                                             : SC_DOCUMENTOPTION_DEFAULT;
-    bool ok = true;
-    LimitNotifyEvents();
-    if (SciCall_GetDocumentOptions() != docOptions) {
-        // we have to create a new document with changed options
-        ok = CreateNewDocument(lpstrText, lenText, docOptions, reload);
-    }
-    else {
-        bool const bReadOnly = SciCall_GetReadOnly();
-        SciCall_SetReadOnly(false);
-        if (!lpstrText || (lenText == 0)) {
-            SciCall_ClearAll();
-        }
-        else {
-            SciCall_TargetWholeDocument();
-            if (reload) {
-                SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-            }
-            else {
-                SciCall_ReplaceTarget(lenText, lpstrText);
-            }
-        }
-        SciCall_SetReadOnly(bReadOnly);
-    }
     RestoreNotifyEvents();
-    return ok;
 }

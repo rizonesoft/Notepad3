@@ -1,0 +1,2 @@
+/* -*- tab-width: 5; indent-tabs-mode: t; truncate-lines: nil -*- */
+Emacs file variables fixture

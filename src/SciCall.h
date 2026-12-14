@@ -47,12 +47,15 @@
 *
 *******************************************************************************/
 
-#define SCI_DIRECTFUNCTION_INTERFACE 1  // disable for asynchronous operation
+#define SCI_DIRECTFUNCTION_INTERFACE 1  // disable to route SciCall() through SendMessage
 
 
 #pragma once
 #ifndef _NP3_SCICALL_H_
 #define _NP3_SCICALL_H_
+
+#include <algorithm>
+#include <cassert>
 
 #include "Scintilla.h"
 #include "TypeDefs.h"
@@ -61,18 +64,16 @@
 //
 //  Scintilla Window Handle
 //
-#if defined(__cplusplus)
-extern "C" HWND   g_hwndEditWindow;
-extern "C" HANDLE g_hndlScintilla;
-#else
 extern HWND   g_hwndEditWindow;
 extern HANDLE g_hndlScintilla;
-#endif
 
+// Zero until InitScintillaHandle(), so harnesses with a stubbed direct function skip the check.
+inline DWORD g_dwScintillaThreadId = 0;
 
-__forceinline void InitScintillaHandle(HWND hwnd) {
+inline void InitScintillaHandle(HWND hwnd) {
     g_hwndEditWindow = hwnd;
-    g_hndlScintilla = (HANDLE)SendMessage(hwnd, SCI_GETDIRECTPOINTER, 0, 0);
+    g_hndlScintilla = reinterpret_cast<HANDLE>(SendMessage(hwnd, SCI_GETDIRECTPOINTER, 0, 0));
+    g_dwScintillaThreadId = GetWindowThreadProcessId(hwnd, nullptr);
 }
 
 
@@ -82,11 +83,13 @@ __forceinline void InitScintillaHandle(HWND hwnd) {
 //
 #ifdef SCI_DIRECTFUNCTION_INTERFACE
 
-LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT, WPARAM, LPARAM);
-#define SciCall(m, w, l) Scintilla_DirectFunction(g_hndlScintilla, (m), (w), (l))
+extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT, WPARAM, LPARAM);
+// The exported direct functions do not check the calling thread; other threads must use SciCall_SendMsg.
+#define SciCallAssertThread() assert(!g_dwScintillaThreadId || (g_dwScintillaThreadId == GetCurrentThreadId()))
+#define SciCall(m, w, l) (SciCallAssertThread(), Scintilla_DirectFunction(g_hndlScintilla, (m), (w), (l)))
 
-LRESULT WINAPI Scintilla_DirectStatusFunction(HANDLE, UINT, WPARAM, LPARAM, LPINT);
-#define SciCallEx(m, w, l, i) Scintilla_DirectStatusFunction(g_hndlScintilla, (m), (w), (l), (i))
+extern "C" LRESULT WINAPI Scintilla_DirectStatusFunction(HANDLE, UINT, WPARAM, LPARAM, LPINT);
+#define SciCallEx(m, w, l, i) (SciCallAssertThread(), Scintilla_DirectStatusFunction(g_hndlScintilla, (m), (w), (l), (i)))
 
 #else
 
@@ -104,7 +107,7 @@ LRESULT WINAPI Scintilla_DirectStatusFunction(HANDLE, UINT, WPARAM, LPARAM, LPIN
 //=============================================================================
 
 // PCRE2 RegEx search (exported from PCRE2RegExEngine.cxx)
-ptrdiff_t WINAPI RegExFind(const char* pchPattern, const char* pchText,
+extern "C" ptrdiff_t WINAPI RegExFind(const char* pchPattern, const char* pchText,
                            const bool caseSensitive, int *matchLen_out);
 
 //=============================================================================
@@ -119,36 +122,36 @@ ptrdiff_t WINAPI RegExFind(const char* pchPattern, const char* pchText,
 //  0-2: Number of parameters to define
 //
 #define DeclareSciCallR0(fn, msg, ret)                             \
-__forceinline ret SciCall_##fn() {                                 \
+inline ret SciCall_##fn() {                                 \
   return((ret)SciCall(SCI_##msg, 0, 0));                           \
 }
 #define DeclareSciCallR1(fn, msg, ret, type1, var1)                \
-__forceinline ret SciCall_##fn(type1 var1) {                       \
+inline ret SciCall_##fn(type1 var1) {                       \
   return((ret)SciCall(SCI_##msg, (WPARAM)(var1), 0));              \
 }
 #define DeclareSciCallR01(fn, msg, ret, type2, var2)               \
-__forceinline ret SciCall_##fn(type2 var2) {                       \
+inline ret SciCall_##fn(type2 var2) {                       \
   return((ret)SciCall(SCI_##msg, 0, (LPARAM)(var2)));              \
 }
 #define DeclareSciCallR2(fn, msg, ret, type1, var1, type2, var2)   \
-__forceinline ret SciCall_##fn(type1 var1, type2 var2) {           \
+inline ret SciCall_##fn(type1 var1, type2 var2) {           \
   return((ret)SciCall(SCI_##msg, (WPARAM)(var1), (LPARAM)(var2))); \
 }
 
 #define DeclareSciCallV0(fn, msg)                                  \
-__forceinline LRESULT SciCall_##fn() {                             \
+inline LRESULT SciCall_##fn() {                             \
   return(SciCall(SCI_##msg, 0, 0));                                \
 }
 #define DeclareSciCallV1(fn, msg, type1, var1)                     \
-__forceinline LRESULT SciCall_##fn(type1 var1) {                   \
+inline LRESULT SciCall_##fn(type1 var1) {                   \
   return(SciCall(SCI_##msg, (WPARAM)(var1), 0));                   \
 }
 #define DeclareSciCallV01(fn, msg, type2, var2)                    \
-__forceinline LRESULT SciCall_##fn(type2 var2) {                   \
+inline LRESULT SciCall_##fn(type2 var2) {                   \
   return(SciCall(SCI_##msg, 0, (LPARAM)(var2)));                   \
 }
 #define DeclareSciCallV2(fn, msg, type1, var1, type2, var2)        \
-__forceinline LRESULT SciCall_##fn(type1 var1, type2 var2) {       \
+inline LRESULT SciCall_##fn(type1 var1, type2 var2) {       \
   return(SciCall(SCI_##msg, (WPARAM)(var1), (LPARAM)(var2)));      \
 }
 
@@ -186,7 +189,7 @@ DeclareSciCallV1(SetCommandEvents, SETCOMMANDEVENTS, bool, flag);
 // Code Page
 DeclareSciCallR0(GetCodePage, GETCODEPAGE, int);
 DeclareSciCallV1(SetCodePage, SETCODEPAGE, int, cp);
-DeclareSciCallV1(StyleSetCharacterSet, STYLESETCHARACTERSET, int, cs);
+DeclareSciCallV2(StyleSetCharacterSet, STYLESETCHARACTERSET, int, style, int, cs);
 // Divers
 DeclareSciCallR0(GetMargins, GETMARGINS, int);
 DeclareSciCallV1(SetMargins, SETMARGINS, int, nmarg);
@@ -627,9 +630,9 @@ DeclareSciCallR2(FindColumn, FINDCOLUMN, DocPos, DocLn, line, DocPos, column);
 DeclareSciCallR2(CountCharacters, COUNTCHARACTERS, DocPos, DocPos, startpos, DocPos, endpos);
 DeclareSciCallR2(PositionRelative, POSITIONRELATIVE, DocPos, DocPos, startpos, DocPos, relative);
 
-DeclareSciCallR0(GetDirectPointer, GETDIRECTPOINTER, const char *const);
-DeclareSciCallR0(GetCharacterPointer, GETCHARACTERPOINTER, const char *const);
-DeclareSciCallR2(GetRangePointer, GETRANGEPOINTER, char *const, DocPos, start, DocPos, length);
+DeclareSciCallR0(GetDirectPointer, GETDIRECTPOINTER, const char *);
+DeclareSciCallR0(GetCharacterPointer, GETCHARACTERPOINTER, const char *);
+DeclareSciCallR2(GetRangePointer, GETRANGEPOINTER, char *, DocPos, start, DocPos, length);
 
 DeclareSciCallR2(GetLine, GETLINE, DocPos, DocLn, line, const char*, text);
 DeclareSciCallR2(GetCurLine, GETCURLINE, DocPos, unsigned int, length, const char*, text); // NULL: w/o terminating '\0' (SCI v515)
@@ -1095,8 +1098,6 @@ DeclareSciCallR0(GetUndoSelectionHistory, GETUNDOSELECTIONHISTORY, int);
 //
 DeclareSciCallR0(GetIMEInteraction, GETIMEINTERACTION, int);
 DeclareSciCallV1(SetIMEInteraction, SETIMEINTERACTION, int, interact);
-DeclareSciCallR0(IsIMEOpen, ISIMEOPEN, bool);
-DeclareSciCallR0(IsIMEModeCJK, ISIMEMODECJK, bool);
 
 
 //=============================================================================
@@ -1205,51 +1206,54 @@ DeclareSciCallV1(SetDragDropEnabled, SETDRAGDROPENABLED, bool, dragDropEnabled);
 DeclareSciCallR0(IsSelectionEmpty, GETSELECTIONEMPTY, bool);
 DeclareSciCallR0(IsSelectionRectangle, SELECTIONISRECTANGLE, bool);
 
-#define Sci_CallTipCancelEx() { SciCall_CallTipCancel(); SciCall_CallTipSetPosition(false); }
+inline void Sci_CallTipCancelEx() { SciCall_CallTipCancel(); SciCall_CallTipSetPosition(false); }
 
-#define Sci_IsDocEmpty() (SciCall_GetTextLength() <= 0LL)
+inline bool Sci_IsDocEmpty() { return SciCall_GetTextLength() <= 0LL; }
 
-#define Sci_IsThinSelection() (SciCall_GetSelectionMode() == SC_SEL_THIN)
-#define Sci_IsStreamSelection() (SciCall_GetSelectionMode() == SC_SEL_STREAM)
-#define Sci_IsSingleSelection() (SciCall_GetSelections() == 1)
-#define Sci_IsMultiSelection() ((SciCall_GetSelections() > 1) && !SciCall_IsSelectionRectangle())
-#define Sci_IsMultiOrRectangleSelection() ((SciCall_GetSelections() > 1) || SciCall_IsSelectionRectangle())
+inline bool Sci_IsThinSelection() { return SciCall_GetSelectionMode() == SC_SEL_THIN; }
+inline bool Sci_IsStreamSelection() { return SciCall_GetSelectionMode() == SC_SEL_STREAM; }
+inline bool Sci_IsSingleSelection() { return SciCall_GetSelections() == 1; }
+inline bool Sci_IsMultiSelection() { return (SciCall_GetSelections() > 1) && !SciCall_IsSelectionRectangle(); }
+inline bool Sci_IsMultiOrRectangleSelection() { return (SciCall_GetSelections() > 1) || SciCall_IsSelectionRectangle(); }
 
-#define Sci_GetLineStartPosition(position) SciCall_PositionFromLine(SciCall_LineFromPosition(position))
-#define Sci_GetLineEndPosition(position) SciCall_GetLineEndPosition(SciCall_LineFromPosition(position))
+inline DocPos Sci_GetLineStartPosition(DocPos position) { return SciCall_PositionFromLine(SciCall_LineFromPosition(position)); }
+inline DocPos Sci_GetLineEndPosition(DocPos position) { return SciCall_GetLineEndPosition(SciCall_LineFromPosition(position)); }
 
-#define Sci_IsCompleteLineSelected() ((Sci_GetLineStartPosition(SciCall_GetSelectionStart()) == SciCall_GetSelectionStart()) && \
-                                      (Sci_GetLineEndPosition(SciCall_GetSelectionEnd()) == SciCall_GetSelectionEnd()))
+inline bool Sci_IsCompleteLineSelected()
+{
+    return (Sci_GetLineStartPosition(SciCall_GetSelectionStart()) == SciCall_GetSelectionStart()) &&
+           (Sci_GetLineEndPosition(SciCall_GetSelectionEnd()) == SciCall_GetSelectionEnd());
+}
 
-#define Sci_IsSelectionSingleLine() (SciCall_LineFromPosition(SciCall_GetSelectionEnd()) == SciCall_LineFromPosition(SciCall_GetSelectionStart())) 
-#define Sci_IsSelectionMultiLine() ((SciCall_LineFromPosition(SciCall_GetSelectionEnd()) - SciCall_LineFromPosition(SciCall_GetSelectionStart())) > 1)
+inline bool Sci_IsSelectionSingleLine() { return SciCall_LineFromPosition(SciCall_GetSelectionEnd()) == SciCall_LineFromPosition(SciCall_GetSelectionStart()); }
+inline bool Sci_IsSelectionMultiLine() { return (SciCall_LineFromPosition(SciCall_GetSelectionEnd()) - SciCall_LineFromPosition(SciCall_GetSelectionStart())) > 1; }
 
-#define Sci_IsPosInSelection(position) ((position >= SciCall_GetSelectionStart()) && (position <= SciCall_GetSelectionEnd()))
+inline bool Sci_IsPosInSelection(DocPos position) { return (position >= SciCall_GetSelectionStart()) && (position <= SciCall_GetSelectionEnd()); }
 
-#define Sci_IsForwardSelection() (SciCall_GetAnchor() <= SciCall_GetCurrentPos())
+inline bool Sci_IsForwardSelection() { return SciCall_GetAnchor() <= SciCall_GetCurrentPos(); }
 
-#define Sci_HaveUndoRedoHistory() (SciCall_CanUndo() || SciCall_CanRedo())
+inline bool Sci_HaveUndoRedoHistory() { return SciCall_CanUndo() || SciCall_CanRedo(); }
 
-#define Sci_GetCurrentLineNumber() SciCall_LineFromPosition(SciCall_GetCurrentPos())
-#define Sci_GetCurrentColumnNumber() SciCall_GetColumn(SciCall_GetCurrentPos())
-#define Sci_GetAnchorLineNumber() SciCall_LineFromPosition(SciCall_GetAnchor())
-#define Sci_GetLastDocLineNumber() (SciCall_GetLineCount() - 1)
-#define Sci_InLastLine() (SciCall_GetLineCount() == (Sci_GetCurrentLineNumber() + 1))
+inline DocLn Sci_GetCurrentLineNumber() { return SciCall_LineFromPosition(SciCall_GetCurrentPos()); }
+inline DocPos Sci_GetCurrentColumnNumber() { return SciCall_GetColumn(SciCall_GetCurrentPos()); }
+inline DocLn Sci_GetAnchorLineNumber() { return SciCall_LineFromPosition(SciCall_GetAnchor()); }
+inline DocLn Sci_GetLastDocLineNumber() { return SciCall_GetLineCount() - 1; }
+inline bool Sci_InLastLine() { return SciCall_GetLineCount() == (Sci_GetCurrentLineNumber() + 1); }
 
-#define Sci_GetCurrChar() SciCall_GetCharAt(SciCall_GetCurrentPos())
-#define Sci_GetNextChar() SciCall_GetCharAt(SciCall_PositionAfter(SciCall_GetCurrentPos()))
+inline char Sci_GetCurrChar() { return SciCall_GetCharAt(SciCall_GetCurrentPos()); }
+inline char Sci_GetNextChar() { return SciCall_GetCharAt(SciCall_PositionAfter(SciCall_GetCurrentPos())); }
 
 // length of line w/o line-end chars (full use SciCall_LineLength()
-#define Sci_GetNetLineLength(line) (SciCall_GetLineEndPosition(line) - SciCall_PositionFromLine(line))
+inline DocPos Sci_GetNetLineLength(DocLn line) { return SciCall_GetLineEndPosition(line) - SciCall_PositionFromLine(line); }
 
 //~#define Sci_GetDocEndPosition() SciCall_GetTextLength()
-#define Sci_GetDocEndPosition() SciCall_PositionAfter(SciCall_GetTextLength() - 1)
+inline DocPos Sci_GetDocEndPosition() { return SciCall_PositionAfter(SciCall_GetTextLength() - 1); }
 
-#define Sci_ClampAlpha(alpha) clampi((alpha), SC_ALPHA_TRANSPARENT, SC_ALPHA_OPAQUE) //~SC_ALPHA_NOALPHA
+inline int Sci_ClampAlpha(int alpha) { return std::clamp<int>(alpha, SC_ALPHA_TRANSPARENT, SC_ALPHA_OPAQUE); } //~SC_ALPHA_NOALPHA
 
 // ----------------------------------------------------------------------------
 
-__forceinline bool Sci_IsPosValid(const DocPos pos)
+inline bool Sci_IsPosValid(const DocPos pos)
 {
     return (pos == ((pos > 0) ? SciCall_PositionAfter(SciCall_PositionBefore(pos)) : pos));
 }
@@ -1258,13 +1262,21 @@ __forceinline bool Sci_IsPosValid(const DocPos pos)
 // Read-and-clear SC_STATUS_WARN_REGEX from Scintilla's status field.
 // Set by Editor::FindText/SearchInTarget when the regex engine throws
 // RegexError. Clearing on consume keeps the field clean for the next call.
-__forceinline bool Sci_ConsumeRegexWarnStatus(void)
+inline bool Sci_ConsumeRegexWarnStatus()
 {
     if (SciCall_GetStatus() == SC_STATUS_WARN_REGEX) {
         SciCall_SetStatus(SC_STATUS_OK);
         return true;
     }
     return false;
+}
+// ----------------------------------------------------------------------------
+
+// Failures such as SC_STATUS_BADALLOC stay set until SCI_SETSTATUS(SC_STATUS_OK).
+inline bool Sci_IsStatusFailure()
+{
+    int const status = SciCall_GetStatus();
+    return (status > SC_STATUS_OK) && (status < SC_STATUS_WARN_START);
 }
 // ----------------------------------------------------------------------------
 
@@ -1323,7 +1335,7 @@ inline void Sci_GotoPosChooseCaret(const DocPos pos)
 }
 // ----------------------------------------------------------------------------
 
-__forceinline void Sci_ScrollChooseCaret()
+inline void Sci_ScrollChooseCaret()
 {
     SciCall_ScrollCaret();
     SciCall_ChooseCaretX();
@@ -1339,7 +1351,7 @@ inline void Sci_ScrollToLine(const DocLn line)
 }
 // ----------------------------------------------------------------------------
 
-#define Sci_ScrollToCurrentLine() Sci_ScrollToLine(Sci_GetCurrentLineNumber())
+inline void Sci_ScrollToCurrentLine() { Sci_ScrollToLine(Sci_GetCurrentLineNumber()); }
 
 // ----------------------------------------------------------------------------
 
@@ -1354,7 +1366,7 @@ inline void Sci_SetStreamSelection(DocPos iSelStart, DocPos iSelEnd, bool bStrai
 }
 // ----------------------------------------------------------------------------
 
-__forceinline void Sci_SetCaretScrollDocEnd()
+inline void Sci_SetCaretScrollDocEnd()
 {
     //~SciCall_ScrollToEnd();
     SciCall_GotoPos(Sci_GetDocEndPosition());
@@ -1362,7 +1374,7 @@ __forceinline void Sci_SetCaretScrollDocEnd()
 }
 // ----------------------------------------------------------------------------
 
-__forceinline void Sci_RedrawScrollbars()
+inline void Sci_RedrawScrollbars()
 {
     SciCall_SetHScrollbar(false);
     SciCall_SetHScrollbar(true);
@@ -1371,26 +1383,26 @@ __forceinline void Sci_RedrawScrollbars()
 }
 // ----------------------------------------------------------------------------
  
-#define Sci_InvalidateStyleRedraw() SciCall_SetTabWidth(SciCall_GetTabWidth())
+inline void Sci_InvalidateStyleRedraw() { SciCall_SetTabWidth(SciCall_GetTabWidth()); }
  
 // ----------------------------------------------------------------------------
 
 //  if iRangeEnd == -1 : apply style from iRangeStart to document end
-#define Sci_ColouriseAll() SciCall_Colourise(0, -1)
+inline void Sci_ColouriseAll() { SciCall_Colourise(0, -1); }
 
-#define Sci_DisableMouseDWellNotification()  SciCall_SetMouseDWellTime(SC_TIME_FOREVER)
+inline void Sci_DisableMouseDWellNotification() { SciCall_SetMouseDWellTime(SC_TIME_FOREVER); }
 
 // ----------------------------------------------------------------------------
 
 inline void Sci_GetSelectionTextN(char* pBuffer, size_t count)
 {
-    size_t const selLen = SciCall_GetSelText(NULL);
+    size_t const selLen = SciCall_GetSelText(nullptr);
     StringCchCopyNA(pBuffer, count, SciCall_GetRangePointer(SciCall_GetSelectionStart(), selLen), selLen);
 }
 
 // ----------------------------------------------------------------------------
 
-#define Sci_GetEOLLen() ((SciCall_GetEOLMode() == SC_EOL_CRLF) ? 2 : 1)
+inline int Sci_GetEOLLen() { return (SciCall_GetEOLMode() == SC_EOL_CRLF) ? 2 : 1; }
 
 inline int Sci_GetCurrentEOL_A(LPCH eol)
 {
@@ -1490,7 +1502,7 @@ inline DocPos Sci_GetSelectionEndEx()
 }
 // ----------------------------------------------------------------------------
 
-__forceinline DocPos Sci_ReplaceTargetTestChgHist(const DocPos length, const char* text)
+inline DocPos Sci_ReplaceTargetTestChgHist(const DocPos length, const char* text)
 {
     return SciCall_GetChangeHistory() ? SciCall_ReplaceTargetMinimal(length, text) : SciCall_ReplaceTarget(length, text);
 }

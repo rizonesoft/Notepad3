@@ -6,11 +6,17 @@ When to read: Search/replace, PCRE2, URL hotspots
 
 `scintilla\pcre2\scintilla\PCRE2RegExEngine.cxx`, compiled with `SCI_OWNREGEX`, replaces Scintilla's built-in regex engine. Scintilla search and replacement use `FindText()` and `SubstituteByPosition()`.
 
+- Use the existing Scintilla/PCRE2 integration for Notepad3 regex work rather than introducing `std::regex`. Scintilla is built with `NO_CXX11_REGEX` ([project](../../scintilla/Scintilla.vcxproj#L217)), so `SCFIND_CXX11REGEX` has no effect; its `std::regex` path matches [line by line and treats only LF as a line end](../../scintilla/src/Document.cxx#L3389-L3424), and its `std::wregex` [sees non-BMP characters as surrogate halves](../../scintilla/src/Document.cxx#L3228-L3229), which rules out multi-line and full-Unicode searches.
+- A `pcre2_match` error other than no-match, such as the configured [match or depth limit](../../scintilla/pcre2/scintilla/PCRE2RegExEngine.cxx#L92-L93), throws `RegexError` like a compile error ([forward search](../../scintilla/pcre2/scintilla/PCRE2RegExEngine.cxx#L374-L380)), so `SC_STATUS_WARN_REGEX` cannot tell a valid pattern that hit a limit from an invalid one; the Find dialog shows `IDS_MUI_REGEX_INVALID` for both.
 - `translateRegExpr()` maps Notepad3 regex syntax to PCRE2 syntax. It translates `\<` and `\>` word-boundary markers to lookarounds and `\uHHHH` to `\x{HHHH}`.
 - `convertReplExpr()` normalizes `\1`-`\9` capture references to `$1`-`$9` and processes `\n`, `\t`, `\xHH`, and `\uHHHH`.
 - Supported replacement backreferences include `$0`-`$99`, `\0`-`\9`, `${name}`, and `${+name}`.
-- The standalone `RegExFind()` entry point is used by `EditURLDecode()` in `src\Edit.c`.
+- The standalone `RegExFind()` entry point is used by `EditURLDecode()` in `src\Edit.cpp`.
+
+## Find dialog
+
+- A message box shown during a find or replace step goes through `_FindInfoBox` (`src\FindReplace.cpp`), not `InfoBoxLng`: when the box closes, the find dialog is reactivated and its incremental search sets `Globals.FindReplaceMatchFoundState`, replacing the state of the step. The GUI fixture `find-statusbar` covers Find Next and Find Previous.
 
 ## URL hotspots
 
-`HYPLNK_REGEX_FULL` in `src\Edit.c` recognizes `https?://`, `ftp://`, `file:///`, `file://`, `mailto:`, `www.`, and `ftp.` forms. The pattern permits selected punctuation inside parenthesized URL segments and requires a non-punctuation final character to avoid consuming sentence punctuation. `HYPLNK_REGEX_FILEREF` separately recognizes bare file paths (drive, UNC or `.`/`..` relative) followed by `:line`, `:line:col` or `(line)`.
+`HYPLNK_REGEX_FULL` in `src\Edit.cpp` recognizes `https?://`, `ftp://`, `file:///`, `file://`, `mailto:`, `www.`, and `ftp.` forms. The pattern permits selected punctuation inside parenthesized URL segments and requires a non-punctuation final character to avoid consuming sentence punctuation. `HYPLNK_REGEX_FILEREF` separately recognizes bare file paths (drive, UNC or `.`/`..` relative) followed by `:line`, `:line:col` or `(line)`.

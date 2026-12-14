@@ -6,6 +6,8 @@ Parses Scintilla.iface to find all fun/get/set messages and compares
 against SciCall.h to find:
   1. iface messages NOT wrapped in SciCall.h (candidates to add)
   2. SciCall.h wrappers that don't match any iface message (stale/custom)
+  3. wrappers whose wParam/lParam slots or void return differ from the iface
+Exits with 1 when an active wrapper is stale or its signature differs.
 
 Usage:
     python Build/scripts/check_scicall.py
@@ -46,6 +48,15 @@ TYPE_MAP = {
     "formatrangefull": "struct Sci_RangeToFormatFull*",
     "keymod": "size_t",
 }
+
+
+# Messages whose wrapper deliberately omits an iface parameter, which then is passed as 0.
+OMITTED_PARAMS = {
+    "STARTSTYLING": "lParam is unused",
+    "BRACEMATCH": "maxReStyle must be 0",
+}
+
+MACRO_SLOTS = {"0": (False, False), "1": (True, False), "01": (False, True), "2": (True, True)}
 
 
 def map_type(iface_type):
@@ -175,6 +186,22 @@ def parse_param(param_str):
     return None, None
 
 
+def signature_mismatch(msg, wrapper):
+    """Describe how a wrapper's parameter slots or return kind differ from its iface message, or None."""
+    wp_str, _, lp_str = msg["params"].partition(",")
+    iface_wp = parse_param(wp_str)[0] is not None
+    iface_lp = parse_param(lp_str)[0] is not None
+    has_wp, has_lp = MACRO_SLOTS[wrapper["macro_params"]]
+    problems = []
+    if (has_wp, has_lp) != (iface_wp, iface_lp) and msg["upper"] not in OMITTED_PARAMS:
+        problems.append(f"slots wParam={has_wp} lParam={has_lp}")
+    if wrapper["macro_ret"] == "R" and msg["ret"] == "void":
+        problems.append("returns a value for a void message")
+    if not problems:
+        return None
+    return f"{', '.join(problems)}; iface {msg['ret']} {msg['name']}({msg['params']})"
+
+
 def generate_wrapper(msg):
     """Generate a DeclareSciCall* line for an iface message."""
     name = msg["name"]
@@ -299,6 +326,15 @@ def main():
     # Stale check always uses the full iface (not filtered)
     stale = sorted(scicall_keys - all_iface_keys)
     wrapped = sorted(iface_keys & scicall_keys, key=lambda k: iface_msgs[k]["num"])
+    mismatched = []
+    for key in sorted(all_iface_keys & scicall_keys, key=lambda k: all_iface_msgs[k]["num"]):
+        w = scicall_wrappers[key]
+        if w["commented"]:
+            continue
+        problem = signature_mismatch(all_iface_msgs[key], w)
+        if problem:
+            mismatched.append((key, problem))
+    active_stale = [k for k in stale if not scicall_wrappers[k]["commented"]]
 
     # Generate mode: output DeclareSciCall* lines grouped by category
     if args.generate:
@@ -335,7 +371,15 @@ def main():
     print(f"  Wrapped (matched):            {len(wrapped)}")
     print(f"  Unwrapped (missing):          {len(unwrapped)}")
     print(f"  Stale/custom (no iface):      {len(stale)}")
+    print(f"  Signature mismatches:         {len(mismatched)}")
     print()
+
+    if mismatched:
+        print(f"--- Signature mismatches ({len(mismatched)}) ---")
+        for key, problem in mismatched:
+            w = scicall_wrappers[key]
+            print(f"    SciCall_{w['fn']:<30s} line {w['line']}: {problem}")
+        print()
 
     # Unwrapped messages
     if unwrapped:
@@ -379,7 +423,7 @@ def main():
     ]
     if non_deprecated_unwrapped:
         print(f"({len(non_deprecated_unwrapped)} unwrapped non-deprecated messages)")
-    return 0
+    return 1 if (mismatched or active_stale) else 0
 
 
 if __name__ == "__main__":

@@ -39,8 +39,8 @@ msgid "%ld more matches"
 msgstr "%ld fler träffar"
 
 #. Resource IDs: (1069)
-msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset"
-msgstr "%path% = filsökväg, %line% = rad, %column% = position på raden"
+msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset, %pattern% with the search pattern"
+msgstr "%path% = filsökväg, %line% = rad, %column% = position på raden, %pattern% med sökmönstret"
 
 #. Resource IDs: (175)
 #, c-format
@@ -194,7 +194,7 @@ msgstr "Mörkt läge"
 
 #. Resource IDs: (139)
 msgid "Date modified"
-msgstr "Datum modifierad"
+msgstr "Ändringsdatum"
 
 #. Resource IDs: (1078)
 msgid "Don't warn when replacing without creating backups"
@@ -296,6 +296,10 @@ msgstr "Inkludera systemfiler"
 #. Resource IDs: (153)
 msgid "Invalid path!"
 msgstr "Ogiltig mapp!"
+
+#. Resource IDs: (183)
+msgid "Invalid search text"
+msgstr "Ogiltig söktext"
 
 #. Resource IDs: (161)
 msgid "Inverse search"
@@ -470,13 +474,21 @@ msgstr "Sök i"
 msgid "Search in found files"
 msgstr "Sök i hittade filer"
 
+#. Resource IDs: (184)
+msgid "Replace in found files"
+msgstr "Ersätt i hittade filer"
+
 #. Resource IDs: (1018)
 msgid "Search results"
 msgstr "Sökresultat"
 
 #. Resource IDs: (105)
 msgid "Search string"
-msgstr "Sök sträng"
+msgstr "Söksträng"
+
+#. Resource IDs: (182)
+msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
+msgstr "Söksträngen innehåller tecken som inte ingår i ord, så det går inte att söka efter \"hela ord\"!"
 
 #. Resource IDs: (128)
 #, c-format
@@ -552,7 +564,7 @@ msgstr "\\"
 
 #. Resource IDs: (116)
 msgid "a regular expression used for searching. Press F1 for more info."
-msgstr "ett reguljärt uttryck använt för sökning. Tryck F1 för mer information."
+msgstr "ett reguljärt uttryck som används för sökning. Tryck på F1 för mer information."
 
 #. Resource IDs: (125)
 msgid "an empty string"

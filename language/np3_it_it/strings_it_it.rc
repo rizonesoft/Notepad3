@@ -337,7 +337,7 @@ Opzioni:\r\n\
 /t\tImposta titolo della finestra\r\n\
 /i\tAvvia come icona nell'area di notifica'\r\n\
 /o\tMantieni finestra in primo piano\r\n\
-/f\tSpecifica il file INI (/f0 nessun file INI)\r\n\
+/f\tSpecifica il file INI (/fx exe-relative, /f0 nessun file INI)\r\n\
 /u\tAvvia con privilegi elevati\r\n\
 /v\tStampa il file immediatamente ed esci\r\n\
 /vd\tStampa il file (apre il dialogo di stampa)\r\n\

@@ -1,36 +1,41 @@
 # File I/O
 
-When to read: `Edit.c` load/save, atomic save, file watching, Open/MRU dialogs
+When to read: `Edit.cpp` load/save, atomic save, file watching, Open/MRU dialogs
 
 ## Load and save path
 
-`FileSave()` / `FileLoad()` in `Notepad3.c` call `FileIO()`, which dispatches to `EditSaveFile()` / `EditLoadFile()` in `Edit.c`.
+`FileSave()` / `FileLoad()` in `Notepad3.cpp` call `FileIO()`, which dispatches to `EditSaveFile()` / `EditLoadFile()` in `Edit.cpp`.
 
 ## Scintilla read-only state
 
-Route persistent main-editor read-only changes through `UpdateDocumentReadOnlyState()` in `Notepad3.c`, including buffer preparation in `_PrepareDocBuffer()` (`Edit.c`). Directly setting Scintilla's read-only flag there can drop another active cause, such as file-attribute or saved View-only mode. Temporary programmatic unlocks must restore the prior read-only state.
+Route persistent main-editor read-only changes through `UpdateDocumentReadOnlyState()` in `Notepad3.cpp`, including buffer preparation in `_PrepareDocBuffer()` (`Edit.cpp`). Directly setting Scintilla's read-only flag there can drop another active cause, such as file-attribute or saved View-only mode. Temporary programmatic unlocks must restore the prior read-only state.
 
 ## Saving
 
 - Atomic save uses a temporary file and `ReplaceFileW`, controlled by `Settings2.AtomicFileSave`.
-- Atomic save is skipped for emergency session-end saves (`FSF_EndSession`).
-- If temp-file setup fails, saving falls back to writing the target directly. After a successful temp-file write, replacement tries `ReplaceFileW` for an existing target, then `MoveFileExW` with replace/write-through flags; a replacement failure makes the save fail.
+- Atomic save is skipped for saves at Windows shutdown or suspend (`FSF_ShutDown`). `FSF_EndSession` means the save ends the editing session on the file (it sets the save point); `FileSave()` passes it for every Save and Save As.
+- If temp-file setup fails, saving falls back to writing the target directly. After a successful temp-file write, replacement tries `ReplaceFileW` for an existing target or a failed attribute query, then `MoveFileExW` with replace/write-through flags; a replacement failure makes the save fail.
+- On the direct-write path, `SetEndOfFile` on the `OPEN_ALWAYS` handle truncates the target: `EditSaveFile()` calls it only once the data to write is ready, or a failed conversion or allocation would empty the file.
 - `Globals.dwLastError` holds the Win32 error. In `FileSave()`, check `ERROR_ACCESS_DENIED` and `ERROR_PATH_NOT_FOUND` before the generic fallback.
 
 ## Open-dialog initial directory
 
-- `OpenFileDlg()` / `_ResolveOpenInitialDir()` in `src\Dialogs.c` prefer an explicit initial path, then the current file's directory, `Settings.DefaultDirectoryOverride`, and `Settings2.DefaultDirectory`.
+- `OpenFileDlg()` / `_ResolveOpenInitialDir()` in `src\Dialogs.cpp` prefer an explicit initial path, then the current file's directory, `Settings.DefaultDirectoryOverride`, and `Settings2.DefaultDirectory`.
 - With none of those available and `Settings.SaveRecentFiles` enabled, Open uses the newest MRU entry's parent directory if it exists (the file itself need not exist). Otherwise it uses `Paths.WorkingDirectory`. It does not search older MRU entries.
-- MRU paths must be sanitized, unquoted, and expanded with `Path_AbsoluteFromApp(..., true)` before taking the parent directory with the drive-root-safe `_GetParentDir()`. An unavailable parent clears the candidate so the shared resolver supplies the working directory. Save dialogs do not use history.
-- An invalid final directory still falls back to Documents; Save also requires a writable directory. Focused resolver coverage: `pwsh -NoProfile -File test\TestOpenDialogDirectory.ps1`; see the [build/test guide](../build-and-test/windows-build-and-test.md#focused-feedback) for its in-memory stub boundaries.
+- MRU text is read into an owned string, unquoted with `Path_UnQuoteSpacesView` and resolved with `Path_AbsoluteFromAppText(..., true)`, whose failure is ignored (best-effort); `_GetParentDirText()` preserves drive roots. Detected MRU read or string allocation failures abort Open with an error; a missing parent falls through to the shared resolver, which supplies the working directory. Save dialogs do not use history. `test\test_regression\TestOpenDialogDirectory.ps1` exercises the resolver with in-memory stubs on x86/x64, and `TestDialogs.ps1` exercises the error boundary.
+- An invalid final directory falls back to Documents; Save also requires a writable directory.
 
 ## File watching
 
 `InstallFileWatching()` uses `FindFirstChangeNotificationW` on the parent directory. Stop watching with `InstallFileWatching(false)` before saving, then reinstall it with `InstallFileWatching(true)` afterward.
 
-## Recent files dialog (`FileMRUDlgProc`, `Dialogs.c`)
+`FileWatchRun` owns its file and directory until the last UI/worker reference is released; cancellation does not join the worker. Failed notification registration or rearming falls back to worker polling; startup or wait failure attempts UI polling. See `src\Notepad3.cpp` (`StartFileWatch`, `StopFileWatch`, `FileChangeObserver`, `HandleFileWatchFailure`) and `test\test_harness\TestFileWatcherCases.h`.
 
-- OK on a missing entry only offers removal (`IDS_MUI_ERR_MRUDLG`). Recovery actions live in the list's context menu (right-click / Shift+F10, `_FileMRU_ContextMenu()`): open containing folder, browse for renamed/moved file, copy full path / directory / file name (`IDC_MRU_*`, `IDS_MUI_MRU_*`).
-- Folder actions walk up to the nearest existing parent with `_FindExistingParentDir()` in `src\Dialogs.c`. "Browse" opens `OpenFileDlg()` there, deletes the old MRU entry (unless it is the current file) and returns the chosen path through the dialog's `DWLP_USER` `HPATHL` (`EndDialog(IDOK)`), so `IDM_FILE_RECENT` in `Notepad3.c` loads it.
-- Use a local `HPATHL` in dialog actions; the dialog's `hFilePath` is shared with the `FileMRUIconThread` worker.
-- Shell APIs need the `\\?\` prefix stripped: use `ShellRevealInExplorer()` / `_PathForShell()` in `Dialogs.c`.
+`s_fileWatch.changed` stays set until reload, save or new file; `notified` limits posting to once per change and survives a watcher restart, so a kept change is not reported again. Only a further write (`seen` in `ProbeFileWatch`) or a dropped stale message (`RepostStaleFileWatchChange`) re-arms it. A handler exit that leaves the change unhandled must call `RearmFileWatchNotification()`, or the change is never posted again. See `src\Notepad3.cpp` (`PostFileWatchChange`, `ProbeFileWatch`, `RearmFileWatchNotification`, `MsgFileChangeNotify`).
+
+## Recent files dialog (`FileMRUDlgProc`, `Dialogs.cpp`)
+
+- OK on a missing entry only offers removal (`IDS_MUI_ERR_MRUDLG`); a failed attribute query is reported, not read as missing. Recovery actions live in the list's context menu (right-click / Shift+F10, `_FileMRU_ContextMenu()`): open containing folder, browse for renamed/moved file, copy full path / directory / file name (`IDC_MRU_*`, `IDS_MUI_MRU_*`).
+- Folder actions walk up to the nearest existing parent with `_FindExistingParentDir()` in `src\Dialogs.cpp`. "Browse" opens `OpenFileDlg()` there, publishes the selected path to the output string, then deletes the old MRU entry unless it is the current file. The per-dialog `DWLP_USER` state carries the output and refresh generation; after `EndDialog(IDOK)`, `IDM_FILE_RECENT` loads that path.
+- MRU refreshes use UI-thread string snapshots. Icon jobs receive independent owned path copies; `FileMRULookupIcon()` does not borrow the snapshots.
+- Shell APIs need the `\\?\` prefix stripped: use `ShellRevealInExplorer()` / `_PathForShell()` in `Dialogs.cpp`.

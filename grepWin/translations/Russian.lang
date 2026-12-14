@@ -39,8 +39,8 @@ msgid "%ld more matches"
 msgstr "больше %ld совпадений"
 
 #. Resource IDs: (1069)
-msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset"
-msgstr "%path% = путь файла, %line% = строка, %column% = позиция в строке"
+msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset, %pattern% with the search pattern"
+msgstr "%path% = путь файла, %line% = строка, %column% = позиция в строке, %pattern% с поисковым шаблоном"
 
 #. Resource IDs: (175)
 #, c-format
@@ -297,6 +297,10 @@ msgstr "Включать системные"
 msgid "Invalid path!"
 msgstr "Неверный путь!"
 
+#. Resource IDs: (183)
+msgid "Invalid search text"
+msgstr ""
+
 #. Resource IDs: (161)
 msgid "Inverse search"
 msgstr "Обратный поиск"
@@ -396,7 +400,7 @@ msgstr "Пресеты"
 
 #. Resource IDs: (1065)
 msgid "Press F1 for help"
-msgstr "    F1 для справки"
+msgstr "F1 для справки"
 
 #. Resource IDs: (154)
 msgid "Programs"
@@ -470,6 +474,10 @@ msgstr "Поиск в"
 msgid "Search in found files"
 msgstr "Поиск в найденных файлах"
 
+#. Resource IDs: (184)
+msgid "Replace in found files"
+msgstr ""
+
 #. Resource IDs: (1018)
 msgid "Search results"
 msgstr "Результаты поиска"
@@ -477,6 +485,10 @@ msgstr "Результаты поиска"
 #. Resource IDs: (105)
 msgid "Search string"
 msgstr "Строка поиска"
+
+#. Resource IDs: (182)
+msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
+msgstr ""
 
 #. Resource IDs: (128)
 #, c-format

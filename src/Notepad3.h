@@ -20,13 +20,14 @@
 #include "TypeDefs.h"
 #include "SciCall.h"
 
+
 //==== Main Window ============================================================
 
 #define ONLINE_HELP_WEBSITE L"https://rizonesoft.com/documents/notepad3"
 
 //==== Data Type for WM_COPYDATA ==============================================
 #define DATA_NOTEPAD3_PARAMS 0xFB10
-typedef struct np3params {
+struct np3params {
     int                 flagFileSpecified;
     FILE_WATCHING_MODE  flagChangeNotify;
     int                 flagLexerSpecified;
@@ -40,8 +41,8 @@ typedef struct np3params {
     int                 flagTitleExcerpt;
     int                 flagMatchText;
     WCHAR               wchData;
-}
-np3params, *LPnp3params;
+};
+using LPnp3params = np3params*;
 
 
 //==== Ids ====================================================================
@@ -60,9 +61,12 @@ np3params, *LPnp3params;
 //==== Notifications ==========================================================
 #define WM_TRAYMESSAGE             (WM_USER + 1)       // Callback Message from System Tray
 #define WM_FILECHANGEDNOTIFY       (WM_USER + 2)       // Change Notifications
+#define WM_FILEWATCHFAILED         (WM_USER + 3)       // Observer requests polling fallback
 #define IDC_FILEMRU_UPDATE_VIEW    (WM_USER + 4)
 //#define WM_CHANGENOTIFYCLEAR     (WM_USER + 5)
-#define WM_NEWWINDOWREQUEST        (WM_USER + 6)       // File > New Window, requested by a taskbar Shift+Click instance
+// WM_USER + 6 was the asynchronous taskbar request; do not reuse it.
+#define WM_NEWWINDOWCONFIRM        (WM_USER + 7)       // Taskbar Shift+Click: return whether launch succeeded
+#define WM_FATALRECOVERY           (WM_USER + 8)       // FatalTerminateHandler: FATAL_RECOVERY_QUERY or _WRITE
 
 //==== Timer ==================================================================
 #define ID_WATCHTIMER       (0xA000)        // File Watching
@@ -80,7 +84,7 @@ np3params, *LPnp3params;
 
 
 //==== Function Declarations ==================================================
-bool InitApplication(const HINSTANCE hInstance);
+[[nodiscard]] bool InitApplication(const HINSTANCE hInstance);
 //~bool InitToolbarWndClass(const HINSTANCE hInstance);
 HWND InitInstance(const HINSTANCE hInstance, int nCmdShow);
 void CreateBars(HWND hwnd, HINSTANCE hInstance);
@@ -89,14 +93,14 @@ WININFO GetWinInfoByFlag(HWND hwnd, const int flagsPos);
 int  CountRunningInstances();
 bool ActivatePrevInst(const bool bSetForground);
 bool LaunchNewInstance(HWND hwnd, LPCWSTR lpszParameter, LPCWSTR lpszFilePath);
-bool RelaunchMultiInst();
-bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs);
-bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch);
+[[nodiscard]] bool RelaunchMultiInst();
+[[nodiscard]] bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs);
+[[nodiscard]] bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch);
 void ShowNotifyIcon(HWND hwnd, bool bAdd);
 void SetNotifyIconTitle(HWND hwnd);
 void SetSaveDone();
 
-void ParseCommandLine();
+DWORD ParseCommandLine();
 bool CheckAutoLoadMostRecent();
 void ShowZoomCallTip();
 void ShowWrapAroundCallTip(bool forwardSearch);
@@ -131,24 +135,26 @@ extern int g_flagMatchText;
 
 bool ConsistentIndentationCheck(EditFileIOStatus* status);
 
-bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
+// path is non-null; "" shows the Open dialog. Reloads use FileReload.
+bool FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
+// Reloads Paths.CurrentFile, read after the save prompt.
+bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
 bool FileSave(FileSaveFlags fSaveFlags);
-bool FileRevert(const HPATHL hfile_pth, bool bIgnoreCmdLnEnc);
-bool FileIO(bool fLoad, const HPATHL hfile_pth, EditFileIOStatus* status,
+bool FileRevert(bool bIgnoreCmdLnEnc);
+bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
             FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint);
 
-void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime);
-bool          IsPasteBoardActive(void);
+void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
+bool          IsPasteBoardActive();
 void          InstallFileWatching(const bool bInstall);
 
 void AutoSaveStart(bool bReset);
 void AutoSaveStop();
 void AutoSaveDoWork(FileSaveFlags fSaveFlags);
-void CALLBACK AutoSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime);
+void CALLBACK AutoSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 
-//LPCWSTR BackupGetDefaultFolder(HPATHL hfile_pth_io);
 
-LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam);
+LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept;
 LRESULT MsgCreate(HWND hwnd, WPARAM wParam, LPARAM lParam);
 LRESULT MsgEndSession(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam);
 LRESULT MsgThemeChanged(HWND hwnd, WPARAM wParam, LPARAM lParam);
@@ -176,44 +182,61 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam);
 int  DisableDocChangeNotification();
 void EnableDocChangeNotification(const int evm);
 
-#define LimitNotifyEvents()     { int _evm_ = 0; __try { _evm_ = DisableDocChangeNotification(); SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0);
-#define RestoreNotifyEvents()   ;} __finally { EnableDocChangeNotification(_evm_); SendMessage(Globals.hwndEdit, WM_SETREDRAW, TRUE, 0); InvalidateRect(Globals.hwndEdit, NULL, TRUE); } }
+// The guard macros open a block holding an RAII guard, so a guarded function may own C++ objects.
+class NotifyEventsGuard
+{
+public:
+    NotifyEventsGuard() : _evm(DisableDocChangeNotification()) { SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0); }
+    ~NotifyEventsGuard()
+    {
+        EnableDocChangeNotification(_evm);
+        SendMessage(Globals.hwndEdit, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(Globals.hwndEdit, nullptr, TRUE);
+    }
+    NotifyEventsGuard(const NotifyEventsGuard&) = delete;
+    NotifyEventsGuard& operator=(const NotifyEventsGuard&) = delete;
+
+private:
+    int const _evm;
+};
+
+#define LimitNotifyEvents()     { NotifyEventsGuard const _evm_;
+#define RestoreNotifyEvents()   ;}
 
 // ----------------------------------------------------------------------------
 
 // undo/redo transaction wrapper (selection history handled by Scintilla)
-#define UndoTransActionBegin()  { LONG _token_ = 0L; __try { _token_ = BeginUndoActionSelection();
-#define EndUndoTransAction()    ;} __finally { EndUndoActionSelection(_token_); } }
+class UndoTransactionGuard
+{
+public:
+    UndoTransactionGuard() : _token(BeginUndoActionSelection()) {}
+    ~UndoTransactionGuard() { EndUndoActionSelection(_token); }
+    UndoTransactionGuard(const UndoTransactionGuard&) = delete;
+    UndoTransactionGuard& operator=(const UndoTransactionGuard&) = delete;
+
+private:
+    LONG const _token;
+};
+
+#define UndoTransActionBegin()  { UndoTransactionGuard const _token_;
+#define EndUndoTransAction()    ;}
 
 // ----------------------------------------------------------------------------
 
-#define BeginWaitCursor(cond, text) {                               \
-        if (cond) {                                                 \
-            SciCall_SetCursor(SC_CURSORWAIT);                       \
-            SciCall_SetVScrollbar(false);                           \
-            SciCall_SetHScrollbar(false);                           \
-            StatusSetText(Globals.hwndStatus, STATUS_HELP, (text)); \
-        }                                                           \
-        LimitNotifyEvents()
+// Shows the wait cursor (when cond) and restores the cursor, the scroll bars and the status bar.
+class WaitCursorGuard
+{
+public:
+    WaitCursorGuard(bool cond, LPCWSTR text);
+    WaitCursorGuard(bool cond, UINT uid);
+    ~WaitCursorGuard();
+    WaitCursorGuard(const WaitCursorGuard&) = delete;
+    WaitCursorGuard& operator=(const WaitCursorGuard&) = delete;
+};
 
-#define BeginWaitCursorUID(cond, uid) {                              \
-        if (cond) {                                                  \
-            SciCall_SetCursor(SC_CURSORWAIT);                        \
-            SciCall_SetVScrollbar(false);                            \
-            SciCall_SetHScrollbar(false);                            \
-            StatusSetTextID(Globals.hwndStatus, STATUS_HELP, (uid)); \
-        }                                                            \
-        LimitNotifyEvents()
-
-#define EndWaitCursor()                                        \
-        RestoreNotifyEvents();                                 \
-        SciCall_SetCursor(SC_CURSORNORMAL);                    \
-        POINT pt; GetCursorPos(&pt);                           \
-        SetCursorPos(pt.x, pt.y);                              \
-        SciCall_SetHScrollbar(true);                           \
-        SciCall_SetVScrollbar(true);                           \
-        UpdateStatusbar(true);                                 \
-    }
+#define BeginWaitCursor(cond, text)    { WaitCursorGuard const _wcg_((cond), static_cast<LPCWSTR>(text)); LimitNotifyEvents()
+#define BeginWaitCursorUID(cond, uid)  { WaitCursorGuard const _wcg_((cond), static_cast<UINT>(uid)); LimitNotifyEvents()
+#define EndWaitCursor()                RestoreNotifyEvents(); }
 
 // ----------------------------------------------------------------------------
 
@@ -224,7 +247,7 @@ inline void UserMarkerDeleteAll(const DocLn ln)
     int       markers = SciCall_MarkerGet(ln);
     while (markers & bitmask) {
         for (int m = 0; m <= MARKER_NP3_BOOKMARK; ++m) {
-            if (TEST_BIT(int, m, markers)) {
+            if (TEST_BIT<int>(m, markers)) {
                 SciCall_MarkerDelete(ln, m);
             }
         }
@@ -233,6 +256,7 @@ inline void UserMarkerDeleteAll(const DocLn ln)
 }
 
 // ----------------------------------------------------------------------------
+
 
 #endif //_NP3_NOTEPAD3_H_
 ///   End of Notepad3.h   ///

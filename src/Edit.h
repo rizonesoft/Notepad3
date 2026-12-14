@@ -21,12 +21,13 @@
 #include "SciCall.h"
 #include "TypeDefs.h"
 
+
 void EditReplaceSelection(const char* text, bool bForceSel);
 void EditInitWordDelimiter(HWND hwnd);
 bool EditContainsWordDelimiter(LPCSTR text, size_t length);
 void EditSetNewText(HWND hwnd, const char* lpstrText, DocPosU lenText, bool bClearUndoHistory, bool bReload);
-bool EditConvertText(HWND hwnd, cpi_enc_t encSource, cpi_enc_t encDest);
-bool EditSetNewEncoding(HWND hwnd, cpi_enc_t iNewEncoding,bool bSupressWarning);
+[[nodiscard]] bool EditConvertText(HWND hwnd, cpi_enc_t encSource, cpi_enc_t encDest);
+[[nodiscard]] bool EditSetNewEncoding(HWND hwnd, cpi_enc_t iNewEncoding,bool bSupressWarning);
 bool EditIsRecodingNeeded(WCHAR* pszText,int cchLen);
 size_t EditGetSelectedText(LPWSTR pwchBuffer, size_t wchCount);
 char* EditGetClipboardText(HWND hwnd,bool,int* pLineCount,int* pLenLastLn);
@@ -38,8 +39,11 @@ bool EditSwapClipboard(HWND hwnd,bool);
 bool EditCopyRangeAppend(HWND hwnd, DocPos posBegin, DocPos posEnd, bool bAppend);
 void EditDetectEOLMode(LPCSTR lpData, size_t cbData, EditFileIOStatus* const status);
 void EditIndentationStatistic(HWND hwnd, EditFileIOStatus* const status);
-bool EditLoadFile(HWND hwnd, const HPATHL hfile_pth, EditFileIOStatus* const status, FileLoadFlags fLoadFlags, bool bClearUndoHistory);
-bool EditSaveFile(HWND hwnd, const HPATHL hfile_pth, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp);
+[[nodiscard]] bool EditLoadFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags fLoadFlags, bool bClearUndoHistory);
+#if 0 // unused
+bool EditIsLoadingFile();
+#endif
+[[nodiscard]] bool EditSaveFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp);
 
 void EditInvertCase(HWND hwnd);
 void EditTitleCase(HWND hwnd);
@@ -55,7 +59,7 @@ void EditChar2Hex(HWND hwnd);
 void EditHex2Char(HWND hwnd);
 void EditFindMatchingBrace();
 void EditSelectToMatchingBrace();
-void EditOpenContainingFolderFromSelection(void);
+void EditOpenContainingFolderFromSelection();
 void EditOpenFileFromSelection(HWND hwnd);
 void EditModifyNumber(HWND hwnd, bool bIncrease);
 void EditInsertDateTimeStrg(bool bShortFmt, bool bTimestampFmt);
@@ -74,7 +78,7 @@ void EditModifyLines(const PENCLOSESELDATA pEnclData);
 void EditIndentBlock(HWND hwnd,int cmd, bool bFormatIndentation, bool bForceAll);
 void EditAlignText(int nMode);
 void EditEncloseSelection(LPCWSTR pszOpen, LPCWSTR pszClose);
-typedef enum _lncmntmode { LNC_TOGGLE, LNC_ADD, LNC_REMOVE } LnCmtMode_t;
+enum class LnCmtMode_t : int { LNC_TOGGLE, LNC_ADD, LNC_REMOVE };
 void EditToggleLineCommentsSimple(LPCWSTR pwszComment, bool bInsertAtStart, LnCmtMode_t mode);
 void EditToggleLineCommentsExtended(LPCWSTR pwszComment, bool bInsertAtStart);
 void EditPadWithSpaces(HWND hwnd, bool bSkipEmpty);
@@ -104,10 +108,11 @@ bool EditEncloseSelectionDlg(HWND hwnd, PENCLOSESELDATA pEnclData);
 bool EditInsertTagDlg(HWND hwnd, PENCLOSESELDATA pEnclData, UINT *pRepeat);
 bool EditSortDlg(HWND hwnd,int* piSortFlags);
 bool EditAlignDlg(HWND hwnd,int* piAlignMode);
-bool EditPrint(HWND,LPCWSTR,LPCWSTR);
+[[nodiscard]] bool EditPrint(HWND,LPCWSTR,LPCWSTR);
 void EditPrintSetup(HWND hwnd);
 void EditPrintInit();
-bool EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload);
+void EditSetDocumentOptions(HWND hwnd, DocPosU lenText);
+void EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload);
 void EditMatchBrace(HWND hwnd);
 void EditClearAllBookMarks(HWND hwnd);
 void EditToggleView(HWND hwnd);
@@ -117,12 +122,12 @@ void EditUpdateIndicators(DocPos startPos, DocPos endPos, bool bClearOnly);
 void EditReducedWordSeparatorSet(HWND hwnd, bool);
 bool EditAutoCompleteWord(HWND hwnd, bool autoInsert);
 bool EditCheckNewLineInACFillUps();
-void EditGetBookmarkList(HWND hwnd,LPWSTR pszBookMarks,int cchLength);
+std::wstring EditGetBookmarkList(HWND hwnd);
 void EditSetBookmarkList(HWND hwnd,LPCWSTR pszBookMarks);
 void EditBookmarkNext(HWND hwnd, const DocLn iLine);
 void EditBookmarkPrevious(HWND hwnd, const DocLn iLine);
 void EditBookmarkToggle(HWND hwnd, const DocLn ln, const int modifiers);
-void EditBookmarkResetNavigation(void);
+void EditBookmarkResetNavigation();
 void EditBookmarkAdjustNavigation(const DocLn modLine, const DocLn linesAdded);
 void EditFoldMarkedLineRange(HWND hwnd, bool bHideLines);
 void EditBookMarkLineRange(HWND hwnd);
@@ -131,19 +136,19 @@ void EditDeleteMarkerInSelection();
 //
 //  Folding Functions
 //
-typedef enum {
+enum class FOLD_ACTION : int {
     FOLD = SC_FOLDACTION_CONTRACT,
     EXPAND = SC_FOLDACTION_EXPAND,
     SNIFF = SC_FOLDACTION_TOGGLE
 
-} FOLD_ACTION;
+};
 
-typedef enum {
+enum class FOLD_MOVE : int {
     UP = -1,
     NONE = 0,
     DOWN = 1
 
-} FOLD_MOVE;
+};
 
 void EditToggleFolds(FOLD_ACTION action,bool);
 void EditFoldClick(DocLn ln, int mode);
@@ -151,6 +156,7 @@ void EditFoldCmdKey(FOLD_MOVE move, FOLD_ACTION action);
 
 
 #define NP3_BRACES_TO_MATCH "()[]{}"
+
 
 #endif //_NP3_EDIT_H_
 

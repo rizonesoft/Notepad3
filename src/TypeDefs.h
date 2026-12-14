@@ -52,12 +52,13 @@
 #include <strsafe.h>
 #include <intsafe.h>
 
-#ifndef __cplusplus
-#include <stdbool.h>
-#endif
+#include <array>
+#include <optional>
+#include <string>
 
 #include "Sci_Position.h"
 #include "Scintilla.h"
+
 
 // - explicitly use MAX_PATH vs. PATHLONG_MAX_CCH
 #define MAX_PATH_EXPLICIT MAX_PATH
@@ -73,23 +74,6 @@
 #define NP3_BUILD_ARM64 0
 #endif
 
-/**************************************************/
-/*             Declared in WINNT.H                */
-/*                                                */
-/*  Provides bottom line type safety in function  */
-/*  calls instead of using void* pointer          */
-/**************************************************/
-#ifndef DECLARE_HANDLE
-#define DECLARE_HANDLE(name) \
-    struct name##__ {        \
-        ptrdiff_t unused;    \
-    };                       \
-    typedef struct name##__* name
-#endif
-
-DECLARE_HANDLE(HSTRINGW);
-DECLARE_HANDLE(HPATHL);
-
 //
 // TODO:
 // SCI_CREATEDOCUMENT (SC_DOCUMENTOPTION_TEXT_LARGE)
@@ -103,10 +87,10 @@ DECLARE_HANDLE(HPATHL);
 ///#define DOCPOSFMTA "%i"
 ///#define DOCPOSFMTW L"%i"
 
-typedef Sci_Position   DocPos;
-typedef Sci_PositionU  DocPosU;
-typedef Sci_PositionCR DocPosCR;
-typedef DocPos         DocLn;   // Sci::Line
+using DocPos = Sci_Position;
+using DocPosU = Sci_PositionU;
+using DocPosCR = Sci_PositionCR;
+using DocLn = DocPos;   // Sci::Line
 #define DOCPOSFMTA "%ti"
 #define DOCPOSFMTW L"%ti"
 #define DOCMODDIFYD L"* "
@@ -115,9 +99,9 @@ typedef DocPos         DocLn;   // Sci::Line
 // --------------------------------------------------------------------------
 
 //typedef intptr_t cpi_enc_t;
-typedef int cpi_enc_t;
+using cpi_enc_t = int;
 
-typedef struct WININFO {
+struct WININFO {
 
     int x;
     int y;
@@ -127,17 +111,17 @@ typedef struct WININFO {
     int zoom;
     UINT dpi;
 
-} WININFO;
+};
 
 #define INIT_WININFO { CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, false, 100, USER_DEFAULT_SCREEN_DPI }
 
-typedef enum SCREEN_MODE { SCR_NORMAL = 0, SCR_FULL_SCREEN = 1 } SCREEN_MODE;
+enum class SCREEN_MODE : int { SCR_NORMAL = 0, SCR_FULL_SCREEN = 1 };
 
-__forceinline void RectFromWinInfo(const WININFO* const pWinInfo, LPRECT pRect)
+inline void RectFromWinInfo(const WININFO* const pWinInfo, LPRECT pRect)
 {
     SetRect(pRect, pWinInfo->x, pWinInfo->y, pWinInfo->x + pWinInfo->cx, pWinInfo->y + pWinInfo->cy);
 }
-__forceinline void WinInfoFromRect(LPCRECT pRect, WININFO* pWinInfo)
+inline void WinInfoFromRect(LPCRECT pRect, WININFO* pWinInfo)
 {
     pWinInfo->x = pRect->left;
     pWinInfo->y = pRect->top;
@@ -154,134 +138,170 @@ extern WININFO g_DefWinInfo;
 // ----------------------------------------------------------------------------
 // see windef.h  and wingdi.h
 //::typedef DWORD COLORREF;
-typedef COLORREF COLORALPHAREF;
+using COLORALPHAREF = COLORREF;
 // typedef unsigned __int32 COLORALPHAREF; //: warning(C4057) different base types
 //::#define RGB(r, g, b) ((COLORREF)(((BYTE)(r) | ((WORD)((BYTE)(g)) << 8)) | (((DWORD)(BYTE)(b)) << 16)))
-#define ARGB(a, r, g, b) ((COLORALPHAREF)(((BYTE)(((r)&0xff)) | ((WORD)((BYTE)((g)&0xff)) << 8)) | (((DWORD)(BYTE)((b)&0xff)) << 16) | (((DWORD)(BYTE)((a)&0xff)) << 24)))
-#define AxRGB(a, rgb) ((COLORALPHAREF)(((COLORREF)((rgb)&0xffffff)) | (((COLORALPHAREF)(BYTE)((a)&0xff)) << 24)))
-#define RGB2RGBAREF(rgb) AxRGB(SC_ALPHA_OPAQUE, (COLORREF)((rgb)&0xffffff))
+constexpr COLORALPHAREF ARGB(unsigned a, unsigned r, unsigned g, unsigned b) noexcept
+{
+    return (r & 0xFFu) | ((g & 0xFFu) << 8) | ((b & 0xFFu) << 16) | ((a & 0xFFu) << 24);
+}
+constexpr COLORALPHAREF AxRGB(int a, COLORREF rgb) noexcept
+{
+    return (rgb & 0xFFFFFFu) | ((static_cast<COLORALPHAREF>(a) & 0xFFu) << 24);
+}
+constexpr COLORALPHAREF RGB2RGBAREF(COLORREF rgb) noexcept
+{
+    return AxRGB(SC_ALPHA_OPAQUE, rgb);
+}
 //::#define GetRValue(rgba) (LOBYTE(rgba))
 //::#define GetGValue(rgba) (LOBYTE(((WORD)(rgba)) >> 8))
 //::#define GetBValue(rgba) (LOBYTE((rgba) >> 16))
-#define GetAValue(rgba) (LOBYTE((rgba) >> 24))
+constexpr BYTE GetAValue(COLORALPHAREF rgba) noexcept
+{
+    return static_cast<BYTE>(rgba >> 24);
+}
 
-#define ARGB_TO_COLREF(X) ((X) & 0xffffff)
-#define RGBA_TO_COLREF(X) RGB(((X) >> 24)&0xff, ((X) >> 16)&0xff, ((X) >> 8)&0xff)
-#define BGRA_TO_COLREF(X) RGB(((X) >> 8)&0xff, ((X) >> 16)&0xff, ((X) >> 24)&0xff)
+constexpr COLORREF ARGB_TO_COLREF(unsigned x) noexcept
+{
+    return ((x >> 16) & 0xFFu) | (((x >> 8) & 0xFFu) << 8) | ((x & 0xFFu) << 16);
+}
+constexpr COLORREF RGBA_TO_COLREF(unsigned x) noexcept
+{
+    return ((x >> 24) & 0xFFu) | (((x >> 16) & 0xFFu) << 8) | (((x >> 8) & 0xFFu) << 16);
+}
+constexpr COLORREF BGRA_TO_COLREF(unsigned x) noexcept
+{
+    return ((x >> 8) & 0xFFu) | (((x >> 16) & 0xFFu) << 8) | (((x >> 24) & 0xFFu) << 16);
+}
 
-//#define ARGB_TO_COLORALPHAREF(X) (X)
-#define RGBA_TO_COLORALPHAREF(X) AxRGB((X)&0xff, RGBA_TO_COLREF(X))
-#define BGRA_TO_COLORALPHAREF(X) AxRGB((X)&0xff, BGRA_TO_COLREF(X))
-
-#define ARGB_GET_ALPHA(A) (((A) >> 24)&0xff)
-#define RGBA_GET_ALPHA(A) ((A)&0xff)
-#define BGRA_GET_ALPHA(A) RGBA_GET_ALPHA(A)
+constexpr BYTE ARGB_GET_ALPHA(unsigned x) noexcept
+{
+    return static_cast<BYTE>(x >> 24);
+}
+constexpr BYTE RGBA_GET_ALPHA(unsigned x) noexcept
+{
+    return static_cast<BYTE>(x);
+}
+constexpr BYTE BGRA_GET_ALPHA(unsigned x) noexcept
+{
+    return RGBA_GET_ALPHA(x);
+}
 
 // ----------------------------------------------------------------------------
 
-typedef enum COLOR_LAYER { BACKGROUND_LAYER = 0, FOREGROUND_LAYER = 1 } COLOR_LAYER;  // Style_GetColor()
-typedef enum HYPERLINK_OPS { OPEN_WITH_BROWSER = 1, OPEN_IN_NOTEPAD3 = (1<<1), OPEN_NEW_NOTEPAD3 = (1<<2), COPY_HYPERLINK = (1<<3), SELECT_HYPERLINK = (1<<4), OPEN_BACKGROUND = (1<<5) } HYPERLINK_OPS;  // Hyperlink Operations
-typedef enum FILE_WATCHING_MODE { FWM_NO_INIT = -1, FWM_DONT_CARE = 0, FWM_INDICATORSILENT = 1, FWM_MSGBOX = 2, FWM_AUTORELOAD = 3, FWM_EXCLUSIVELOCK = 4 } FILE_WATCHING_MODE;
-typedef enum FILE_WATCHING_METHOD { FWMTH_BOTH = 0, FWMTH_POLL = 1, FWMTH_PUSH = 2 } FILE_WATCHING_METHOD;
-typedef enum FOCUSVIEW_MARKER_MODE { FVMM_MARGIN = 1, FVMM_LN_BACKGR = 2, FVMM_FOLD = 4 } FOCUSVIEW_MARKER_MODE;
-typedef enum DEFAULT_FONT_STYLES { DFS_GLOBAL = 0,
+enum class COLOR_LAYER : int { BACKGROUND_LAYER = 0, FOREGROUND_LAYER = 1 };  // Style_GetColor()
+enum HYPERLINK_OPS { OPEN_WITH_BROWSER = 1, OPEN_IN_NOTEPAD3 = (1<<1), OPEN_NEW_NOTEPAD3 = (1<<2), COPY_HYPERLINK = (1<<3), SELECT_HYPERLINK = (1<<4), OPEN_BACKGROUND = (1<<5) };  // Hyperlink Operations
+enum class FILE_WATCHING_MODE : int { FWM_NO_INIT = -1, FWM_DONT_CARE = 0, FWM_INDICATORSILENT = 1, FWM_MSGBOX = 2, FWM_AUTORELOAD = 3, FWM_EXCLUSIVELOCK = 4 };
+enum class FILE_WATCHING_METHOD { FWMTH_BOTH = 0, FWMTH_POLL = 1, FWMTH_PUSH = 2 };
+enum FOCUSVIEW_MARKER_MODE { FVMM_MARGIN = 1, FVMM_LN_BACKGR = 2, FVMM_FOLD = 4 };
+enum class DEFAULT_FONT_STYLES : int { DFS_GLOBAL = 0,
     DFS_CURR_LEXER = 1,
-    DFS_GENERIC_USE } DEFAULT_FONT_STYLES;
+    DFS_GENERIC_USE };
 
 // ----------------------------------------------------------------------------
 
 // keep backward compatible with older settings-file versions
-typedef enum CFG_VERSION {
+inline constexpr int CFG_VER_NONE = 0;  /// old version
+inline constexpr int CFG_VER_0001 = 1;  /// ZoomLevel and PrintZoom changed from relative font size in point to absolute percentage.
+inline constexpr int CFG_VER_0002 = 2;  /// LongLine Marker Off by default
+inline constexpr int CFG_VER_0003 = 3;  /// SimpleIni UTF-8 BOM
+inline constexpr int CFG_VER_0004 = 4;  /// Text Files lexer vs. Default Text => (2nd) Common Style
+inline constexpr int CFG_VER_0005 = 5;  /// FileWatchingMode numbering changed
 
-    CFG_VER_NONE = 0,  /// old version
-    CFG_VER_0001 = 1,  /// ZoomLevel and PrintZoom changed from relative font size in point to absolute percentage.
-    CFG_VER_0002 = 2,  /// LongLine Marker Off by default
-    CFG_VER_0003 = 3,  /// SimpleIni UTF-8 BOM
-    CFG_VER_0004 = 4,  /// Text Files lexer vs. Default Text => (2nd) Common Style
-    CFG_VER_0005 = 5,  /// FileWatchingMode numbering changed
-
-    CFG_VER_CURRENT = CFG_VER_0005 /// Globals.iCfgVersionRead
-
-} CFG_VERSION;
+inline constexpr int CFG_VER_CURRENT = CFG_VER_0005; /// Globals.iCfgVersionRead
 
 // --------------------------------------------------------------------------
 
-typedef enum BUFFER_SIZES {
+inline constexpr int MICRO_BUFFER = 32;
+inline constexpr int MINI_BUFFER  = 64;
+inline constexpr int SMALL_BUFFER = 128;
+inline constexpr int MIDSZ_BUFFER = 256;
+inline constexpr int LARGE_BUFFER = 512;
+inline constexpr int HUGE_BUFFER  = 1024;
+inline constexpr int XHUGE_BUFFER = 2048;
+inline constexpr int XXHUGE_BUFFER = 4096;
 
-    MICRO_BUFFER = 32,
-    MINI_BUFFER  = 64,
-    SMALL_BUFFER = 128,
-    MIDSZ_BUFFER = 256,
-    LARGE_BUFFER = 512,
-    HUGE_BUFFER  = 1024,
-    XHUGE_BUFFER = 2048,
-    XXHUGE_BUFFER = 4096,
-
-    EDGELINE_NUM_LIMIT = 256,
-    ANSI_CHAR_BUFFER = 258,
-    STYLE_EXTENSIONS_BUFFER = 512,
-    EXTENSIONS_FILTER_BUFFER = (STYLE_EXTENSIONS_BUFFER << 1),
-    FNDRPL_BUFFER = 4096,
-    LONG_LINES_MARKER_LIMIT = 8192,
-    CMDLN_LENGTH_LIMIT = 8192
-
-} BUFFER_SIZES;
+inline constexpr int EDGELINE_NUM_LIMIT = 256;
+inline constexpr int ANSI_CHAR_BUFFER = 258;
+inline constexpr int WEBTEMPLATE_MENU_NAME_MAX = 40;
+inline constexpr int STYLE_EXTENSIONS_BUFFER = 512;
+inline constexpr int EXTENSIONS_FILTER_BUFFER = (STYLE_EXTENSIONS_BUFFER << 1);
+inline constexpr int FNDRPL_BUFFER = 4096;
+inline constexpr int LONG_LINES_MARKER_LIMIT = 8192;
+inline constexpr int CMDLN_LENGTH_LIMIT = 8192;
 
 
-typedef enum FR_STATES { FND_NOP = 0, NXT_NOT_FND, NXT_FND, NXT_WRP_FND, PRV_NOT_FND, PRV_FND, PRV_WRP_FND } FR_STATES;
-typedef enum WIN_DISPL_MODE { WINDSPMOD_AUTO = 0, WINDSPMOD_DARK, WINDSPMOD_LIGHT } WIN_DISPL_MODE;
+enum class FR_STATES : int { FND_NOP = 0, NXT_NOT_FND, NXT_FND, NXT_WRP_FND, PRV_NOT_FND, PRV_FND, PRV_WRP_FND };
+enum class WIN_DISPL_MODE : int { WINDSPMOD_AUTO = 0, WINDSPMOD_DARK, WINDSPMOD_LIGHT };
 
-typedef enum ZOOM_TOOLTIP_POSITION {
+enum class ZOOM_TOOLTIP_POSITION {
     ZOOM_TOOLTIP_UPPER_LEFT = 0,
     ZOOM_TOOLTIP_UPPER_RIGHT = 1,
     ZOOM_TOOLTIP_CARET = 2,
     ZOOM_TOOLTIP_MOUSE = 3
-} ZOOM_TOOLTIP_POSITION;
+};
 
 //==== Statusbar ==============================================================
 
-typedef WCHAR prefix_t[MICRO_BUFFER];
+using prefix_t = WCHAR[MICRO_BUFFER];
 
-typedef enum STATUS_SECTOR_T {
+enum STATUS_SECTOR_T {
 
     STATUS_DOCLINE = 0, STATUS_DOCCOLUMN, STATUS_SELECTION, STATUS_SELCTBYTES, STATUS_SELCTLINES,
     STATUS_OCCURRENCE, STATUS_DOCSIZE, STATUS_CODEPAGE, STATUS_EOLMODE, STATUS_OVRMODE, STATUS_2ND_DEF,
     STATUS_LEXER, STATUS_DOCCHAR, STATUS_OCCREPLACE, STATUS_TINYEXPR, STATUS_UNICODEPT,
     STATUS_SECTOR_COUNT,
     STATUS_HELP = SB_SIMPLEID // (!)
-} STATUS_SECTOR_T;
+};
 
-#define SBS_INIT_ZERO  { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
-#define SBS_INIT_MINUS { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+template <typename T>
+using sectors_t = std::array<T, STATUS_SECTOR_COUNT>;
+
+// A brace list shorter than STATUS_SECTOR_COUNT would leave the remaining sectors at zero.
+template <typename T>
+constexpr sectors_t<T> SectorsFilledWith(T const value)
+{
+    sectors_t<T> sectors{};
+    sectors.fill(value);
+    return sectors;
+}
 
 #define STATUSBAR_DEFAULT_IDS  L"0 1 15 14 2 4 5 6 7 8 9 10 11"
 #define STATUSBAR_SECTION_WIDTH_SPECS L"30 20 20 20 20 20 20 0 0 0 0 0 0 0 20 24"
-#define STAUSBAR_RIGHT_MARGIN 20
+inline constexpr int STAUSBAR_RIGHT_MARGIN = 20;
 
 #define MB_ICONSHIELD 0x000000B0L
 
 #define COLORREF_MAX (DWORD_MAX)
 
-#define GLOBAL_INITIAL_FONTSIZE 11.0f
+inline constexpr float GLOBAL_INITIAL_FONTSIZE = 11.0f;
 
 // NP3 zoom constants (percentage-based, 100 = normal)
-#define NP3_MIN_ZOOM_PERCENT   10
-#define NP3_MAX_ZOOM_PERCENT  1000
-#define NP3_DEFAULT_ZOOM       100
+inline constexpr int NP3_MIN_ZOOM_PERCENT   = 10;
+inline constexpr int NP3_MAX_ZOOM_PERCENT  = 1000;
+inline constexpr int NP3_DEFAULT_ZOOM       = 100;
 // Base font size in Scintilla FontSizeMultiplier units (points * 100) for zoom conversion
-#define NP3_ZOOM_BASE_FONT_SIZE ((int)(GLOBAL_INITIAL_FONTSIZE * 100))
+inline constexpr int NP3_ZOOM_BASE_FONT_SIZE = static_cast<int>(GLOBAL_INITIAL_FONTSIZE * 100);
 
 // --------------------------------------------------------------------------
 
 //        |- len -|
 // 0000000111111111000000000000
 //                 |-- pos ---|
-#define BITMASK_GEN(typ, pos, len) (~(~((typ)0ull) << (len)) << (pos))
-#define TEST_BIT(typ, pos, set) (BITMASK_GEN(typ, pos, 1) & (set))
+template <typename T>
+constexpr T BITMASK_GEN(int pos, int len) noexcept
+{
+    return static_cast<T>(~(~T{0} << len) << pos);
+}
+template <typename T>
+constexpr T TEST_BIT(int pos, T set) noexcept
+{
+    return BITMASK_GEN<T>(pos, 1) & set;
+}
 
 // --------------------------------------------------------------------------
 
-typedef struct FILEVARS {
+struct FILEVARS {
 
     int        mask;
     bool       bTabsAsSpaces;
@@ -293,13 +313,14 @@ typedef struct FILEVARS {
     cpi_enc_t  iEncoding;
     char       chMode[32];
     char       chEncoding[64];
-    WCHAR      wchMultiEdgeLines[SMALL_BUFFER];
+    WCHAR      wchMultiEdgeLines[MIDSZ_BUFFER]; // LongLineSettingsDlg() writes MIDSZ_BUFFER
 
-} FILEVARS, *LPFILEVARS;
+};
+using LPFILEVARS = FILEVARS*;
 
 // --------------------------------------------------------------------------
 
-typedef struct EDITFINDREPLACE {
+struct EDITFINDREPLACE {
 
     UINT fuFlags;
     bool bTransformBS;
@@ -313,58 +334,58 @@ typedef struct EDITFINDREPLACE {
     bool bHideNonMatchedLines;
     bool bStateChanged;
     HWND hwnd;
-    HSTRINGW chFindPattern;
-    HSTRINGW chReplaceTemplate;
+    std::wstring chFindPattern;
+    std::wstring chReplaceTemplate;
 
-} EDITFINDREPLACE, *LPEDITFINDREPLACE;
+};
+using LPEDITFINDREPLACE = EDITFINDREPLACE*;
 
-typedef const EDITFINDREPLACE* const CLPCEDITFINDREPLACE;
+using CLPCEDITFINDREPLACE = const EDITFINDREPLACE* const;
 
-#define INIT_EFR_DATA  { 0, false, false, false, false, false, false, false, true, false, true, NULL, NULL, NULL }
-// Release string handles with ReleaseEFR() from FindReplace.h.
+#define INIT_EFR_DATA  { 0, false, false, false, false, false, false, false, true, false, true, nullptr, {}, {} }
 
-#define IDMSG_SWITCHTOFIND    300
-#define IDMSG_SWITCHTOREPLACE 301
+inline constexpr int IDMSG_SWITCHTOFIND    = 300;
+inline constexpr int IDMSG_SWITCHTOREPLACE = 301;
 
-#define MRU_MAXITEMS    32
-#define MRU_ITEMSFILE   32
-#define MRU_ITEMSFNDRPL 16
-#define MRU_NOCASE       1
-#define MRU_UTF8         2
-#define MRU_BMRK_SIZE  512
-// INI line buffer for find/replace MRU items: pattern + surrounding quotes + NUL + spare
-#define MRU_FNDRPL_ITEM_LEN  (FNDRPL_BUFFER + 4)
+inline constexpr int MRU_MAXITEMS    = 32;
+inline constexpr int MRU_ITEMSFILE   = 32;
+inline constexpr int MRU_ITEMSFNDRPL = 16;
+inline constexpr int MRU_NOCASE       = 1;
+inline constexpr int MRU_UTF8         = 2;
 
-typedef struct MRULIST {
+struct MRULIST {
 
     LPCWSTR   szRegKey;
     int       iFlags;
     int       iSize;
-    LPWSTR    pszItems[MRU_MAXITEMS];
+    std::optional<std::wstring> items[MRU_MAXITEMS]; // an empty replace text is an entry
     cpi_enc_t iEncoding[MRU_MAXITEMS];
     DocPos    iCaretPos[MRU_MAXITEMS];
     DocPos    iSelAnchPos[MRU_MAXITEMS];
-    LPWSTR    pszBookMarks[MRU_MAXITEMS];
+    std::wstring bookMarks[MRU_MAXITEMS];
     bool      bDirty[MRU_MAXITEMS];
 
-} MRULIST, *PMRULIST, *LPMRULIST;
+};
+using PMRULIST = MRULIST*;
+using LPMRULIST = MRULIST*;
 
 // --------------------------------------------------------------------------
 
-typedef struct CmdMessageQueue_t {
+struct CmdMessageQueue_t {
 
     HWND hwnd;
     UINT  cmd;
     WPARAM wparam;
     LPARAM lparam;
-    LONG64                    delay;
-    struct CmdMessageQueue_t* next;
-    struct CmdMessageQueue_t* prev;
+    LONG64 delay;
 
-} CmdMessageQueue_t;
+};
 
-#define MESSAGE_QUEUE_INIT(hwnd,cmd,wp,lp)  { (hwnd), (cmd), MAKEWPARAM((wp), 1), ((LPARAM)(DWORD)(lp)), -1, NULL, NULL }
-#define MQ_WM_CMD_INIT(hw,wp,lp)            MESSAGE_QUEUE_INIT((hw), WM_COMMAND, (wp), (lp))
+// lp keeps only its low 32 bits.
+inline CmdMessageQueue_t MQ_WM_CMD_INIT(HWND hwnd, UINT id, LPARAM lp)
+{
+    return { hwnd, WM_COMMAND, MAKEWPARAM(id, 1), static_cast<LPARAM>(static_cast<DWORD>(lp)), -1 };
+}
 
 // --------------------------------------------------------------------------
 
@@ -380,7 +401,7 @@ typedef struct CmdMessageQueue_t {
 
 // --------------------------------------------------------------------------
 
-typedef enum MARKER_ID {
+enum MARKER_ID {
 
     MARKER_NP3_OCCURRENCE = 0, // invisible
     MARKER_NP3_1,
@@ -394,7 +415,7 @@ typedef enum MARKER_ID {
     // std bookmark -> counter is last
     MARKER_NP3_BOOKMARK
 
-} MARKER_ID;
+};
 // ASSERT( MARKER_NP3_BOOKMARK < SC_MARKNUM_HISTORY_REVERTED_TO_ORIGIN )
 
 
@@ -411,20 +432,23 @@ typedef enum MARKER_ID {
 // SC_MARKNUM_FOLDEROPEN 31
 
 
-#define BOOKMARK_BITMASK() BITMASK_GEN(int, MARKER_NP3_BOOKMARK, 1)
-#define OCC_INVISIBLE_BITMASK() BITMASK_GEN(int, MARKER_NP3_OCCURRENCE, 1)
-#define OCCURRENCE_MARKER_BITMASK() BITMASK_GEN(int, 0, MARKER_NP3_8 + 1)
-#define ALL_MARKERS_BITMASK() BITMASK_GEN(int, 0, MARKER_NP3_BOOKMARK + 1)
+constexpr int BOOKMARK_BITMASK() noexcept { return BITMASK_GEN<int>(MARKER_NP3_BOOKMARK, 1); }
+constexpr int OCC_INVISIBLE_BITMASK() noexcept { return BITMASK_GEN<int>(MARKER_NP3_OCCURRENCE, 1); }
+constexpr int OCCURRENCE_MARKER_BITMASK() noexcept { return BITMASK_GEN<int>(0, MARKER_NP3_8 + 1); }
+constexpr int ALL_MARKERS_BITMASK() noexcept { return BITMASK_GEN<int>(0, MARKER_NP3_BOOKMARK + 1); }
 
-#define CHANGE_HISTORY_MARKER_BITMASK() BITMASK_GEN(int, SC_MARKNUM_HISTORY_REVERTED_TO_ORIGIN, \
-                                                    (SC_MARKNUM_HISTORY_REVERTED_TO_MODIFIED - SC_MARKNUM_HISTORY_REVERTED_TO_ORIGIN + 1))
+constexpr int CHANGE_HISTORY_MARKER_BITMASK() noexcept
+{
+    return BITMASK_GEN<int>(SC_MARKNUM_HISTORY_REVERTED_TO_ORIGIN,
+                            (SC_MARKNUM_HISTORY_REVERTED_TO_MODIFIED - SC_MARKNUM_HISTORY_REVERTED_TO_ORIGIN + 1));
+}
 
 extern LPCWSTR WordBookMarks[];
 
 // --------------------------------------------------------------------------
 
 
-typedef enum INDIC_ID {
+enum INDIC_ID {
 
     INDIC_NP3_MARK_OCCURANCE = INDICATOR_CONTAINER,
     INDIC_NP3_MATCH_BRACE,
@@ -438,28 +462,29 @@ typedef enum INDIC_ID {
     // counter is last
     INDIC_NP3_ID_CNT
 
-} INDIC_ID;
+};
 
 // ASSERT( INDIC_NP3_ID_CNT < INDICATOR_IME )
 
 // --------------------------------------------------------------------------
 
-#define ENCLDATA_SIZE 256
-typedef struct ENCLOSESELDATA {
+inline constexpr int ENCLDATA_SIZE = 256;
+struct ENCLOSESELDATA {
 
     WCHAR pwsz1[ENCLDATA_SIZE];
     WCHAR pwsz2[ENCLDATA_SIZE];
 
-} ENCLOSESELDATA, *PENCLOSESELDATA;
+};
+using PENCLOSESELDATA = ENCLOSESELDATA*;
 
 // --------------------------------------------------------------------------
 
-#define SC_NP3_CURSORARROW 2
-#define SC_NP3_CURSORHAND  8
+inline constexpr int SC_NP3_CURSORARROW = 2;
+inline constexpr int SC_NP3_CURSORHAND  = 8;
 
 //=============================================================================
 
-typedef enum AutoSaveBackupOptions {
+enum AutoSaveBackupOptions {
 
     ASB_None       = 0,
     ASB_Periodic   = 1 << 0,
@@ -472,11 +497,11 @@ typedef enum AutoSaveBackupOptions {
 
     ASB_Default = ASB_None // ASB_Suspend | ASB_Shutdown | ASB_SideBySide,
 
-} AutoSaveBackupOptions;
+};
 
 //=============================================================================
 
-typedef struct CONSTANTS_T {
+struct CONSTANTS_T {
 
     int const          StdDefaultLexerID; // Pure Text Files
     const WCHAR* const FileBrowserMiniPath;
@@ -518,7 +543,8 @@ typedef struct CONSTANTS_T {
         const WCHAR* const ReloadExSavedCfg;
     } SuppressKey;
 
-} CONSTANTS_T, *PCONSTANTS_T;
+};
+using PCONSTANTS_T = CONSTANTS_T*;
 
 extern CONSTANTS_T const Constants;
 
@@ -527,7 +553,7 @@ extern CONSTANTS_T const Constants;
 
 // ------------------------------------
 
-typedef struct GLOBALS_T {
+struct GLOBALS_T {
 
     int       iCfgVersionRead;
     HINSTANCE hInstance;
@@ -537,8 +563,8 @@ typedef struct GLOBALS_T {
     HWND      hwndMain;
     HANDLE    hndlProcessHeap;
     HWND      hwndEdit;
-    HANDLE    hwndToolbar;
-    HANDLE    hwndRebar;
+    HWND      hwndToolbar;
+    HWND      hwndRebar;
     HWND      hwndStatus;
     DWORD     dwLastError;
     HMENU     hMainMenu;
@@ -568,6 +594,7 @@ typedef struct GLOBALS_T {
     int       iWrapCol;
     unsigned  uAvailLngCount;
     bool      CmdLnFlag_PosParam;
+    bool      CmdLnFlag_NoIniFile;  // /f0: run without an INI file
     int       CmdLnFlag_AlwaysOnTop;
     int       CmdLnFlag_WindowPos;
     int       CmdLnFlag_ReuseWindow;
@@ -608,27 +635,29 @@ typedef struct GLOBALS_T {
 
     WCHAR CurrentLngLocaleName[LOCALE_NAME_MAX_LENGTH + 1];
 
-} GLOBALS_T, *PGLOBALS_T;
+};
+using PGLOBALS_T = GLOBALS_T*;
 
 extern GLOBALS_T Globals;
 
 // ------------------------------------
 
-typedef struct PATHS_T {
+struct PATHS_T {
     
-    HPATHL CurrentFile;
-    HPATHL ModuleDirectory;
-    HPATHL WorkingDirectory;
-    HPATHL IniFile;
-    HPATHL IniFileDefault;
+    std::wstring CurrentFile;
+    std::wstring IniFile;
+    std::wstring IniFileDefault;
+    std::wstring ModuleDirectory;
+    std::wstring WorkingDirectory;
 
-} PATHS_T, *PPATHS_T;
+};
+using PPATHS_T = PATHS_T*;
 
 extern PATHS_T Paths;
 
 // ------------------------------------
 
-typedef struct SETTINGS_T {
+struct SETTINGS_T {
 
     bool SaveSettings;
     bool SaveRecentFiles;
@@ -751,34 +780,39 @@ typedef struct SETTINGS_T {
 
     RECT PrintMargin;
     EDITFINDREPLACE EFR_Data;
-    HPATHL OpenWithDir;
-    HPATHL FavoritesDir;
-    HPATHL DefaultDirectoryOverride;
+    std::wstring OpenWithDir;
+    std::wstring FavoritesDir;
+    std::wstring DefaultDirectoryOverride;
     WCHAR ToolbarButtons[MIDSZ_BUFFER];
     WCHAR MultiEdgeLines[MIDSZ_BUFFER];
     WCHAR CurrentThemeName[SMALL_BUFFER];
 
-} SETTINGS_T, *PSETTINGS_T;
+};
+using PSETTINGS_T = SETTINGS_T*;
 
 extern SETTINGS_T Defaults;
 extern SETTINGS_T Settings;
 
-#define IsMarkOccurrencesEnabled() (Settings.MarkOccurrences)
-#define IsFocusedViewAllowed() (IsMarkOccurrencesEnabled() && !Settings.MarkOccurrencesMatchVisible)
-#define IsColorDefHotspotEnabled() (Settings.ColorDefHotspot != 0)
 
-//inline bool IsSettingDarkMode()
-//{
-//    return ((Settings.WinThemeDarkMode == WINDSPMOD_AUTO) ? ShouldAppsUseDarkModeEx() : ((Settings.WinThemeDarkMode == WINDSPMOD_DARK) ? true : false));
-//}
+inline bool IsMarkOccurrencesEnabled() { return Settings.MarkOccurrences; }
+inline bool IsFocusedViewAllowed() { return IsMarkOccurrencesEnabled() && !Settings.MarkOccurrencesMatchVisible; }
+inline bool IsColorDefHotspotEnabled() { return Settings.ColorDefHotspot != 0; }
 
-#define IsSettingDarkMode() (((Settings.WinThemeDarkMode == WINDSPMOD_AUTO) ? \
-                            ShouldAppsUseDarkModeEx() : \
-                            ((Settings.WinThemeDarkMode == WINDSPMOD_DARK) ? true : false)) && IsDarkModeSupported())
+#ifdef D_NP3_WIN10_DARK_MODE
+bool IsDarkModeSupported();     // DarkMode\DarkMode.h
+bool ShouldAppsUseDarkModeEx(); // DarkMode\DarkMode.h
+
+inline bool IsSettingDarkMode()
+{
+    bool const bDark = (Settings.WinThemeDarkMode == WIN_DISPL_MODE::WINDSPMOD_AUTO) ? ShouldAppsUseDarkModeEx()
+                                                                                    : (Settings.WinThemeDarkMode == WIN_DISPL_MODE::WINDSPMOD_DARK);
+    return bDark && IsDarkModeSupported();
+}
+#endif
 
 //=============================================================================
 
-typedef struct FLAGS_T {
+struct FLAGS_T {
 
     int  ToolbarLook;
     int  PrintFileAndLeave;
@@ -806,21 +840,22 @@ typedef struct FLAGS_T {
     bool bSettingsFileSoftLocked;
     bool bDocViewOnlyFromFileAttr; // dismissible View Only lock inferred from the current file attribute
 
-} FLAGS_T, *PFLAGS_T;
+};
+using PFLAGS_T = FLAGS_T*;
 
 extern FLAGS_T Flags;
 extern FLAGS_T DefaultFlags;
 
 //=============================================================================
 
-typedef struct SETTINGS2_T {
+struct SETTINGS2_T {
 
     int     FileLoadWarningMB;
     int     FileVarScanBytes;
     int     OpacityLevel;
     int     FindReplaceOpacityLevel;
     LONG64  FileCheckInterval;
-    int     FileWatchingMethod;
+    FILE_WATCHING_METHOD FileWatchingMethod;
     LONG64  UndoTransactionTimeout;
     int     IMEInteraction;
     int     SciFontQuality;
@@ -840,7 +875,7 @@ typedef struct SETTINGS2_T {
     bool    DiscardOnClosingUntitledPasteBoard;
     int     ExitOnESCSkipLevel;
     int     ZoomTooltipTimeout;
-    int     ZoomTooltipPosition;
+    ZOOM_TOOLTIP_POSITION ZoomTooltipPosition;
     int     WrapAroundTooltipTimeout;
     int     LargeIconScalePrecent;
     int     DarkModeHiglightContrast;
@@ -854,17 +889,17 @@ typedef struct SETTINGS2_T {
     COLORREF DarkModeTxtColor;
 #endif
 
-    HPATHL DefaultDirectory;
-    HPATHL FileBrowserPath;
-    HPATHL GrepWinPath;
-    HPATHL AdministrationTool;
+    std::wstring DefaultDirectory;
+    std::wstring FileBrowserPath;
+    std::wstring GrepWinPath;
+    std::wstring AdministrationTool;
 
-    HSTRINGW WebTemplate1;
-    HSTRINGW WebTemplate2;
-    HSTRINGW WebTemplate3;
-    HSTRINGW HyperlinkShellExURLWithApp;
-    HSTRINGW HyperlinkShellExURLCmdLnArgs;
-    HSTRINGW FileDlgFilters;
+    std::wstring WebTemplate1;
+    std::wstring WebTemplate2;
+    std::wstring WebTemplate3;
+    std::wstring HyperlinkShellExURLWithApp;
+    std::wstring HyperlinkShellExURLCmdLnArgs;
+    std::wstring FileDlgFilters;
 
     WCHAR FileChangedIndicator[31];
     WCHAR FileDeletedIndicator[31];
@@ -884,9 +919,9 @@ typedef struct SETTINGS2_T {
     WCHAR TimeStampRegEx[SMALL_BUFFER];
     WCHAR TimeStampFormat[SMALL_BUFFER];
 
-    WCHAR WebTmpl1MenuName[MICRO_BUFFER];
-    WCHAR WebTmpl2MenuName[MICRO_BUFFER];
-    WCHAR WebTmpl3MenuName[MICRO_BUFFER];
+    WCHAR WebTmpl1MenuName[WEBTEMPLATE_MENU_NAME_MAX + 1];
+    WCHAR WebTmpl2MenuName[WEBTEMPLATE_MENU_NAME_MAX + 1];
+    WCHAR WebTmpl3MenuName[WEBTEMPLATE_MENU_NAME_MAX + 1];
     WCHAR DefaultWindowPosition[MINI_BUFFER];
 
     WCHAR PreferredLanguageLocaleName[LOCALE_NAME_MAX_LENGTH + 1];
@@ -903,72 +938,51 @@ typedef struct SETTINGS2_T {
     const WCHAR* CodeFontPrefPrioList[MICRO_BUFFER];
     const WCHAR* TextFontPrefPrioList[MICRO_BUFFER];
 
-} SETTINGS2_T, *PSETTINGS2_T;
+};
+using PSETTINGS2_T = SETTINGS2_T*;
 
-#define Default_ExitOnESCSkipLevel 2
+inline constexpr int Default_ExitOnESCSkipLevel = 2;
 
 extern SETTINGS2_T Settings2;
 extern WCHAR Default_PreferredLanguageLocaleName[];
 
 
+
 //=============================================================================
 
-typedef struct FOCUSEDVIEW_T {
+struct FOCUSEDVIEW_T {
 
     bool HideNonMatchedLines;
     bool CodeFoldingAvailable;
     bool ShowCodeFolding;       // <-> Settings.ShowCodeFolding
 
-} FOCUSEDVIEW_T, *PFOCUSEDVIEW_T;
+};
+using PFOCUSEDVIEW_T = FOCUSEDVIEW_T*;
 
 extern FOCUSEDVIEW_T FocusedView;
 
 //=============================================================================
-
-typedef struct BackgroundWorker {
-    HWND   hwnd;
-    HANDLE eventCancel;
-    HANDLE workerThread;
-    HPATHL hFilePath; // PATHLONG_MAX_CCH
-} BackgroundWorker;
-
-//=============================================================================
-
-typedef struct FCOBSRVDATA_T {
-
-    volatile LONG64   iFileChangeNotifyTime; // multi-threaded
-    volatile LONG     iObservationGeneration; // seqlock: incremented before+after fdCurFile writes
-
-    WIN32_FIND_DATA   fdCurFile;
-    HANDLE            hEventFileChanged;
-    HANDLE            hEventFileDeleted;
-
-    HANDLE            hFileChanged;  // FindFirstChangeNotification()
-    BackgroundWorker  worker;
-
-} FCOBSRVDATA_T, *PFCOBSRVDATA_T;
-
-#define INIT_FCOBSRV_T { 0LL, 0L, { 0 }, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, { NULL, INVALID_HANDLE_VALUE, INVALID_HANDLE_VALUE, NULL } }
 
 #define MIN_FC_POLL_INTERVAL (200LL)
 #define MAX_FC_POLL_INTERVAL ((24LL * 60 * 60 * 1000) << 1) // max: 48h
 
 //=============================================================================
 
-typedef struct FILEWATCHING_T {
+struct FILEWATCHING_T {
 
     FILE_WATCHING_MODE FileWatchingMode;  // <-> Settings.FileWatchingMode;
-    LONG64             FileCheckInterval; // <-> clampll(Settings2.FileCheckInterval, MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
+    LONG64             FileCheckInterval; // <-> std::clamp<long long>(Settings2.FileCheckInterval, MIN_FC_POLL_INTERVAL, MAX_FC_POLL_INTERVAL);
     bool               MonitoringLog;
     int                LogRotateRetryCount;
 
-} FILEWATCHING_T, *PFILEWATCHING_T;
+};
+using PFILEWATCHING_T = FILEWATCHING_T*;
 
 extern FILEWATCHING_T FileWatching;
 
 //=============================================================================
 
-typedef enum FileLoadFlags {
+enum FileLoadFlags {
 
     FLF_None                = 0,
     FLF_DontSave            = 1 << 0,
@@ -978,9 +992,9 @@ typedef enum FileLoadFlags {
     FLF_SkipANSICPDetection = 1 << 4,
     FLF_ForceEncDetection   = 1 << 5
 
-} FileLoadFlags;
+};
 
-typedef enum FileSaveFlags {
+enum FileSaveFlags {
 
     FSF_None              = 0,
     FSF_SaveAlways        = 1 << 0,
@@ -988,16 +1002,17 @@ typedef enum FileSaveFlags {
     FSF_SaveAs            = 1 << 2,
     FSF_SaveCopy          = 1 << 3,
     FSF_AutoSave          = 1 << 4,
-    FSF_EndSession        = 1 << 5
+    FSF_EndSession        = 1 << 5,  // the save ends the editing session on the file: save point
+    FSF_ShutDown          = 1 << 6   // time-critical save at Windows shutdown or suspend: no atomic save
 
-} FileSaveFlags;
+};
 
 //=============================================================================
 
 
-typedef enum INDENT_TYPE { I_TAB_LN = 0, I_SPC_LN = 1, I_MIX_LN = 2, I_TAB_MOD_X = 3, I_SPC_MOD_X = 4 } INDENT_TYPE;
+enum INDENT_TYPE { I_TAB_LN = 0, I_SPC_LN = 1, I_MIX_LN = 2, I_TAB_MOD_X = 3, I_SPC_MOD_X = 4 };
 
-typedef struct EditFileIOStatus {
+struct EditFileIOStatus {
 
     cpi_enc_t iEncoding;
     int iEOLMode;
@@ -1014,26 +1029,21 @@ typedef struct EditFileIOStatus {
 
     DocLn eolCount[3];
     DocLn indentCount[5];
+    bool hasLoadedFileSnapshot;
+    WIN32_FILE_ATTRIBUTE_DATA loadedFileSnapshot;
+    bool bOutOfMemory;    // the load failed for lack of memory
+    bool bTextDiscarded;  // the failed load cleared the document
+    bool bSizeReported;   // the size check reported the failure: too large, or a declined warning
 
-} EditFileIOStatus;
+};
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0} }
-
-//=============================================================================
-
-typedef struct THEMEFILES {
-
-    UINT    rid;
-    WCHAR   szName[MINI_BUFFER];
-    HPATHL  hStyleFilePath;
-
-} THEMEFILES, * PTHEMEFILES;
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false }
 
 //=============================================================================
 
 // ---------   common defines   --------
 
-#define IS_VALID_HANDLE(HNDL) ((HNDL) && ((HNDL) != INVALID_HANDLE_VALUE))
+inline bool IS_VALID_HANDLE(HANDLE h) noexcept { return h && (h != INVALID_HANDLE_VALUE); }
 
 #define NOTEPAD3_MODULE_DIR_ENV_VAR  L"NOTEPAD3MODULEDIR"
 
@@ -1045,7 +1055,7 @@ typedef struct THEMEFILES {
 
 //=============================================================================
 
-#define GET_WRAP_MODE() (!Globals.fvCurFile.bWordWrap ? SC_WRAP_NONE : ((Settings.WordWrapMode == 0) ? SC_WRAP_WHITESPACE : SC_WRAP_CHAR))
+inline int GET_WRAP_MODE() { return !Globals.fvCurFile.bWordWrap ? SC_WRAP_NONE : ((Settings.WordWrapMode == 0) ? SC_WRAP_WHITESPACE : SC_WRAP_CHAR); }
 
 
 // The possible notification types are the same as the modificationType bit flags used by SCN_MODIFIED:
@@ -1059,7 +1069,7 @@ typedef struct THEMEFILES {
 ///~ Don't use: SC_PERFORMED_USER | SC_MOD_CHANGESTYLE;
 /// SC_MOD_CHANGESTYLE and SC_MOD_CHANGEINDICATOR needs SCI_SETCOMMANDEVENTS=true
 //
-typedef enum SciEventMask {
+enum SciEventMask {
 
     EVM_None     = SC_MOD_NONE,
     EVM_UndoRedo = SC_MOD_CONTAINER | SC_PERFORMED_UNDO | SC_PERFORMED_REDO | SC_MULTILINEUNDOREDO | SC_MULTISTEPUNDOREDO | SC_LASTSTEPINUNDOREDO |
@@ -1067,7 +1077,7 @@ typedef enum SciEventMask {
     EVM_Default  = EVM_UndoRedo
     //~EVM_All = SC_MODEVENTMASKALL ~ don't use
 
-} SciEventMask;
+};
 
 
 
@@ -1081,25 +1091,32 @@ typedef enum SciEventMask {
 
 // ----------------------------------------------------------------------------
 
-#define SET_FCT_GUARD(RET) {         \
-    static bool _fctguard = false;   \
-    if (_fctguard) { return (RET); } \
-    { _fctguard = true;
+// Marks a function as running for the guard's lifetime; the function returns early while its flag is set.
+class ReentryGuard
+{
+public:
+    explicit ReentryGuard(bool& running) noexcept : _running(running) { _running = true; }
+    ~ReentryGuard() { _running = false; }
+    ReentryGuard(const ReentryGuard&) = delete;
+    ReentryGuard& operator=(const ReentryGuard&) = delete;
 
-#define RESET_FCT_GUARD()  } _fctguard = false; }
+private:
+    bool& _running;
+};
 
 // ----------------------------------------------------------------------------
 
 inline void SetDialogIconNP3(HWND hwnd)
 {
     if (Globals.hDlgIconSmall) {
-        SendMessage(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)Globals.hDlgIconSmall);
+        SendMessage(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(Globals.hDlgIconSmall));
     }
     if (Globals.hDlgIconBig) {
-        SendMessage(hwnd, WM_SETICON, ICON_BIG, (LPARAM)Globals.hDlgIconBig);
+        SendMessage(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(Globals.hDlgIconBig));
     }
 }
 
 // ----------------------------------------------------------------------------
 
 //=============================================================================
+

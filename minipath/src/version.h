@@ -38,7 +38,10 @@
 #define VERSION_WEBPAGEDISPLAY       L"https://rizonesoft.com"
 #define VERSION_FBWEBPAGEDISPLAY     L"https://www.flos-freeware.ch"
 
-#if defined(_WIN64)
+#if defined(_M_ARM64)
+#define VERSION_FILEVERSION_LONG  L"MiniPath (ARM64) " STRINGIFY(VERSION_MAJOR) L" Build " \
+                                     STRINGIFY(VERSION_BUILD)
+#elif defined(_WIN64)
 #define VERSION_FILEVERSION_LONG  L"MiniPath (x64) " STRINGIFY(VERSION_MAJOR) L" Build " \
                                      STRINGIFY(VERSION_BUILD)
 #else

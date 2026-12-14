@@ -228,7 +228,7 @@ With this in place, the "Don't display this message again" checkbox in that dial
 
 ### What regex syntax does Find/Replace use?
 
-**PCRE2 10.47** — full Perl-compatible regex, including multi-line matches, lookarounds, named groups (`(?<name>…)`), Unicode property escapes, and non-greedy quantifiers. This is a major upgrade from Notepad2's single-line basic regex.
+**PCRE2** — full Perl-compatible regex, including multi-line matches, lookarounds, named groups (`(?<name>…)`), Unicode property escapes, and non-greedy quantifiers. This is a major upgrade from Notepad2's single-line basic regex.
 
 Replacement back-references: `$0`–`$99`, `\0`–`\9`, `${name}`, `${+name}`. Transform-backslashes also handles `\n`, `\t`, `\xHH`, `\uHHHH`. The legacy Notepad2 forms `\1`–`\9` and `\(…\)` keep working too.
 
@@ -601,7 +601,7 @@ msbuild Notepad3.sln /m /p:Configuration=Release /p:Platform=x64
 Most languages already have a lexer in Lexilla — your job is to wire it up to Notepad3's style table. Roughly:
 
 1. Add a `styleLexXXX.c` under `src/StyleLexers/` with an `EDITLEXER` definition.
-2. Register it in the `Styles.c` lexer array.
+2. Register it in the `Styles.cpp` lexer array.
 3. Add the localization string IDs for menu/UI text.
 
 There are a few easy-to-miss touchpoints (comment-toggle handlers, property setters, theme INI sections) — see the **"Adding a Lexer"** section of [`CLAUDE.md`](../../CLAUDE.md) for the complete checklist.

@@ -337,7 +337,7 @@ Opciók:\r\n\
 /t\tCímsor szövegének beállítása\r\n\
 /i\tIndítás óra melé kicsinyítve\r\n\
 /o\tAblak mindig felül\r\n\
-/f\tINI-fájl megadása (/f0 nincs in-fájl)\r\n\
+/f\tINI-fájl megadása (/fx exe-relative, /f0 nincs in-fájl)\r\n\
 /u\tEmelt jogosultságokkal indítás\r\n\
 /v\tFájl nyomtatása rögtön és kilépés\r\n\
 /vd\tFájl nyomtatása (Nyomtatási ablak megnyitása)\r\n\

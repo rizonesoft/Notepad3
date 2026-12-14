@@ -96,8 +96,8 @@ void sha256_starts
 
 void sha256_process(sha256_context *ctx, const uint8 data[64])
 {
-    uint32 temp1, temp2, W[64];
-    uint32 A, B, C, D, E, F, G, H;
+    uint32 temp1 = 0, temp2 = 0, W[64];
+    uint32 A = 0, B = 0, C = 0, D = 0, E = 0, F = 0, G = 0, H = 0;
 
     GET_UINT32(W[0], data, 0);
     GET_UINT32(W[1], data, 4);
@@ -234,7 +234,7 @@ void sha256_update
  const uint8 *input,		/* @parm the input to add */
  uint32 length)		/* @parm the length of the input */
 {
-    uint32 left, fill;
+    uint32 left = 0, fill = 0;
 
     if (!length) return;
 
@@ -286,8 +286,8 @@ void sha256_finish
 (sha256_context *ctx,	//@parm the <t sha256_context>
  uint8 digest[32])		//@parm the result
 {
-    uint32 last, padn;
-    uint32 high, low;
+    uint32 last = 0, padn = 0;
+    uint32 high = 0, low = 0;
     uint8 msglen[8];
 
     high = (ctx->total[0] >> 29)

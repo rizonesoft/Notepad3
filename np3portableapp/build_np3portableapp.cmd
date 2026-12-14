@@ -174,12 +174,6 @@ if not exist "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\crypto\" (
     del /s /f /q "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\crypto\*.*" >nul 2>&1
 )
 
-if not exist "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\uthash\" (
-     mkdir "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\uthash\"
-) else (
-    del /s /f /q "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\uthash\*.*" >nul 2>&1
-)
-
 echo     Done.
 
 :: ---------------------------------------------------------------------------------------------------
@@ -191,7 +185,6 @@ echo --- Step 3: Copy Docs ---
 copy "%NP3_DISTRIB_DIR%\Changes.txt" "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\Changes.txt" /Y /V
 copy "%NP3_DOC_DIR%\*.txt" "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\*.txt" /Y /V
 copy "%NP3_DOC_DIR%\crypto\*.txt" "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\crypto\*.txt" /Y /V
-copy "%NP3_DOC_DIR%\uthash\*.txt" "%NP3_PORTAPP_DIR%\App\Notepad3\Docs\uthash\*.txt" /Y /V
 
 :: ---------------------------------------------------------------------------------------------------
 :: Step 4: Copy binaries (Notepad3.exe, minipath.exe)

@@ -33,7 +33,6 @@
 #include <Uxtheme.h>
 #include <WindowsX.h>
 #include <Vssym32.h>
-#include <climits>
 #endif
 #include <cstdint>
 #include <delayimp.h>
@@ -96,7 +95,7 @@ extern "C" {
     NTSYSAPI VOID NTAPI RtlGetNtVersionNumbers(_Out_ LPDWORD major, _Out_ LPDWORD minor, _Out_ LPDWORD build);
 }
 
-extern "C" DWORD GetWindowsBuildNumber(LPDWORD major, LPDWORD minor)
+DWORD GetWindowsBuildNumber(LPDWORD major, LPDWORD minor)
 {
     static DWORD _dwWindowsBuildNumber = 0;
     static DWORD _major = 0, _minor = 0;
@@ -200,7 +199,7 @@ using fnSetPreferredAppMode = PreferredAppMode(WINAPI *)(PreferredAppMode appMod
 // ============================================================================
 
 
-extern "C" bool IsHighContrast()
+bool IsHighContrast()
 {
     HIGHCONTRASTW highContrast = { sizeof(HIGHCONTRASTW) };
 
@@ -211,7 +210,7 @@ extern "C" bool IsHighContrast()
 
 static bool s_bDarkModeSupported = false;
 
-extern "C" bool IsDarkModeSupported()
+bool IsDarkModeSupported()
 {
     return s_bDarkModeSupported;
 }
@@ -220,28 +219,42 @@ extern "C" bool IsDarkModeSupported()
 
 static bool s_UserSetDarkMode = false;
 
-extern "C" bool CheckDarkModeEnabled()
+bool CheckDarkModeEnabled()
 {
     return s_UserSetDarkMode && s_bDarkModeSupported && !IsHighContrast();
 }
 // ============================================================================
 
 
-extern "C" bool ShouldAppsUseDarkModeEx()
+bool ShouldAppsUseDarkModeEx()
 {
     return s_bDarkModeSupported ? (ShouldAppsUseDarkMode() && !IsHighContrast()) : false;
 }
 // ============================================================================
 
 
-extern "C" bool AllowDarkModeForWindowEx(HWND hWnd, bool allow)
+bool AllowDarkModeForWindowEx(HWND hWnd, bool allow)
 {
     return s_bDarkModeSupported ? AllowDarkModeForWindow(hWnd, allow) : false;
 }
 // ============================================================================
 
 
-extern "C" void RefreshTitleBarThemeColor(HWND hWnd)
+void AllowDarkModeForButtons(HWND hDlg, bool allow, std::initializer_list<int> buttonIds)
+{
+    for (int const buttonId : buttonIds) {
+        HWND const hBtn = GetDlgItem(hDlg, buttonId);
+        if (!hBtn) {
+            continue;
+        }
+        AllowDarkModeForWindowEx(hBtn, allow);
+        SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
+    }
+}
+// ============================================================================
+
+
+void RefreshTitleBarThemeColor(HWND hWnd)
 {
     if (!s_bDarkModeSupported) {
         return;
@@ -271,7 +284,7 @@ extern "C" void RefreshTitleBarThemeColor(HWND hWnd)
 // ============================================================================
 
 
-extern "C" bool IsColorSchemeChangeMessage(LPARAM lParam)
+bool IsColorSchemeChangeMessage(LPARAM lParam)
 {
     bool is = false;
     if (s_bDarkModeSupported) {
@@ -286,14 +299,14 @@ extern "C" bool IsColorSchemeChangeMessage(LPARAM lParam)
 // ============================================================================
 
 
-extern "C" bool IsColorSchemeChangeMessageMsg(UINT message, LPARAM lParam)
+bool IsColorSchemeChangeMessageMsg(UINT message, LPARAM lParam)
 {
     return (message == WM_SETTINGCHANGE) ? IsColorSchemeChangeMessage(lParam) : false;
 }
 // ============================================================================
 
 
-extern "C" void AllowDarkModeForAppEx(bool allow)
+void AllowDarkModeForAppEx(bool allow)
 {
     if (s_bDarkModeSupported) {
         DWORD const buildNum = GetWindowsBuildNumber(nullptr, nullptr);
@@ -313,7 +326,7 @@ static void FixDarkScrollBar(bool bDarkMode)
     if (hComctl) {
         auto addr = FindDelayLoadThunkInModule(hComctl, "uxtheme.dll", 49); // OpenNcThemeData
         if (addr) {
-            DWORD oldProtect;
+            DWORD oldProtect = 0;
             if (VirtualProtect(addr, sizeof(IMAGE_THUNK_DATA), PAGE_READWRITE, &oldProtect)) {
                 auto MyOpenThemeData = [](HWND hWnd, LPCWSTR classList) -> HTHEME {
                     if (wcscmp(classList, L"ScrollBar") == 0)
@@ -338,11 +351,11 @@ static void FixDarkScrollBar(bool bDarkMode)
 // ============================================================================
 
 
-extern "C" void SetDarkMode(bool bEnableDarkMode)
+void SetDarkMode(bool bEnableDarkMode)
 {
     s_UserSetDarkMode = bEnableDarkMode;
 
-    DWORD major, minor;
+    DWORD major = 0, minor = 0;
     DWORD const buildNumber = GetWindowsBuildNumber(&major, &minor);
     if (buildNumber) {
         // undocumented function addresses are only valid for this WinVer build numbers
@@ -364,14 +377,14 @@ extern "C" void SetDarkMode(bool bEnableDarkMode)
 
 #else // NO DarkMode support
 
-extern "C" void SetDarkMode(bool bEnableDarkMode)
+void SetDarkMode(bool bEnableDarkMode)
 {
     (void)(bEnableDarkMode);
 }
 
 #endif
 
-extern "C" void ReleaseDarkMode() { }
+void ReleaseDarkMode() { }
 
 // ============================================================================
 
@@ -387,7 +400,7 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
     (void)(hwnd);
     (void)(wParam); // sender control
 
-    const DRAWITEMSTRUCT *const pDIS = (const DRAWITEMSTRUCT *const)lParam;
+    const DRAWITEMSTRUCT *const pDIS = static_cast<const DRAWITEMSTRUCT *const>(lParam);
 
     //UINT const ctlId = pDIS->CtlID;
     //int const partId = (int)pDIS->itemID;
@@ -415,10 +428,10 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     WCHAR text[256] = { L'\0' };
     HWND const hWndItem = pDIS->hwndItem;
-    int const len = (int)SendMessage(hWndItem, WM_GETTEXT, ARRAYSIZE(text), (LPARAM)text);
+    int const len = static_cast<int>(SendMessage(hWndItem, WM_GETTEXT, ARRAYSIZE(text), static_cast<LPARAM>(text)));
 
     RECT rc = pDIS->rcItem;
-    ExtTextOut(hdc, rc.left + 2, rc.top + 2, ETO_OPAQUE | ETO_NUMERICSLOCAL, &rc, text, len, NULL);
+    ExtTextOut(hdc, rc.left + 2, rc.top + 2, ETO_OPAQUE | ETO_NUMERICSLOCAL, &rc, text, len, nullptr);
 
     //~EndPaint(hWndItem, &ps);
     return TRUE;
@@ -437,7 +450,7 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
     (void)(hwnd);
     (void)(wParam); // sender control
 
-    const DRAWITEMSTRUCT *const pDIS = (const DRAWITEMSTRUCT *const)lParam;
+    const DRAWITEMSTRUCT *const pDIS = static_cast<const DRAWITEMSTRUCT *const>(lParam);
 
     //UINT const ctlId = pDIS->CtlID;
     //LPCWSTR const data = (LPCWSTR)(pDIS->itemData);
@@ -455,7 +468,7 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
         int const partId = BS_AUTORADIOBUTTON; // (int)pDIS->partID;
         int const stateId = BST_UNCHECKED;     // (int)pDIS->itemState;
         HRESULT hr = DrawThemeBackground(hTheme, hdc, partId, stateId, &rc, 0);
-        RECT rcContent = { 0 };
+        RECT rcContent = {};
         if (SUCCEEDED(hr)) {
             hr = GetThemeBackgroundContentRect(hTheme, hdc, partId, stateId, &rc, &rcContent);
         }

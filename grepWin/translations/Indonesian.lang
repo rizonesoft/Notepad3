@@ -39,8 +39,8 @@ msgid "%ld more matches"
 msgstr "%ld kecocokan lainnya"
 
 #. Resource IDs: (1069)
-msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset"
-msgstr "%path% diganti dengan jalur file, %line% dengan baris tujuan, %column% dengan posisi dalam baris"
+msgid "%path% is replaced with the path of the file, %line% with the line to jump to, %column% with in line offset, %pattern% with the search pattern"
+msgstr "%path% diganti dengan jalur file, %line% dengan baris tujuan, %column% dengan posisi dalam baris, %pattern% dengan pola pencarian"
 
 #. Resource IDs: (175)
 #, c-format
@@ -297,6 +297,10 @@ msgstr "Sertakan item sistem"
 msgid "Invalid path!"
 msgstr "Jalur tidak valid!"
 
+#. Resource IDs: (183)
+msgid "Invalid search text"
+msgstr "Teks pencarian tidak valid"
+
 #. Resource IDs: (161)
 msgid "Inverse search"
 msgstr "Pencarian terbalik"
@@ -470,6 +474,10 @@ msgstr "Cari di"
 msgid "Search in found files"
 msgstr "Cari di file yang ditemukan"
 
+#. Resource IDs: (184)
+msgid "Replace in found files"
+msgstr ""
+
 #. Resource IDs: (1018)
 msgid "Search results"
 msgstr "Hasil pencarian"
@@ -477,6 +485,10 @@ msgstr "Hasil pencarian"
 #. Resource IDs: (105)
 msgid "Search string"
 msgstr "String pencarian"
+
+#. Resource IDs: (182)
+msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
+msgstr "String pencarian mengandung karakter yang bukan kata, sehingga pencarian “kata utuh” tidak dapat dilakukan!"
 
 #. Resource IDs: (128)
 #, c-format

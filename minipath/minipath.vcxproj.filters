@@ -19,16 +19,16 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\Dialogs.c">
+    <ClCompile Include="src\Dialogs.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Dlapi.c">
+    <ClCompile Include="src\Dlapi.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Helpers.c">
+    <ClCompile Include="src\Helpers.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\minipath.c">
+    <ClCompile Include="src\minipath.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\DropSource.cpp">
@@ -38,6 +38,12 @@
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\src\DarkMode\DarkMode.cpp">
+      <Filter>C/C++ Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\Config\IniFile.cpp">
+      <Filter>C/C++ Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\src\PathLib.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -69,10 +75,19 @@
     <ClInclude Include="src\Config.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\Config\IniFile.h">
+      <Filter>H Source Files</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\Config\SimpleIni.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\DarkMode\DarkMode.h">
+      <Filter>H Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\PathLib.h">
+      <Filter>H Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Win32Buffer.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
   </ItemGroup>

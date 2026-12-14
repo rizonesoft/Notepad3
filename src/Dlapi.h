@@ -18,25 +18,23 @@
 #ifndef _NP3_DLAPI_H_
 #define _NP3_DLAPI_H_
 
-#ifdef __cplusplus
-extern "C" { // C-Declarations
-#endif //__cplusplus
 
 
 
 //==== DirList ================================================================
 
 //==== LV_ITEMDATA Structure ==================================================
-typedef struct tagLV_ITEMDATA { // lvid
-    LPITEMIDLIST  pidl; // Item Id
+struct LV_ITEMDATA { // lvid
+    PITEMID_CHILD pidl; // Item Id
     LPSHELLFOLDER lpsf; // Parent IShellFolder Interface
 
-} LV_ITEMDATA, *LPLV_ITEMDATA;
+};
+using LPLV_ITEMDATA = LV_ITEMDATA*;
 
 
 //==== DlInit() ===============================================================
 
-bool DirList_Init(HWND hwnd, LPCWSTR pszHeader, const HPATHL hFilePath);
+[[nodiscard]] bool DirList_Init(HWND hwnd, LPCWSTR pszHeader);
 
 
 //==== DlDestroy() ============================================================
@@ -59,9 +57,14 @@ void DirList_StartIconThread(HWND hwnd);
 int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,bool,bool,int iSortFlags,bool);
 
 
-//==== DlIconThread() =========================================================
+struct ListIconTask;
+using ListIconLookup = void (*)(void* input, bool noFadeHidden, LVITEMW* result);
+using ListIconFree = void (*)(void* input);
 
-unsigned int WINAPI DirList_IconThread(LPVOID lpParam);
+ListIconTask* ListIconTask_Create(HWND list, bool noFadeHidden, ListIconLookup lookup, ListIconFree release);
+void ListIconTask_SetInput(ListIconTask* task, int index, void* input);
+void ListIconTask_Start(ListIconTask* task);
+void ListIconTask_Cancel(HWND list);
 
 
 //==== DlGetDispInfo() ========================================================
@@ -95,18 +98,20 @@ bool DirList_Sort(HWND hwnd,int lFlags,bool);
 #define DLI_TYPE     4
 #define DLI_ALL (1|2|4)
 
-typedef struct tagDLITEM { // dli
+struct DLITEM { // dli
 
     UINT mask;
     wchar_t* pthFileName;
     wchar_t* strDisplayName;
     int  ntype;
 
-} DLITEM, *LPDLITEM;
+};
+using LPDLITEM = DLITEM*;
 
 int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli);
 
 
+#if 0 // unused
 //==== DlGetItemEx() ==========================================================
 
 int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
@@ -115,69 +120,47 @@ int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
 //==== DlPropertyDlg() ========================================================
 
 bool DirList_PropertyDlg(HWND hwnd,int iItem);
+#endif
 
-
-//==== DlGetLongPathName() ====================================================
-
-//bool DirList_GetLongPathName(HWND hwnd,LPWSTR lpszLongPath,int length);
-
-//==== DlSelectItem() =========================================================
-
-bool DirList_SelectItem(HWND hwnd,LPCWSTR lpszDisplayName,LPCWSTR lpszFullPath);
 
 //==== DlCreateFilter() and DlMatchFilter() ===================================
 
 #define DL_FILTER_BUFSIZE 128
 
-typedef struct tagDL_FILTER { //dlf
+struct DL_FILTER { //dlf
     int   nCount;
     WCHAR  tFilterBuf[DL_FILTER_BUFSIZE];
     WCHAR  *pFilter  [DL_FILTER_BUFSIZE];
     bool  bExcludeFilter;
-} DL_FILTER, *PDL_FILTER;
+};
+using PDL_FILTER = DL_FILTER*;
 
 void DirList_CreateFilter(PDL_FILTER pdlf,LPCWSTR lpszFileSpec,bool);
 
-bool DirList_MatchFilter(LPSHELLFOLDER lpsf,LPCITEMIDLIST pidl,PDL_FILTER pdlf);
-
-
-
-//==== DriveBox ===============================================================
-
-//bool DriveBox_Init(HWND hwnd);
-//int  DriveBox_Fill(HWND hwnd);
-//bool DriveBox_GetSelDrive(HWND hwnd,LPWSTR lpszDrive,int nDrive,bool);
-//bool DriveBox_SelectDrive(HWND hwnd,LPCWSTR lpszPath);
-//bool DriveBox_PropertyDlg(HWND hwnd);
-
-//LRESULT DriveBox_DeleteItem(HWND hwnd,LPARAM lParam);
-//LRESULT DriveBox_GetDispInfo(HWND hwnd,LPARAM lParam);
+bool DirList_MatchFilter(LPSHELLFOLDER lpsf,PCUITEMID_CHILD pidl,PDL_FILTER pdlf);
 
 
 
 //==== ItemID =================================================================
 
 //==== IL_Next() ==============================================================
-#define _IL_Next(pidl) ((LPITEMIDLIST)(((LPBYTE)(pidl)) + pidl->mkid.cb))
+inline LPITEMIDLIST _IL_Next(LPITEMIDLIST pidl) { return reinterpret_cast<LPITEMIDLIST>(reinterpret_cast<LPBYTE>(pidl) + pidl->mkid.cb); }
 
 //==== IL_Create() ============================================================
-LPITEMIDLIST IL_Create(LPCITEMIDLIST pidl1,UINT cb1,
-                       LPCITEMIDLIST pidl2,UINT cb2);
+PIDLIST_ABSOLUTE IL_Create(PCIDLIST_ABSOLUTE pidl1,UINT cb1,
+                           PCUIDLIST_RELATIVE pidl2,UINT cb2);
 
 //==== IL_GetSize() ===========================================================
 UINT IL_GetSize(LPCITEMIDLIST pidl);
 
 //==== IL_GetDisplayName() ====================================================
 bool IL_GetDisplayName(LPSHELLFOLDER lpsf,
-                       LPCITEMIDLIST pidl,
+                       PCUITEMID_CHILD pidl,
                        DWORD dwFlags,LPWSTR lpszDisplayName,int nDisplayName);
 
 
 
 
-#ifdef __cplusplus
-}
-#endif //__cplusplus
 
 
 #endif //_NP3_DLAPI_H_

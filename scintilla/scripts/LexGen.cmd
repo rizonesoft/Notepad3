@@ -9,12 +9,15 @@ pushd %_THISDIR_%
 ::cls
 
 
-::set _PYTHON_EXE=python.exe
-set _PYTHON_EXE=c:\PortablePrograms\Python3_12_5_x64_emb\python.exe
-rem call :RESOLVE_PATH _PYTHON_EXE "%_THISDIR_%..\..\..\..\_python_emb\python.exe"
+rem Use the repository's optional .venv; without it, python.exe from PATH.
+call :RESOLVE_PATH _VENV_ "%_THISDIR_%\..\..\.venv\Scripts"
+set _VENV_ACTIVE_=
+if exist "%_VENV_%\activate.bat" (
+    call "%_VENV_%\activate.bat"
+    set _VENV_ACTIVE_=1
+)
 
-::set _CMD_="%_PYTHON_EXE%" -I -S -m "%~dpn0"
-set _CMD_="%_PYTHON_EXE%" -I -S "%~dpn0.py"
+set _CMD_=python.exe -I -S "%~dpn0.py"
 
 set _EXITCODE_=0
 echo.Calling: %_CMD_%
@@ -22,6 +25,7 @@ echo.Calling: %_CMD_%
 if not [%ERRORLEVEL%] == [0] (
     set _EXITCODE_=%ERRORLEVEL%
 )
+if defined _VENV_ACTIVE_ call "%_VENV_%\deactivate.bat"
 
 
 goto :END

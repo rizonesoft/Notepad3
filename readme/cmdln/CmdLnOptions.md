@@ -1,6 +1,6 @@
 # Notepad3 Command-Line Options
 
-Complete reference for every option, switch, and positional argument accepted by `Notepad3.exe`. The in-app help dialog (`Notepad3 /?`) is the abbreviated form of this document; the parser source of truth is `ParseCommandLine()` / `ParseCmdLnOption()` in `src/Notepad3.c`.
+Complete reference for every option, switch, and positional argument accepted by `Notepad3.exe`. The in-app help dialog (`Notepad3 /?`) is the abbreviated form of this document; the parser source of truth is `ParseCommandLine()` / `ParseCmdLnOption()` in `src/Notepad3.cpp`.
 
 > Notepad3 inherits its CLI surface from [Notepad2](https://www.flos-freeware.ch/notepad2.html) and [Notepad2-mod](https://xhmikosr.github.io/notepad2-mod/). Most switches behave identically to those predecessors; Notepad3-specific additions and behavioral differences are flagged with **(N3)**.
 
@@ -20,7 +20,7 @@ Notepad3.exe [/?]
              [/p <pos>|/p0|/ps|/pd|/pf|/pl|/pt|/pr|/pb|/pm]
              [/t <title>]
              [/i] [/o|/o0]
-             [/f <ini>|/f0]
+             [/f <ini>|/fx <ini>|/f0]
              [/u] [/v|/vd]
              [/y] [/z <arg>]
              [appid=<id>] [sysmru={0|1}]
@@ -118,8 +118,8 @@ Jump to the specified position after loading.
 - The column part is optional; column 1 is assumed if omitted.
 
 ```
-Notepad3.exe /g 250 src\Notepad3.c
-Notepad3.exe /g 1872,5 src\Notepad3.c
+Notepad3.exe /g 250 src\Notepad3.cpp
+Notepad3.exe /g 1872,5 src\Notepad3.cpp
 Notepad3.exe /g -1 log.txt
 ```
 
@@ -315,13 +315,17 @@ Open the **Print** dialog before printing, allowing printer/range/copies selecti
 ## INI / configuration file: `/f`
 
 ### `/f <inipath>`
-Load settings from `<inipath>` instead of the auto-discovered `Notepad3.ini`. Long paths and environment variables are accepted; the path is normalized and may be created if missing (subject to admin redirect — see [Configuration.md](../config/Configuration.md)).
+Load settings from `<inipath>` instead of the auto-discovered `Notepad3.ini`. Long paths and environment variables are accepted; a relative path is resolved against the current working directory, like a file argument, not against the folder of `Notepad3.exe`. The path is normalized and may be created if missing (subject to admin redirect — see [Configuration.md](../config/Configuration.md)).
+
+### `/fx <inipath>`
+Like `/f`, but a relative path is resolved against the folder of `Notepad3.exe`. Use it in shortcuts and scripts whose working directory varies. An absolute path is used as given.
 
 ### `/f0` / `/fo`
 Disable INI handling **entirely** for this session. Notepad3 runs on built-in defaults; settings are not loaded and are not saved. Useful for clean-state testing.
 
 ```
 Notepad3.exe /f "%USERPROFILE%\Documents\notepad3-presentation.ini"
+Notepad3.exe /fx portable.ini
 Notepad3.exe /f0
 ```
 
@@ -358,7 +362,7 @@ Notepad3.exe /utf8sig /crlf d:\temp\Test.txt
 Notepad3.exe /v d:\reports\daily.log
 
 :: Open at line 250 column 5, force single-instance per-file
-Notepad3.exe /rs /g 250,5 src\Notepad3.c
+Notepad3.exe /rs /g 250,5 src\Notepad3.cpp
 
 :: Pasteboard collection, start in tray, hold Ctrl during the
 :: ~2-second pre-minimize window to keep the editor visible

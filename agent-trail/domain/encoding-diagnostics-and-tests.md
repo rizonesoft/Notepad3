@@ -35,7 +35,7 @@ ENC=UTF-16LE <- UTF-16(NUL-S) | U8=invalid | U16=UTF-16LE/valid | UCD(60.0%)=WIN
 
 ## Regression coverage
 
-Run `test\test_files\encoding\TestEncodingDetection.ps1` with Visual C++ build tools installed. The runner and its `TestEncodingDetection.cpp` harness live alongside the `UTF-16`, `UTF-32`, and `UTF-8` fixture directories. The runner defaults to `UTF-16`; use `-FixtureDirectory` to supply another directory containing the two BOM-less UTF-16 fixtures. Missing fixtures fail the run rather than silently skipping coverage.
+Run `test\test_regression\TestEncodingDetection.ps1` (`-Architecture x86|x64`) with Visual C++ build tools installed. The runner defaults to the `test\test_files\encoding\UTF-16` fixtures; use `-FixtureDirectory` to supply another directory containing the two BOM-less UTF-16 fixtures. Missing fixtures fail the run rather than silently skipping coverage.
 
 It compiles the current detector, confidence adjustment, title formatter, selection helpers, and validators into a temporary native harness. Application state and the low-level UCHARDET call are stubbed; the latter supplies a legacy-encoding result (Windows-1252) that must not override correct UTF-16 evidence. This covers both endiannesses, surrogate validity beyond the sample, sparse-NUL Windows fallback, odd length, BOMs, UTF-8 with NULs, explicit overrides, skip-Unicode mode, diagnostics, and forced auto-detection. The BOM-less UTF-16 fixtures under `test\test_files\encoding\UTF-16` are also checked.
 
@@ -44,6 +44,10 @@ Override tests cover UTF-32 early returns, physical versus requested BOMs, confl
 For cross-process editor-load checks, `WM_GETTEXTW` retrieves UTF-16 text but Windows marshalling stops copying at the first NUL. Validate embedded-NUL documents with pointer-free `SCI_GETLENGTH`/`SCI_GETCHARAT` calls instead; a zero-filled suffix in a marshalled `WM_GETTEXTW` buffer is not evidence that the document lost its suffix.
 
 The BOM-less UTF-16 fixtures have 289 UTF-16 code units, 220 dominant-position NULs, and two opposite-position NULs (valid surrogate units 0xDE00 and 0xDC00), so strong classification must tolerate a few opposite-position NULs. Bundled UCHARDET reports Windows-1252 at 50% for both; the combined preference weight raises that to 60% on a Windows-1252 system, which must still not override the validated UTF-16 evidence. UCHARDET has no BOM-less UTF-16 prober; its UTF-16 recognition in `nsUniversalDetector::HandleData()` is BOM-based.
+
+The local `test\test_regression\TestUchardet.ps1` runner compares the extracted application detector call against the retained C facade using real language models on x86 or x64. It covers language filters, BOMs, legacy and stateful samples, output-buffer truncation, and a test-injected charset-copy failure. Encoding mapping is stubbed; it does not exercise the full editor load path or inject prober allocation failures. `test\test_files\encoding\uchardet` holds uchardet's upstream test suite (`uchardet-tests.c` and per-language fixtures); no Notepad3 runner builds or reads it.
+
+For Latin text without bytes 0x80–0x9F, the bundled UCHARDET reports ISO-8859-1, not Windows-1252: `nsSBCSGroupProber` keeps the first prober on a tie, and the ISO-8859-1 German model precedes the Windows-1252 one. Notepad3 maps a candidate to ANSI only when its code page is the system one (`_MapStdEncodingString2CPI` in `src\uchardet\EncodingDetection.cpp`), so a fixture expecting ANSI needs a Windows-1252-only character such as `€`.
 
 Do not rely on the Boolean `IsTextUnicode()` return: it is false for the BE fixture even though useful reverse-order flags are set; inspect the flags.
 

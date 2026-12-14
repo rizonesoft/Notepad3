@@ -60,6 +60,8 @@
 #define _NP3_MUI_LANGUAGE_H_
 
 #include "resource.h"
+#include "Helpers.h"
+
 
 // ============================================================================
 // deprecated LCID/LANGID (!)  try to eliminate in future
@@ -68,19 +70,20 @@ LANGID GetLangIdByLocaleName(LPCWSTR pLocaleName);
 
 inline int LangIDToLocaleName(const LANGID lngID, LPWSTR lpName_out, size_t cchName) {
     LCID const lcid = MAKELCID(lngID, SORT_DEFAULT);
-    return LCIDToLocaleName(lcid, lpName_out, (int)cchName, 0);
+    return LCIDToLocaleName(lcid, lpName_out, static_cast<int>(cchName), 0);
 }
 // ============================================================================
 
 
-typedef struct _muilanguage {
+struct MUILANGUAGE {
     UINT    rid;
     const WCHAR* const LocaleName;
     const WCHAR* const MenuItem;
     bool    bHasDLL;
     bool    bIsActive;
 
-} MUILANGUAGE, *PMUILANGUAGE;
+};
+using PMUILANGUAGE = MUILANGUAGE*;
 
 extern MUILANGUAGE MUI_LanguageDLLs[];
 unsigned MuiLanguages_CountOf();
@@ -93,7 +96,7 @@ inline UINT GetMUILngResourceID(const unsigned idx) {
 }
 
 inline const WCHAR* GetMUILocaleNameByIndex(const unsigned idx) {
-    return (idx < MuiLanguages_CountOf()) ? MUI_LanguageDLLs[idx].LocaleName : NULL;
+    return (idx < MuiLanguages_CountOf()) ? MUI_LanguageDLLs[idx].LocaleName : nullptr;
 }
 
 inline bool IsMUILanguageActive(const unsigned idx) {
@@ -105,7 +108,7 @@ inline bool ExistMUILanguageDLL(const unsigned idx) {
 }
 
 inline bool IsSameLocale(const WCHAR *ln1, const WCHAR *ln2) {
-    return (((ln1 && ln2) ? _wcsicmp(ln1, ln2) : -1) == 0);
+    return ln1 && ln2 && StrEqualsOrdinalI(ln1, ln2);
 }
 
 // ============================================================================
@@ -115,16 +118,16 @@ inline bool IsSameLocale(const WCHAR *ln1, const WCHAR *ln2) {
 bool GetUserPreferredLanguage(LPWSTR pszPrefLocaleName_out, int cchBuffer);
 void LoadLanguageResources(LPCWSTR localeName);
 void FreeLanguageResources();
-void EnsureLanguageDLLsChecked(void);
+void EnsureLanguageDLLsChecked();
 void InitLanguageMenu(HMENU hPopup);
 bool DynamicLanguageMenuCmd(int cmd);
 
 #endif // HAVE_DYN_LOAD_LIBS_MUI_LNGS
 
-typedef struct _gwlang_ini {
+struct grepWinLng_t {
     const WCHAR* const localename;
     const WCHAR* const filename;
-} grepWinLng_t;
+};
 
 extern grepWinLng_t grepWinLangFileName[];
 unsigned grepWinLang_CountOf();
@@ -138,9 +141,10 @@ int FormatLngStringW(LPWSTR lpOutput, int nOutput, UINT uIdFormat, ...);
 int FormatLngStringA(LPSTR lpOutput, int nOutput, UINT uIdFormat, ...);
 int LoadLngStringW2MB(UINT uID, LPSTR lpBuffer, int nBufferMax);
 
-#define GetLngString(id,pb,cb) LoadLngStringW((id),(pb),(cb))
-#define GetLngStringA(id,pb,cb) LoadLngStringA((id),(pb),(cb))
-#define GetLngStringW2MB(id,pb,cb) LoadLngStringW2MB((id),(pb),(cb))
+inline int GetLngString(UINT uID, LPWSTR lpBuffer, int nBufferMax) { return LoadLngStringW(uID, lpBuffer, nBufferMax); }
+inline int GetLngStringA(UINT uID, LPSTR lpBuffer, int nBufferMax) { return LoadLngStringA(uID, lpBuffer, nBufferMax); }
+inline int GetLngStringW2MB(UINT uID, LPSTR lpBuffer, int nBufferMax) { return LoadLngStringW2MB(uID, lpBuffer, nBufferMax); }
+
 
 
 #endif //_NP3_MUI_LANGUAGE_H_

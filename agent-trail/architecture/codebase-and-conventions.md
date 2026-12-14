@@ -2,63 +2,27 @@
 
 When to read: Menus, commands, source layout, coding conventions, buffers
 
-## Project
-
-Notepad3 is a Windows-only Win32 C/C++ text editor built on Scintilla/Lexilla, distributed under BSD-3. It includes MiniPath (`Ctrl+M`) and integrates the pre-built portable grepWin tool (`Ctrl+Shift+F`). The solution is `Notepad3.sln`; builds use Visual Studio 2026 and toolset v145.
-
-## Source map
-
-| File | Purpose |
-|---|---|
-| `src\Notepad3.c/h` | `wWinMain`, `MainWndProc`, global state, `MsgCommand()`, toolbar setup, word-wrap configuration, middle-click auto-scroll |
-| `src\Edit.c/h` | Encoding, clipboard, indent, sort, bookmarks, folding, autocomplete, URL/color highlighting |
-| `src\FindReplace.c/h` | Find/Replace dialog, search state, PCRE2-backed matching, replacement, occurrence marking |
-| `src\Styles.c/h` | Scintilla styling, lexer selection, themes, margins |
-| `src\Dialogs.c/h` | Dialogs and DPI-aware UI |
-| `src\Config\Config.cpp/h` | INI load/save and MRU |
-| `src\Encoding.c/h` | Character encoding detection/conversion |
-| `src\SciCall.h` | Type-safe wrappers for Scintilla direct calls |
-| `src\DynStrg.c/h` | `HSTRINGW` dynamic wide-string handle |
-| `src\PathLib.c/h` | `HPATHL` path handle and long-path-aware Win32 wrappers |
-| `src\TypeDefs.h` | `DocPos`, `DocLn`, `cpi_enc_t`, OS targeting, compiler macros |
-| `src\MuiLanguage.c/h` | MUI language DLL loading |
-| `src\StyleLexers\styleLex<name>.c` | Per-language `EDITLEXER` definitions |
-
-## Menu and command dispatch
-
-- `MsgInitMenu()` (`WM_INITMENU`) controls menu enable/check state.
-- `MsgCommand()` (`WM_COMMAND`) delegates to static sub-handlers that return `true` when they handle a command:
-
-| Handler | Scope |
-|---|---|
-| `_HandleFileCommands` | `IDM_FILE_*` |
-| `_HandleEncodingCommands` | `IDM_ENCODING_*`, `IDM_LINEENDINGS_*` |
-| `_HandleEditBasicCommands` | `IDM_EDIT_UNDO`..`CMD_VK_INSERT` |
-| `_HandleEditLineManipulation` | `IDM_EDIT_ENCLOSESELECTION`..`IDM_EDIT_INSERT_GUID` |
-| `_HandleEditTextTransform` | `IDM_EDIT_LINECOMMENT`..`IDM_EDIT_HEX2CHAR` |
-| `_HandleEditFind` | `IDM_EDIT_FINDMATCHINGBRACE`..`IDM_EDIT_GOTOLINE` |
-| `_HandleViewAndSettingsCommands` | `IDM_VIEW_*`, `IDM_SET_*` |
-| `_HandleHelpCommands` | `IDM_HELP_*` |
-| `_HandleCmdCommands` | `CMD_*` |
-| `_HandleToolbarCommands` | `IDT_*` through `s_ToolbarDispatch[]` |
-
-## Libraries and external tools
-
-- `scintilla\` and `lexilla\`, each with NP3 patch records in its `np3_patches` folder and offline documentation in its `doc` folder. Read their current [Scintilla](../../scintilla/version.txt) and [Lexilla](../../lexilla/version.txt) version files instead of relying on copied version numbers.
-- `scintilla\pcre2\` ([version](../../scintilla/pcre2/version.txt)), `src\uchardet\`, `src\tinyexprcpp\`, `src\uthash\`, and `src\crypto\` (Rijndael/SHA-256 for AES-256).
-- grepWin is external and is not built from source. Pre-built executables are in `grepWin\portables\`; language files are in `grepWin\translations\`.
-  - Runtime lookup in `src\Dialogs.c`: `Settings2.GrepWinPath` → `<ModuleDir>\grepWin\grepWin-x{64,86}_portable.exe` → `%APPDATA%\Rizonesoft\Notepad3\grepWin\`.
-  - `grepWinLangFileName[]` (and `grepWinLangFileNamePortableApps[]`) in `MuiLanguage.c` maps Notepad3 locales to `.lang` filenames, written to `grepwin.ini` before launch.
-  - `Build\make_portable_*.cmd` packages both portable executables, LICENSE, and all `.lang` files.
-  - ARM64 uses the x64 executable via emulation (`#if defined(_M_ARM64)` in `Notepad3.c`).
+For the source map, command dispatch, and bundled tools, see [Source layout and external tools](source-layout.md).
 
 ## Coding conventions
 
 - Follow `.clang-format` in `src\`: four-space indent, Stroustrup braces, left-aligned pointers, no column limit, no include sorting. `.editorconfig` requires UTF-8/CRLF; preserve tabs in upstream Lexilla code.
 - Use `strsafe.h`; deprecated string functions are disabled.
-- Use `DocPos` / `DocPosU` / `DocLn` for document positions/lines, `cpi_enc_t` for encodings, and `HSTRINGW` / `HPATHL` instead of raw wide-string buffers. `NOMINMAX` is global; use typed equivalents or `min()` / `max()`.
+- `StrCmpW`, `StrCmpNW`, `StrCmpIW` and `lstrcmp(i)` compare linguistically; `wcscmp` and `std::wstring` comparisons are ordinal. `_wcsicmp`, `_stricmp`, `wcscoll` and `towupper` follow the C runtime locale, which `SetMuiLocaleAll` (`src\MuiLanguage.cpp`) sets to the UI language. Linguistic and ordinal differ for ignorable code points (soft hyphen, noncharacters, unassigned) and for composed versus decomposed forms (`StrCmpW(L"ab", L"a­b")` is 0), so switching between the two changes behavior. One form per intent, all in `src\Helpers.h`: identifiers (class names, INI keys and values, extensions, command-line keywords, locale names) with `wcscmp`, `StrEqualsOrdinalI` or `StrStartsWithOrdinalI`; ASCII keywords in document bytes with `StrEqualsAsciiI`; order shown to the user (Sort Lines, the lexer and encoding lists) with `StrCompareLinguistic`, which passes the selected Notepad3 language's locale to `CompareStringEx`. `src\PathLib.cpp` does not include `Helpers.h` and uses its own `_ComparePathTextOrdinal`/`_PathTextEqualOrdinal`. The linguistic forms accept NULL, but `wcscmp` and `StrStartsWithOrdinalI` dereference it, so a converted call needs both arguments proven non-NULL or guarded (an empty MRU slot crashed `_MRU_IsSame` in `src\Config\Config.cpp`; `test\test_harness\TestPathPersistence.cpp` covers it).
+- Use `DocPos` / `DocPosU` / `DocLn` for document positions/lines and `cpi_enc_t` for encodings. Use `std::min<T>` / `std::max<T>` with the type named, which also keeps a Windows `min`/`max` macro from expanding. Clamp with `std::clamp<T>` only when both bounds are compile-time constants; a computed bound uses `ClampAnyBounds<T>` (`src\Helpers.h`), because `std::clamp` is undefined for inverted bounds, which a window larger than the work area or an empty list produces.
+- Migrate owned UTF-16 text and paths to `std::wstring`, and narrow or UTF-8 data to `std::string`. Use `std::wstring_view` / `std::string_view` where appropriate for non-owning, length-aware access; ensure the owner outlives the view and provide terminated storage where required. Preserve PathLib's Windows-specific behavior and follow the [C++ migration plan](../../plans/cpp-migration.md) for boundaries and safeguards.
+- A function-local heap buffer takes its form from where its size comes from. A constant, a Win32 limit, the selection, a line, or a size computed from those: `std::string`, `std::wstring` or `std::vector`, and an allocation failure is fatal (`FatalTerminateHandler`). A file, the clipboard or the whole document, or a block returned by a first-party function (`_GetReplaceString`, `EditReInterpretText`, `Encoding_Base64*`): `AllocMem` with a checked `NULL`, so the command aborts and the document stays untouched. Hold an `AllocMem` block that is freed on several exits in `HeapMemPtr<T[]>` (`src\Helpers.h`): `reset()` it where it must go before a dialog or a second large allocation, `release()` it where ownership passes on, and after a failed `ReAllocGrowMem` leave the block with its owner (`EditConvertText` in `src\Edit.cpp`). A Win32 handle or GDI object closed on several exits goes in `HandlePtr` (built with `MakeHandlePtr`, which turns `INVALID_HANDLE_VALUE` into null) or `GdiObjectPtr<H>` (`src\Helpers.h`); a handle closed once, or one that must close at a fixed point such as `EditLoadFile`'s before decoding, stays manual. Do not copy a buffer into the other form to gain an owner. Not every existing `AllocMem` site checks its result: read the check before relying on a buffer.
+- New and touched code reads a Win32 text result into `std::wstring` with the template for its family in `src\Win32Buffer.h`: `ReadRequiredSizeText` (length without terminator, required capacity when too small: `GetFullPathNameW`, `GetLongPathNameW`, `SearchPathW`), `ReadTruncatingText` (silent truncation: `GetWindowTextW`, `GetDlgItemTextW`) or `ReadConvertedText` (`MultiByteToWideChar` with an explicit length). The Win32 call stays in the caller's lambda, where a harness's macro redirection reaches it. A family with another length or truncation contract gets its own template there, not a generic loop. `ExpandEnvironmentStringsW` goes through `Path_ExpandEnvironment`.
+- New and touched code initializes a Win32 structure whose members are known at the definition with designated initializers in declaration order: `T x = { .cbSize = sizeof(T), .hwnd = hwnd };`.
+- A C++ text parameter (`LPCWSTR`) is non-null and zero-terminated; `L""` is the empty value, and NULL never carries a meaning of its own (no NULL sentinels; use a separate function, as `FileReload` beside `FileLoad`). Assert the precondition in the callee and convert NULL to `L""` once at the boundary where text can be NULL, such as a C caller or a Win32 result. Never construct `std::wstring` / `std::wstring_view` from a pointer that may be NULL: that is undefined behavior. Never report a NULL or empty value as an allocation failure. Keep NULL distinct from `L""` only where the called Win32 API documents different behavior for them. Existing NULL-tolerant PathLib text functions stay tolerant.
+- First-party code has C++ linkage. `extern "C"` marks only real C interop: Scintilla's direct functions and `RegExFind` (`src\SciCall.h`), hand-written OS imports (`minipath\src\Helpers.cpp:145-146`; otherwise LNK2019), and includes of vendored C headers that have no guard (`rijndael-api-fst.h` in `src\crypto\crypto.cpp`). A harness stub for such a symbol needs `extern "C"` unless an earlier declaration already gives it C linkage. A single-line `extern "C" T name;` is a declaration: keep `extern` when dropping the specifier, or it becomes a duplicate definition (LNK2005). `ClCompile` catches none of the link-time mismatches; without a linked build, compare `dumpbin /symbols` across a Debug compile's object files (Release objects are LTCG bitcode that `dumpbin` cannot read) in both directions: C++ names no object defines, and C names a first-party source defines with C++ linkage. Also flag non-COMDAT symbols defined twice, but count COMDAT definitions as defined, since `/Gy` puts most functions in COMDAT sections.
 - Use existing global state structs (`Globals`, `Settings`, `Settings2`, `Flags`, `Paths`); do not add globals.
-- Always use `SciCall.h` wrappers for Scintilla calls; add a missing wrapper there rather than using `SendMessage`. Naming: `DeclareSciCall{V|R}{0|01|1|2}` (`V`=void, `R`=return; `01`=lParam-only). The message argument is the suffix after `SCI_`.
+- A variadic macro cannot use `__VA_OPT__`: MSVC accepts it only with `/Zc:preprocessor`, which the projects do not set (C5109, an error under `/WX`). Put the optional arguments last so that `__VA_ARGS__` is never empty, as `LOAD_SETTING` does (`src\Config\Config.cpp`).
+- Use `DiagLog` for best-effort Release diagnostics; `DbgLog` is compiled out unless `_DEBUG` or `DEBUG` is defined and `NDEBUG` is not. Both preserve Win32 last-error ([declarations](../../src/Helpers.h#L149-L155), [implementation](../../src/Helpers.cpp#L51-L77)).
+- Win32 callbacks (window, dialog, subclass and hook procedures, timer, enumeration and sort callbacks, thread entries) are `noexcept`, so an escaping exception terminates instead of unwinding through Windows' frames. Dialog procedures must be: `ThemedDialogBoxParam` and `CreateThemedDialogParam` take the `noexcept` `ThemedDlgProc` (`src\Dialogs.h`, `minipath\src\Helpers.h`). COM methods return an `HRESULT` instead. A catch-all in a `noexcept` function lets out of memory through with `catch (const std::bad_alloc&) { std::terminate(); }` before `catch (...)`: `throw;` fails as C4297 under `/WX`, and inside the handler the exception stays current for `FatalTerminateHandler` (`src\tinyexprcpp\np3tinyexpr.cpp`).
+- MSVC's `std::set_terminate` is per thread: every thread entry installs `FatalTerminateHandler` (`src\Helpers.cpp`) itself, as `FileChangeObserver` and `ListIconTask_Run` do, or an escaping exception aborts without the message (worker-thread case in `test\test_harness\TestHelpers.cpp`).
+- Production code calls COM through C++ interfaces. A harness fake built as a C vtable (`CINTERFACE`) needs its own translation unit, sharing state through a header, because production code compiled against C++ interfaces cannot share one with it ([fakes](../../test/test_harness/TestSaveFileDialogFakes.cpp), [consumer](../../test/test_harness/TestSaveFileDialog.cpp)).
+- Always use `SciCall.h` wrappers for Scintilla calls; add a missing wrapper there rather than using `SendMessage`. Naming: `DeclareSciCall{V|R}{0|01|1|2}` (`V`=void, `R`=return; `01`=lParam-only). The message argument is the suffix after `SCI_`. The wrapper list mirrors the Scintilla API on purpose: keep wrappers that nothing calls.
 
 ```c
 DeclareSciCallV0(Undo, UNDO);                                            // SciCall_Undo()
@@ -67,31 +31,35 @@ DeclareSciCallR0(GetTextLength, GETTEXTLENGTH, DocPos);                  // DocP
 DeclareSciCallR1(SupportsFeature, SUPPORTSFEATURE, bool, int, feature);  // bool SciCall_SupportsFeature(int)
 ```
 
-- Group undoable edits with `UndoTransActionBegin()` / `EndUndoTransAction()` (`Notepad3.h`); they suppress document-change notifications only at the outermost undo level. For bulk edits that must also suppress redraw, nest `LimitNotifyEvents()` / `RestoreNotifyEvents()`.
+- Group undoable edits with `UndoTransActionBegin()` / `EndUndoTransAction()` (`Notepad3.h`); they suppress document-change notifications only at the outermost undo level. A transaction must not span `SciCall_SetDocPointer`: its end runs `EndUndoAction` on the new document (depth -1, Scintilla's assert is compiled out in Release), so `EndUndoActionSelection` never re-enables the notifications. `EditSetNewText` therefore swaps documents for changed document options (`EditSetDocumentOptions`) before it prepares the document and opens the transaction; per-document state set outside the load (word characters, EOL mode, change history) must move along. For bulk edits that must also suppress redraw, nest `LimitNotifyEvents()` / `RestoreNotifyEvents()`. They open and close a block scope, so a variable declared between them is out of scope after `RestoreNotifyEvents()`.
+- Each begin macro opens a block holding an RAII guard (`NotifyEventsGuard`, `UndoTransactionGuard`) that its end macro closes, so a guarded function may own C++ objects and leave the block with `return`. See the [guard macros](../../src/Notepad3.h#L184-L221).
 - `InfoBoxLng()` returns `MAKELONG(button, mode)`. When a suppression key is non-NULL, a saved-answer replay sets the high word; do not compare the raw result with `IDNO`. Use `IsYesOkay()`, `IsRetryContinue()`, `IsNoCancelClose()`, or extract `INFOBOX_ANSW(r)` / `INFOBOX_MODE(r)`.
+- `ResampleImageBitmap()`, and `SetBitmapControlResample()` through it, deletes the input bitmap when it resamples; callers must not delete it afterwards ([resample](../../src/Dialogs.cpp#L7494-L7520)). `SetBitmapControl()` owns the bitmap passed to it and deletes the one it replaces; callers keep no copy and pass NULL on `WM_DESTROY` ([tests](../../test/test_harness/TestDialogResources.cpp)).
+- A submenu inserted into a menu, and the image list of a list view without `LVS_SHAREIMAGELISTS`, are destroyed with their owner, so do not destroy them again; a ComboBoxEx (`CBEM_SETIMAGELIST`) does not destroy its image list, so its dialog must (`Style_InsertThemesMenu` in `src\Styles.cpp`; `SelectEncodingDlgProc` and `SelectDefEncodingDlgProc` in `src\Dialogs.cpp`).
 - For new Scintilla/Lexilla APIs, consult the vendored versions in `scintilla\version.txt` and `lexilla\version.txt` and the offline docs under `scintilla\doc\` and `lexilla\doc\`.
 
 ### Local patch guidance
 
 Before an approved vendored-library change, consult the [Lexilla patch registry](../../lexilla/np3_patches/README.md) and relevant Scintilla records: [DirectWrite font resolution](../../scintilla/np3_patches/001_directwrite_font_resolution.md), [font weight/style enums](../../scintilla/np3_patches/002_fontweight_fontstyle_enums.md), and [mouse-pointer scope](../../scintilla/np3_patches/003_mousevanish_cursor_scope.md). Verify each against current sources; these records are preservation guidance, not a complete or freshly certified patch inventory.
 
+A patch made only in a generated Scintilla header, not in `Scintilla.iface`, is lost when the generator scripts run; [`RegenerateFromIface.cmd`](../../scintilla/scripts/RegenerateFromIface.cmd) lists the affected patches and why `LexGen.cmd` is not usable in this tree.
+
 `scintilla\np3_patches\upstream_558\` is an older import record. Historical plans under `plans\` are not active instructions or permission for product refactoring.
 
 ### Find/Replace dialog text limits
 
-- `CB_LIMITTEXT` (`FNDRPL_BUFFER`) does not apply to `WM_SETTEXT`; bound text before calling `ComboBox_SetText*`, or an oversized value freezes the single-line combo edit (see the `bFindReplCopySelOrClip` block in `EditFindReplaceDlgProc`, `src\FindReplace.c`).
+- `CB_LIMITTEXT` (`FNDRPL_BUFFER`) does not apply to `WM_SETTEXT`; bound text before calling `ComboBox_SetText*`, or an oversized value freezes the single-line combo edit (see the `bFindReplCopySelOrClip` block in `EditFindReplaceDlgProc`, `src\FindReplace.cpp`).
 - `ComboBox_SetText*` fires `CBN_EDITCHANGE` synchronously; reset one-shot flags before calling it.
 - `_FindInTarget` has an 8192-byte `chFind` buffer; a longer pattern makes `WideCharToMultiByte` fail (`len` = -1) and Scintilla reports "not found".
 
 ### Find/Replace dialog placement
 
-- For live recreation, capture the old screen rectangle and restore against its monitor. [`SetDlgPos`](../../src/Dialogs.c#L6157) is for owner-relative settings and clamps to the owner's monitor; [`_RestoreFindReplaceDlgPosition`](../../src/FindReplace.c#L828) uses the old rectangle's monitor and fits the dialog again after any DPI resize.
+- For live recreation, capture the old screen rectangle and restore against its monitor. [`SetDlgPos`](../../src/Dialogs.cpp#L6166) is for owner-relative settings and clamps to the owner's monitor; [`_RestoreFindReplaceDlgPosition`](../../src/FindReplace.cpp#L830) uses the old rectangle's monitor and fits the dialog again after any DPI resize.
 
-### Dynamic string/path buffer lifetime
+### String buffer lifetime
 
-`StrgCreate(NULL)` can return a valid handle without allocating its text buffer; `StrgGet(h) == NULL` before initialization is normal, not proof of allocation failure. Initialize the fresh handle with `StrgReset(h, text)` and check its result (`> 0`) before using the text ([source](../../src/DynStrg.c#L432-L473): `StrgCreate`, `StrgReset`, `StrgGet`).
+A `Paths.CurrentFile.c_str()` pointer is invalidated when the string is replaced: Save As in `FileSave` and every successful `FileLoad` assign `Paths.CurrentFile`, so read it after saving or copy it first.
 
-Never use a pointer returned by `Path_WriteAccessBuf()` / `StrgWriteAccessBuf()` after an operation that may reallocate or swap the same handle's buffer. Examples include `Path_CanonicalizeEx`, `Path_Swap` / `StrgSwap`, `Path_ExpandEnvStrings` / `ExpandEnvironmentStrgs`, `Path_Append` / `Path_Reset`, `StrgCat` / `StrgInsert` / `StrgFormat` / `StrgReset`, and `Path_NormalizeEx` / `Path_AbsoluteFromApp` / `Path_RelativeToApp`.
+When Win32 fills a `std::wstring` that was sized in advance and padded with NULs, `assign(buffer.c_str())` deliberately cuts at the terminator. clang-tidy's `readability-redundant-string-cstr` (also shown by Visual Assist) calls it redundant, but removing it copies the padding: an empty find pattern then becomes a run of NULs ([example](../../src/FindReplace.cpp#L546)). `TestFindReplace` and `TestDialogs` fail when it is removed.
 
-- For read-only access afterward, use `Path_Get(h)` / `StrgGet(h)`.
-- For read-write access, reacquire with `Path_WriteAccessBuf(h, 0)` / `StrgWriteAccessBuf(h, 0)`; size 0 does not resize.
+A `WM_COPYDATA` receiver that reads the block as WCHAR text rejects an odd `cbData`: zero padding past the copy does not terminate it, because the last byte pairs with the first padding byte. `_CopyStartupParams` ([`src\Notepad3.cpp`](../../src/Notepad3.cpp)) and MiniPath's `WM_COPYDATA` handler ([`minipath\src\minipath.cpp`](../../minipath/src/minipath.cpp)) check it; `TestStartupPaths` rejects an odd-sized block.

@@ -86,8 +86,6 @@ try
 	if (!$UChardetVer) { $UChardetVer = "0.0.0" }
 	$TinyExprVer = [string](Get-Content "src\tinyexprcpp\version.txt")
 	if (!$TinyExprVer) { $TinyExprVer = "0.0.0" }
-	$UtHashVer = [string](Get-Content "src\uthash\version.txt")
-	if (!$UtHashVer) { $UtHashVer = "0.0.0" }
 
 #~if ($VerPatch) { $VerPatch = " $VerPatch" }  # ensure space in front of string
 
@@ -102,7 +100,6 @@ try
 	$VersionContent = $VersionContent -replace '\$PCRE2VER\$', "$PCRE2Ver"
 	$VersionContent = $VersionContent -replace '\$UCHARDETVER\$', "$UChardetVer"
 	$VersionContent = $VersionContent -replace '\$TINYEXPRVER\$', "$TinyExprVer"
-	$VersionContent = $VersionContent -replace '\$UTHASHVER\$', "$UtHashVer"
 	$VersionContent = $VersionContent -replace '\$VERPATCH\$', "$VerPatch"
 	$VersionContent = $VersionContent -replace '\$COMMITID\$', "$CommitID"
 	Set-Content -Path "src\VersionEx.h" -Value $VersionContent -NoNewline

@@ -74,7 +74,7 @@ Over 55 languages supported, including:
 
 ## System Requirements
 
-- **OS:** Windows 8.1, 10, or 11
+- **OS:** Windows 10 or 11
 - **Architectures:** x86 (Win32), x64, x64 with AVX2, ARM64
 
 ## Download & Install
@@ -202,7 +202,7 @@ Notepad3 builds upon the work of:
 | [Notepad2-mod](https://xhmikosr.github.io/notepad2-mod/) | XhmikosR | Extended fork |
 | [Scintilla](https://www.scintilla.org/) 5.5.8 | Neil Hodgson | Editing component |
 | [Lexilla](https://www.scintilla.org/Lexilla.html) 5.4.6 | Neil Hodgson | Syntax highlighting |
-| [PCRE2](https://github.com/PCRE2Project/pcre2) 10.47 | PCRE2 Project | Regex engine |
+| [PCRE2](https://github.com/PCRE2Project/pcre2) 10.49 | PCRE2 Project | Regex engine |
 | [TinyExpr++](https://blake-madden.github.io/tinyexpr-plusplus/) | Blake Madden | Expression evaluator |
 | [uchardet](https://www.freedesktop.org/wiki/Software/uchardet/) | Mozilla / freedesktop | Encoding detection |
 | Fugue Icons | Yusuke Kamiyamane | Toolbar icons |

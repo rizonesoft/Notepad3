@@ -337,7 +337,7 @@ Možnosti:\r\n\
 /t\tNastavenie titulku okna\r\n\
 /i\tZačať ako ikona na paneli úloh\r\n\
 /o\tPonechanie okna vždy na vrchu\r\n\
-/f\tUrčenie ini-súboru (/f0 bez ini-súboru)\r\n\
+/f\tUrčenie ini-súboru (/fx exe-relative, /f0 bez ini-súboru)\r\n\
 /u\tSpustenie so zvýšenými oprávneniami\r\n\
 /v\tOkamžité vytlačenie súboru a ukončenie\r\n\
 /vd\tTlač súboru cez dialógové okno tlačiarne\r\n\

@@ -337,7 +337,7 @@ Opties:\r\n\
 /t\tVenstertitel instellen\r\n\
 /i\tStart als systeemvakpictogram\r\n\
 /o\tVenster bovenop houden\r\n\
-/f\tGeef een ini-bestand op (/f0 geen ini-bestand)\r\n\
+/f\tGeef een ini-bestand op (/fx exe-relative, /f0 geen ini-bestand)\r\n\
 /u\tUitvoeren met verhoogde rechten\r\n\
 /v\tBestand direct afdrukken en afsluiten\r\n\
 /vd\tBestand afdrukken (via printerdialoog)\r\n\

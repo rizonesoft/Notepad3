@@ -1,0 +1,11 @@
+# station | sensor | unit
+# north | t1 | celsius
+# north | t2 | celsius
+# south | t1 | celsius
+# south | t2 | celsius
+# east | t1 | celsius
+Id;Station;Value;Note
+1;north;1,50;ok
+2;north;2,75;late, retry
+3;south;3,00;ok
+4;east;4,25;ok

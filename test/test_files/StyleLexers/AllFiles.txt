@@ -150,6 +150,12 @@ styleLexCSS/markdown.css
 ; --- styleLexCSV ---
 file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/Sample3.csv
 styleLexCSV/Sample3.csv
+file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/SampleCSV_comment_lines.csv
+styleLexCSV/SampleCSV_comment_lines.csv
+file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/SampleCSV_decimal_comma_quotes.csv
+styleLexCSV/SampleCSV_decimal_comma_quotes.csv
+file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/SampleCSV_sep_line.csv
+styleLexCSV/SampleCSV_sep_line.csv
 file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/SampleCSVFile_1kb.csv
 styleLexCSV/SampleCSVFile_1kb.csv
 file:///D:/DEV/GitHub/Notepad3/test/test_files/StyleLexers/styleLexCSV/SampleCSVFile_2kb.csv

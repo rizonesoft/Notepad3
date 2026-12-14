@@ -15,42 +15,41 @@
 *******************************************************************************/
 #include <uxtheme.h>
 
-BOOL GetDirectory(HWND,int,LPWSTR,LPCWSTR,BOOL);
-BOOL GetDirectory2(HWND,int,LPWSTR,const KNOWNFOLDERID*);
+bool GetDirectory(HWND,int,std::wstring&,LPCWSTR,bool);
 
-INT_PTR CALLBACK RunDlgProc(HWND, UINT, WPARAM, LPARAM);
+INT_PTR CALLBACK RunDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
 INT_PTR RunDlg(HWND);
 
-INT_PTR CALLBACK GotoDlgProc(HWND, UINT, WPARAM, LPARAM);
+INT_PTR CALLBACK GotoDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
 INT_PTR GotoDlg(HWND);
 
-INT_PTR CALLBACK AboutDlgProc(HWND,UINT,WPARAM,LPARAM);
+INT_PTR CALLBACK AboutDlgProc(HWND,UINT,WPARAM,LPARAM) noexcept;
 INT_PTR OptionsPropSheet(HWND, HINSTANCE);
 
-INT_PTR CALLBACK GetFilterDlgProc(HWND, UINT, WPARAM, LPARAM);
-BOOL GetFilterDlg(HWND);
+INT_PTR CALLBACK GetFilterDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+bool GetFilterDlg(HWND);
 
-INT_PTR CALLBACK RenameFileDlgProc(HWND, UINT, WPARAM, LPARAM);
-BOOL RenameFileDlg(HWND);
+INT_PTR CALLBACK RenameFileDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+bool RenameFileDlg(HWND);
 
-INT_PTR CALLBACK CopyMoveDlgProc(HWND, UINT, WPARAM, LPARAM);
-BOOL CopyMoveDlg(HWND, UINT*);
+INT_PTR CALLBACK CopyMoveDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+bool CopyMoveDlg(HWND, UINT*);
 
-INT_PTR CALLBACK OpenWithDlgProc(HWND, UINT, WPARAM, LPARAM);
-BOOL OpenWithDlg(HWND, LPDLITEM);
+INT_PTR CALLBACK OpenWithDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+bool OpenWithDlg(HWND, LPDLITEM);
 
-INT_PTR CALLBACK NewDirDlgProc(HWND, UINT, WPARAM, LPARAM);
-BOOL NewDirDlg(HWND,LPWSTR);
+INT_PTR CALLBACK NewDirDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+bool NewDirDlg(HWND,std::wstring&);
 
-INT_PTR CALLBACK FindWinDlgProc(HWND, UINT, WPARAM, LPARAM);
-INT_PTR CALLBACK FindTargetDlgProc(HWND, UINT, WPARAM, LPARAM);
+INT_PTR CALLBACK FindWinDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
+INT_PTR CALLBACK FindTargetDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
 
 int  ErrorMessage(int, UINT, ...);
 DWORD MsgBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
 
-#define SetExplorerTheme(hwnd) SetWindowTheme((hwnd), L"Explorer", NULL)
+inline HRESULT SetExplorerTheme(HWND hwnd) { return SetWindowTheme(hwnd, L"Explorer", nullptr); }
 
-inline void InitWindowCommon(HWND hwnd, BOOL bSetExplorerTheme)
+inline void InitWindowCommon(HWND hwnd, bool bSetExplorerTheme)
 {
     if (bSetExplorerTheme) {
         SetExplorerTheme(hwnd);

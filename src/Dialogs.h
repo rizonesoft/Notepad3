@@ -25,21 +25,24 @@
 #include "TypeDefs.h"
 #include "Scintilla.h"
 
+
 // ----------------------------------------------------------------------------
 
-#define DIALOG_FONT_SIZE_INCR 0  // will increase default dialog font size
+inline constexpr int DIALOG_FONT_SIZE_INCR = 0; // will increase default dialog font size
 
-#define SetExplorerTheme(hwnd) SetWindowTheme((hwnd), L"Explorer", NULL)
+inline HRESULT SetExplorerTheme(HWND hwnd) { return SetWindowTheme(hwnd, L"Explorer", nullptr); }
 
-#define UpdateWindowEx(hwnd) /* UpdateWindow(hwnd) */ \
-  RedrawWindow((hwnd), NULL, NULL, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_INTERNALPAINT /* | RDW_UPDATENOW */)
+inline BOOL UpdateWindowEx(HWND hwnd)
+{
+    return RedrawWindow(hwnd, nullptr, nullptr, RDW_ERASE | RDW_FRAME | RDW_INVALIDATE | RDW_INTERNALPAINT /* | RDW_UPDATENOW */);
+}
 
 // additional InfoBoxLng() state (MB_CANCELTRYCONTINUE == 0x00000006L)
 #define MB_FILECHANGEDNOTIFY 0x0000000EL
 
 // ----------------------------------------------------------------------------
 
-// === MinimizeToTray Functions - see comments in Dialogs.c  ===
+// === MinimizeToTray Functions - see comments in Dialogs.cpp  ===
 bool HasDrawAnimation();
 void MinimizeWndToTray(HWND hWnd);
 void MinimizeWndToTaskbar(HWND hWnd);
@@ -49,13 +52,13 @@ void RestoreWndFromTaskbar(HWND hWnd);
 
 INT_PTR DisplayCmdLineHelp(HWND hwnd);
 INT_PTR DisplayHelpDlgLng(HWND hwnd, UINT uidContent);
-INT_PTR CALLBACK AboutDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam);
+INT_PTR CALLBACK AboutDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept;
 INT_PTR RunDlg(HWND hwnd,LPCWSTR lpstrDefault);
 bool OpenWithDlg(HWND hwnd,LPCWSTR lpstrFile);
-bool FavoritesDlg(HWND hwnd, HPATHL hpath_in_out);
-bool AddToFavDlg(HWND hwnd, HPATHL hTargetPth);
-bool FileMRUDlg(HWND hwnd, HPATHL hFilePath_out);
-bool ShellRevealInExplorer(const HPATHL hpth);
+bool FavoritesDlg(HWND hwnd, std::wstring& path);
+bool AddToFavDlg(HWND hwnd, LPCWSTR targetPath);
+bool FileMRUDlg(HWND hwnd, std::wstring& filePath);
+bool ShellRevealInExplorer(LPCWSTR path);
 bool ChangeNotifyDlg(HWND hwnd);
 bool ColumnWrapDlg(HWND hwnd,UINT uidDlg,UINT * iNumber);
 bool WordWrapSettingsDlg(HWND hwnd,UINT uidDlg,int * iNumber);
@@ -79,15 +82,15 @@ WINDOWPLACEMENT WindowPlacementFromInfo(HWND hwnd, const WININFO* pWinInfo, SCRE
 void            SnapToWinInfoPos(HWND hwnd, const WININFO winInfo, SCREEN_MODE mode, UINT nCmdShow);
 void            RestorePrevScreenPos(HWND hwnd);
 
-void DialogNewWindow(HWND hwnd, bool bSaveBeforeOpen, const HPATHL hFilePath, WININFO* wi);
+bool DialogNewWindow(HWND hwnd, bool bSaveBeforeOpen, LPCWSTR filePath, WININFO* wi);
 void DialogFileBrowse(HWND hwnd);
 void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern);
 void DialogAdminExe(HWND hwnd,bool);
 
 LONG  InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...);
 DWORD InfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
-#define INFOBOX_ANSW(_R_) LOWORD(_R_)
-#define INFOBOX_MODE(_R_) HIWORD(_R_)
+constexpr WORD INFOBOX_ANSW(LONG answ) noexcept { return LOWORD(answ); }
+constexpr WORD INFOBOX_MODE(LONG answ) noexcept { return HIWORD(answ); }
 
 inline bool IsYesOkay(INT_PTR answ) {
     return ((LOWORD(answ) == IDOK) || (LOWORD(answ) == IDYES));
@@ -99,7 +102,7 @@ inline bool IsNoCancelClose(INT_PTR answ) {
     return ((LOWORD(answ) == IDNO) || (LOWORD(answ) == IDCANCEL) || (LOWORD(answ) == 0));
 }
 
-typedef struct TITLEPROPS_T {
+struct TITLEPROPS_T {
     int  iFormat;
     bool bPasteBoard;
     bool bIsElevated;
@@ -109,9 +112,9 @@ typedef struct TITLEPROPS_T {
     bool bFileDeleted;
     bool bFileReadOnly;
     bool bViewOnly;
-} TITLEPROPS_T;
+};
 
-void SetWindowTitle(HWND hwnd, const HPATHL pthFilePath, TITLEPROPS_T properties, LPCWSTR lpszExcerpt, bool forceRedraw);
+void SetWindowTitle(HWND hwnd, LPCWSTR filePath, TITLEPROPS_T properties, LPCWSTR lpszExcerpt, bool forceRedraw);
 
 void SetAdditionalTitleInfo(LPCWSTR lpszAddTitleInfo);
 void AppendAdditionalTitleInfo(LPCWSTR lpszAddTitleInfo);
@@ -121,11 +124,7 @@ void SetWindowReadingRTL(HWND hwnd, bool bRTL);
 
 UINT ComboBox_GetTextLengthEx(HWND hDlg, int nIDDlgItem);
 UINT ComboBox_GetCurSelEx(HWND hDlg, int nIDDlgItem);
-int  ComboBox_GetTextHW(HWND hDlg, int nIDDlgItem, HSTRINGW hstr);
-int  ComboBox_GetTextW2MB(HWND hDlg, int nIDDlgItem, LPSTR lpString, size_t cch);
 void ComboBox_SetTextW(HWND hDlg, int nIDDlgItem, LPCWSTR wstr);
-void ComboBox_SetTextHW(HWND hDlg, int nIDDlgItem, const HSTRINGW hstr);
-void ComboBox_SetTextMB2W(HWND hDlg, int nIDDlgItem, LPCSTR lpString);
 //void ComboBox_AddStringMB2W(HWND hDlg, int nIDDlgItem, LPCSTR lpString);
 
 void  CenterDlgInParent(HWND hDlg, bool bLock);
@@ -146,25 +145,25 @@ inline void InitWindowCommon(HWND hwnd, bool bSetExplorerTheme)
 
 
 // resize dialog directions
-typedef enum { RSZ_NONE = -1, RSZ_BOTH = 0, RSZ_ONLY_X = 1, RSZ_ONLY_Y = 2 } RSZ_DLG_DIR;
+enum class RSZ_DLG_DIR : int { RSZ_NONE = -1, RSZ_BOTH = 0, RSZ_ONLY_X = 1, RSZ_ONLY_Y = 2 };
 
 void ResizeDlg_InitEx(HWND hwnd, int cxFrame, int cyFrame, int nIdGrip, RSZ_DLG_DIR iDirection);
 
 inline void ResizeDlg_Init0(HWND hwnd, int nIdGrip)
 {
-    ResizeDlg_InitEx(hwnd, 0, 0, nIdGrip, RSZ_NONE);
+    ResizeDlg_InitEx(hwnd, 0, 0, nIdGrip, RSZ_DLG_DIR::RSZ_NONE);
 }
 inline void ResizeDlg_Init(HWND hwnd, int cxFrame, int cyFrame, int nIdGrip)
 {
-    ResizeDlg_InitEx(hwnd, cxFrame, cyFrame, nIdGrip, RSZ_BOTH);
+    ResizeDlg_InitEx(hwnd, cxFrame, cyFrame, nIdGrip, RSZ_DLG_DIR::RSZ_BOTH);
 }
 inline void ResizeDlg_InitX(HWND hwnd, int cxFrame, int nIdGrip)
 {
-    ResizeDlg_InitEx(hwnd, cxFrame, 0, nIdGrip, RSZ_ONLY_X);
+    ResizeDlg_InitEx(hwnd, cxFrame, 0, nIdGrip, RSZ_DLG_DIR::RSZ_ONLY_X);
 }
 inline void ResizeDlg_InitY(HWND hwnd, int cyFrame, int nIdGrip)
 {
-    ResizeDlg_InitEx(hwnd, 0, cyFrame, nIdGrip, RSZ_ONLY_Y);
+    ResizeDlg_InitEx(hwnd, 0, cyFrame, nIdGrip, RSZ_DLG_DIR::RSZ_ONLY_Y);
 }
 void ResizeDlg_Destroy(HWND hwnd, int* cxFrame, int* cyFrame);
 void ResizeDlg_Size(HWND hwnd, LPARAM lParam, int* cx, int* cy);
@@ -175,16 +174,17 @@ void ResizeDlg_DPIChanged(HWND hwnd, const RECT* pNewRect, UINT newDpi);
 void ResizeDlg_SetAttr(HWND hwnd, int index, int value);
 int ResizeDlg_GetAttr(HWND hwnd, int index);
 
-void        ResizeDlg_InitY2Ex(HWND hwnd, int cxFrame, int cyFrame, int nIdGrip, int iDirection, int nCtlId1, int nCtlId2);
+void        ResizeDlg_InitY2Ex(HWND hwnd, int cxFrame, int cyFrame, int nIdGrip, RSZ_DLG_DIR iDirection, int nCtlId1, int nCtlId2);
 inline void ResizeDlg_InitY2(HWND hwnd, int cxFrame, int cyFrame, int nIdGrip, int nCtlId1, int nCtlId2)
 {
-    ResizeDlg_InitY2Ex(hwnd, cxFrame, cyFrame, nIdGrip, RSZ_BOTH, nCtlId1, nCtlId2);
+    ResizeDlg_InitY2Ex(hwnd, cxFrame, cyFrame, nIdGrip, RSZ_DLG_DIR::RSZ_BOTH, nCtlId1, nCtlId2);
 }
 int ResizeDlg_CalcDeltaY2(HWND hwnd, int dy, int cy, int nCtlId1, int nCtlId2);
 void ResizeDlgCtl(HWND hwndDlg, int nCtlId, int dx, int dy);
 HDWP DeferCtlPos(HDWP hdwp, HWND hwndDlg, int nCtlId, int dx, int dy, UINT uFlags);
 
 
+// Takes ownership of hBmp and deletes the bitmap it replaces; pass NULL on WM_DESTROY.
 void SetBitmapControl(HWND hwnd, int nCtrlId, HBITMAP hBmp);
 void SetBitmapControlResample(HWND hwnd, int nCtrlId, HBITMAP hBmp, int width, int height);
 void MakeBitmapButton(HWND hwnd, int nCtrlId, WORD uBmpId, int width, int height);
@@ -227,7 +227,7 @@ inline int ScaleIntToDPI(HWND hwnd, int val)
 
 inline int ScaleFloatByDPI(float fVal, unsigned dpi)
 {
-    return (int)lroundf((fVal * dpi) / (float)USER_DEFAULT_SCREEN_DPI);
+    return static_cast<int>(lroundf((fVal * dpi) / static_cast<float>(USER_DEFAULT_SCREEN_DPI)));
 }
 inline int ScaleFloatToDPI(HWND hwnd, float fVal)
 {
@@ -237,13 +237,13 @@ inline int ScaleFloatToDPI(HWND hwnd, float fVal)
 
 inline unsigned LargeIconDPI()
 {
-    return (unsigned)MulDiv(USER_DEFAULT_SCREEN_DPI, Settings2.LargeIconScalePrecent, 100);
+    return static_cast<unsigned>(MulDiv(USER_DEFAULT_SCREEN_DPI, Settings2.LargeIconScalePrecent, 100));
 };
 
 // ----------------------------------------------------------------------------
 
 HBITMAP ConvertIconToBitmap(const HICON hIcon, const int cx, const int cy);
-HBITMAP ResampleIconToBitmap(HWND hwnd, HBITMAP hOldBmp, const HICON hIcon, const int cx, const int cy);
+HBITMAP ResampleIconToBitmap(HWND hwnd, const HICON hIcon, const int cx, const int cy);
 void    SetUACIcon(HWND hwnd, const HMENU hMenu, const UINT nItem);
 void    SetWinIcon(HWND hwnd, const HMENU hMenu, const UINT nItem);
 void    SetGrepWinIcon(HWND hwnd, const HMENU hMenu, const UINT nItem);
@@ -273,11 +273,14 @@ inline void AttentionBeep(UINT uType)
     }
 }
 
-#define DialogEnableControl(hdlg, id, b) { HWND hctrl = GetDlgItem((hdlg),(id)); if (!(b)) { \
-  if (GetFocus() == hctrl) { SendMessage((hdlg), WM_NEXTDLGCTL, 0, false); } }; EnableWindow(hctrl, (b)); }
-
-#define DialogHideControl(hdlg, id, b) { HWND hctrl = GetDlgItem((hdlg),(id)); if (!(b)) { \
-  if (GetFocus() == hctrl) { SendMessage((hdlg), WM_NEXTDLGCTL, 0, false); } }; ShowWindow(hctrl, (b)?SW_HIDE:SW_SHOW); }
+inline void DialogEnableControl(HWND hdlg, int id, bool b)
+{
+    HWND const hctrl = GetDlgItem(hdlg, id);
+    if (!b && (GetFocus() == hctrl)) {
+        SendMessage(hdlg, WM_NEXTDLGCTL, 0, false);
+    }
+    EnableWindow(hctrl, b);
+}
 
 inline bool IsDialogControlEnabled(HWND hdlg, int id)
 {
@@ -288,7 +291,7 @@ inline bool IsDialogControlEnabled(HWND hdlg, int id)
 
 #ifndef DLGTEMPLATEEX
 #pragma pack(push, 1)
-typedef struct {
+struct DLGTEMPLATEEX {
     WORD      dlgVer;
     WORD      signature;
     DWORD     helpID;
@@ -299,35 +302,41 @@ typedef struct {
     short     y;
     short     cx;
     short     cy;
-} DLGTEMPLATEEX;
+};
 #pragma pack(pop)
 #endif
 
-bool GetLocaleDefaultUIFont(LANGID lang, LPWSTR lpFaceName, WORD* wSize);
+[[nodiscard]] bool GetLocaleDefaultUIFont(LANGID lang, LPWSTR lpFaceName, WORD* wSize);
 bool GetThemedDialogFont(LPWSTR lpFaceName, WORD* wSize);
 DLGTEMPLATE* LoadThemedDialogTemplate(LPCTSTR lpDialogTemplateID, HINSTANCE hInstance);
-#define ThemedDialogBox(hInstance,lpTemplate,hWndParent,lpDialogFunc) ThemedDialogBoxParam(hInstance,lpTemplate,hWndParent,lpDialogFunc,0)
-INT_PTR ThemedDialogBoxParam(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndParent, DLGPROC lpDialogFunc, LPARAM dwInitParam);
-HWND    CreateThemedDialogParam(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndParent, DLGPROC lpDialogFunc, LPARAM dwInitParam);
+// noexcept: an exception must not unwind through the dialog manager's frames.
+using ThemedDlgProc = INT_PTR (CALLBACK*)(HWND, UINT, WPARAM, LPARAM) noexcept;
+INT_PTR ThemedDialogBoxParam(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndParent, ThemedDlgProc lpDialogFunc, LPARAM dwInitParam);
+inline INT_PTR ThemedDialogBox(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndParent, ThemedDlgProc lpDialogFunc)
+{
+    return ThemedDialogBoxParam(hInstance, lpTemplate, hWndParent, lpDialogFunc, 0);
+}
+HWND    CreateThemedDialogParam(HINSTANCE hInstance, LPCTSTR lpTemplate, HWND hWndParent, ThemedDlgProc lpDialogFunc, LPARAM dwInitParam);
 void    CleanupDlgResources();
 
-//bool GetFolderDlg(HWND hwnd, HPATHL hdir_pth_io, const HPATHL hinidir_pth);
-bool OpenFileDlg(HWND hwnd, HPATHL hfile_pth_io, const HPATHL hinidir_pth);
-bool SaveFileDlg(HWND hwnd, HPATHL hfile_pth_io, const HPATHL hinidir_pth);
+// filePath: initial file name in, selection out; initialDir: non-null, "" selects a default.
+bool OpenFileDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir);
+bool SaveFileDlg(HWND hwnd, std::wstring& filePath, const std::wstring& initialDir);
 
 // General-purpose IFileDialog wrappers (FOS_ option flags)
-bool FileOpenDlg(HWND hwnd, HPATHL hfile_pth_io, LPCWSTR lpInitialDir,
-                 LPCWSTR lpFilter, LPCWSTR lpDefExt, DWORD dwFosOptions);
-bool FileSaveDlg(HWND hwnd, HPATHL hfile_pth_io, LPCWSTR lpInitialDir,
-                 LPCWSTR lpFilter, LPCWSTR lpDefExt, DWORD dwFosOptions);
+bool FileOpenDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir,
+                              LPCWSTR lpFilter, LPCWSTR lpDefExt, DWORD dwFosOptions);
+bool FileSaveDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir,
+                              LPCWSTR lpFilter, LPCWSTR lpDefExt, DWORD dwFosOptions);
 
 
 // --- Hook Procedures for Std-System Dialogs ---------------------------------
 
 extern WCHAR FontSelTitle[128];
-INT_PTR CALLBACK FontDialogHookProc(HWND hdlg, UINT uiMsg, WPARAM wParam, LPARAM lParam); // LPCFHOOKPROC
-INT_PTR CALLBACK ColorDialogHookProc(HWND hdlg, UINT uiMsg, WPARAM wParam, LPARAM lParam); // LPCCHOOKPROC
+INT_PTR CALLBACK FontDialogHookProc(HWND hdlg, UINT uiMsg, WPARAM wParam, LPARAM lParam) noexcept; // LPCFHOOKPROC
+INT_PTR CALLBACK ColorDialogHookProc(HWND hdlg, UINT uiMsg, WPARAM wParam, LPARAM lParam) noexcept; // LPCCHOOKPROC
 
 // ----------------------------------------------------------------------------
+
 
 #endif //_NP3_DIALOGS_H_

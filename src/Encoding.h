@@ -22,56 +22,57 @@
 
 #include "TypeDefs.h"
 
-#define NCP_DEFAULT            1
-#define NCP_UTF8               2
-#define NCP_UTF8_SIGN          4
-#define NCP_UNICODE            8
-#define NCP_UNICODE_REVERSE   16
-#define NCP_UNICODE_BOM       32
-#define NCP_ANSI              64
-#define NCP_OEM              128
-#define NCP_MBCS             256
-#define NCP_ASCII_7BIT       512
-#define NCP_INTERNAL         (NCP_DEFAULT|NCP_UTF8|NCP_UTF8_SIGN|NCP_UNICODE|NCP_UNICODE_REVERSE|NCP_UNICODE_BOM|NCP_ANSI|NCP_OEM|NCP_MBCS|NCP_ASCII_7BIT)
-#define NCP_EXTERNAL_8BIT   1024
-#define NCP_RECODE          2048
 
-#define CPI_ASCII_7BIT       (-7)
-#define CPI_GET              (-2)
-#define CPI_NONE             (-1)
+inline constexpr int NCP_DEFAULT            = 1;
+inline constexpr int NCP_UTF8               = 2;
+inline constexpr int NCP_UTF8_SIGN          = 4;
+inline constexpr int NCP_UNICODE            = 8;
+inline constexpr int NCP_UNICODE_REVERSE   = 16;
+inline constexpr int NCP_UNICODE_BOM       = 32;
+inline constexpr int NCP_ANSI              = 64;
+inline constexpr int NCP_OEM              = 128;
+inline constexpr int NCP_MBCS             = 256;
+inline constexpr int NCP_ASCII_7BIT       = 512;
+inline constexpr int NCP_INTERNAL         = NCP_DEFAULT|NCP_UTF8|NCP_UTF8_SIGN|NCP_UNICODE|NCP_UNICODE_REVERSE|NCP_UNICODE_BOM|NCP_ANSI|NCP_OEM|NCP_MBCS|NCP_ASCII_7BIT;
+inline constexpr int NCP_EXTERNAL_8BIT   = 1024;
+inline constexpr int NCP_RECODE          = 2048;
+
+inline constexpr cpi_enc_t CPI_ASCII_7BIT       = -7;
+inline constexpr cpi_enc_t CPI_GET              = -2;
+inline constexpr cpi_enc_t CPI_NONE             = -1;
 // following IDs must match with : NP2ENCODING g_Encodings[]
-#define CPI_ANSI_DEFAULT       0
-#define CPI_OEM                1
-#define CPI_UNICODEBOM         2
-#define CPI_UNICODEBEBOM       3
-#define CPI_UNICODE            4
-#define CPI_UNICODEBE          5
-#define CPI_UTF8               6
-#define CPI_UTF8SIGN           7
-#define CPI_UTF7               8
+inline constexpr cpi_enc_t CPI_ANSI_DEFAULT       = 0;
+inline constexpr cpi_enc_t CPI_OEM                = 1;
+inline constexpr cpi_enc_t CPI_UNICODEBOM         = 2;
+inline constexpr cpi_enc_t CPI_UNICODEBEBOM       = 3;
+inline constexpr cpi_enc_t CPI_UNICODE            = 4;
+inline constexpr cpi_enc_t CPI_UNICODEBE          = 5;
+inline constexpr cpi_enc_t CPI_UTF8               = 6;
+inline constexpr cpi_enc_t CPI_UTF8SIGN           = 7;
+inline constexpr cpi_enc_t CPI_UTF7               = 8;
 
-#define CPI_UTF32       CPI_NONE // invalid
-#define CPI_UTF32BE     CPI_NONE // invalid
-#define CPI_UCS4       CPI_UTF32 // invalid
-#define CPI_UCS4BE   CPI_UTF32BE // invalid
+inline constexpr cpi_enc_t CPI_UTF32       = CPI_NONE; // invalid
+inline constexpr cpi_enc_t CPI_UTF32BE     = CPI_NONE; // invalid
+inline constexpr cpi_enc_t CPI_UCS4       = CPI_UTF32; // invalid
+inline constexpr cpi_enc_t CPI_UCS4BE   = CPI_UTF32BE; // invalid
 
-#define Encoding_IsNONE(enc) ((enc) == CPI_NONE)
+constexpr bool Encoding_IsNONE(cpi_enc_t enc) noexcept { return enc == CPI_NONE; }
 
-typedef struct _np2encoding {
+struct NP2ENCODING {
     UINT        uFlags;
     UINT        uCodePage;
     const char* pszParseNames;
     int         idsName;
     WCHAR       wchLabel[64];
 
-} NP2ENCODING;
+};
 
 DWORD Encoding_GetWCMBFlagsByCodePage(const UINT codePage);
 
 cpi_enc_t  Encoding_Current(cpi_enc_t iEncoding);         // getter/setter
 cpi_enc_t  Encoding_Forced(cpi_enc_t iEncoding);          // getter/setter
 cpi_enc_t  Encoding_SrcWeak(cpi_enc_t iSrcWeakEnc);       // getter/setter
-inline cpi_enc_t const Encoding_GetCurrent() { return Encoding_Current(CPI_GET); }
+inline cpi_enc_t Encoding_GetCurrent() { return Encoding_Current(CPI_GET); }
 
 void       Encoding_InitDefaults();
 int        Encoding_MapIniSetting(bool, int iSetting);
@@ -83,7 +84,7 @@ bool       Encoding_IsValid(cpi_enc_t iTestEncoding);
 cpi_enc_t  Encoding_GetByCodePage(const UINT codepage);
 cpi_enc_t  Encoding_MapSignature(cpi_enc_t iUni);
 void       Encoding_AddToListView(HWND hwnd, cpi_enc_t idSel, bool);
-bool       Encoding_GetFromListView(HWND hwnd, cpi_enc_t* pidEncoding);
+[[nodiscard]] bool       Encoding_GetFromListView(HWND hwnd, cpi_enc_t* pidEncoding);
 void       Encoding_AddToComboboxEx(HWND hwnd, cpi_enc_t idSel, bool);
 bool       Encoding_GetFromComboboxEx(HWND hwnd, cpi_enc_t* pidEncoding);
 
@@ -127,7 +128,7 @@ inline bool IsUTF8Signature(const char* p)
 {
     return ((p[0] == '\xEF') && (p[1] == '\xBB') && (p[2] == '\xBF'));
 }
-#define UTF8StringStart(p) (IsUTF8Signature(p)) ? ((p)+3) : (p)
+inline const char* UTF8StringStart(const char* p) { return IsUTF8Signature(p) ? (p + 3) : p; }
 
 bool IsValidUTF8(const char* pTest, size_t nLength, bool* pbIsASCII, bool* pbHasNullBytes, bool* pbWithNulls);
 
@@ -156,14 +157,14 @@ inline bool IsDBCSCodePage(UINT cp)
 
 // ----------------------------------------------------------------------------
 
-#define FV_TABWIDTH        1
-#define FV_INDENTWIDTH     2
-#define FV_TABSASSPACES    4
-#define FV_TABINDENTS      8
-#define FV_WORDWRAP       16
-#define FV_LONGLINESLIMIT 32
-#define FV_ENCODING       64
-#define FV_MODE          128
+inline constexpr int FV_TABWIDTH        = 1;
+inline constexpr int FV_INDENTWIDTH     = 2;
+inline constexpr int FV_TABSASSPACES    = 4;
+inline constexpr int FV_TABINDENTS      = 8;
+inline constexpr int FV_WORDWRAP       = 16;
+inline constexpr int FV_LONGLINESLIMIT = 32;
+inline constexpr int FV_ENCODING       = 64;
+inline constexpr int FV_MODE          = 128;
 
 bool       FileVars_GetFromData(const char* lpData, size_t cbData, LPFILEVARS lpfv);
 bool       FileVars_Apply(LPFILEVARS lpfv);
@@ -175,7 +176,7 @@ cpi_enc_t  FileVars_GetEncoding(LPFILEVARS lpfv);
 
 // ----------------------------------------------------------------------------
 
-typedef struct _enc_det_t {
+struct ENC_DET_T {
     cpi_enc_t Encoding; // final detection result
     // statistic:
     cpi_enc_t forcedEncoding;
@@ -202,12 +203,12 @@ typedef struct _enc_det_t {
     const WCHAR* unicodeReason;
     const WCHAR* analysisSkipReason;
 
-} ENC_DET_T;
+};
 
 #define INIT_ENC_DET_T  { CPI_NONE, CPI_NONE, CPI_NONE, CPI_NONE, CPI_NONE, 0.0f, false, false, false, false, false, false, false, false, false, false, "", false, L"fallback", L"", L"not requested" }
 
 
-ENC_DET_T Encoding_DetectEncoding(const HPATHL hpath, const char* lpData, const size_t cbData,
+ENC_DET_T Encoding_DetectEncoding(LPCWSTR path, const char* lpData, const size_t cbData,
                                   cpi_enc_t iAnalyzeHint,
                                   bool bSkipUTFDetection, bool bSkipANSICPDetection, bool bForceEncDetection);
 
@@ -222,5 +223,6 @@ unsigned char * Encoding_Base64Encode(const unsigned char *src, const size_t len
 unsigned char * Encoding_Base64Decode(const unsigned char *src, const size_t len, size_t *out_len);
 
 // --------------------------------------------------------------------------------------------------------------------------------
+
 
 #endif //_NP3_ENCODING_H_

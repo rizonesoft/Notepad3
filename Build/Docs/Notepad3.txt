@@ -813,9 +813,10 @@ Keyboard Shortcuts for Notepad2
 
 Regular Expression Syntax
 
-  Note: the Scintilla source code editing component supports only a
-  basic subset of regular expression syntax, and searches are limited
-  to single lines.
+  Note: Find/Replace uses the PCRE2 engine (Perl-compatible syntax,
+  https://www.pcre.org/current/doc/html/pcre2syntax.html); the list
+  below covers the common subset. Matches can span lines: use \r?\n,
+  or start the pattern with (?s) to let . match line ends.
 
   .      Matches any character.
 

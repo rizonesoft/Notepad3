@@ -1,0 +1,6 @@
+---
+# C++ idioms of MiniPath's first-party code, as in ..\src\.clang-tidy; run by Build\scripts\Test-CppIdioms.ps1.
+Checks: '-*,google-readability-casting,modernize-use-auto,modernize-use-nullptr,modernize-use-using,modernize-use-starts-ends-with,modernize-use-ranges,readability-use-anyofallof'
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'minipath.src.[A-Za-z0-9_]+\.h$'
+FormatStyle: none
