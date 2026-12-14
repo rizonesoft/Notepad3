@@ -447,6 +447,16 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
 
     } // SHGetDesktopFolder()
 
+    // The Shell calls above can dispatch messages, and with them destroy the list.
+    if (GetProp(hwnd, pDirListProp) != lpdl) {
+        if (lpsf) {
+            lpsf->Release();
+        }
+        CoTaskMemFree(pidl);
+        DiagLog(L"Directory list: list destroyed while filling\n");
+        return -1;
+    }
+
     if (lpdl->pidl) {
         CoTaskMemFree(reinterpret_cast<LPVOID>(lpdl->pidl));
     }
@@ -731,6 +741,7 @@ int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli)
 }
 
 
+#if 0 // unused
 //=============================================================================
 //
 //  DirList_GetItemEx()
@@ -835,6 +846,7 @@ bool DirList_PropertyDlg(HWND hwnd,int iItem)
     }
     return(bSuccess);
 }
+#endif
 
 
 //=============================================================================

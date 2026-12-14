@@ -339,6 +339,18 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 3. Turn on periodic auto-save and Fix Trailing Blanks, type a line ending in spaces, wait for the auto-save: the file is saved, the spaces stay in the document and the title loses its asterisk; a manual Save then strips them.
 4. Auto-save on shutdown: edit a file, sign out of Windows; the file is saved (directly, no temporary file).
 
+## Final review, layer 4: dialogs
+
+1. Edit an existing file, Save As into a write-protected folder (for example `C:\Program Files`): the save error names the chosen path, no elevation is offered, and the original file is unchanged on disk. Save Copy into that folder: the same.
+2. Edit a file in a write-protected folder and save (Ctrl+S): elevation is still offered, and accepting saves the file.
+3. Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list.
+4. Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024.
+5. Open With and Favorites: open each, resize, choose another directory with the folder button, open an entry by double-click, cancel once; each keeps its own size and directory after a restart, also in dark mode.
+6. File > Open and Save As: filters, default extension and the initial directory behave as before.
+7. With a custom toolbar bitmap that has Hot and Disabled variants, choose View > Load Toolbar Bitmap and cancel: after a restart the toolbar still shows the hot and disabled variants.
+8. About: click a link; Copy Version Info shows the main window position as (left, top) and the rendering technology by name for each mode.
+9. Auto-Save settings: check "backup on auto-save" without "side by side", OK, reopen: the checkbox states are kept.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

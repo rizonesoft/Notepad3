@@ -116,7 +116,6 @@ void   Style_GetStyleDisplayName(PEDITSTYLE pStyle, LPWSTR lpszName, int cchName
 int    Style_GetLexerIconId(PEDITLEXER plex);
 bool   Style_HasLexerForExt(LPCWSTR path);
 HTREEITEM Style_AddLexerToTreeView(HWND hwnd,PEDITLEXER plex);
-INT_PTR CALLBACK Styles_ConfigDlgProc(HWND,UINT,WPARAM,LPARAM);
 HWND   Style_CustomizeSchemesDlg(HWND hwnd);
 INT_PTR CALLBACK Style_SelectLexerDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept;
 void   Style_SelectLexerDlg(HWND hwnd);

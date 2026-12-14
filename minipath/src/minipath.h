@@ -213,7 +213,6 @@ void LaunchTarget(LPCWSTR,bool);
 void SnapToTarget(HWND);
 void SnapToDefaultPos(HWND);
 
-LRESULT CALLBACK HiddenWndProc(HWND,UINT,WPARAM,LPARAM);
 LRESULT CALLBACK MainWndProc(HWND,UINT,WPARAM,LPARAM) noexcept;
 LRESULT MsgCreate(HWND,WPARAM,LPARAM);
 void    CreateBars(HWND,HINSTANCE);

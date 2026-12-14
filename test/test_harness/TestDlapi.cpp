@@ -36,6 +36,7 @@ static void* failedItem;
 static void* failedPidl;
 static bool countRejectedFrees;
 static int rejectedFrees;
+static bool destroyDuringFill;
 
 void DiagLog(const wchar_t* format, ...) { (void)format; }
 void FatalTerminateHandler() noexcept {}
@@ -147,6 +148,10 @@ LRESULT WINAPI TestDlapiSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPAR
                 failedItem = data;
                 failedPidl = data->pidl;
                 return -1;
+            }
+            if (destroyDuringFill) {
+                destroyDuringFill = false;
+                DirList_Destroy(hwnd);
             }
             data->lpsf->lpVtbl->Release(data->lpsf);
             CoTaskMemFree(data->pidl);
@@ -483,6 +488,11 @@ static void CheckWindowlessDirectoryList(LPCWSTR directory)
     CHECK(rejectedFrees > failedInserts);
     DirList_Destroy(list);
     CHECK(!fakeProperty && LiveNothrowCount() == 0);
+
+    REQUIRE(DirList_Init(list, NULL));
+    destroyDuringFill = true;
+    CHECK(DirList_Fill(list, directory, SHCONTF_NONFOLDERS, NULL, false, false, DS_NAME, false) == -1);
+    CHECK(!destroyDuringFill && !fakeProperty && LiveNothrowCount() == 0);
 }
 
 int main(int argc, char** argv)

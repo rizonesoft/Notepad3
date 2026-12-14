@@ -37,24 +37,32 @@ try {
     $browseHelperEnd = [regex]::Match($dialogs.Substring($browseBody), '(?m)^}')
     if (!$browseHelperEnd.Success) { throw 'Missing directory browse helper end' }
     Set-Content -LiteralPath (Join-Path $temp 'BrowseDirectorySetting.inc') -Encoding utf8 -Value $dialogs.Substring($browseHelper, $browseBody + $browseHelperEnd.Index + 1 - $browseHelper)
-    foreach ($dialog in @('OpenWith', 'Favorites')) {
-        $proc = $dialogs.IndexOf("static INT_PTR CALLBACK ${dialog}DlgProc(", [StringComparison]::Ordinal)
-        if ($proc -lt 0) { throw "Missing ${dialog}DlgProc" }
-        $procEnd = $dialogs.IndexOf("bool ${dialog}Dlg(", $proc, [StringComparison]::Ordinal)
-        if ($procEnd -lt 0) { throw "Missing end of ${dialog}DlgProc" }
-        $init = $dialogs.IndexOf('if (!DirList_Init(hwndLV, nullptr))', $proc, [StringComparison]::Ordinal)
-        if ($init -lt 0 -or $init -ge $procEnd) { throw "Missing $dialog initialization" }
-        $initEnd = $dialogs.IndexOf('DirList_StartIconThread(hwndLV);', $init, [StringComparison]::Ordinal)
-        if ($initEnd -lt 0 -or $initEnd -ge $procEnd) { throw "Missing $dialog initialization end" }
-        $end = $initEnd + 'DirList_StartIconThread(hwndLV);'.Length
-        Set-Content -LiteralPath (Join-Path $temp "${dialog}Init.inc") -Encoding utf8 -Value $dialogs.Substring($init, $end - $init)
-        $browse = $dialogs.IndexOf('if (DirList_Fill(hwndLV,', $end, [StringComparison]::Ordinal)
-        if ($browse -lt 0 -or $browse -ge $procEnd) { throw "Missing $dialog browse" }
-        $browseEnd = $dialogs.IndexOf('DirList_StartIconThread(hwndLV);', $browse, [StringComparison]::Ordinal)
-        if ($browseEnd -lt 0 -or $browseEnd -ge $procEnd) { throw "Missing $dialog browse end" }
-        $end = $browseEnd + 'DirList_StartIconThread(hwndLV);'.Length
-        Set-Content -LiteralPath (Join-Path $temp "${dialog}Browse.inc") -Encoding utf8 -Value $dialogs.Substring($browse, $end - $browse)
-    }
+    $descriptor = [regex]::Match($dialogs, '(?ms)^struct DirListDialog \{.*?^\};')
+    if (!$descriptor.Success) { throw 'Missing DirListDialog' }
+    $fillHelper = $dialogs.IndexOf('static bool _DirListDlg_Fill(', [StringComparison]::Ordinal)
+    if ($fillHelper -lt 0) { throw 'Missing directory-list fill helper' }
+    $fillBody = $dialogs.IndexOf('{', $fillHelper)
+    $fillHelperEnd = [regex]::Match($dialogs.Substring($fillBody), '(?m)^}')
+    if (!$fillHelperEnd.Success) { throw 'Missing directory-list fill helper end' }
+    Set-Content -LiteralPath (Join-Path $temp 'DirListDialog.inc') -Encoding utf8 -Value @(
+        $descriptor.Value,
+        $dialogs.Substring($fillHelper, $fillBody + $fillHelperEnd.Index + 1 - $fillHelper)
+    )
+    $proc = $dialogs.IndexOf('static INT_PTR CALLBACK DirListDlgProc(', [StringComparison]::Ordinal)
+    if ($proc -lt 0) { throw 'Missing DirListDlgProc' }
+    $procEnd = $dialogs.IndexOf('bool OpenWithDlg(', $proc, [StringComparison]::Ordinal)
+    if ($procEnd -lt 0) { throw 'Missing end of DirListDlgProc' }
+    $fillCall = 'if (!_DirListDlg_Fill(data)) {'
+    $init = $dialogs.IndexOf('if (!DirList_Init(data->list, nullptr))', $proc, [StringComparison]::Ordinal)
+    if ($init -lt 0 -or $init -ge $procEnd) { throw 'Missing directory-list initialization' }
+    $initFill = $dialogs.IndexOf($fillCall, $init, [StringComparison]::Ordinal)
+    if ($initFill -lt 0 -or $initFill -ge $procEnd) { throw 'Missing directory-list initialization fill' }
+    $end = $dialogs.IndexOf('}', $dialogs.IndexOf('return TRUE;', $initFill, [StringComparison]::Ordinal)) + 1
+    Set-Content -LiteralPath (Join-Path $temp 'DirListInit.inc') -Encoding utf8 -Value $dialogs.Substring($init, $end - $init)
+    $browse = $dialogs.IndexOf($fillCall, $end, [StringComparison]::Ordinal)
+    if ($browse -lt 0 -or $browse -ge $procEnd) { throw 'Missing directory-list browse' }
+    $end = $dialogs.IndexOf('}', $dialogs.IndexOf('return TRUE;', $browse, [StringComparison]::Ordinal)) + 1
+    Set-Content -LiteralPath (Join-Path $temp 'DirListBrowse.inc') -Encoding utf8 -Value $dialogs.Substring($browse, $end - $browse)
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $flags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestDirectoryListDialogs.cpp`" /Fe:TestDirectoryListDialogs.exe"
     if ($LASTEXITCODE -ne 0) { throw 'Directory-list dialog test build failed' }
     & (Join-Path $temp 'TestDirectoryListDialogs.exe')

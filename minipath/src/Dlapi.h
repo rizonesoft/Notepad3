@@ -65,7 +65,7 @@ int DirList_Fill(HWND,LPCWSTR,DWORD,LPCWSTR,bool,bool,int,bool);
 
 //==== DlIconThread() =========================================================
 
-void WINAPIV DirList_IconThread(LPVOID);
+void WINAPIV DirList_IconThread(LPVOID) noexcept;
 
 
 //==== DlGetDispInfo() ========================================================

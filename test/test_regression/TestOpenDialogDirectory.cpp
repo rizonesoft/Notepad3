@@ -140,23 +140,14 @@ int wmain() {
     check("maximum-length history entry", L"C:\\Recent");
     mru[0].push_back(L'x');
     checkError("oversized history entry", ERROR_INSUFFICIENT_BUFFER);
-    // A failed query falls back like a missing directory; only an allocation failure is reported.
+    // A failed query falls back like a missing directory.
     mru = { L"C:\\Recent\\file.txt" };
     failQueryPath = L"C:\\Recent";
     failQueryError = ERROR_ACCESS_DENIED;
     check("failed history query falls back", L"C:\\Working");
-    failQueryError = ERROR_OUTOFMEMORY;
-    checkError("history query allocation failure", ERROR_OUTOFMEMORY);
     mru.clear();
     failQueryPath = L"C:\\Working";
-    failQueryError = ERROR_ACCESS_DENIED;
     check("failed directory query falls back to Documents", L"C:\\Documents");
-    failQueryError = ERROR_OUTOFMEMORY;
-    if (_ResolveOpenInitialDir(L"", output) != ERROR_OUTOFMEMORY) {
-        std::cerr << "FAIL: directory query allocation failure\n"; // callers discard the output on error
-        ++failures;
-    }
-    output.clear();
     failQueryPath.clear();
     Paths.WorkingDirectory = L"C:\\Missing";
     check("invalid working directory falls back to Documents", L"C:\\Documents");

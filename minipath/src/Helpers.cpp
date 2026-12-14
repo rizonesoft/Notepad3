@@ -35,6 +35,7 @@
 #include <pathcch.h>
 #pragma comment(lib, "pathcch.lib")
 #include <algorithm>
+#include <exception>
 #include <new>
 #include "minipath.h"
 #include "dlapi.h"
@@ -1838,6 +1839,27 @@ WCHAR* StrNextTokW(WCHAR* strg, const WCHAR* tokens)
         ++t;
     }
     return n;
+}
+
+
+//=============================================================================
+//
+//  FatalTerminateHandler()
+//
+void FatalTerminateHandler() noexcept
+{
+    LPCWSTR text = L"MiniPath encountered an internal error and must close.";
+    try {
+        if (std::exception_ptr const exception = std::current_exception()) {
+            std::rethrow_exception(exception);
+        }
+    }
+    catch (const std::bad_alloc&) {
+        text = L"MiniPath ran out of memory and must close.";
+    }
+    catch (...) {}
+    MessageBoxW(nullptr, text, L"MiniPath", MB_OK | MB_ICONERROR | MB_TASKMODAL | MB_SETFOREGROUND);
+    RaiseFailFastException(nullptr, nullptr, 0);
 }
 
 

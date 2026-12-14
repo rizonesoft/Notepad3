@@ -194,11 +194,14 @@ try {
     $favoriteEnd = [regex]::Match($source.Substring($favoriteBody), '(?m)^}')
     if (!$favoriteEnd.Success) { throw 'Missing FavoritesDlg end' }
     Set-Content -LiteralPath (Join-Path $temp 'FavoritesDlg.inc') -Encoding utf8 -Value $source.Substring($favoriteStart, $favoriteBody + $favoriteEnd.Index + 1 - $favoriteStart)
-    $favoriteProc = $source.IndexOf('static INT_PTR CALLBACK FavoritesDlgProc(', [StringComparison]::Ordinal)
-    if ($favoriteProc -lt 0 -or $favoriteProc -ge $favoriteStart) { throw 'Missing FavoritesDlgProc' }
+    $dirListDialog = [regex]::Match($source, '(?ms)^struct DirListDialog \{.*?^\};')
+    if (!$dirListDialog.Success) { throw 'Missing DirListDialog' }
+    Set-Content -LiteralPath (Join-Path $temp 'DirListDialog.inc') -Encoding utf8 -Value $dirListDialog.Value
+    $favoriteProc = $source.IndexOf('static INT_PTR CALLBACK DirListDlgProc(', [StringComparison]::Ordinal)
+    if ($favoriteProc -lt 0 -or $favoriteProc -ge $favoriteStart) { throw 'Missing DirListDlgProc' }
     $favoriteSelect = [regex]::Match($source.Substring($favoriteProc, $favoriteStart - $favoriteProc),
         '(?ms)^\s*case IDOK: \{.*?^\s*\}\r?\n\s*break;')
-    if (!$favoriteSelect.Success) { throw 'Missing FavoritesDlgProc selection' }
+    if (!$favoriteSelect.Success) { throw 'Missing DirListDlgProc selection' }
     Set-Content -LiteralPath (Join-Path $temp 'FavoritesSelect.inc') -Encoding utf8 -Value $favoriteSelect.Value
     $favoriteCommandStart = $notepadSource.IndexOf('    case IDM_FILE_OPENFAV:', [StringComparison]::Ordinal)
     $favoriteCommandEnd = $notepadSource.IndexOf('    case IDM_FILE_ADDTOFAV:', $favoriteCommandStart, [StringComparison]::Ordinal)
@@ -298,16 +301,13 @@ try {
     & (Join-Path $temp 'TestNewWindow.exe')
     if ($LASTEXITCODE -ne 0) { throw 'New window tests failed' }
 
-    $saveDialogStart = $source.IndexOf('static bool _ShowFileSaveDialog(', [StringComparison]::Ordinal)
-    $saveDialogEnd = $source.IndexOf('// ============================================================================', $saveDialogStart, [StringComparison]::Ordinal)
     $appSaveStart = $source.IndexOf('bool SaveFileDlg(', [StringComparison]::Ordinal)
-    if ($saveDialogStart -lt 0 -or $saveDialogEnd -lt 0 -or $appSaveStart -lt 0) { throw 'Missing save dialog functions' }
+    if ($appSaveStart -lt 0) { throw 'Missing save dialog functions' }
     $appSaveBody = $source.IndexOf('{', $appSaveStart)
     $appSaveEnd = [regex]::Match($source.Substring($appSaveBody), '(?m)^}')
     if (!$appSaveEnd.Success) { throw 'Missing SaveFileDlg end' }
     $appSave = $source.Substring($appSaveStart, $appSaveBody + $appSaveEnd.Index + 1 - $appSaveStart)
-    $saveDialog = $source.Substring($saveDialogStart, $saveDialogEnd - $saveDialogStart)
-    $openFunctions = foreach ($signature in @('static bool _ShowFileOpenDialog(', 'bool OpenFileDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir)')) {
+    $openFunctions = foreach ($signature in @('static bool _ShowFileDialog(', 'bool OpenFileDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir)')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $source.IndexOf('{', $start)
@@ -325,7 +325,6 @@ try {
     }
     Set-Content -LiteralPath (Join-Path $temp 'SaveFileDialog.inc') -Encoding utf8 -Value @(
         ($openFunctions -join "`n"),
-        $saveDialog,
         $appSave,
         ($textDialogFunctions -join "`n")
     )

@@ -127,8 +127,9 @@ int main()
         CHECK(g_tchToolbarBitmap == previous && g_tchToolbarBitmapHot == previousHot && g_tchToolbarBitmapDisabled == previousDisabled);
     }
     selectFile = false;
-    deletes = 0;
-    CHECK(!SelectExternalToolBar(nullptr) && deletes == 2);
+    writes = deletes = 0;
+    CHECK(!SelectExternalToolBar(nullptr) && writes == 0 && deletes == 0);
+    CHECK(g_tchToolbarBitmap == previous && g_tchToolbarBitmapHot == previousHot && g_tchToolbarBitmapDisabled == previousDisabled);
     selectFile = true;
 
     std::wstring const path = L"C:\\a_long_directory\\toolbar.bmp";

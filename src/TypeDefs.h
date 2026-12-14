@@ -303,7 +303,7 @@ struct FILEVARS {
     cpi_enc_t  iEncoding;
     char       chMode[32];
     char       chEncoding[64];
-    WCHAR      wchMultiEdgeLines[SMALL_BUFFER];
+    WCHAR      wchMultiEdgeLines[MIDSZ_BUFFER]; // LongLineSettingsDlg() writes MIDSZ_BUFFER
 
 };
 using LPFILEVARS = FILEVARS*;

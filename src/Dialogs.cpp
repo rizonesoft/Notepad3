@@ -1378,13 +1378,14 @@ CASE_WM_CTLCOLOR_SET:
 
         case EN_LINK: { // hyperlink from RichEdit Ctrl
             auto* penLink = reinterpret_cast<ENLINK *>(lParam);
-            if (penLink->msg == WM_LBUTTONDOWN) {
-                WCHAR hLink[256] = { L'\0' };
+            LONG const cchLink = penLink->chrg.cpMax - penLink->chrg.cpMin;
+            if (penLink->msg == WM_LBUTTONDOWN && cchLink > 0) {
+                std::wstring hLink(static_cast<size_t>(cchLink) + 1, L'\0');
                 TEXTRANGE txtRng = {};
                 txtRng.chrg = penLink->chrg;
-                txtRng.lpstrText = hLink;
+                txtRng.lpstrText = hLink.data();
                 SendDlgItemMessage(hwnd, IDC_RICHEDITABOUT, EM_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&txtRng));
-                ShellExecute(hwnd, L"open", hLink, nullptr, nullptr, SW_SHOWNORMAL);
+                ShellExecute(hwnd, L"open", hLink.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             }
         }
         break;
@@ -1429,7 +1430,7 @@ CASE_WM_CTLCOLOR_SET:
             bool const bDarkModeSupported = IsDarkModeSupported();
             bool const bIsThemeEnabled = ShouldAppsUseDarkModeEx();
             StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\nWindows Colors 'Dark-Mode' Theme is %s.", 
-                bDarkModeSupported ? (bIsThemeEnabled ?  L"SUPPORTED and SELECTED" : L"SUPPORTED but NOT SELECTED") : L"NO SUPPORTED");
+                bDarkModeSupported ? (bIsThemeEnabled ?  L"SUPPORTED and SELECTED" : L"SUPPORTED but NOT SELECTED") : L"NOT SUPPORTED");
             StringCchCat(wchVerInfo, COUNTOF(wchVerInfo), wchBuf);
 
             StringCchCat(wchVerInfo, COUNTOF(wchVerInfo), L"\n" VERSION_SCIVERSION);
@@ -1472,10 +1473,12 @@ CASE_WM_CTLCOLOR_SET:
             RECT rcMain = { 0 };
             GetWindowRect(Globals.hwndMain, &rcMain);
             StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Main-Window -> top-left (%i, %i), size %i x %i [pix]",
-                rcMain.top, rcMain.left, rcMain.right - rcMain.left, rcMain.bottom - rcMain.top);
+                rcMain.left, rcMain.top, rcMain.right - rcMain.left, rcMain.bottom - rcMain.top);
             StringCchCat(wchVerInfo, COUNTOF(wchVerInfo), wchBuf);
 
-            StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Rendering-Technology -> '%s'", Settings.RenderingTechnology ? L"DIRECT-WRITE" : L"GDI");
+            LPCWSTR const technologies[] = { L"GDI", L"DIRECT-WRITE", L"DIRECT-WRITE RETAIN", L"DIRECT-WRITE DC" }; // SC_TECHNOLOGY_*
+            StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Rendering-Technology -> '%s'",
+                technologies[std::clamp<int>(Settings.RenderingTechnology, 0, static_cast<int>(COUNTOF(technologies)) - 1)]);
             StringCchCat(wchVerInfo, COUNTOF(wchVerInfo), wchBuf);
 
             StringCchPrintf(wchBuf, COUNTOF(wchBuf), L"\n- Zoom -> %i%%.", NP3_GetZoomPercent());
@@ -1771,8 +1774,22 @@ INT_PTR RunDlg(HWND hwnd,LPCWSTR lpstrDefault)
 
 //=============================================================================
 //
-//  OpenWithDlgProc()
+//  DirListDlgProc()
+//  The Open With and Favorites dialogs: a directory list and a button to choose its directory.
 //
+struct DirListDialog {
+    LPDLITEM item;
+    std::wstring* directory;
+    int* cxDlg;
+    int* cyDlg;
+    int idList;
+    int idBrowse;
+    int idDescription;
+    UINT idsBrowseTitle;
+    LPCWSTR context;
+    HWND list;
+};
+
 static bool _BrowseDirectorySetting(HWND hwnd, LPCWSTR title, std::wstring& directory, LPCWSTR context)
 {
     DWORD const error = Path_BrowseDirectoryText(hwnd, title, directory);
@@ -1781,9 +1798,23 @@ static bool _BrowseDirectorySetting(HWND hwnd, LPCWSTR title, std::wstring& dire
     return false;
 }
 
-static INT_PTR CALLBACK OpenWithDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept
+static bool _DirListDlg_Fill(const DirListDialog* data)
 {
-    static HWND hwndLV = nullptr;
+    if (DirList_Fill(data->list, data->directory->c_str(), DL_ALLOBJECTS, nullptr, false, Flags.NoFadeHidden, DS_NAME, false) < 0) {
+        return false;
+    }
+    DirList_StartIconThread(data->list);
+    return true;
+}
+
+static INT_PTR CALLBACK DirListDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept
+{
+    auto* const data = (umsg == WM_INITDIALOG) ? reinterpret_cast<DirListDialog*>(lParam)
+                                               : reinterpret_cast<DirListDialog*>(GetWindowLongPtr(hwnd, DWLP_USER));
+    if (!data) {
+        return FALSE; // before WM_INITDIALOG
+    }
+    HWND const hwndLV = data->list;
 
     switch(umsg) {
     case WM_INITDIALOG: {
@@ -1797,36 +1828,34 @@ static INT_PTR CALLBACK OpenWithDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
-            //SetExplorerTheme(GetDlgItem(hwnd, IDC_GETOPENWITHDIR));
             SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
 #endif
 
-        ResizeDlg_Init(hwnd, Settings.OpenWithDlgSizeX, Settings.OpenWithDlgSizeY, IDC_RESIZEGRIP);
+        ResizeDlg_Init(hwnd, *data->cxDlg, *data->cyDlg, IDC_RESIZEGRIP);
 
         WCHAR emptyColumn[] = L"";
         LVCOLUMN lvc = { LVCF_FMT | LVCF_TEXT, LVCFMT_LEFT, 0, emptyColumn, -1, 0, 0, 0 };
 
-        hwndLV = GetDlgItem(hwnd, IDC_OPENWITHDIR);
-        InitWindowCommon(hwndLV, true);
-        InitListView(hwndLV); // DarkMode
+        data->list = GetDlgItem(hwnd, data->idList);
+        InitWindowCommon(data->list, true);
+        InitListView(data->list); // DarkMode
 
-        ListView_SetExtendedListViewStyle(hwndLV, /*LVS_EX_FULLROWSELECT|*/ LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
-        ListView_InsertColumn(hwndLV, 0, &lvc);
-        if (!DirList_Init(hwndLV, nullptr)) {
+        ListView_SetExtendedListViewStyle(data->list, /*LVS_EX_FULLROWSELECT|*/ LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+        ListView_InsertColumn(data->list, 0, &lvc);
+        if (!DirList_Init(data->list, nullptr)) {
             DWORD const error = GetLastError();
             EndDialog(hwnd, IDCANCEL);
-            InfoBoxLastError(L"OpenWithDlg", error);
+            InfoBoxLastError(data->context, error);
             return TRUE;
         }
-        if (DirList_Fill(hwndLV, Settings.OpenWithDir.c_str(), DL_ALLOBJECTS, nullptr, false, Flags.NoFadeHidden, DS_NAME, false) < 0) {
+        if (!_DirListDlg_Fill(data)) {
             EndDialog(hwnd, IDCANCEL);
             return TRUE;
         }
-        DirList_StartIconThread(hwndLV);
-        ListView_SetItemState(hwndLV, 0, LVIS_FOCUSED, LVIS_FOCUSED);
+        ListView_SetItemState(data->list, 0, LVIS_FOCUSED, LVIS_FOCUSED);
 
-        MakeBitmapButton(hwnd,IDC_GETOPENWITHDIR,IDB_OPEN, -1, -1);
+        MakeBitmapButton(hwnd, data->idBrowse, IDB_OPEN, -1, -1);
 
         CenterDlgInParent(hwnd, false);
     }
@@ -1844,9 +1873,9 @@ static INT_PTR CALLBACK OpenWithDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
 
     case WM_DESTROY:
         DirList_Destroy(hwndLV);
-        hwndLV = nullptr;
-        DeleteBitmapButton(hwnd,IDC_GETOPENWITHDIR);
-        ResizeDlg_Destroy(hwnd,&Settings.OpenWithDlgSizeX,&Settings.OpenWithDlgSizeY);
+        data->list = nullptr;
+        DeleteBitmapButton(hwnd, data->idBrowse);
+        ResizeDlg_Destroy(hwnd, data->cxDlg, data->cyDlg);
         return FALSE;
 
 
@@ -1857,9 +1886,9 @@ static INT_PTR CALLBACK OpenWithDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
         HDWP hdwp = BeginDeferWindowPos(5);
         hdwp = DeferCtlPos(hdwp,hwnd,IDOK,dx,dy,SWP_NOSIZE);
         hdwp = DeferCtlPos(hdwp,hwnd,IDCANCEL,dx,dy,SWP_NOSIZE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_OPENWITHDIR,dx,dy,SWP_NOMOVE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_GETOPENWITHDIR,0,dy,SWP_NOSIZE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_OPENWITHDESCR,0,dy,SWP_NOSIZE);
+        hdwp = DeferCtlPos(hdwp,hwnd,data->idList,dx,dy,SWP_NOMOVE);
+        hdwp = DeferCtlPos(hdwp,hwnd,data->idBrowse,0,dy,SWP_NOSIZE);
+        hdwp = DeferCtlPos(hdwp,hwnd,data->idDescription,0,dy,SWP_NOSIZE);
         EndDeferWindowPos(hdwp);
 
         ListView_SetColumnWidth(hwndLV, 0, LVSCW_AUTOSIZE_USEHEADER);
@@ -1907,7 +1936,7 @@ CASE_WM_CTLCOLOR_SET:
     case WM_NOTIFY: {
         auto pnmh = reinterpret_cast<LPNMHDR>(lParam);
 
-        if (pnmh->idFrom == IDC_OPENWITHDIR) {
+        if (pnmh->idFrom == static_cast<UINT_PTR>(data->idList)) {
             switch(pnmh->code) {
             case LVN_GETDISPINFO:
                 DirList_GetDispInfo(hwndLV, lParam, Flags.NoFadeHidden);
@@ -1936,26 +1965,25 @@ CASE_WM_CTLCOLOR_SET:
 
     case WM_COMMAND:
 
-        switch(LOWORD(wParam)) {
-
-        case IDC_GETOPENWITHDIR: {
+        if (LOWORD(wParam) == data->idBrowse) {
             WCHAR szTitle[MIDSZ_BUFFER] = { L'\0' };
-            GetLngString(IDS_MUI_OPENWITH, szTitle, COUNTOF(szTitle));
-            if (_BrowseDirectorySetting(hwnd, szTitle, Settings.OpenWithDir, L"OpenWithDlg")) {
-                if (DirList_Fill(hwndLV, Settings.OpenWithDir.c_str(), DL_ALLOBJECTS, nullptr, false, Flags.NoFadeHidden, DS_NAME, false) < 0) {
+            GetLngString(data->idsBrowseTitle, szTitle, COUNTOF(szTitle));
+            if (_BrowseDirectorySetting(hwnd, szTitle, *data->directory, data->context)) {
+                if (!_DirListDlg_Fill(data)) {
                     EndDialog(hwnd, IDCANCEL);
                     return TRUE;
                 }
-                DirList_StartIconThread(hwndLV);
                 ListView_EnsureVisible(hwndLV, 0, false);
                 ListView_SetItemState(hwndLV, 0, LVIS_FOCUSED, LVIS_FOCUSED);
             }
             PostMessage(hwnd, WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(hwndLV), 1);
+            return TRUE;
         }
-        break;
+
+        switch(LOWORD(wParam)) {
 
         case IDOK: {
-            auto lpdli = reinterpret_cast<LPDLITEM>(GetWindowLongPtr(hwnd,DWLP_USER));
+            LPDLITEM const lpdli = data->item;
             lpdli->mask = DLI_FILENAME | DLI_TYPE;
             lpdli->ntype = DLE_NONE;
             DirList_GetItem(hwndLV, (-1), lpdli);
@@ -1996,9 +2024,11 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
     WCHAR chDispayName[MAX_PATH_EXPLICIT] = { L'\0' };
     Path_GetDisplayNamePath(chDispayName, COUNTOF(chDispayName), params.c_str(), nullptr, true);
     dliOpenWith.strDisplayName = chDispayName;
+    DirListDialog dialog = { &dliOpenWith, &Settings.OpenWithDir, &Settings.OpenWithDlgSizeX, &Settings.OpenWithDlgSizeY,
+                             IDC_OPENWITHDIR, IDC_GETOPENWITHDIR, IDC_OPENWITHDESCR, IDS_MUI_OPENWITH, L"OpenWithDlg", nullptr };
 
     if (!IsYesOkay(ThemedDialogBoxParam(Globals.hLngResContainer,MAKEINTRESOURCE(IDD_MUI_OPENWITH),
-                                       hwnd,OpenWithDlgProc,reinterpret_cast<LPARAM>(&dliOpenWith)))) {
+                                       hwnd,DirListDlgProc,reinterpret_cast<LPARAM>(&dialog)))) {
         return false;
     }
     filename.resize(wcslen(filename.c_str()));
@@ -2024,212 +2054,6 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
 
 //=============================================================================
 //
-//  FavoritesDlgProc()
-//
-static INT_PTR CALLBACK FavoritesDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept
-{
-    static HWND hwndLV = nullptr;
-
-    switch(umsg) {
-    case WM_INITDIALOG: {
-        SetWindowLongPtr(hwnd, DWLP_USER, static_cast<LONG_PTR>(lParam));
-        SetDialogIconNP3(hwnd);
-
-        InitWindowCommon(hwnd, true);
-
-#ifdef D_NP3_WIN10_DARK_MODE
-        if (UseDarkMode()) {
-            SetExplorerTheme(GetDlgItem(hwnd, IDOK));
-            SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
-            //SetExplorerTheme(GetDlgItem(hwnd, IDC_GETFAVORITESDIR));
-            SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
-        }
-#endif
-
-        ResizeDlg_Init(hwnd, Settings.FavoritesDlgSizeX, Settings.FavoritesDlgSizeY, IDC_RESIZEGRIP);
-
-        WCHAR emptyColumn[] = L"";
-        LVCOLUMN lvc = { LVCF_FMT | LVCF_TEXT, LVCFMT_LEFT, 0, emptyColumn, -1, 0, 0, 0 };
-
-        hwndLV = GetDlgItem(hwnd, IDC_FAVORITESDIR);
-        InitWindowCommon(hwndLV, true);
-        InitListView(hwndLV); // DarkMode
-
-        ListView_SetExtendedListViewStyle(hwndLV,/*LVS_EX_FULLROWSELECT|*/LVS_EX_DOUBLEBUFFER|LVS_EX_LABELTIP);
-        ListView_InsertColumn(hwndLV,0,&lvc);
-        if (!DirList_Init(hwndLV, nullptr)) {
-            DWORD const error = GetLastError();
-            EndDialog(hwnd, IDCANCEL);
-            InfoBoxLastError(L"FavoritesDlg", error);
-            return TRUE;
-        }
-        if (DirList_Fill(hwndLV,Settings.FavoritesDir.c_str(),DL_ALLOBJECTS,nullptr,false,Flags.NoFadeHidden,DS_NAME,false) < 0) {
-            EndDialog(hwnd, IDCANCEL);
-            return TRUE;
-        }
-        DirList_StartIconThread(hwndLV);
-        ListView_SetItemState(hwndLV,0,LVIS_FOCUSED,LVIS_FOCUSED);
-
-        MakeBitmapButton(hwnd,IDC_GETFAVORITESDIR,IDB_OPEN, -1, -1);
-
-        CenterDlgInParent(hwnd, false);
-    }
-    return TRUE;
-
-
-    case WM_DPICHANGED:
-        ResizeDlg_DPIChanged(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
-        return TRUE;
-
-
-    case WM_CLOSE:
-        EndDialog(hwnd, IDCLOSE);
-        break;
-
-
-    case WM_DESTROY:
-        DirList_Destroy(hwndLV);
-        hwndLV = nullptr;
-        DeleteBitmapButton(hwnd,IDC_GETFAVORITESDIR);
-        ResizeDlg_Destroy(hwnd,&Settings.FavoritesDlgSizeX,&Settings.FavoritesDlgSizeY);
-        return FALSE;
-
-
-    case WM_SIZE: {
-        int dx = 0, dy = 0;
-        ResizeDlg_Size(hwnd,lParam,&dx,&dy);
-
-        HDWP hdwp = BeginDeferWindowPos(5);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDOK,dx,dy,SWP_NOSIZE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDCANCEL,dx,dy,SWP_NOSIZE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_FAVORITESDIR,dx,dy,SWP_NOMOVE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_GETFAVORITESDIR,0,dy,SWP_NOSIZE);
-        hdwp = DeferCtlPos(hdwp,hwnd,IDC_FAVORITESDESCR,0,dy,SWP_NOSIZE);
-        EndDeferWindowPos(hdwp);
-        ListView_SetColumnWidth(hwndLV,0,LVSCW_AUTOSIZE_USEHEADER);
-    }
-    return TRUE;
-
-
-    case WM_GETMINMAXINFO:
-        ResizeDlg_GetMinMaxInfo(hwnd,lParam);
-        return TRUE;
-
-
-#ifdef D_NP3_WIN10_DARK_MODE
-
-CASE_WM_CTLCOLOR_SET:
-        return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
-        break;
-
-    case WM_SETTINGCHANGE:
-        if (IsDarkModeSupported() && IsColorSchemeChangeMessage(lParam)) {
-            SendMessage(hwnd, WM_THEMECHANGED, 0, 0);
-        }
-        break;
-
-    case WM_THEMECHANGED:
-        if (IsDarkModeSupported()) {
-            bool const darkModeEnabled = CheckDarkModeEnabled();
-            AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
-            RefreshTitleBarThemeColor(hwnd);
-
-            int const buttons[] = { IDOK, IDCANCEL, IDC_RESIZEGRIP };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
-            SendMessage(hwndLV, WM_THEMECHANGED, 0, 0);
-
-            UpdateWindowEx(hwnd);
-        }
-        break;
-
-#endif
-
-
-    case WM_NOTIFY: {
-        auto pnmh = reinterpret_cast<LPNMHDR>(lParam);
-
-        if (pnmh->idFrom == IDC_FAVORITESDIR) {
-            switch(pnmh->code) {
-            case LVN_GETDISPINFO:
-                DirList_GetDispInfo(hwndLV, lParam, Flags.NoFadeHidden);
-                break;
-
-            case LVN_DELETEITEM:
-                DirList_DeleteItem(hwndLV, lParam);
-                break;
-
-            case LVN_ITEMCHANGED: {
-                NM_LISTVIEW *pnmlv = reinterpret_cast<NM_LISTVIEW*>(lParam);
-                DialogEnableControl(hwnd,IDOK,(pnmlv->uNewState & LVIS_SELECTED));
-            }
-            break;
-
-            case NM_DBLCLK:
-                if (ListView_GetSelectedCount(GetDlgItem(hwnd, IDC_FAVORITESDIR))) {
-                    SendWMCommand(hwnd, IDOK);
-                }
-                break;
-            }
-        }
-    }
-    return TRUE;
-
-
-    case WM_COMMAND:
-
-        switch(LOWORD(wParam)) {
-
-        case IDC_GETFAVORITESDIR: {
-            WCHAR szTitle[SMALL_BUFFER] = { L'\0' };
-            GetLngString(IDS_MUI_FAVORITES, szTitle, COUNTOF(szTitle));
-            if (_BrowseDirectorySetting(hwnd, szTitle, Settings.FavoritesDir, L"FavoritesDlg")) {
-                if (DirList_Fill(hwndLV,Settings.FavoritesDir.c_str(),DL_ALLOBJECTS,nullptr,false,Flags.NoFadeHidden,DS_NAME,false) < 0) {
-                    EndDialog(hwnd, IDCANCEL);
-                    return TRUE;
-                }
-                DirList_StartIconThread(hwndLV);
-                ListView_EnsureVisible(hwndLV,0,false);
-                ListView_SetItemState(hwndLV,0,LVIS_FOCUSED,LVIS_FOCUSED);
-            }
-            PostMessage(hwnd,WM_NEXTDLGCTL,reinterpret_cast<WPARAM>(hwndLV),1);
-        }
-        break;
-
-        case IDOK: {
-            auto lpdli = reinterpret_cast<LPDLITEM>(GetWindowLongPtr(hwnd,DWLP_USER));
-            lpdli->mask = DLI_FILENAME | DLI_TYPE;
-            lpdli->ntype = DLE_NONE;
-            DirList_GetItem(hwndLV,(-1),lpdli);
-
-            if (lpdli->ntype != DLE_NONE) {
-                EndDialog(hwnd,IDOK);
-            } else {
-                SimpleBeep();
-            }
-        }
-        break;
-
-        case IDCANCEL:
-            EndDialog(hwnd,IDCANCEL);
-            break;
-
-        }
-
-        return TRUE;
-
-    }
-
-    return FALSE;
-
-}
-
-
-//=============================================================================
-//
 //  FavoritesDlg()
 //
 bool FavoritesDlg(HWND hwnd, std::wstring& path)
@@ -2238,8 +2062,10 @@ bool FavoritesDlg(HWND hwnd, std::wstring& path)
     DLITEM dliFavorite = { 0 };
     dliFavorite.mask = DLI_FILENAME;
     dliFavorite.pthFileName = filename.data();
+    DirListDialog dialog = { &dliFavorite, &Settings.FavoritesDir, &Settings.FavoritesDlgSizeX, &Settings.FavoritesDlgSizeY,
+                             IDC_FAVORITESDIR, IDC_GETFAVORITESDIR, IDC_FAVORITESDESCR, IDS_MUI_FAVORITES, L"FavoritesDlg", nullptr };
     if (IsYesOkay(ThemedDialogBoxParam(Globals.hLngResContainer,MAKEINTRESOURCE(IDD_MUI_FAVORITES),
-                                       hwnd,FavoritesDlgProc,reinterpret_cast<LPARAM>(&dliFavorite)))) {
+                                       hwnd,DirListDlgProc,reinterpret_cast<LPARAM>(&dialog)))) {
         filename.resize(wcslen(filename.c_str()));
         path.swap(filename);
         return true;
@@ -3906,8 +3732,9 @@ CASE_WM_CTLCOLOR_SET:
         switch(LOWORD(wParam)) {
         case IDOK: {
             BOOL fTranslated1 = FALSE, fTranslated2 = FALSE;
-            int const _iNewTabWidth = GetDlgItemInt(hwnd, IDC_TAB_WIDTH, &fTranslated1, FALSE);
-            int const _iNewIndentWidth = GetDlgItemInt(hwnd, IDC_INDENT_DEPTH, &fTranslated2, FALSE);
+            // the ranges LoadSettings() accepts
+            int const _iNewTabWidth = static_cast<int>(std::clamp<UINT>(GetDlgItemInt(hwnd, IDC_TAB_WIDTH, &fTranslated1, FALSE), 1, 1024));
+            int const _iNewIndentWidth = static_cast<int>(std::min<UINT>(GetDlgItemInt(hwnd, IDC_INDENT_DEPTH, &fTranslated2, FALSE), 1024));
 
             if (fTranslated1 && fTranslated2) {
                 Settings.TabWidth = _iNewTabWidth;
@@ -4916,7 +4743,7 @@ static INT_PTR CALLBACK AutoSaveBackupSettingsDlgProc(HWND hwnd, UINT umsg, WPAR
             options |= IsButtonChecked(hwnd, IDC_AUTOSAVE_SHUTDOWN) ? ASB_Shutdown : ASB_None;
 
             options |= IsButtonChecked(hwnd, IDC_AS_BACKUP_ENABLE) ? ASB_Backup : ASB_None;
-            options |= IsButtonChecked(hwnd, IDC_AS_BACKUP_SIDEBYSIDE) ? ASB_OnAutoSave : ASB_None;
+            options |= IsButtonChecked(hwnd, IDC_AS_BACKUP_AUTOSAVE) ? ASB_OnAutoSave : ASB_None;
             options |= IsButtonChecked(hwnd, IDC_AS_BACKUP_SIDEBYSIDE) ? ASB_SideBySide : ASB_None;
 
             Settings.AutoSaveOptions = static_cast<AutoSaveBackupOptions>(options);
@@ -5249,7 +5076,7 @@ WINDOWPLACEMENT WindowPlacementFromInfo(HWND hwnd, const WININFO* pWinInfo, SCRE
             FitIntoMonitorGeometry(&rc, &winfo, mode, false);
         }
         if (pWinInfo->max) {
-            wndpl.flags &= WPF_RESTORETOMAXIMIZED;
+            wndpl.flags |= WPF_RESTORETOMAXIMIZED;
         }
     } else {
         RECT rc = { 0 };
@@ -5941,12 +5768,9 @@ void SetWindowTitle(HWND hwnd, LPCWSTR filePath, const TITLEPROPS_T properties, 
             forceRedraw = true;
         }
     }
-    for (size_t i = 0; i < COUNTOF(s_compTitleExcerpt); ++i) {
-        if (s_compTitleExcerpt[i] != lpszExcerpt[i]) {
-            forceRedraw = true;
-            bExcerptChanged = true;
-            break;
-        }
+    if (wcsncmp(s_compTitleExcerpt, lpszExcerpt, COUNTOF(s_compTitleExcerpt)) != 0) {
+        forceRedraw = true;
+        bExcerptChanged = true;
     }
     // assuming path is normalized (for speed)
     if (s_wchCachedFilePath.empty() || filePathLength == 0 ||
@@ -7555,15 +7379,13 @@ static DWORD _CanonicalizeInitialDir(LPCWSTR initialDir, std::wstring& directory
         }
         WIN32_FILE_ATTRIBUTE_DATA attributes;
         DWORD const queried = Path_QueryAttributesPath(directory.c_str(), &attributes);
-        if (queried == ERROR_OUTOFMEMORY) { return queried; }
         if (queried == ERROR_SUCCESS && IsExistingFile(attributes.dwFileAttributes)) {
             directory.resize(Path_DirectoryViewText(directory.c_str()).size());
         }
     }
-    // A failed query or an unavailable Documents folder falls back; an allocation failure is reported.
+    // A failed query or an unavailable Documents folder falls back; a Documents allocation failure is reported.
     WIN32_FILE_ATTRIBUTE_DATA attributes;
     DWORD error = Path_QueryAttributesPath(directory.c_str(), &attributes);
-    if (error == ERROR_OUTOFMEMORY) { return error; }
     if (error != ERROR_SUCCESS || !IsExistingDirectory(attributes.dwFileAttributes)) {
         error = Path_GetKnownFolderText(FOLDERID_Documents, directory);
     }
@@ -7591,7 +7413,6 @@ static DWORD _ResolveOpenInitialDir(LPCWSTR initialDir, std::wstring& directory)
         }
         WIN32_FILE_ATTRIBUTE_DATA attributes;
         DWORD const queried = Path_QueryAttributesPath(recent.c_str(), &attributes);
-        if (queried == ERROR_OUTOFMEMORY) { return queried; }
         if (queried == ERROR_SUCCESS && IsExistingDirectory(attributes.dwFileAttributes)) {
             return _CanonicalizeInitialDir(recent.c_str(), directory, false);
         }
@@ -7650,9 +7471,12 @@ static int _ConvertFilterStrToSpec(LPCWSTR lpFilter, COMDLG_FILTERSPEC **ppSpec)
 
 // ============================================================================
 //
-//  _ShowFileOpenDialog()
+//  _ShowFileDialog()
+//  clsid: CLSID_FileOpenDialog or CLSID_FileSaveDialog; context names a failure report.
 //
-static bool _ShowFileOpenDialog(
+static bool _ShowFileDialog(
+    REFCLSID clsid,
+    LPCWSTR context,
     HWND hwndOwner,
     std::wstring& filePath,
     LPCWSTR lpInitialDir,
@@ -7663,10 +7487,10 @@ static bool _ShowFileOpenDialog(
     bool result = false;
     DWORD error = ERROR_SUCCESS;
 
-    IFileOpenDialog *pfd = nullptr;
+    IFileDialog *pfd = nullptr;
     HRESULT hr = CoCreateInstance(
-        CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-        IID_IFileOpenDialog, reinterpret_cast<void **>(&pfd));
+        clsid, nullptr, CLSCTX_INPROC_SERVER,
+        IID_IFileDialog, reinterpret_cast<void **>(&pfd));
     if (FAILED(hr)) {
         return false;
     }
@@ -7728,93 +7552,7 @@ static bool _ShowFileOpenDialog(
     }
     pfd->Release();
     if (error != ERROR_SUCCESS) {
-        InfoBoxLastError(L"OpenFileDlg", error);
-    }
-    return result;
-}
-
-
-// ============================================================================
-//
-//  _ShowFileSaveDialog()
-//
-static bool _ShowFileSaveDialog(
-    HWND hwndOwner,
-    std::wstring& filePath,
-    LPCWSTR lpInitialDir,
-    LPCWSTR lpFilter,
-    LPCWSTR lpDefExt,
-    DWORD dwFosOptions)
-{
-    bool result = false;
-    DWORD error = ERROR_SUCCESS;
-
-    IFileSaveDialog *pfd = nullptr;
-    HRESULT hr = CoCreateInstance(
-        CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
-        IID_IFileSaveDialog, reinterpret_cast<void **>(&pfd));
-    if (FAILED(hr)) {
-        return false;
-    }
-
-    DWORD dwOptions = 0;
-    pfd->GetOptions(&dwOptions);
-    pfd->SetOptions(dwOptions | dwFosOptions);
-
-    COMDLG_FILTERSPEC *filterSpec = nullptr;
-    int const filterCount = _ConvertFilterStrToSpec(lpFilter, &filterSpec);
-    if (filterCount > 0) {
-        pfd->SetFileTypes(static_cast<UINT>(filterCount), filterSpec);
-    }
-
-    if (lpDefExt && *lpDefExt) {
-        pfd->SetDefaultExtension(lpDefExt);
-    }
-
-    if (lpInitialDir && *lpInitialDir) {
-        IShellItem *psiDir = nullptr;
-        if (SUCCEEDED(SHCreateItemFromParsingName(lpInitialDir, nullptr,
-                IID_IShellItem, reinterpret_cast<void **>(&psiDir)))) {
-            pfd->SetFolder(psiDir);
-            psiDir->Release();
-        }
-    }
-
-    if (!filePath.empty()) {
-        LPCWSTR fileName = Path_FindFileNamePath(filePath.c_str());
-        if (fileName && *fileName) {
-            pfd->SetFileName(fileName);
-        }
-    }
-
-    hr = pfd->Show(hwndOwner);
-
-    if (SUCCEEDED(hr)) {
-        IShellItem *psiResult = nullptr;
-        hr = pfd->GetResult(&psiResult);
-        if (SUCCEEDED(hr) && psiResult) {
-            LPWSTR pszPath = nullptr;
-            hr = psiResult->GetDisplayName(SIGDN_FILESYSPATH, &pszPath);
-            if (SUCCEEDED(hr) && pszPath) {
-                std::wstring selectedPath(pszPath);
-                filePath.swap(selectedPath);
-                result = true;
-            } else {
-                error = hr == E_OUTOFMEMORY ? ERROR_OUTOFMEMORY : ERROR_GEN_FAILURE;
-            }
-            CoTaskMemFree(pszPath);
-            psiResult->Release();
-        } else {
-            error = hr == E_OUTOFMEMORY ? ERROR_OUTOFMEMORY : ERROR_GEN_FAILURE;
-        }
-    }
-
-    if (filterSpec) {
-        FreeMem(filterSpec);
-    }
-    pfd->Release();
-    if (error != ERROR_SUCCESS) {
-        InfoBoxLastError(L"SaveFileDlg", error);
+        InfoBoxLastError(context, error);
     }
     return result;
 }
@@ -7833,7 +7571,7 @@ bool FileOpenDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir,
         assert("FileOpenDlg: lpInitialDir must be non-null" && false);
         return false;
     }
-    return _ShowFileOpenDialog(hwnd, filePath, lpInitialDir, lpFilter, lpDefExt, dwFosOptions);
+    return _ShowFileDialog(CLSID_FileOpenDialog, L"OpenFileDlg", hwnd, filePath, lpInitialDir, lpFilter, lpDefExt, dwFosOptions);
 }
 
 bool FileSaveDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir,
@@ -7843,7 +7581,7 @@ bool FileSaveDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir,
         assert("FileSaveDlg: lpInitialDir must be non-null" && false);
         return false;
     }
-    return _ShowFileSaveDialog(hwnd, filePath, lpInitialDir, lpFilter, lpDefExt, dwFosOptions);
+    return _ShowFileDialog(CLSID_FileSaveDialog, L"SaveFileDlg", hwnd, filePath, lpInitialDir, lpFilter, lpDefExt, dwFosOptions);
 }
 
 // ============================================================================
@@ -7871,7 +7609,7 @@ bool OpenFileDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir)
     LPCWSTR defExt = StrIsNotEmpty(szDefExt) ? szDefExt : Settings2.DefaultExtension;
     LPCWSTR initDir = directory.empty() ? nullptr : directory.c_str();
 
-    return _ShowFileOpenDialog(hwnd, filePath, initDir, szFilter, defExt,
+    return _ShowFileDialog(CLSID_FileOpenDialog, L"OpenFileDlg", hwnd, filePath, initDir, szFilter, defExt,
                                FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST |
                                FOS_DONTADDTORECENT | FOS_SHAREAWARE);
 }
@@ -7897,7 +7635,7 @@ bool SaveFileDlg(HWND hwnd, std::wstring& filePath, const std::wstring& initialD
     LPCWSTR defExt = StrIsNotEmpty(szDefExt) ? szDefExt : Settings2.DefaultExtension;
     LPCWSTR initDir = directory.empty() ? nullptr : directory.c_str();
 
-    return _ShowFileSaveDialog(hwnd, filePath, initDir, szFilter, defExt,
+    return _ShowFileDialog(CLSID_FileSaveDialog, L"SaveFileDlg", hwnd, filePath, initDir, szFilter, defExt,
                                FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST |
                                FOS_DONTADDTORECENT);
 }

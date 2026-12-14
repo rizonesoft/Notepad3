@@ -306,6 +306,10 @@ inline INT_PTR SetDarkModeCtlColors(const HDC hdc)
     return reinterpret_cast<INT_PTR>(g_hbrDarkModeBkgBrush);
 }
 
+// std::terminate handler: names the failure and fails fast, keeping the crash report.
+// std::set_terminate is per thread, so wWinMain and each thread entry install it.
+void FatalTerminateHandler() noexcept;
+
 #endif
 
 

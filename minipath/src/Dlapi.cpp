@@ -24,6 +24,7 @@
 #include <shlwapi.h>
 #include <strsafe.h>
 #include <pathcch.h>
+#include <exception>
 #include "..\..\src\DarkMode\DarkMode.h"
 #include "..\..\src\PathLib.h"
 #include "helpers.h"
@@ -405,8 +406,10 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
 //
 //  Thread to extract file icons in the background
 //
-void WINAPIV DirList_IconThread(LPVOID lpParam)
+void WINAPIV DirList_IconThread(LPVOID lpParam) noexcept
 {
+    std::set_terminate(FatalTerminateHandler);
+
     HWND hwnd;
 
     LPDLDATA lpdl;

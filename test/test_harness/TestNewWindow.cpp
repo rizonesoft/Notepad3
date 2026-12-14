@@ -80,6 +80,8 @@ static std::wstring RenderTitleInfo() {
     return szTitle;
 }
 
+#include "DirListDialog.inc"
+static DirListDialog* favoriteDialog;
 static DLITEM* favoriteItem;
 static int favoriteSelectionType;
 static int favoriteResult;
@@ -111,7 +113,7 @@ static bool Path_ResolveShortcutText(std::wstring& path) {
     return !resolveFailure;
 }
 static LONG_PTR TestFavoriteGetWindowLongPtr(HWND, int) {
-    return reinterpret_cast<LONG_PTR>(favoriteItem);
+    return reinterpret_cast<LONG_PTR>(favoriteDialog);
 }
 int DirList_GetItem(HWND, int, LPDLITEM item) {
     favoriteMask = item->mask;
@@ -129,7 +131,8 @@ static BOOL TestFavoriteEndDialog(HWND, INT_PTR result) {
 #undef GetWindowLongPtr
 #define GetWindowLongPtr TestFavoriteGetWindowLongPtr
 #define EndDialog TestFavoriteEndDialog
-static INT_PTR CALLBACK FavoritesDlgProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM) {
+static INT_PTR CALLBACK DirListDlgProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM) {
+    auto* const data = reinterpret_cast<DirListDialog*>(GetWindowLongPtr(hwnd, DWLP_USER));
     HWND hwndLV = nullptr;
     if (message == WM_COMMAND) {
         switch (LOWORD(wParam)) {
@@ -145,10 +148,18 @@ static bool IsYesOkay(INT_PTR answer) {
 }
 #define IDD_MUI_FAVORITES 1
 #define IDD_MUI_OPENWITH 2
-static INT_PTR CALLBACK OpenWithDlgProc(HWND, UINT, WPARAM, LPARAM) { return FALSE; }
+#define IDC_OPENWITHDIR 3
+#define IDC_GETOPENWITHDIR 4
+#define IDC_OPENWITHDESCR 5
+#define IDS_MUI_OPENWITH 6
+#define IDC_FAVORITESDIR 7
+#define IDC_GETFAVORITESDIR 8
+#define IDC_FAVORITESDESCR 9
+#define IDS_MUI_FAVORITES 10
 static INT_PTR ThemedDialogBoxParam(HINSTANCE, LPCWSTR, HWND hwnd, DLGPROC proc, LPARAM parameter) {
     ++favoriteDialogOpens;
-    favoriteItem = reinterpret_cast<DLITEM*>(parameter);
+    favoriteDialog = reinterpret_cast<DirListDialog*>(parameter);
+    favoriteItem = favoriteDialog->item;
     favoriteResult = IDCANCEL;
     if (mutateDuringDialog) { mutateDuringDialog->assign(L"changed during dialog"); }
     if (mutateCurrentDuringDialog) { mutateCurrentDuringDialog->assign(L"D:\\changed\\document.txt"); }

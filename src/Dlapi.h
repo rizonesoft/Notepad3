@@ -111,6 +111,7 @@ using LPDLITEM = DLITEM*;
 int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli);
 
 
+#if 0 // unused
 //==== DlGetItemEx() ==========================================================
 
 int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
@@ -119,6 +120,7 @@ int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
 //==== DlPropertyDlg() ========================================================
 
 bool DirList_PropertyDlg(HWND hwnd,int iItem);
+#endif
 
 
 //==== DlCreateFilter() and DlMatchFilter() ===================================

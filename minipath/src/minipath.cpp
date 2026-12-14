@@ -31,6 +31,7 @@
 #include <pathcch.h>
 #include <muiload.h>
 #include <algorithm>
+#include <exception>
 #include <vector>
 
 #include "dlapi.h"
@@ -355,6 +356,8 @@ static HMODULE _LoadLanguageResources(const WCHAR* localeName)
 int WINAPI wWinMain(HINSTANCE hInstance,HINSTANCE hPrevInst,LPWSTR lpCmdLine,int nCmdShow)
 {
     UNREFERENCED_PARAMETER(hPrevInst);
+
+    std::set_terminate(FatalTerminateHandler);
 
     // load DLLs only from System32 or by full path (DLL planting)
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);

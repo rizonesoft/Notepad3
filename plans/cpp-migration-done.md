@@ -779,6 +779,14 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
   - `FileSave` passes `FSF_AutoSave` and `FSF_ShutDown` to `EditSaveFile` on every path; its ordinary Save dropped them. An auto-save leaves the document as it is (no line-ending or trailing-blank fix-ups, also at shutdown) and still sets the save point.
   - The file I/O trail states both flags' meanings.
   - `TestNotepad3` passes on x86/x64; the Debug symbol check, the Release compile (Win32/x64), the idioms and docs checks pass. `FileSave` and `EditSaveFile` have no harness. No full sweep.
+- **Final review, layer 4: dialogs (user-approved findings and simplifications; all findings predate the migration).**
+  - A failed Save As or Save Copy reports the error with the chosen path; only an ordinary Save offers elevation or recreating a missing folder. Both acted on `Paths.CurrentFile`: accepting elevation after a Save As into a protected folder let the elevated instance save over the original file and never wrote the chosen one. Open point closed.
+  - `FILEVARS::wchMultiEdgeLines` (`src\TypeDefs.h`) holds `MIDSZ_BUFFER` characters like `Settings.MultiEdgeLines`; the Long Lines dialog wrote up to 256 characters into its 128.
+  - The Tabs dialog clamps the tab width to 1-1024 and the indent to 0-1024, the ranges the INI loader accepts. `DirList_Fill` returns -1 when the list is destroyed during its Shell calls instead of writing to the freed list state. The About dialog reads a clicked link of any length.
+  - Nits: the About version text prints left before top, names each rendering technology and reads "NOT SUPPORTED"; the auto-save dialog stores "backup on auto-save" from its own checkbox; `WindowPlacementFromInfo` sets `WPF_RESTORETOMAXIMIZED` instead of clearing every flag.
+  - Cancelling the toolbar bitmap selection leaves the INI file unchanged; it deleted the hot and disabled bitmap keys. Open point closed.
+  - Simplifications: one `DirListDlgProc` with a `DirListDialog` descriptor serves Open With and Favorites; one `_ShowFileDialog` serves the Open and Save dialogs; `DirList_GetItemEx` and `DirList_PropertyDlg` are in `#if 0`; three `ERROR_OUTOFMEMORY` checks after `Path_QueryAttributesPath`, which never returns it, are gone with their two regression cases; the title excerpt compares with `wcsncmp`.
+  - Tests: `TestDlapi` covers a list destroyed during a fill, `TestToolbarPaths` a cancel without INI changes; `TestNewWindow` and `TestSaveFileDialog` extract the merged functions. `TestDialogs`, `TestDlapi` (with `TestDirectoryListDialogs`, which drives the merged procedure's branches with both descriptors), `TestNotepad3` and `TestOpenDialogDirectory` pass on x86/x64; the Debug symbol check, the Release compile (Win32/x64) and the idioms check pass. `FileSave` has no harness. No full sweep.
 
 ## Completed conversion and integration stages
 

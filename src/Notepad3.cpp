@@ -3533,8 +3533,6 @@ bool SelectExternalToolBar(HWND hwnd)
     if (!FileOpenDlg(hwnd, filePath, L"", wchFilter, L"bmp",
             FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR |
             FOS_DONTADDTORECENT | FOS_SHAREAWARE | FOS_NODEREFERENCELINKS)) {
-        IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapHot", false);
-        IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapDisabled", false);
         return false;
     }
 
@@ -3547,12 +3545,6 @@ bool SelectExternalToolBar(HWND hwnd)
     }
     if (Globals.bCanSaveIniFile) {
         IniFileSetString(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapDefault", g_tchToolbarBitmap.c_str());
-    }
-
-    if (filePath.empty()) {
-        IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapHot", false);
-        IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapDisabled", false);
-        return false;
     }
 
     if (Globals.bCanSaveIniFile) {
@@ -13533,11 +13525,12 @@ bool FileSave(FileSaveFlags fSaveFlags)
     }
 
     // Save As...
-    if ((fSaveFlags & FSF_SaveAs) || (fSaveFlags & FSF_SaveCopy) || Paths.CurrentFile.empty()) {
+    bool const bSaveAsDialog = (fSaveFlags & FSF_SaveAs) || (fSaveFlags & FSF_SaveCopy) || Paths.CurrentFile.empty();
+    std::wstring filePath;
+    if (bSaveAsDialog) {
 
         static std::wstring lastSaveCopyDir;
 
-        std::wstring filePath;
         std::wstring directory;
         _PrepareSaveDialogDirectory(directory, lastSaveCopyDir, (fSaveFlags & FSF_SaveCopy) != 0);
         LPCWSTR const fileName = Path_FindFileNamePath(Paths.CurrentFile.c_str());
@@ -13605,7 +13598,10 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     } else if (!fioStatus.bCancelDataLoss) {
 
-        if (!s_bIsProcessElevated && (Globals.dwLastError == ERROR_ACCESS_DENIED)) {
+        if (bSaveAsDialog) {
+            // Elevation and directory recreation below act on the current file, not the chosen one.
+            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, filePath.c_str());
+        } else if (!s_bIsProcessElevated && (Globals.dwLastError == ERROR_ACCESS_DENIED)) {
             INT_PTR const answer = InfoBoxLng(MB_YESNO | MB_ICONSHIELD, nullptr, IDS_MUI_ERR_ACCESSDENIED, Paths.CurrentFile.c_str(), _W(SAPPNAME));
             if (IsYesOkay(answer)) {
                 if (DoElevatedRelaunch(&fioStatus, true)) {
