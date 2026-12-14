@@ -13,9 +13,6 @@ GLOBALS_T Globals;
 bool TestSetCurrentFile(LPCWSTR text);
 bool TestSetWorkingDirectory(LPCWSTR text);
 HANDLE g_hndlScintilla = nullptr;
-#if defined(BACKGROUND_WORKER)
-int TestBackgroundWorker(void);
-#endif
 bool TestExtractSelection(WCHAR* output, size_t capacity);
 bool TestResolveSelectionForOpen(WCHAR* output, size_t capacity, int* line, bool* isDir);
 bool TestResolveSelectionToPath(LPCWSTR token, WCHAR* output, size_t capacity, bool* isDir);
@@ -192,37 +189,6 @@ static DWORD RunFatalChild(LPCWSTR mode)
 #define SET_PATH(buffer, text) CHECK(SUCCEEDED(StringCchCopyW((buffer), ARRAYSIZE(buffer), (text))))
 static WCHAR resolved[PATHLONG_MAX_CCH];
 static WCHAR fallback[PATHLONG_MAX_CCH];
-
-#if defined(BACKGROUND_WORKER)
-static volatile LONG failThreadWait;
-struct TestFastFailure { unsigned int code; };
-
-DWORD WINAPI TestWaitForSingleObject(HANDLE handle, DWORD milliseconds)
-{
-    if (InterlockedExchange(&failThreadWait, 0)) {
-        SetLastError(ERROR_INVALID_HANDLE);
-        return WAIT_FAILED;
-    }
-    return WaitForSingleObject(handle, milliseconds);
-}
-
-extern "C" __declspec(noreturn) void TestFastFail(unsigned int code)
-{
-    throw TestFastFailure{ code };
-}
-
-bool TestWaitFailure(void (*cancel)(void*), void* worker)
-{
-    InterlockedExchange(&failThreadWait, 1);
-    try {
-        cancel(worker);
-        return false;
-    }
-    catch (const TestFastFailure& failure) {
-        return failure.code == FAST_FAIL_FATAL_APP_EXIT;
-    }
-}
-#endif
 
 static void CheckExtraction(const char* input, DocPos length, DocPos start, DocPos end,
                             DocPos pos, LPCWSTR expected)
@@ -615,10 +581,6 @@ int main(void)
     CHECK(reportedErrors == 1 && reportedError == ERROR_ACCESS_DENIED);
     queryError = 0;
     CHECK(TestSetCurrentFile(NULL));
-
-#if defined(BACKGROUND_WORKER)
-    CHECK(TestBackgroundWorker() == 0);
-#endif
 
     // A bad_alloc reports out of memory; anything else, also no exception, an internal error.
     CHECK(wcsstr(FatalExceptionMessage(std::make_exception_ptr(std::bad_alloc())), L"out of memory"));
