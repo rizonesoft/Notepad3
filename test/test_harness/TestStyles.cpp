@@ -35,6 +35,11 @@ int main(void)
     CHECK(Style_WildcardMatchLexer(L"unknown.zzz") == NULL);
     CHECK(Style_WildcardMatchLexer(L"") == NULL);
 
+    // color definition hotspot formats of #80112233: red 0x11, green 0x22, blue 0x33 for ARGB
+    CHECK(ARGB_TO_COLREF(0x80112233u) == RGB(0x11, 0x22, 0x33) && ARGB_GET_ALPHA(0x80112233u) == 0x80);
+    CHECK(RGBA_TO_COLREF(0x80112233u) == RGB(0x80, 0x11, 0x22));
+    CHECK(BGRA_TO_COLREF(0x80112233u) == RGB(0x22, 0x11, 0x80));
+
     if (failures) return 1;
     puts("Styles selection tests passed.");
     return 0;

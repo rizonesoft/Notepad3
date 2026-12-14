@@ -5371,7 +5371,8 @@ static std::wstring _EscapeWebTemplateEnvironment(LPCWSTR webTemplate)
         }
         if (close != std::wstring::npos) {
             std::wstring const name = source.substr(i + 1, close - i - 1);
-            if (GetEnvironmentVariableW(name.c_str(), nullptr, 0) != 0) {
+            // The selection placeholder wins over a variable named s.
+            if (name != L"s" && GetEnvironmentVariableW(name.c_str(), nullptr, 0) != 0) {
                 result.append(L"%%").append(name).append(L"%%");
                 i = close + 1;
                 continue;

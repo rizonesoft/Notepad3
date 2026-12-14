@@ -162,7 +162,7 @@ constexpr BYTE GetAValue(COLORALPHAREF rgba) noexcept
 
 constexpr COLORREF ARGB_TO_COLREF(unsigned x) noexcept
 {
-    return x & 0xFFFFFFu;
+    return ((x >> 16) & 0xFFu) | (((x >> 8) & 0xFFu) << 8) | ((x & 0xFFu) << 16);
 }
 constexpr COLORREF RGBA_TO_COLREF(unsigned x) noexcept
 {

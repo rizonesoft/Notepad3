@@ -3978,7 +3978,7 @@ bool Style_StrGetColor(LPCWSTR lpszStyle, COLOR_LAYER layer, COLORALPHAREF* rgba
         *rgbaOrig = color;
     }
     if (bFGLayer && UseDarkMode()) {
-        color = AxRGB(GetAValue(color), ContrastColor(ARGB_TO_COLREF(color), (static_cast<float>(Settings.DarkModeHiglightContrast) / 100.0f)));
+        color = AxRGB(GetAValue(color), ContrastColor(color,(static_cast<float>(Settings.DarkModeHiglightContrast) / 100.0f)));
     }
     if (rgba) {
         *rgba = color;

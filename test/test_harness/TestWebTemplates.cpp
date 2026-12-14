@@ -703,6 +703,13 @@ int wmain() {
         launches.size() == 1 && launches[0].file == L"https://example.test/?q=selected text&p=100%" && reportedErrors == 0);
     SetEnvironmentVariableW(L"NP3_PCT_TEST", nullptr);
     reset();
+    SetEnvironmentVariableW(L"S", L"variable");
+    first = L"https://example.test/?q=%s%%20more";
+    RunAction();
+    check("selection placeholder before an escaped percent sign is not read as the variable s",
+        launches.size() == 1 && launches[0].file == L"https://example.test/?q=selected text%20more" && reportedErrors == 0);
+    SetEnvironmentVariableW(L"S", nullptr);
+    reset();
     check("HTTP hyperlink uses the current document directory",
         RunHyperlinkShell(L"https://example.test/", SW_SHOWNORMAL) && launches.size() == 1
         && launches[0].directory == L"C:\\Notes" && !launches[0].nullDirectory);

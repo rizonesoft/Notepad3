@@ -50,7 +50,6 @@ CheckMode(mode, expected8) {
     Expect("mode " . mode . ": OK without a change keeps the text", GetDocText(), "rgb  #112233 end`nargb #80112233 end`n")
     SetDocText("rgb  #112233 end`nargb #80112233 end`n")
 }
-; ARGB_TO_COLREF (src\TypeDefs.h) uses 0xRRGGBB as a COLORREF (0x00BBGGRR): red and blue swap in mode 1
 CheckMode(1, "17,34,51")   ; #AARRGGBB
 CheckMode(2, "128,17,34")  ; #RRGGBBAA
 CheckMode(3, "34,17,128")  ; #BBGGRRAA
