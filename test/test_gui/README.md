@@ -133,6 +133,7 @@ Known product failures are in [Known failures](#known-failures).
 | `open-at-caret-nonascii` | Open at caret, Alt+click and Ctrl+click on non-ASCII paths. | Link underline. |
 | `open-lnk` | A `.lnk` opens its target, from the command line and the Open dialog. | – |
 | `recent-favorites-icons` | Recent Files and Favorites with many entries close early without a crash; icons load. | Icon look. |
+| `replace-statusbar` | Replace dialog status line after a failed Replace, Replace All and Replace in Selection, each with its "No match found" box. | – |
 | `resizable-dialogs` | Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink. | Two-pane dialogs. |
 | `run-dialog` | `%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole. | Browse elsewhere. |
 | `settings-dialog-limits` | Long Lines Settings shows a 40-column list again; Tab Settings clamps width 0 to 1 and indent 5000 to 1024. | – |

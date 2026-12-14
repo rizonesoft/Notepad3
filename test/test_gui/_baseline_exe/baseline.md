@@ -62,6 +62,7 @@ every section below count alike.
 - codec-commands | url decode 1000 spaces | follows from the failed encode
 - find-box-patterns | wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen
 - find-box-patterns | Ctrl+F3 after a wildcard search finds the literal selection | the baseline searches the selection as a wildcard pattern
+- replace-statusbar | replace without a match (wrap on) - status* | the baseline lets the dialog's reactivation after the box replace the find state
 - settings-dialog-limits | long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
 - settings-dialog-limits | tab settings* | the baseline stores the tab width and the indentation size unclamped
 - sort-lines-invalid-utf8 | saved bytes | the baseline replaces invalid UTF-8 bytes by U+FFFD when it sorts
