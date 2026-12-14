@@ -47,5 +47,7 @@ The BOM-less UTF-16 fixtures have 289 UTF-16 code units, 220 dominant-position N
 
 The local `test\test_regression\TestUchardet.ps1` runner compares the extracted application detector call against the retained C facade using real language models on x86 or x64. It covers language filters, BOMs, legacy and stateful samples, output-buffer truncation, and a test-injected charset-copy failure. Encoding mapping is stubbed; it does not exercise the full editor load path or inject prober allocation failures. `test\test_files\encoding\uchardet` holds uchardet's upstream test suite (`uchardet-tests.c` and per-language fixtures); no Notepad3 runner builds or reads it.
 
+For Latin text without bytes 0x80–0x9F, the bundled UCHARDET reports ISO-8859-1, not Windows-1252: `nsSBCSGroupProber` keeps the first prober on a tie, and the ISO-8859-1 German model precedes the Windows-1252 one. Notepad3 maps a candidate to ANSI only when its code page is the system one (`_MapStdEncodingString2CPI` in `src\uchardet\EncodingDetection.cpp`), so a fixture expecting ANSI needs a Windows-1252-only character such as `€`.
+
 Do not rely on the Boolean `IsTextUnicode()` return: it is false for the BE fixture even though useful reverse-order flags are set; inspect the flags.
 

@@ -234,12 +234,12 @@ Automated on x64 by `minipath\test\test_gui` after the linked build; by hand, ea
 
 No code changed; each check confirms a cause read from the code (`plans\cpp-migration-continuation.md`, "Proposed bug fixes"). On the current build:
 
-- [ ] `customize-schemes-font` with Windows in light mode: both failing checks pass (the failure needs dark mode).
-- [ ] `mark-occurrences-large` with `FileLoadWarningMB=2048` in its `settings.ini` (temporary edit): both mark checks pass.
-- [ ] By hand, default settings: open a file over 4 MB (accept the warning), then a small file; select a word: Mark Occurrences marks it and the status bar follows the caret (the inferred variant of the same bug).
-- [ ] `file-watch-modes` with `FileCheckInterval=200` in its `settings.ini` (temporary edit): `message box - switched to a new document` passes (the save prompt is a race with the 500 ms poll).
-- [ ] `find-statusbar`: unchanged failures (`next 1`, `next wraps`, `previous wraps`, `not found`); the fix comes with the bug-fix batch.
-- [ ] `modelines-encoding` with `DevDebugMode=1` in `[Settings2]` (temporary edit): the large Windows-1252 file shows `ISO-8859-1` as the detected encoding in the title.
+- [x] `customize-schemes-font` with Windows in light mode: both failing checks pass (the failure needs dark mode).
+- [x] `mark-occurrences-large` with `FileLoadWarningMB=2048` in its `settings.ini` (temporary edit): whole-word marks pass (100 marks); `last match marked` fails on a fixture defect (it probes column 13, the match on line 119400 starts at 16).
+- [ ] By hand, default settings: open a file over 4 MB (accept the warning), then a small file; select a word: not reproduced. Brace matching and the toolbar follow the selection, so notifications stay on; the in-text marks are missing in a fresh instance too (see the open point's "Unexplained").
+- [x] `file-watch-modes` with `FileCheckInterval=200` in its `settings.ini` (temporary edit): `message box - switched to a new document` passes (the save prompt is a race with the 500 ms poll); with 500 ms it fails with a save prompt for an unmodified buffer.
+- [x] `find-statusbar`: the four predicted checks fail (`next 1`, `next wraps`, `previous wraps`, `not found`), each showing `[>>--]`; the fix comes with the bug-fix batch.
+- [x] `modelines-encoding` with `DevDebugMode=1` in `[Settings2]` (temporary edit; a relative `/f` path resolves against the exe's directory): the large Windows-1252 file shows `UCD(83.8%)=ISO-8859-1` in the title.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
