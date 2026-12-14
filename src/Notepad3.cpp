@@ -7858,6 +7858,7 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
         } else {
             EditClearAllOccurrenceMarkers(Globals.hwndEdit);
         }
+        UpdateToolbar();
         break;
 
     case IDM_VIEW_MARKOCCUR_BOOKMARKS:
@@ -7878,6 +7879,7 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
             EditToggleView(Globals.hwndEdit);
         }
         CheckCmd(GetMenu(hwnd), IDM_VIEW_TOGGLE_VIEW, FocusedView.HideNonMatchedLines);
+        UpdateToolbar();
         break;
 
     case IDM_VIEW_FV_FOLD:

@@ -2623,7 +2623,8 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
 
         DocPos start = rangeStart;
         DocPos end = rangeEnd;
-        DocPos iPos = _FindInTarget(wchFind, sFlags, &start, &end, false, FR_UPD_MODES::FRMOD_NORM);
+        // FRMOD_IGNORE: the pass ends on a failed search, which must not become the find state.
+        DocPos iPos = _FindInTarget(wchFind, sFlags, &start, &end, false, FR_UPD_MODES::FRMOD_IGNORE);
 
         if (!bMultiSel) {
             SciCall_SetIndicatorCurrent(INDIC_NP3_MARK_OCCURANCE); // once: doc-change notifications are disabled (LimitNotifyEvents)
@@ -2651,7 +2652,7 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
             }
             start = end;
             end = rangeEnd;
-            iPos = _FindInTarget(wchFind, sFlags, &start, &end, true, FR_UPD_MODES::FRMOD_NORM);
+            iPos = _FindInTarget(wchFind, sFlags, &start, &end, true, FR_UPD_MODES::FRMOD_IGNORE);
         };
         Globals.iSelectionMarkNumber = found;
         Globals.iMarkOccurrencesCount = count;

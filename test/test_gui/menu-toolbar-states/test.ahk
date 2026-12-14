@@ -32,23 +32,6 @@ ExpectTb(check, fn, id, want) {
     }
     ExpectTrue(check, TbWait(fn, id, want), "toolbar state is " . (fn(id) ? "on" : "off") . ", expected " . (want ? "on" : "off"))
 }
-; Toggle View and Mark Occurrences do not call UpdateToolbar: on a mismatch, tell a stale toolbar
-; (follows after the next caret move) from a wrong state.
-ExpectTbOrStale(check, fn, id, want) {
-    if !TbPresent(id) {
-        Warn(check, "toolbar button " . id . " not on the toolbar")
-        return
-    }
-    if TbWait(fn, id, want) {
-        Pass(check)
-        return
-    }
-    Fail(check, "toolbar state is " . (fn(id) ? "on" : "off") . " 2 s after the command, expected " . (want ? "on" : "off"))
-    caret := Sci(2008), anchor := Sci(2009)
-    Sci(2025, 0) ; SCI_GOTOPOS
-    Sci(2160, anchor, caret)
-    Info(check, "after a caret move the toolbar state is " . (TbWait(fn, id, want) ? "as expected (stale toolbar)" : "still wrong"))
-}
 ; Change history off, or on from off, asks whether to clear the undo history (_ApplyChangeHistoryMode): Yes.
 ChgHist(cmd) {
     Np3Cmd(cmd)
@@ -136,13 +119,13 @@ Sci(2160, 0, 5) ; select "apple" to mark its occurrences
 Sleep(500)
 Np3CmdSync(41046)
 ExpectMenu("toggle view on: menu", 41046, true)
-ExpectTbOrStale("toggle view on: toolbar", TbChecked, 11025, true)
+ExpectTb("toggle view on: toolbar", TbChecked, 11025, true)
 Np3CmdSync(41046)
 ExpectMenu("toggle view off: menu", 41046, false)
 Np3CmdSync(41032) ; IDM_VIEW_MARKOCCUR_ONOFF: off
 InitMenu()
 ExpectTrue("toggle view: menu disabled without mark occurrences", !MenuEnabled(41046), "GetMenuState " . MenuState(41046))
-ExpectTbOrStale("toggle view: toolbar disabled without mark occurrences", TbEnabled, 11025, false)
+ExpectTb("toggle view: toolbar disabled without mark occurrences", TbEnabled, 11025, false)
 
 ; --- View submenus checked by position
 view := ViewMenu()

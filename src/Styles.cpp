@@ -4028,7 +4028,7 @@ bool Style_StrGetStrokeWidth(HWND hwnd, int indicID, LPCWSTR lpszStyle, int *piS
         int iStrkWdth = 1;
         if (Style_StrGetSizeInt(lpszStyle, &iStrkWdth)) {
             iStrkWdth = ScaleIntToDPI(hwnd, iStrkWdth * 100);
-            *piStrokeWidth = std::clamp<int>(iStrkWdth, 100, 64000);
+            *piStrokeWidth = std::clamp<int>(iStrkWdth, 100, 1000); // Scintilla ignores a stroke width above 1000
             return true;
         }
     }
@@ -4399,7 +4399,7 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
     bool const bIsStrikeout = Style_StrHasAttribute(lpszStyle, FontEffects[FE_STRIKEOUT]);
 
     COLORREF fgColor = 0L;
-    Style_StrGetColor(lpszStyle, COLOR_LAYER::FOREGROUND_LAYER, &fgColor, nullptr, true);
+    Style_StrGetColor(lpszStyle, COLOR_LAYER::FOREGROUND_LAYER, nullptr, &fgColor, true); // stored, not dark-mode contrasted
 
     // Font Quality
     WCHAR wchFontQuality[80] = { L'\0' };
@@ -4535,7 +4535,7 @@ bool Style_SelectFont(HWND hwnd, LPWSTR lpszStyle, int cchStyle, LPCWSTR sLexerN
     }
 
     COLORREF fgColorDefault = 0L;
-    Style_StrGetColor(L"", COLOR_LAYER::FOREGROUND_LAYER, &fgColorDefault, nullptr, true);
+    Style_StrGetColor(L"", COLOR_LAYER::FOREGROUND_LAYER, nullptr, &fgColorDefault, true);
     if (cf.rgbColors != fgColorDefault) {
         WCHAR fgColorStr[32] = { L'\0' };
         Style_PrintfCchColor(fgColorStr, COUNTOF(fgColorStr), L"; ", COLOR_LAYER::FOREGROUND_LAYER, cf.rgbColors);
@@ -4569,7 +4569,8 @@ bool Style_SelectColor(HWND hwnd,bool bForeGround,LPWSTR lpszStyle,int cchStyle,
 
     COLOR_LAYER const layer = (bForeGround ? COLOR_LAYER::FOREGROUND_LAYER : COLOR_LAYER::BACKGROUND_LAYER);
     COLORREF dRGBResult = 0;
-    Style_StrGetColor(lpszStyle, layer, &dRGBResult, nullptr, true);
+    // rgbaOrig: the stored color, without the dark-mode contrast applied to a foreground
+    Style_StrGetColor(lpszStyle, layer, nullptr, &dRGBResult, true);
 
     CHOOSECOLOR cc = { sizeof(CHOOSECOLOR) };
     cc.hwndOwner = hwnd;
@@ -4607,7 +4608,7 @@ bool Style_SelectColor(HWND hwnd,bool bForeGround,LPWSTR lpszStyle,int cchStyle,
 
     } else { // set background
 
-        if (Style_StrGetColor(lpszStyle, COLOR_LAYER::FOREGROUND_LAYER, &dColor, nullptr, false)) {
+        if (Style_StrGetColor(lpszStyle, COLOR_LAYER::FOREGROUND_LAYER, nullptr, &dColor, false)) {
             Style_PrintfCchColor(tch, COUNTOF(tch), L"; ", COLOR_LAYER::FOREGROUND_LAYER, dColor);
             StringCchCat(szNewStyle,COUNTOF(szNewStyle),tch);
         }

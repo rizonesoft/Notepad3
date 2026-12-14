@@ -1,5 +1,6 @@
 ; Customize Schemes: Select Font for the current lexer's default, a normal style and the global default
 ; (each gets its own font dialog title), foreground and background colors; after OK the editor uses them.
+; Dark mode is on (settings.ini): the style keeps the picked foreground, the editor shows it contrasted once.
 #Include %A_ScriptDir%\..\lib\Np3Gui.ahk
 
 ; ids: IDC_STYLELIST 18053, IDC_STYLELABEL 18058, IDC_STYLEFORE 18059, IDC_STYLEBACK 18060,
@@ -116,10 +117,11 @@ TreeSelect(dlg, tv, lexerNode)
 Info("lexer default style at OK", StyleText(dlg))
 ExpectTrue("Customize Schemes closes with OK", DlgEnd(dlg, IDOK))
 Sleep(300)
-Expect("editor default foreground", Format("0x{:06X}", Sci(2481, 32)), "0x302010") ; SCI_STYLEGETFORE(STYLE_DEFAULT), BGR
+; SCI_STYLEGETFORE(STYLE_DEFAULT), BGR: #102030 at DarkModeHiglightContrast 75 is #2C3844 (0.75 * (c - 128) + 128)
+Expect("editor default foreground", Format("0x{:06X}", Sci(2481, 32)), "0x44382C")
 Expect("editor default background", Format("0x{:06X}", Sci(2482, 32)), "0xD0E0F0") ; SCI_STYLEGETBACK
 r := SciRemote(2486, 32, , 128) ; SCI_STYLEGETFONT
 Expect("editor default font", StrGet(r[2], "UTF-8"), "Courier New")
 
-Manual("rendering", "check the preview and the editor show the font and colors, also with dark mode on")
+Manual("rendering", "check the preview and the editor show the font and colors, also with dark mode off")
 Np3Finish()

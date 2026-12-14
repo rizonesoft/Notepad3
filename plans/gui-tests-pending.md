@@ -263,6 +263,15 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Auto-reload and Monitoring Log (View > View Mode > Monitoring Log): every change reloads, no prompt, no indicator left after the reload.
 - [ ] Delete the open file, then restore it: the deletion prompt appears once; a rename-over save (atomic save by another editor) reloads instead.
 
+## Confirmed causes plus one-liners: Find status, Select Font, Toggle View toolbar, stroke clamp (GUI-test failures open point)
+
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests find-statusbar,customize-schemes-font,customize-schemes-clamp,menu-toolbar-states -Baseline` (the checks listed in `baseline.md` for these fixtures pass). By hand:
+
+- [ ] Find with Mark Occurrences on: Find Next, a wrap in both directions and a not-found search show their own status symbols; Find Next after a Replace All works.
+- [ ] Dark mode, Customize Schemes: pick a foreground, then a background, then Select Font with OK: the style's `fore:` value stays the picked one; the editor shows it contrasted once; the color dialog opens with the stored color. Light mode: unchanged.
+- [ ] Toggle View and View > Mark Occurrences on/off: the toolbar buttons follow at once, without a caret move.
+- [ ] Mark occurrences style with `size:999`: the indicator stroke is 1000 (thick), not the previous width.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).
