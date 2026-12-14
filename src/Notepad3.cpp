@@ -4722,11 +4722,11 @@ static DWORD DropFilesProc(CLIPFORMAT cf, HGLOBAL hData, HWND hWnd, DWORD dwKeyS
 //  MsgCopyData() - Handles WM_COPYDATA
 //
 //
-// A copy of the sender's block, or nullptr for a block shorter than np3params; four zero WCHARs past
-// the copy terminate each of the four strings whatever the sender wrote.
+// A copy of the sender's block, or nullptr for a block shorter than np3params or of odd size (its last
+// byte would pair with the padding); four zero WCHARs past the copy terminate each of the four strings.
 static LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
 {
-    if (!pcds->lpData || (pcds->cbData < sizeof(np3params))) {
+    if (!pcds->lpData || (pcds->cbData < sizeof(np3params)) || ((pcds->cbData % sizeof(WCHAR)) != 0)) {
         return nullptr;
     }
     auto const params = static_cast<LPnp3params>(AllocMem(static_cast<size_t>(pcds->cbData) + (4 * sizeof(WCHAR)), HEAP_ZERO_MEMORY));

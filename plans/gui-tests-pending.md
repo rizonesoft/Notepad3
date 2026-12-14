@@ -378,6 +378,12 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 2. With `ReuseWindow=1` and one instance open: `Notepad3.exe /s Python /m needle file.txt` opens the file in that instance with the Python scheme and finds `needle`; `/t "Excerpt" file.txt` shows the excerpt in the title. With `SingleFileInstance=1` and the file already open: `/s Python file.txt` keeps the scheme and the find pattern handoff works.
 3. Start a shutdown, cancel it in the "apps are preventing shutdown" screen (an unsaved document in another editor): Notepad3 keeps its tray icon, file watching (external change is noticed), AutoSave and drag and drop.
 4. With `MultiFileArg=1`: `Notepad3.exe - a.txt b.txt c.txt` opens three windows; icons in title bar, taskbar, message boxes and the grepWin menu entry look as before.
+## Final review, layer 8: MiniPath
+
+1. Start a shutdown and cancel it (an unsaved document in another editor): MiniPath keeps working; change into another folder and add a file to it: the list refreshes, no crash.
+2. With MiniPath open, start `minipath.exe C:\Windows`: the running instance shows `C:\Windows`.
+3. Settings with Clear Read-Only and Rename On Collision: copy a read-only file into a folder that already holds a read-only file of that name: the new copy ("... - Copy") loses its read-only attribute, the existing file keeps it. Copy without a collision and through Open With into a folder link: the copy loses the attribute.
+4. Open a file with the target application in each mode (drop message to a running Notepad3, no running instance, no target defined, a `.lnk` file): it opens as before.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

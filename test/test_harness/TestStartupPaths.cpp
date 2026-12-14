@@ -386,13 +386,16 @@ int main()
     s_flagQuietCreate = false;
     s_iInitialLexer = 0;
 
-    // a short block is rejected; a block without terminators still yields four strings inside the copy
+    // a short or odd-sized block is rejected; a block without terminators still yields four strings inside the copy
     received.cbData = sizeof(np3params) - 1;
+    CHECK(!_CopyStartupParams(&received));
+    std::vector<BYTE> odd(sizeof(np3params) + 3, 0x41);
+    received = { DATA_NOTEPAD3_PARAMS, static_cast<DWORD>(odd.size()), odd.data() };
     CHECK(!_CopyStartupParams(&received));
     received.lpData = nullptr;
     received.cbData = sizeof(np3params);
     CHECK(!_CopyStartupParams(&received));
-    std::vector<BYTE> unterminated(sizeof(np3params) + 9, 0x41);
+    std::vector<BYTE> unterminated(sizeof(np3params) + 10, 0x41);
     received = { DATA_NOTEPAD3_PARAMS, static_cast<DWORD>(unterminated.size()), unterminated.data() };
     copy = _CopyStartupParams(&received);
     CHECK(copy != nullptr);
@@ -401,7 +404,7 @@ int main()
         for (int i = 0; i < 3; ++i) {
             last = StrEndW(last, 0) + 1;
         }
-        CHECK(reinterpret_cast<BYTE const*>(last) < reinterpret_cast<BYTE const*>(copy) + unterminated.size() + (4 * sizeof(WCHAR)));
+        CHECK(reinterpret_cast<BYTE const*>(last + 1) <= reinterpret_cast<BYTE const*>(copy) + unterminated.size() + (4 * sizeof(WCHAR)));
         CHECK(*last == L'\0');
         FreeMem(copy);
     }

@@ -588,6 +588,9 @@ HWND InitInstance(HINSTANCE hInstance,LPCWSTR pszCmdLine,int nCmdShow)
                    nullptr,
                    hInstance,
                    nullptr);
+    if (!hwndMain) {
+        return nullptr;
+    }
 
     if (Settings.bAlwaysOnTop) {
         SetWindowPos(hwndMain, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
@@ -822,6 +825,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
 
     case WM_DESTROY:
     case WM_ENDSESSION:
+        if ((umsg == WM_ENDSESSION) && !wParam) {
+            break; // the session end was canceled: MiniPath keeps running
+        }
         if (!bShutdownOK) {
 
             WINDOWPLACEMENT wndpl;
@@ -1015,8 +1021,10 @@ CASE_WM_CTLCOLOR_SET:
     case WM_COPYDATA: {
         auto pcds = reinterpret_cast<PCOPYDATASTRUCT>(lParam);
 
-        if (pcds->dwData == DATA_MINIPATH_PATHARG) {
-            auto lpsz = static_cast<LPWSTR>(LocalAlloc(LPTR,pcds->cbData));
+        // an odd size is no WCHAR text: its last byte would pair with the terminator
+        if (pcds->dwData == DATA_MINIPATH_PATHARG && pcds->lpData && (pcds->cbData % sizeof(WCHAR)) == 0) {
+            // the zeroed WCHAR past the copy terminates the path whatever the sender wrote
+            auto lpsz = static_cast<LPWSTR>(LocalAlloc(LPTR, static_cast<size_t>(pcds->cbData) + sizeof(WCHAR)));
             if (lpsz) {
                 CopyMemory(lpsz, pcds->lpData, pcds->cbData);
 
@@ -3743,6 +3751,32 @@ void LoadTargetParamsOnce(void)
 //  Runs target.exe if necessary
 //
 //
+// Runs the target application with the file (a link resolved to its target), or opens the file itself.
+static void _ShellLaunchTarget(LPCWSTR lpFileName, bool bTargetApp)
+{
+    std::wstring target;
+    LPCWSTR const lpParam = (PathIsLnkFile(lpFileName) && PathGetLnkPath(lpFileName, target)) ? target.c_str() : lpFileName;
+
+    // a volume without 8.3 names keeps the blanks, so quote instead of shortening
+    std::wstring params;
+    if (!szTargetApplicationParams.empty()) {
+        params = szTargetApplicationParams + L' ';
+    }
+    Path_AppendQuotedSpaces(params, lpParam, false);
+
+    std::wstring targetFile(szTargetApplication);
+    (void)Path_AbsoluteFromAppText(targetFile, true); // unchanged on failure: launched as configured
+
+    SHELLEXECUTEINFO sei = { 0 };
+    sei.cbSize = sizeof(SHELLEXECUTEINFO);
+    sei.hwnd = hwndMain;
+    sei.lpFile = bTargetApp ? targetFile.c_str() : lpParam;
+    sei.lpParameters = bTargetApp ? params.c_str() : nullptr;
+    sei.lpDirectory = Settings.szCurDir.c_str();
+    sei.nShow = SW_SHOWNORMAL;
+    ShellExecuteEx(&sei);
+}
+
 void LaunchTarget(LPCWSTR lpFileName,bool bOpenNew)
 {
 
@@ -3778,9 +3812,6 @@ void LaunchTarget(LPCWSTR lpFileName,bool bOpenNew)
                 PostMessage(hwnd,WM_DROPFILES,reinterpret_cast<WPARAM>(hDrop),static_cast<LPARAM>(0));
             }
         } else { // Either no window or disabled - run target.exe
-            LPCWSTR lpParam;
-            std::wstring target;
-
             if (hwnd) { // disabled window
                 WCHAR szBuf[256];
                 WCHAR *c;
@@ -3800,47 +3831,9 @@ void LaunchTarget(LPCWSTR lpFileName,bool bOpenNew)
                 }
             }
 
-            if (PathIsLnkFile(lpFileName) &&
-                    PathGetLnkPath(lpFileName,target)) {
-                lpParam = target.c_str();
-            } else {
-                lpParam = lpFileName;
-            }
-
-            // a volume without 8.3 names keeps the blanks, so quote instead of shortening
-            std::wstring params;
-            if (!szTargetApplicationParams.empty()) {
-                params = szTargetApplicationParams + L' ';
-            }
-            Path_AppendQuotedSpaces(params, lpParam, false);
-
-            std::wstring targetFile(szTargetApplication);
-            (void)Path_AbsoluteFromAppText(targetFile, true); // unchanged on failure: launched as configured
-
-            //~if (!PathIsExistingFile(szFile)) {
-            //~  if (!SearchPath(NULL,szTmp,NULL,COUNTOF(szFile),szFile,NULL)) {
-            //~    GetModuleFileName(NULL,szFile,COUNTOF(szFile));
-            //~    PathRemoveFileSpec(szFile);
-            //~    PathAppend(szFile,szTmp);
-            //~  }
-            //~}
-
-            SHELLEXECUTEINFO sei = { 0 };
-            sei.cbSize = sizeof(SHELLEXECUTEINFO);
-            sei.fMask = 0;
-            sei.hwnd = hwndMain;
-            sei.lpVerb = nullptr;
-            sei.lpFile = targetFile.c_str();
-            sei.lpParameters = params.c_str();
-            sei.lpDirectory = Settings.szCurDir.c_str();
-            sei.nShow = SW_SHOWNORMAL;
-
-            ShellExecuteEx(&sei);
+            _ShellLaunchTarget(lpFileName, true);
         }
     } else {
-        LPCWSTR lpParam;
-        std::wstring target;
-
         if ((eUseTargetApplication != UseTargetApp::UTA_UNDEFINED) &&
                 (eTargetApplicationMode == TargetAppMode::TAM_SEND_DDE_MSG) &&
                 ExecDDECommand(lpFileName,szDDEMsg,szDDEApp,szDDETopic)) {
@@ -3850,56 +3843,7 @@ void LaunchTarget(LPCWSTR lpFileName,bool bOpenNew)
         if ((eUseTargetApplication == UseTargetApp::UTA_UNDEFINED) && StrIsEmpty(lpFileName)) {
             return;
         }
-
-        else {
-
-            if (PathIsLnkFile(lpFileName) &&
-                    PathGetLnkPath(lpFileName,target)) {
-                lpParam = target.c_str();
-            } else {
-                lpParam = lpFileName;
-            }
-
-            std::wstring params;
-            if (!szTargetApplicationParams.empty()) {
-                params = szTargetApplicationParams + L' ';
-            }
-            Path_AppendQuotedSpaces(params, lpParam, false);
-
-            std::wstring targetFile(szTargetApplication);
-
-            //~if (PathIsRelative(szTmp)) {
-            //~  PathAbsoluteFromApp(szTmp,szFile,COUNTOF(szFile),TRUE);
-            //~  if (!PathIsExistingFile(szFile)) {
-            //~    if (!SearchPath(NULL,szTmp,NULL,COUNTOF(szFile),szFile,NULL)) {
-            //~      GetModuleFileName(NULL,szFile,COUNTOF(szFile));
-            //~      PathRemoveFileSpec(szFile);
-            //~      PathAppend(szFile,szTmp);
-            //~    }
-            //~  }
-            //~}
-            //~else {
-            //~  lstrcpy(szFile, szTmp);
-            //~}
-            (void)Path_AbsoluteFromAppText(targetFile, true); // unchanged on failure: launched as configured
-
-            SHELLEXECUTEINFO sei = { 0 };
-            sei.cbSize = sizeof(SHELLEXECUTEINFO);
-            sei.fMask = 0;
-            sei.hwnd = hwndMain;
-            sei.lpVerb = nullptr;
-            if (eUseTargetApplication != UseTargetApp::UTA_UNDEFINED) {
-                sei.lpFile = targetFile.c_str();
-                sei.lpParameters = params.c_str();
-            } else {
-                sei.lpFile = lpParam;
-                sei.lpParameters = nullptr;
-            }
-            sei.lpDirectory = Settings.szCurDir.c_str();
-            sei.nShow = SW_SHOWNORMAL;
-
-            ShellExecuteEx(&sei);
-        }
+        _ShellLaunchTarget(lpFileName, eUseTargetApplication != UseTargetApp::UTA_UNDEFINED);
     }
 
 }

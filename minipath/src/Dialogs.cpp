@@ -1844,6 +1844,44 @@ INT_PTR CALLBACK CopyMoveDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam
 }
 
 
+// SHFileOperation's name mappings (FOF_WANTMAPPINGHANDLE); the SDK documents the layout but declares no type.
+struct FileOpNameMappings {
+    UINT uNumberOfMappings;
+    LPSHNAMEMAPPINGW lpSHNameMapping;
+};
+
+// Runs a copy or move. With Clear Read-Only, clears the attribute of the result, under the name the
+// operation chose when it renamed on collision: the top-level item's mapping has the shortest old path.
+static void _CopyFileOperation(SHFILEOPSTRUCT& shfos, std::wstring const& destination)
+{
+    if (Settings.bClearReadOnly) {
+        shfos.fFlags |= FOF_WANTMAPPINGHANDLE;
+    }
+    if (SHFileOperation(&shfos) == 0 && Settings.bClearReadOnly) {
+        std::wstring result(destination);
+        if (shfos.hNameMappings) {
+            auto const mappings = static_cast<FileOpNameMappings const*>(shfos.hNameMappings);
+            size_t shortest = SIZE_MAX;
+            for (UINT i = 0; i < mappings->uNumberOfMappings; ++i) {
+                SHNAMEMAPPINGW const& mapping = mappings->lpSHNameMapping[i];
+                size_t const oldLength = wcsnlen(mapping.pszOldPath, static_cast<size_t>(mapping.cchOldPath));
+                if (oldLength < shortest) {
+                    shortest = oldLength;
+                    result.assign(mapping.pszNewPath, wcsnlen(mapping.pszNewPath, static_cast<size_t>(mapping.cchNewPath)));
+                }
+            }
+        }
+        DWORD const attributes = GetFileAttributes(result.c_str());
+        if ((attributes != INVALID_FILE_ATTRIBUTES) && (attributes & FILE_ATTRIBUTE_READONLY)) {
+            SetFileAttributes(result.c_str(), attributes & ~FILE_ATTRIBUTE_READONLY);
+        }
+    }
+    if (shfos.hNameMappings) {
+        SHFreeNameMappings(shfos.hNameMappings);
+    }
+}
+
+
 //=============================================================================
 //
 //  CopyMoveDlg()
@@ -1897,17 +1935,7 @@ bool CopyMoveDlg(HWND hwnd,UINT *wFunc)
         if (shfos.wFunc == FO_COPY && Settings.bRenameOnCollision) {
             shfos.fFlags |= FOF_RENAMEONCOLLISION;
         }
-
-        if (SHFileOperation(&shfos) == 0) { // success
-            if (Settings.bClearReadOnly) {
-                DWORD dwFileAttributes = GetFileAttributes(destination.c_str());
-                if (dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-                    dwFileAttributes &= ~FILE_ATTRIBUTE_READONLY;
-                    SetFileAttributes(destination.c_str(),dwFileAttributes);
-                    // this should work after the successful file operation...
-                }
-            }
-        }
+        _CopyFileOperation(shfos, destination);
 
         *wFunc = fod.wFunc; // save state for next call
 
@@ -2165,17 +2193,7 @@ bool OpenWithDlg(HWND hwnd,LPDLITEM lpdliParam)
             shfos.pFrom = sourceList.c_str();
             shfos.pTo = destinationList.c_str();
             shfos.fFlags = FOF_ALLOWUNDO;
-
-            if (SHFileOperation(&shfos) == 0) { // success
-                if (Settings.bClearReadOnly) {
-                    DWORD dwFileAttributes = GetFileAttributes(destination.c_str());
-                    if (dwFileAttributes & FILE_ATTRIBUTE_READONLY) {
-                        dwFileAttributes &= ~FILE_ATTRIBUTE_READONLY;
-                        SetFileAttributes(destination.c_str(),dwFileAttributes);
-                        // this should work after the successful file operation...
-                    }
-                }
-            }
+            _CopyFileOperation(shfos, destination);
 
             return(true);
         }
