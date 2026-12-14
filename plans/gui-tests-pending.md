@@ -323,6 +323,15 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 4. Make the INI unreadable to Notepad3 (deny read in its permissions), then File > Save Settings Now: a failure message, not "settings saved".
 5. Redirect the INI (`[Notepad3] Notepad3.ini=` pointing into a folder you cannot write), start Notepad3: the creation error box appears once, not twice.
 
+## Final review, layer 3: file I/O and watcher
+
+1. Open a file, change it in another editor with the message-box watching mode, then from a second Notepad3 open a file another program holds locked (for example an open Excel workbook): the load error appears, and a later external change of the first file is still reported.
+2. Edit a file, lock it in another program, choose File > Revert: the load error appears and the document stays modified (asterisk in the title); closing asks to save.
+3. Open a read-only-share file, deny write access, edit and save, answer No to elevation: the save error appears; change the file externally: the change is still reported.
+4. Tail mode (Chasing Document Tail) on a log that a writer briefly locks: after the load error, the next write of the log reloads again.
+5. Save a UTF-16 and a Windows-1252 file with atomic save off (`AtomicFileSave=0`): content and encoding round-trip.
+6. Out of memory (only with a fault-injection build): a load that clears the document leaves an untitled document and shows the out-of-memory message.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

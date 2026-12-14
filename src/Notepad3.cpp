@@ -12847,6 +12847,23 @@ static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags)
     return OpenFileDlg(Globals.hwndMain, file, directory) && FileLoad(file.c_str(), fLoadFlags, 0, 0);
 }
 
+// A failed load keeps the current file and its watch state, unless it cleared the document.
+static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
+{
+    if (status.bTextDiscarded) {
+        FileLoad(L"", FLF_New | FLF_DontSave, 0, 0); // Save must not write the empty document over a file
+    }
+    if (status.bOutOfMemory) {
+        InfoBoxLastError(path, ERROR_NOT_ENOUGH_MEMORY);
+    }
+    else if (status.bTextDiscarded || !(Flags.bHugeFileLoadState || status.bUnknownExt)) {
+        WCHAR displayName[80];
+        Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
+        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
+    }
+    InstallFileWatching(true);
+}
+
 // A reload ignores path and reads Paths.CurrentFile after the save prompt.
 static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn)
 {
@@ -12991,10 +13008,6 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
                     nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
             Globals.dwLastError = GetLastError();
             fSuccess = IS_VALID_HANDLE(hFile);
-            if (!fSuccess) {
-                // Handle already set to INVALID_HANDLE_VALUE by CreateFileW on failure
-                hFile = INVALID_HANDLE_VALUE;
-            }
             if (fSuccess) {
                 fioStatus.hasLoadedFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.loadedFileSnapshot.ftLastWriteTime);
                 FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init/reset
@@ -13161,16 +13174,11 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             SciCall_SetUseTabs(!Globals.fvCurFile.bTabsAsSpaces);
         }
 
+        InstallFileWatchingImpl(true, true, fioStatus.hasLoadedFileSnapshot ? &fioStatus.loadedFileSnapshot : nullptr);
     }
-    else if (!(Flags.bHugeFileLoadState || fioStatus.bUnknownExt)) {
-        WCHAR displayName[80];
-        Path_GetDisplayNamePath(displayName, 80, openPath.c_str(), L"<unknown>", false);
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
-        Flags.bHugeFileLoadState = false; // reset
+    else {
+        _HandleFailedLoad(fioStatus, openPath.c_str());
     }
-
-
-    InstallFileWatchingImpl(fSuccess, true, fioStatus.hasLoadedFileSnapshot ? &fioStatus.loadedFileSnapshot : nullptr);
 
     if (curPos > 0) {
         SciCall_GotoPos(curPos);
@@ -13250,9 +13258,9 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
         else { // watch document end
             Sci_SetCaretScrollDocEnd();
         }
+        SetSaveDone();
     }
 
-    SetSaveDone();
     UpdateToolbar();
     UpdateMargins(true);
 
@@ -13423,9 +13431,28 @@ static void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR 
     }
 }
 
+static void _FinishSave(const FileSaveFlags fSaveFlags)
+{
+    bool const bSaveCopy = (fSaveFlags & FSF_SaveCopy) != 0;
+    if (!bSaveCopy) {
+        ResetFileObservationData(true);
+    }
+    if (bSaveCopy || Flags.bDoRelaunchElevated) {
+        _MRU_UpdateSession();
+        return;
+    }
+    _MRU_AddSession();
+    AddFilePathToRecentDocs(Paths.CurrentFile.c_str());
+    if ((fSaveFlags & FSF_SaveAs) && Settings.ResetFileWatching) {
+        _ResetFileWatchingMode();
+    }
+    InstallFileWatching(true);
+}
+
 bool FileSave(FileSaveFlags fSaveFlags)
 {
     bool fSuccess = false;
+    bool bWatchStopped = false;
 
     EditFileIOStatus fioStatus = INIT_FILEIO_STATUS;
     fioStatus.iEncoding        = Encoding_GetCurrent();
@@ -13522,6 +13549,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     SaveAllSettings(false); // session on old file ends, save side-by-side settings
                 }
                 InstallFileWatching(false); // terminate
+                bWatchStopped = true;
                 fSaveFlags |= FSF_EndSession;
             }
             fSuccess = FileIO(false, filePath.c_str(), &fioStatus, FLF_None, fSaveFlags, true);
@@ -13550,24 +13578,13 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     } else {
         InstallFileWatching(false); // terminate
+        bWatchStopped = true;
         fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession, true);
     }
 
     if (fSuccess) {
 
-        if (!(fSaveFlags & FSF_SaveCopy)) { ResetFileObservationData(true); }
-        if (!(fSaveFlags & FSF_SaveCopy) && !Flags.bDoRelaunchElevated) {
-            _MRU_AddSession();
-            AddFilePathToRecentDocs(Paths.CurrentFile.c_str());
-            // Install watching of the current file
-            if ((fSaveFlags & FSF_SaveAs) && Settings.ResetFileWatching) {
-                _ResetFileWatchingMode();
-            }
-            InstallFileWatching(true);
-        }
-        else {
-            _MRU_UpdateSession();
-        }
+        _FinishSave(fSaveFlags);
 
         // if current file is settings/config file: ask to start
         if (Flags.bSettingsFileSoftLocked && !IsAppClosing()) {
@@ -13612,14 +13629,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     InstallFileWatching(false);
                     fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession, true);
                     if (fSuccess) {
-                        if (!(fSaveFlags & FSF_SaveCopy)) { ResetFileObservationData(true); }
-                        if (!(fSaveFlags & FSF_SaveCopy) && !Flags.bDoRelaunchElevated) {
-                            _MRU_AddSession();
-                            AddFilePathToRecentDocs(Paths.CurrentFile.c_str());
-                            InstallFileWatching(true);
-                        } else {
-                            _MRU_UpdateSession();
-                        }
+                        _FinishSave(fSaveFlags);
                     } else {
                         InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
                     }
@@ -13637,6 +13647,9 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     if (fSuccess) {
         AutoSaveStop();
+    }
+    else if (bWatchStopped && !Flags.bDoRelaunchElevated) {
+        InstallFileWatching(true); // a failed save keeps the current file
     }
 
     UpdateToolbar();

@@ -1127,6 +1127,8 @@ bool EditLoadFile(
     status->bUnknownExt = false;
     status->bEncryptedRaw = false;
     status->hasLoadedFileSnapshot = false;
+    status->bOutOfMemory = false;
+    status->bTextDiscarded = false;
     Flags.bHugeFileLoadState = false;
 
     bool       bReadSuccess = false;
@@ -1238,7 +1240,7 @@ bool EditLoadFile(
         Globals.dwLastError = GetLastError();
         CloseHandle(hFile);
         Encoding_Forced(CPI_NONE);
-        Flags.bHugeFileLoadState = true;
+        status->bOutOfMemory = true;
         goto observe;
     }
 
@@ -1553,6 +1555,8 @@ observe:
     // Scintilla catches out-of-memory and reports it only in the status;
     // a partial document must not be saved over a file.
     if (bReadSuccess && Sci_IsStatusFailure()) {
+        status->bOutOfMemory = (SciCall_GetStatus() == SC_STATUS_BADALLOC);
+        status->bTextDiscarded = true;
         EditSetNewText(hwnd, "", 0, true, false);
         bReadSuccess = false;
     }
@@ -1725,8 +1729,11 @@ bool EditSaveFile(
         status->iEncoding = Encoding_Forced(CPI_GET);
     }
 
-    if ((cbData <= 0) || (cbData >= DWORD_MAX)) {
-        bWriteSuccess = SetEndOfFile(hFile) && (cbData < DWORD_MAX);
+    // A failed write truncates the file only once the data to write is ready.
+    if (cbData >= DWORD_MAX) {
+        Globals.dwLastError = ERROR_FILE_TOO_LARGE;
+    } else if (cbData <= 0) {
+        bWriteSuccess = SetEndOfFile(hFile);
         Globals.dwLastError = GetLastError();
     } else {
 
@@ -1738,8 +1745,6 @@ bool EditSaveFile(
                 bomoffset = 3; // in char
             }
 
-            SetEndOfFile(hFile);
-
             if (IsEncryptionRequired() && (cbData < (static_cast<DocPos>(INT32_MAX) - 1 - bomoffset))) {
                 char* const lpData = static_cast<char*>(AllocMem(cbData + 1 + bomoffset, HEAP_ZERO_MEMORY)); //fix: +bom
                 if (lpData) {
@@ -1747,6 +1752,7 @@ bool EditSaveFile(
                         CopyMemory(lpData, bom, bomoffset);
                     }
                     SciCall_GetText(cbData, &lpData[bomoffset]);
+                    SetEndOfFile(hFile);
                     bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
                     Globals.dwLastError = GetLastError();
                     FreeMem(lpData);
@@ -1755,11 +1761,11 @@ bool EditSaveFile(
                 }
             } else { // raw data handling of UTF-8 or >2GB file size
                 DWORD dwBytesWritten = 0;
-                if (bom) {
-                    WriteFile(hFile, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr);
-                }
-                bWriteSuccess = WriteFileXL(hFile, pchDoc, cbData, &bytesWritten);
-                bytesWritten += static_cast<size_t>(dwBytesWritten);
+                SetEndOfFile(hFile);
+                bool const bomWritten = !bom ||
+                    (WriteFile(hFile, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
+                bWriteSuccess = bomWritten && WriteFileXL(hFile, pchDoc, cbData, &bytesWritten);
+                Globals.dwLastError = GetLastError();
             }
         }
 
@@ -1771,22 +1777,21 @@ bool EditSaveFile(
                 bomoffset = 1; // in wide-char
             }
 
-            SetEndOfFile(hFile);
-
             auto const lpDataWide = static_cast<LPWSTR>(AllocMem((cbData+1+bomoffset) * 2, HEAP_ZERO_MEMORY));
             if (lpDataWide) {
                 if (bom) {
                     CopyMemory(reinterpret_cast<char*>(lpDataWide), bom, bomoffset * 2);
-                    bomoffset = 1;
                 }
-                ptrdiff_t const cbDataWide = bomoffset +
-                                             MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
+                ptrdiff_t const cchConverted = MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
                                                      &lpDataWide[bomoffset], ((SizeOfMem(lpDataWide) / sizeof(WCHAR)) - bomoffset));
-
-                if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
-                    SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
+                if (cchConverted > 0) {
+                    ptrdiff_t const cbDataWide = bomoffset + cchConverted;
+                    if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
+                        SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
+                    }
+                    SetEndOfFile(hFile);
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
                 }
-                bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
                 Globals.dwLastError = GetLastError();
                 FreeMem(lpDataWide);
             } else {
@@ -1823,12 +1828,12 @@ bool EditSaveFile(
 
                     lpDataWide.reset();
 
-                    if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
+                    if (cbDataConverted == 0) {
+                        Globals.dwLastError = GetLastError();
+                    } else if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
                         SetEndOfFile(hFile);
-                        if (cbDataConverted != 0) {
-                            bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
-                            Globals.dwLastError = GetLastError();
-                        }
+                        bWriteSuccess = EncryptAndWriteFile(hwnd, hFile, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
+                        Globals.dwLastError = GetLastError();
                     } else {
                         bWriteSuccess = false;
                         status->bCancelDataLoss = true;

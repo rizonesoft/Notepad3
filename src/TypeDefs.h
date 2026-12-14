@@ -1034,10 +1034,12 @@ struct EditFileIOStatus {
     DocLn indentCount[5];
     bool hasLoadedFileSnapshot;
     WIN32_FILE_ATTRIBUTE_DATA loadedFileSnapshot;
+    bool bOutOfMemory;    // the load failed for lack of memory
+    bool bTextDiscarded;  // the failed load cleared the document
 
 };
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0} }
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false }
 
 //=============================================================================
 

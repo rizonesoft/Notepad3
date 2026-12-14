@@ -413,6 +413,20 @@ try {
         throw 'Missing recent file result migration'
     }
 
+    $failureFunctions = foreach ($signature in @('static void _HandleFailedLoad(', 'bool FileRevert(')) {
+        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
+        if ($start -lt 0) { throw "Missing $signature" }
+        $body = $source.IndexOf('{', $start)
+        $end = [regex]::Match($source.Substring($body), '(?m)^}')
+        if (!$end.Success) { throw "Missing end of $signature" }
+        $source.Substring($start, $body + $end.Index + 1 - $start)
+    }
+    Set-Content -LiteralPath (Join-Path $temp 'FileLoadFailure.inc') -Encoding utf8 -Value ($failureFunctions -join "`n")
+    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /nologo /utf-8 /O2 /MT /W4 /WX /std:c++20 /EHsc /DUNICODE /D_UNICODE /I`"$temp`" `"$PSScriptRoot\TestFileLoadFailure.cpp`" /Fe:TestFileLoadFailure.exe"
+    if ($LASTEXITCODE -ne 0) { throw 'File load failure test build failed' }
+    & (Join-Path $temp 'TestFileLoadFailure.exe')
+    if ($LASTEXITCODE -ne 0) { throw "File load failure tests failed: $LASTEXITCODE" }
+
     $start = $source.IndexOf('static inline void _HandleDeleteCheck(', [StringComparison]::Ordinal)
     if ($start -lt 0) { throw 'Missing _HandleDeleteCheck' }
     $body = $source.IndexOf('{', $start)
