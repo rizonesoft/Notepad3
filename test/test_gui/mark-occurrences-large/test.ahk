@@ -38,7 +38,7 @@ if (marks < 100) {
         Sci(2143), Sci(2145), start, start + 6, Sci(2507, 8, start), MenuChecked(41032), MenuChecked(41036), StatusText(1)))
 }
 Expect("mark occurrences: whole-word matches marked", CountIndicator(8), 100)
-ExpectTrue("mark occurrences: last match marked", Sci(2507, 8, LineStart(119400) + 13), "line 119400 not marked")
+ExpectTrue("mark occurrences: last match marked", Sci(2507, 8, LineStart(119400) + StrLen("line 119400 the ")), "line 119400 not marked")
 ExpectTrue("mark occurrences: 'needles' not marked", !Sci(2507, 8, LineStart(1) + 46), "line 1 marked")
 
 ; --- Find Next: dialog (IDD_MUI_FIND) finds the first match, F3 the next, wrap-around asks ---

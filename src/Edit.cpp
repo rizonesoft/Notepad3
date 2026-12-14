@@ -304,6 +304,9 @@ void EditSetNewText(HWND hwnd, const char* lpstrText, DocPosU lenText, bool bCle
         EditToggleView(hwnd);
     }
 
+    // before any preparation: an undo transaction must not span the document swap
+    EditSetDocumentOptions(hwnd, lenText);
+
     if (Flags.bHugeFileLoadState)
     {
         UndoRedoReset();

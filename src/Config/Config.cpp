@@ -60,6 +60,7 @@
 #include "Encoding.h"
 #include "FindReplace.h"
 #include "Notepad3.h"
+#include "Edit.h"
 #include "MuiLanguage.h"
 
 #include "DarkMode/DarkMode.h"
@@ -3185,87 +3186,63 @@ bool MRU_MergeSave(LPMRULIST pmru, bool bAddFiles, bool bRelativePath, bool bUne
 
 // =============================================================================
 //
+//  EditSetDocumentOptions() - Swap in an empty document when the text needs other document options
+//
+//  FileLoadWarningMB=0 turns the reduced mode off, as it does the load warning.
+//  Per-document state that is not set again on every load moves to the new document;
+//  the caller prepares it (file variables, undo history, read-only state) afterwards.
+//
+void EditSetDocumentOptions(HWND hwnd, DocPosU lenText)
+{
+    DocPosU const reducedFrom = static_cast<DocPosU>(Settings2.FileLoadWarningMB) << 20;
+    bool const bLargeFileLoaded = (reducedFrom != 0) && (lenText >= reducedFrom);
+    bool const bLargerThan2GB = (lenText >= (static_cast<DocPosU>(INT32_MAX)));
+    int const  docOptions = bLargeFileLoaded ? (bLargerThan2GB ? SC_DOCUMENTOPTION_TEXT_LARGE : SC_DOCUMENTOPTION_STYLES_NONE)
+                                             : SC_DOCUMENTOPTION_DEFAULT;
+    if (SciCall_GetDocumentOptions() == docOptions) {
+        return;
+    }
+    int const  eolMode = SciCall_GetEOLMode();
+    int const  charCategoryOpt = SciCall_GetCharacterCategoryOptimization();
+    bool const bUndoCollection = SciCall_GetUndoCollection();
+    int const  changeHistory = SciCall_GetChangeHistory();
+
+    LimitNotifyEvents();
+    sptr_t const pNewDocumentPtr = SciCall_CreateDocument(lenText, docOptions);
+    SciCall_SetDocPointer(pNewDocumentPtr); // 0: a default document
+    if (pNewDocumentPtr) {
+        SciCall_ReleaseDocument(pNewDocumentPtr);
+    }
+    SciCall_SetEOLMode(eolMode);
+    SciCall_SetCharacterCategoryOptimization(charCategoryOpt);
+    EditReducedWordSeparatorSet(hwnd, Settings.AccelWordNavigation);
+    SciCall_SetUndoCollection(bUndoCollection);
+    SciCall_SetChangeHistory(changeHistory);
+    RestoreNotifyEvents();
+}
+
+
+// =============================================================================
+//
 //  EditSetDocumentBuffer() - Set Document Buffer for Scintilla Edit Component
 //
-
-#if TRUE
-static bool CreateNewDocument(const char* lpstrText, DocPosU lenText, int docOptions, bool reload)
+void EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload)
 {
-    bool const bReadOnly = SciCall_GetReadOnly();
-    SciCall_SetReadOnly(false);
-
-    if (!lpstrText || (lenText == 0)) {
-        SciCall_SetDocPointer(0);
-    } else {
-        sptr_t const pNewDocumentPtr = SciCall_CreateDocument(lenText, docOptions);
-        if (pNewDocumentPtr) {
-            SciCall_SetDocPointer(pNewDocumentPtr);
-            SciCall_ReleaseDocument(pNewDocumentPtr);
-        }
-        else {
-            SciCall_SetDocPointer(0);
-        }
-        SciCall_TargetWholeDocument();
-        if (reload) {
-            SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-        } else {
-            SciCall_ReplaceTarget(lenText, lpstrText);
-        }
-    }
-    SciCall_SetReadOnly(bReadOnly);
-    return true;
-}
-#else
-static bool CreateNewDocument(const char* lpstrText, DocPosU lenText, int docOptions, bool reload)
-{
-    UNREFERENCED_PARAMETER(docOptions);
+    LimitNotifyEvents();
     bool const bReadOnly = SciCall_GetReadOnly();
     SciCall_SetReadOnly(false);
     if (!lpstrText || (lenText == 0)) {
         SciCall_ClearAll();
-    } else {
+    }
+    else {
         SciCall_TargetWholeDocument();
         if (reload) {
             SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-        } else {
+        }
+        else {
             SciCall_ReplaceTarget(lenText, lpstrText);
         }
     }
     SciCall_SetReadOnly(bReadOnly);
-    return true;
-}
-#endif
-
-
-bool EditSetDocumentBuffer(const char* lpstrText, DocPosU lenText, bool reload)
-{
-    bool const bLargerThan2GB = (lenText >= (static_cast<DocPosU>(INT32_MAX)));
-    bool const bLargeFileLoaded = (lenText >= (static_cast<DocPosU>(Settings2.FileLoadWarningMB) << 20));
-    int const  docOptions = bLargeFileLoaded ? (bLargerThan2GB ? SC_DOCUMENTOPTION_TEXT_LARGE : SC_DOCUMENTOPTION_STYLES_NONE)
-                                             : SC_DOCUMENTOPTION_DEFAULT;
-    bool ok = true;
-    LimitNotifyEvents();
-    if (SciCall_GetDocumentOptions() != docOptions) {
-        // we have to create a new document with changed options
-        ok = CreateNewDocument(lpstrText, lenText, docOptions, reload);
-    }
-    else {
-        bool const bReadOnly = SciCall_GetReadOnly();
-        SciCall_SetReadOnly(false);
-        if (!lpstrText || (lenText == 0)) {
-            SciCall_ClearAll();
-        }
-        else {
-            SciCall_TargetWholeDocument();
-            if (reload) {
-                SciCall_ReplaceTargetMinimal(lenText, lpstrText);
-            }
-            else {
-                SciCall_ReplaceTarget(lenText, lpstrText);
-            }
-        }
-        SciCall_SetReadOnly(bReadOnly);
-    }
     RestoreNotifyEvents();
-    return ok;
 }

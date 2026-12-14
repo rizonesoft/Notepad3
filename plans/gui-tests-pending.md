@@ -241,6 +241,15 @@ No code changed; each check confirms a cause read from the code (`plans\cpp-migr
 - [x] `find-statusbar`: the four predicted checks fail (`next 1`, `next wraps`, `previous wraps`, `not found`), each showing `[>>--]`; the fix comes with the bug-fix batch.
 - [x] `modelines-encoding` with `DevDebugMode=1` in `[Settings2]` (temporary edit; a relative `/f` path resolves against the exe's directory): the large Windows-1252 file shows `UCD(83.8%)=ISO-8859-1` in the title.
 
+## Load chain: document swap before the load is prepared (GUI-test failures open point)
+
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests mark-occurrences-large,modelines-encoding,bookmarks-changehistory,forced-encoding-open,ci-smoke -Baseline` (`mark occurrences …`, `vim modeline …` and `emacs file variables …` pass, the baseline's failures there are listed in `baseline.md`; `large Windows-1252 file - detected encoding` still fails on the fixture defect). By hand, default settings:
+
+- [ ] Open a file over 4 MB (accept the warning), then a small file with a modeline (`vim: ts=3 sw=3 et`): Settings > Tab Settings (`Ctrl+T`) shows 3/3/spaces; Mark Occurrences, brace matching and the status bar follow the caret.
+- [ ] In that small file: Ctrl+Left/Right stops at the same word boundaries as before the large file (also with Settings > Alternate Word Separators on); the EOL mode in the status bar matches the file; typing shows change-history marks in the margin; Undo works.
+- [ ] The large file itself: loads with the warning, scrolls, Find works; with `FileLoadWarningMB=0` no warning appears and the file loads with syntax highlighting.
+- [ ] File > New after the large file, then Revert from File (`F5`) on a small file: no error, tab settings from the INI.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).
