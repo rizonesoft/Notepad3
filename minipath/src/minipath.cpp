@@ -815,7 +815,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
 
         // Init directory watching
         // iAutoRefreshRate is in 1/10 sec
-        int const iAutoRefreshRate = IniFileGetInt(g_wchIniFile.c_str(), L"Settings2", L"AutoRefreshRate", 30);
+        int const iAutoRefreshRate = static_cast<int>(IniFileGetLong(g_wchIniFile.c_str(), L"Settings2", L"AutoRefreshRate", 30));
         if (iAutoRefreshRate) {
             SetTimer(hwnd,ID_TIMER,(iAutoRefreshRate * 100),nullptr);
         }
@@ -3863,7 +3863,7 @@ void SnapToTarget(HWND hwnd)
     int  cxScreen;
     HWND hwnd2;
 
-    if (IniFileGetInt(g_wchIniFile.c_str(),L"Target Application",L"UseTargetApplication",0xFB) != 0xFB) {
+    if (IniFileGetLong(g_wchIniFile.c_str(),L"Target Application",L"UseTargetApplication",0xFB) != 0xFB) {
 
         IniFileGetString(g_wchIniFile.c_str(), L"Target Application",L"TargetApplicationWndClass",
                          szTargetApplicationWndClass.c_str(),szTargetApplicationWndClass);

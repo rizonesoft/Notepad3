@@ -1,4 +1,4 @@
-; Sort Lines on a UTF-8 document with invalid bytes: no line is cut or replaced; invalid bytes become U+FFFD.
+; Sort Lines on a UTF-8 document with invalid bytes: no line is cut or replaced; the invalid bytes stay as they are.
 ; The loader reads a file with invalid UTF-8 as ANSI, so the bytes go into the document directly.
 #Include %A_ScriptDir%\..\lib\Np3Gui.ahk
 

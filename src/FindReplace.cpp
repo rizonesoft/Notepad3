@@ -1971,6 +1971,23 @@ void FindReplaceRestoreDialog(const FindReplaceDlgRestore* pRestore)
 
 //=============================================================================
 //
+//  _FindInfoBox()
+//
+//  The find dialog is reactivated when the box closes and runs its incremental search,
+//  which sets the find state of its own search: the state of the reported search is kept.
+//
+static LONG _FindInfoBox(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg)
+{
+    FR_STATES const state = Globals.FindReplaceMatchFoundState;
+    LONG const result = InfoBoxLng(uType, lpstrSetting, uidMsg);
+    Globals.FindReplaceMatchFoundState = state;
+    UpdateStatusbar(false);
+    return result;
+}
+
+
+//=============================================================================
+//
 //  EditFindNext()
 //
 bool EditFindNext(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bExtendSelection, bool bFocusWnd, bool bFillEmpty)
@@ -2022,7 +2039,7 @@ bool EditFindNext(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bExtendSelectio
                     bSuppressNotFound = true;
                 }
             } else {
-                LONG const result = InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgFindWrap1, IDS_MUI_FIND_WRAPFW);
+                LONG const result = _FindInfoBox(MB_OKCANCEL, Constants.SuppressKey.MsgFindWrap1, IDS_MUI_FIND_WRAPFW);
                 if (!IsYesOkay(result)) {
                     iPos = NOT_FOUND;
                     bSuppressNotFound = true;
@@ -2034,7 +2051,7 @@ bool EditFindNext(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bExtendSelectio
 
     if (iPos < 0LL) {
         if (!bSuppressNotFound) {
-            InfoBoxLng(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
+            _FindInfoBox(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
         }
         return false;
     }
@@ -2124,7 +2141,7 @@ bool EditFindPrev(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bExtendSelection, boo
                     bSuppressNotFound = true;
                 }
             } else {
-                LONG const result = InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgFindWrap2, IDS_MUI_FIND_WRAPRE);
+                LONG const result = _FindInfoBox(MB_OKCANCEL, Constants.SuppressKey.MsgFindWrap2, IDS_MUI_FIND_WRAPRE);
                 if (!IsYesOkay(result)) {
                     iPos = NOT_FOUND;
                     bSuppressNotFound = true;
@@ -2136,7 +2153,7 @@ bool EditFindPrev(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bExtendSelection, boo
 
     if (iPos < 0LL) {
         if (!bSuppressNotFound) {
-            InfoBoxLng(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
+            _FindInfoBox(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
         }
         return false;
     }
@@ -2445,7 +2462,7 @@ bool EditReplaceAll(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bShowInfo)
         if (Globals.iReplacedOccurrences) {
             InfoBoxLng(MB_OK, Constants.SuppressKey.MsgReplaceCount, IDS_MUI_REPLCOUNT, wchOcc);
         } else {
-            InfoBoxLng(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
+            _FindInfoBox(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
         }
     }
 
@@ -2488,7 +2505,7 @@ bool EditReplaceAllInSelection(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bShowInf
         }
     }
     else if (bShowInfo) {
-        InfoBoxLng(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
+        _FindInfoBox(MB_OK, Constants.SuppressKey.MsgNotFound, IDS_MUI_NOTFOUND);
     }
 
     return static_cast<bool>(Globals.iReplacedOccurrences);

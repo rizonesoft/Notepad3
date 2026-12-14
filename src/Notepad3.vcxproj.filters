@@ -225,6 +225,9 @@
     <ClCompile Include="Config\Config.cpp">
       <Filter>Source Files\Config</Filter>
     </ClCompile>
+    <ClCompile Include="Config\IniFile.cpp">
+      <Filter>Source Files\Config</Filter>
+    </ClCompile>
     <ClCompile Include="StyleLexers\styleLexTOML.cpp">
       <Filter>Source Files\StyleLexers</Filter>
     </ClCompile>
@@ -501,6 +504,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Config\Config.h">
+      <Filter>Source Files\Config</Filter>
+    </ClInclude>
+    <ClInclude Include="Config\IniFile.h">
       <Filter>Source Files\Config</Filter>
     </ClInclude>
     <ClInclude Include="Config\SimpleIni.h">

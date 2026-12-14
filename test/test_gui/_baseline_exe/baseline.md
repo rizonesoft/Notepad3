@@ -53,6 +53,18 @@ every section below count alike.
 - zoom-tooltip-limits | mode 1 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
 - zoom-tooltip-limits | mode 2 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
 - zoom-tooltip-limits | mode 3 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
+- binary-extension-warnings | mixed.iso - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
+- binary-extension-warnings | mixed.pdb - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
+- cmdline-scheme-flags | /h - lexer | the baseline ignores the /h and /x scheme flags
+- cmdline-scheme-flags | /x - lexer | the baseline ignores the /h and /x scheme flags
+- codec-commands | base64 decode QUJDQ (no padding) | the baseline drops the last byte of unpadded input
+- codec-commands | url encode 1000 spaces | the baseline encodes into a fixed buffer and ends without a result
+- codec-commands | url decode 1000 spaces | follows from the failed encode
+- find-box-patterns | wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen
+- find-box-patterns | Ctrl+F3 after a wildcard search finds the literal selection | the baseline searches the selection as a wildcard pattern
+- settings-dialog-limits | long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
+- settings-dialog-limits | tab settings* | the baseline stores the tab width and the indentation size unclamped
+- sort-lines-invalid-utf8 | saved bytes | the baseline replaces invalid UTF-8 bytes by U+FFFD when it sorts
 
 ## Features the baseline lacks
 

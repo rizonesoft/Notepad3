@@ -86,8 +86,11 @@ Known product failures are in [Known failures](#known-failures).
 |---|---|---|
 | `admin-tool` | `AdministrationTool.exe` in `[Settings2]`: a name on `PATH` and one in the program directory start without a website box; a name that exists nowhere offers the website. | – |
 | `autocomplete-order` | Complete Word lists case variants and non-letter words in upper-case byte order, no duplicates; typing keeps the list. | The selection while typing. |
+| `binary-extension-warnings` | A text file named `.iso` or `.pdb` gets no line-ending or indentation warning, `.txt` gets both; a space-indented `.obj` keeps Use Tabs off. | – |
 | `bookmarks-changehistory` | Bookmark toggle, next, previous, clear; change-history next and previous. | – |
 | `ci-smoke` | CI smoke test: `Notepad3.ini` next to the exe redirects to a copy of `test\config\Notepad3_distrib.ini`, whose toolbar loads; title, About box, language menu filled once; with `SaveSettings=0` the INI is unchanged after exit. | – |
+| `cmdline-scheme-flags` | `/h` selects Web Source Code and `/x` XML Document for the file on the command line. | – |
+| `codec-commands` | Base64 Decode with and without padding; URL Encode and Decode of 1000 blanks, 700 CJK and 5000 ASCII characters. | – |
 | `colordef-hotspot` | Ctrl+click on `#RRGGBB`/`#AARRGGBB` per `ColorDefHotspot` mode opens the color dialog with the color; OK keeps the text. | The hover tip. |
 | `column-wrap` | Column Wrap at 20 on the document and a selection. | – |
 | `comments-per-language` | Line and stream comments in C++, VB, Python, Batch, XML and HTML with PHP and JavaScript. | – |
@@ -105,6 +108,7 @@ Known product failures are in [Known failures](#known-failures).
 | `file-change-dialog-modes` | Each of the five file-watching modes is preselected, saves its `FileWatchingMode` number and survives a restart. | – |
 | `file-watch-modes` | Message box, auto-reload and silent modes on quick external changes; no stale state after File > New. | – |
 | `file-watch-recreate` | Delete and re-create (atomic save) reloads. | – |
+| `find-box-patterns` | The find box keeps `*.txt` (wildcard) and `C:\\temp` (transform backslashes) over three reopens; Ctrl+F3 after a wildcard search finds the literal selection. | – |
 | `find-next-prev-close` | F3, Shift+F3, Ctrl+F3 in the dialog and editor; closing keeps selection and scroll; Replace wraps with one prompt. | Scrolling. |
 | `find-nonascii-selection` | A non-ASCII selection fills the find box in UTF-8 and ANSI documents; Replace All uses the typed text. | – |
 | `find-statusbar` | Status bar found, wrapped and not-found symbols in both directions; invalid regex box. | Find box coloring. |
@@ -120,6 +124,7 @@ Known product failures are in [Known failures](#known-failures).
 | `line-comments` | Add, remove, toggle on a selection; Ctrl+Q. | – |
 | `long-and-short-path` | A path over 260 characters and an 8.3 name open with the long name in the title. | – |
 | `mark-occurrences-large` | Mark Occurrences and Find Next on a 120 000-line file. | – |
+| `mark-occurrences-long-word` | Mark Occurrences of the current word: a 5000-letter word marks nothing and Notepad3 keeps running; a short word is marked. | – |
 | `menu-toolbar-states` | Checked and enabled states of Word Wrap, Pin on Top, zoom, Toggle View and the View submenus in menu and toolbar. | Look. |
 | `modelines-encoding` | Vim and Emacs modelines set tabs and wrap; large UTF-8 and ANSI files detect their encoding. | – |
 | `msgbox-system-error` | Locked and read-only save errors show the system text and the layout. | DPI change across monitors. |
@@ -130,10 +135,12 @@ Known product failures are in [Known failures](#known-failures).
 | `recent-favorites-icons` | Recent Files and Favorites with many entries close early without a crash; icons load. | Icon look. |
 | `resizable-dialogs` | Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink. | Two-pane dialogs. |
 | `run-dialog` | `%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole. | Browse elsewhere. |
+| `settings-dialog-limits` | Long Lines Settings shows a 40-column list again; Tab Settings clamps width 0 to 1 and indent 5000 to 1024. | – |
 | `sort-lines-collation` | Umlauts, `ß`, case and numbers in standard, case-insensitive and logical sort per language. | – |
-| `sort-lines-invalid-utf8` | Invalid UTF-8 bytes become U+FFFD; no line lost. | – |
+| `sort-lines-invalid-utf8` | Invalid UTF-8 bytes stay as they are; no line lost. | – |
 | `sort-lines-options` | Selection, whole document, rectangular column sort with duplicate, unique and blank-line options. | – |
 | `theme-menu` | Each theme is selectable and the only checked one. | Menu look. |
+| `theme-readonly-switch` | Leaving a read-only theme: no box without a style change; with one, the export error names the file and the switch goes on. | – |
 | `web-actions-envvar` | Web actions with `%ENVVAR%` and `${SEL}` or `%s` start the expanded target. | – |
 | `zoom-tooltip-limits` | The zoom calltip at both limits for each `ZoomTooltipPosition`; the zoom stays at the limit. | Readability; second monitor. |
 

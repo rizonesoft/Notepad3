@@ -2003,9 +2003,10 @@ int ReadStrgsFromCSV(LPCWSTR wchCSVStrg, prefix_t sMatrix[], int iCount, int iLe
 //
 size_t ReadVectorFromString(LPCWSTR wchStrg, int iVector[], size_t iCount, int iMin, int iMax, int iDefault, bool ordered)
 {
-    static WCHAR wchTmpBuff[SMALL_BUFFER + 1]; // one more for the double zero after the longest copy
+    // the size of the column lists (MultiEdgeLines); one more for the double zero after the longest copy
+    static WCHAR wchTmpBuff[MIDSZ_BUFFER + 1];
 
-    StringCchCopyW(wchTmpBuff, SMALL_BUFFER, wchStrg);
+    StringCchCopyW(wchTmpBuff, MIDSZ_BUFFER, wchStrg);
     TrimSpcW(wchTmpBuff);
 
     // replace ',' and ';' by space
@@ -2030,7 +2031,7 @@ size_t ReadVectorFromString(LPCWSTR wchStrg, int iVector[], size_t iCount, int i
         p = StrStr(wchTmpBuff, L"  ");  // next
     }
     // separate values
-    int const len = static_cast<int>(StringCchLenW(wchTmpBuff, SMALL_BUFFER));
+    int const len = static_cast<int>(StringCchLenW(wchTmpBuff, MIDSZ_BUFFER));
     for (int i = 0; i < len; ++i) {
         if (wchTmpBuff[i] == L' ') {
             wchTmpBuff[i] = L'\0';

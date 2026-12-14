@@ -13,6 +13,10 @@ When to read: Search/replace, PCRE2, URL hotspots
 - Supported replacement backreferences include `$0`-`$99`, `\0`-`\9`, `${name}`, and `${+name}`.
 - The standalone `RegExFind()` entry point is used by `EditURLDecode()` in `src\Edit.cpp`.
 
+## Find dialog
+
+- A message box shown during a find or replace step goes through `_FindInfoBox` (`src\FindReplace.cpp`), not `InfoBoxLng`: when the box closes, the find dialog is reactivated and its incremental search sets `Globals.FindReplaceMatchFoundState`, replacing the state of the step. The GUI fixture `find-statusbar` covers Find Next and Find Previous.
+
 ## URL hotspots
 
 `HYPLNK_REGEX_FULL` in `src\Edit.cpp` recognizes `https?://`, `ftp://`, `file:///`, `file://`, `mailto:`, `www.`, and `ftp.` forms. The pattern permits selected punctuation inside parenthesized URL segments and requires a non-punctuation final character to avoid consuming sentence punctuation. `HYPLNK_REGEX_FILEREF` separately recognizes bare file paths (drive, UNC or `.`/`..` relative) followed by `:line`, `:line:col` or `(line)`.

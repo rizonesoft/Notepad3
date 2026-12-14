@@ -40,6 +40,9 @@
     <ClCompile Include="..\src\DarkMode\DarkMode.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\Config\IniFile.cpp">
+      <Filter>C/C++ Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\PathLib.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
@@ -70,6 +73,9 @@
       <Filter>H Source Files</Filter>
     </ClInclude>
     <ClInclude Include="src\Config.h">
+      <Filter>H Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Config\IniFile.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Config\SimpleIni.h">

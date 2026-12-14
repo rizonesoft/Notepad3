@@ -664,7 +664,7 @@ INT_PTR CALLBACK GeneralPageProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam
             CheckDlgButton(hwnd,IDC_MINIMIZETOTRAY,BST_CHECKED);
         }
 
-        if (IniFileGetInt(g_wchIniFile.c_str(), L"Settings2", L"ReuseWindow", 1)) {
+        if (IniFileGetLong(g_wchIniFile.c_str(), L"Settings2", L"ReuseWindow", 1)) {
             CheckDlgButton(hwnd, IDC_REUSEWINDOW, BST_CHECKED);
         }
         return TRUE;
@@ -721,7 +721,7 @@ INT_PTR CALLBACK GeneralPageProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam
             }
 
             int const rw = IsDlgButtonChecked(hwnd, IDC_REUSEWINDOW) ? 1 : 0;
-            IniFileSetInt(g_wchIniFile.c_str(), L"Settings2", L"ReuseWindow", rw);
+            IniFileSetLong(g_wchIniFile.c_str(), L"Settings2", L"ReuseWindow", rw);
 
             SetWindowLongPtr(hwnd,DWLP_MSGRESULT,PSNRET_NOERROR);
 

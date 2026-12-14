@@ -1058,6 +1058,7 @@
     <ClCompile Include="uchardet\uchardet\src\nsUniversalDetector.cpp" />
     <ClCompile Include="uchardet\uchardet\src\nsUTF8Prober.cpp" />
     <ClCompile Include="Config\Config.cpp" />
+    <ClCompile Include="Config\IniFile.cpp" />
     <ClCompile Include="DarkMode\DarkMode.cpp" />
     <ClCompile Include="Dialogs.cpp" />
     <ClCompile Include="Dlapi.cpp" />
@@ -1174,6 +1175,7 @@
     <ClInclude Include="uchardet\uchardet\src\prmem.h" />
     <ClInclude Include="uchardet\uchardet\src\uchardet.h" />
     <ClInclude Include="Config\Config.h" />
+    <ClInclude Include="Config\IniFile.h" />
     <ClInclude Include="Config\SimpleIni.h" />
     <ClInclude Include="DarkMode\DarkMode.h" />
     <ClInclude Include="DarkMode\IatHook.hpp" />

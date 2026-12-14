@@ -4,33 +4,33 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 ## Unchecked allocations: info box, settings path buffer, Sort Lines
 
-- [ ] Message boxes with a system error text (save to a read-only folder, file locked by another process): text, layout and the "don't show again" check box are as before; resize the window across monitors with different DPI while one is open.
-- [ ] Start with an INI that sets `WebTemplate1`, `FileDlgFilters` and the toolbar bitmaps: the values load.
+- [ ] Message boxes with a system error text (save to a read-only folder, file locked by another process): text, layout and the "don't show again" check box are as before; resize the window across monitors with different DPI while one is open. Automated by `msgbox-system-error` (passes); by hand: the resize across monitors.
+- [x] Start with an INI that sets `WebTemplate1`, `FileDlgFilters` and the toolbar bitmaps: the values load.
 - [x] Sort Lines on a selection, on the whole document (no selection) and on a rectangular selection with column sort, each with remove duplicates, unique-only and remove blank lines: results and the selection afterwards are as before.
-- [x] Sort Lines on a UTF-8 document with invalid bytes (paste part of a binary file): no line is cut or replaced by another; the invalid bytes become U+FFFD.
+- [x] Sort Lines on a UTF-8 document with invalid bytes (paste part of a binary file): no line is cut or replaced by another; the invalid bytes stay as they are (`sort-lines-invalid-utf8`).
 
 ## One comparison rule per intent (continuation item 17)
 
-- [ ] Autocomplete: words that differ only in case or start with non-letters are listed in ASCII upper-case byte order after the typed root, the list keeps the selection while typing, and no word appears twice.
+- [ ] Autocomplete: words that differ only in case or start with non-letters are listed in ASCII upper-case byte order after the typed root, the list keeps the selection while typing, and no word appears twice. Automated by `autocomplete-order` (passes); by hand: the selection while typing.
 - [x] Sort Lines with umlauts, `ß`, mixed case and numbers: the standard and case-insensitive modes order as before; logical mode orders numbers by value and follows the selected Notepad3 language.
-- [ ] Switch the UI language (for example German, then English): the lexer list (Select Scheme) and the encoding list are ordered linguistically and case-insensitively in that language.
+- [x] Switch the UI language (for example German, then English): the lexer list (Select Scheme) and the encoding list are ordered linguistically and case-insensitively in that language.
 
 ## Standard `min`, `max` and `clamp` (continuation item 7)
 
 - [x] Start with a non-default `Notepad3.ini` (zoom, long-line limit, opacity, `FileCheckInterval`, `IMEInteraction`): the values load, and out-of-range entries are still clamped.
-- [ ] Dialogs larger than the work area, and on a second monitor (Encoding, Find/Replace, Customize Schemes): placement is correct.
-- [ ] Zoom in and out to the limits: the zoom tooltip is positioned correctly.
-- [ ] Customize Schemes: alpha and stroke-width values beyond their range are clamped; the margin style can be edited.
-- [ ] A theme can be selected from the theme menu.
-- [ ] Edit commands: Go To Line beyond the end, Align, Pad with Spaces, Split Lines, Sort Lines, toggle line comments, brace highlighting.
-- [ ] Mark all occurrences, and Find Next on a large file.
-- [ ] A file with Vim or Emacs modelines opens with its settings applied; encoding detection works on large files.
+- [ ] Dialogs larger than the work area, and on a second monitor (Encoding, Find/Replace, Customize Schemes): placement is correct. Automated by `dialog-placement` (passes); by hand: the second monitor.
+- [ ] Zoom in and out to the limits: the zoom tooltip is positioned correctly. Automated by `zoom-tooltip-limits`: all pass but `mode 1 at 10 % - calltip at the upper right`, which fails in the baseline too.
+- [x] Customize Schemes: alpha and stroke-width values beyond their range are clamped; the margin style can be edited.
+- [x] A theme can be selected from the theme menu.
+- [ ] Edit commands: Go To Line beyond the end, Align, Pad with Spaces, Split Lines, Sort Lines, toggle line comments, brace highlighting. Automated by `edit-commands` and the `sort-lines-*` fixtures (pass); by hand: brace highlighting.
+- [x] Mark all occurrences, and Find Next on a large file.
+- [x] A file with Vim or Emacs modelines opens with its settings applied; encoding detection works on large files.
 
 ## Function-like macros, groups 1 and 2 (continuation item 6), and the item 3 constants
 
-- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards.
+- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by `file-watch-modes`: the mode checks pass; its `close` check fails in the baseline too (a save prompt on exit).
 - [x] Delete and re-create the open file (atomic save from another editor): the document reloads.
-- [ ] Color definitions in a document (`#RRGGBB`, `#AARRGGBB`) with each `ColorDefHotspot` mode (1 ARGB, 2 RGBA, 3 BGRA): the hover tip shows the right color, and Ctrl+click opens the color dialog with it.
+- [ ] Color definitions in a document (`#RRGGBB`, `#AARRGGBB`) with each `ColorDefHotspot` mode (1 ARGB, 2 RGBA, 3 BGRA): the hover tip shows the right color, and Ctrl+click opens the color dialog with it. Automated by `colordef-hotspot` (passes); by hand: the hover tip.
 - [ ] Customize Schemes: colors with and without alpha (`fore:#80FF0000`), dark mode on and off: styles, current-line highlight, caret and whitespace colors render as before.
 - [x] Bookmarks: toggle, Next and Previous, clear all; change-history markers: Next and Previous.
 - [x] An INI from an older version (`SettingsVersion` below 5) loads its zoom, long-line marker and file-watching settings as before.
@@ -38,49 +38,49 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 ## Scoped enumerations (continuation item 3)
 
 - [x] File Change Notification dialog: each of the five modes is preselected correctly, saves, and survives a restart (`FileWatchingMode` in the INI keeps its number).
-- [ ] Dark mode setting (auto, dark, light) switches, saves and survives a restart (`WinThemeDarkMode` in the INI keeps its number).
+- [x] Dark mode setting (auto, dark, light) switches, saves and survives a restart (`WinThemeDarkMode` in the INI keeps its number).
 - [x] Folding: Toggle All Folds, Expand All, fold/expand at the caret, and the fold navigation keys (next/previous fold point, fold and expand the current one).
 - [x] Line comments: add, remove and toggle on a selection.
-- [ ] Resizable dialogs grow and shrink as before, including the ones that resize in one direction only and the two-pane ones.
-- [ ] Full-screen mode on and off restores the window position.
-- [ ] Customize Schemes: Select Font for the global default, the current lexer's default and a normal style; foreground and background colors apply.
-- [ ] Find/Replace: the status bar reports found, not found and wrapped in both directions; typing a search text that has no match, and an invalid regex, shows the matching indication in the dialog.
+- [ ] Resizable dialogs grow and shrink as before, including the ones that resize in one direction only and the two-pane ones. Automated by `resizable-dialogs` (passes); by hand: the two-pane dialogs.
+- [x] Full-screen mode on and off restores the window position.
+- [x] Customize Schemes: Select Font for the global default, the current lexer's default and a normal style; foreground and background colors apply.
+- [ ] Find/Replace: the status bar reports found, not found and wrapped in both directions; typing a search text that has no match, and an invalid regex, shows the matching indication in the dialog. Automated by `find-statusbar` (passes); by hand: the find box coloring.
 
 ## Win32 buffer helpers (continuation item 1)
 
-- [ ] Run dialog: a command with `%ENVVAR%` runs; Browse opens the file dialog at the expanded command; a command of several hundred characters is read whole.
-- [ ] Add to Favorites: the prefilled name, an edited name and a name with non-ASCII characters create the matching `.lnk`.
+- [x] Run dialog: a command with `%ENVVAR%` runs; Browse opens the file dialog at the expanded command; a command of several hundred characters is read whole.
+- [x] Add to Favorites: the prefilled name, an edited name and a name with non-ASCII characters create the matching `.lnk`.
 - [ ] Administration tool (`AdministrationTool.exe` in `[Settings2]`): a name on `PATH` starts it; a name not on `PATH` falls back to the program directory. Both start (fixture `admin-tool`), but `DialogAdminExe` (`src\Dialogs.cpp`) then always shows "No administration executable found / Check website?", also after a successful launch, and the program-directory fallback does not check that the file exists; open until that is decided.
 - [x] Find/Replace: a selection with non-ASCII text in a UTF-8 and in an ANSI document fills the find box correctly; typed find and replace texts are used as typed.
-- [ ] Open the file name at the caret, and Ctrl+click a file path, both with non-ASCII characters.
+- [x] Open the file name at the caret, and Ctrl+click a file path, both with non-ASCII characters.
 - [ ] Hover over a `file:///` URL with non-ASCII and `%20` characters: the tip names the file and its state.
-- [ ] Web actions 1 and 2 with a `%ENVVAR%` in the template launch the expanded URL.
-- [ ] Open a file in a folder path longer than 260 characters, and a file given by its 8.3 short name: the title shows the long name.
+- [x] Web actions 1 and 2 with a `%ENVVAR%` in the template launch the expanded URL.
+- [ ] Open a file in a folder path longer than 260 characters, and a file given by its 8.3 short name: the title shows the long name. Automated by `long-and-short-path`: the long path passes; the 8.3 check is skipped on a volume without short names.
 
 ## Function-like macros, groups 3 and 4 (continuation item 6)
 
-- [ ] Menus and toolbar: Word Wrap, Pin on Top, zoom in/out/reset and Toggle View show the right checked and enabled state; View > Mark Occurrences, Highlight Current Line, Change History and Color Definition Hotspots submenus are checked by position as before.
-- [ ] View > Dark Mode toggles and survives a restart; the print color mode default follows it on a fresh INI.
-- [ ] Context menus: right-click in the text, the margin, the menu bar and the tray icon, and Shift+F10 (no mouse position): each menu opens at the right place.
-- [ ] Find/Replace: Find Next and Find Previous (F3, Shift+F3, Ctrl+F3), then close the dialog: the selection and scroll position stay where the search left them; Replace with wrap-around asks once and continues.
+- [x] Menus and toolbar: Word Wrap, Pin on Top, zoom in/out/reset and Toggle View show the right checked and enabled state; View > Mark Occurrences, Highlight Current Line, Change History and Color Definition Hotspots submenus are checked by position as before.
+- [x] View > Dark Mode toggles and survives a restart; the print color mode default follows it on a fresh INI.
+- [ ] Context menus: right-click in the text, the margin, the menu bar and the tray icon, and Shift+F10 (no mouse position): each menu opens at the right place. Automated by `context-menus` (passes); by hand: the real right-click and the tray icon.
+- [x] Find/Replace: Find Next and Find Previous (F3, Shift+F3, Ctrl+F3), then close the dialog: the selection and scroll position stay where the search left them; Replace with wrap-around asks once and continues.
 - [x] Toggle line comment and stream comment in C++, VB, Python, Batch, HTML with embedded PHP and JavaScript, and XML: the comment strings are the language's.
 - [x] Column Wrap (Ctrl+Shift+W) on text with tabs, punctuation and several line breaks: the result is the same as before.
 - [x] Open a file with a forced encoding (`/e`), a UTF-8 file with signature and a `.nfo` file with `LoadNFOasOEM`: each loads in the expected encoding.
-- [ ] An error message (for example saving to a folder without write access) shows no "do not show again" checkbox.
+- [x] An error message (for example saving to a folder without write access) shows no "do not show again" checkbox.
 
 ## `[[nodiscard]]` for PathLib and result types (continuation items 8 and 9)
 
-- [ ] Start without an INI next to Notepad3.exe and with an INI in `%APPDATA%\Rizonesoft\Notepad3`: the found INI loads; with none, Save Settings creates `Notepad3.ini` next to the executable.
+- [x] Start without an INI next to Notepad3.exe and with an INI in `%APPDATA%\Rizonesoft\Notepad3`: the found INI loads; with none, Save Settings creates `Notepad3.ini` next to the executable.
 - [x] A read-only INI: Save Settings asks to override, saves, and the file is read-only again afterwards.
 - [x] Open a `.lnk` file: the link target loads.
-- [ ] Ctrl+click or "Open file at caret" on a file path, a folder path and a non-existing name: the file opens, the folder behaves as before, the missing name beeps.
-- [ ] File > New Window with a selected folder path and with a selected `file.txt:12`: the folder opens without a line jump; the file opens at line 12.
-- [ ] Settings with `%CSIDL:MYDOCUMENTS%`-relative paths (themes, favorites) stay relative after a save.
+- [ ] Ctrl+click or "Open file at caret" on a file path, a folder path and a non-existing name: the file opens, the folder behaves as before, the missing name beeps. Automated by `open-at-caret-kinds` (passes); by hand: the beep.
+- [x] File > New Window with a selected folder path and with a selected `file.txt:12`: the folder opens without a line jump; the file opens at line 12.
+- [ ] Settings with `%CSIDL:MYDOCUMENTS%`-relative paths (themes, favorites) stay relative after a save. Automated by `csidl-relative-paths` (passes); by hand: themes.
 
 ## `std::atomic` worker state (continuation item 2)
 
 - [ ] Edit the open file in another program with file watching on (both "notify" and "auto-reload" modes): Notepad3 notices the change; closing the file or switching files while a change is pending neither crashes nor reports a stale change.
-- [ ] Open the Recent Files dialog and Favorites with many entries and close them while icons are still loading: the icons fill in, closing early does not crash.
+- [x] Open the Recent Files dialog and Favorites with many entries and close them while icons are still loading: the icons fill in, closing early does not crash.
 
 ## MiniPath phase M1: idioms, `bool`, `enum class` (continuation item 15)
 
@@ -145,7 +145,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 - [ ] Linked build of Notepad3, Win32 and x64.
 - [ ] Sort lines ascending, descending, with column sort and logical order, on non-ASCII text: results as before; Undo restores the original order.
-- [ ] Unverified how to reach: a document holding invalid UTF-8 bytes (the UTF-8 load falls back to ANSI for invalid input, even when forced; a candidate is a file loaded without conversion under the system "UTF-8 for worldwide language support" code page). If one is found: after sorting, the bytes stay (Save, compare in a hex view).
+- [x] A document holding invalid UTF-8 bytes (set through Scintilla by `sort-lines-invalid-utf8`): after sorting and Save, the bytes stay.
 - [ ] Sort Lines with "remove duplicates", "unique only" and "merge duplicates", with blank-line removal, and on a rectangular selection: results as before.
 
 ## MiniPath long-path phase 3: directory list (continuation item 15)
@@ -311,7 +311,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 - [ ] Turn "Use bookmarks too" on, then off again: does the box stay after it is off?
 ## Final review, layer 1: foundations
 
-1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`.
+1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by `codec-commands` (passes).
 2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
 3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash.
 4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
@@ -343,8 +343,8 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 1. Edit an existing file, Save As into a write-protected folder (for example `C:\Program Files`): the save error names the chosen path, no elevation is offered, and the original file is unchanged on disk. Save Copy into that folder: the same.
 2. Edit a file in a write-protected folder and save (Ctrl+S): elevation is still offered, and accepting saves the file.
-3. Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list.
-4. Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024.
+3. Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list. Automated by `settings-dialog-limits` (passes).
+4. Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024. Automated by `settings-dialog-limits` (passes).
 5. Open With and Favorites: open each, resize, choose another directory with the folder button, open an entry by double-click, cancel once; each keeps its own size and directory after a restart, also in dark mode.
 6. File > Open and Save As: filters, default extension and the initial directory behave as before.
 7. With a custom toolbar bitmap that has Hot and Disabled variants, choose View > Load Toolbar Bitmap and cancel: after a restart the toolbar still shows the hot and disabled variants.
@@ -353,10 +353,10 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 5: find, regex and URLs
 
-1. Select about 1000 spaces or 700 CJK characters and run URL Encode: the selection is encoded completely; a selection of 5000 ASCII characters too. URL Decode reverses both.
-2. With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked.
-3. Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`.
-4. Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found.
+1. Select about 1000 spaces or 700 CJK characters and run URL Encode: the selection is encoded completely; a selection of 5000 ASCII characters too. URL Decode reverses both. Automated by `codec-commands` (passes) with the blanks between two letters: a selection of blanks only encodes to nothing, because `UrlEscape` drops blanks at both ends.
+2. With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked. Automated by `mark-occurrences-long-word` (passes).
+3. Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`. Automated by `find-box-patterns` (passes).
+4. Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found. Automated by `find-box-patterns` (passes).
 5. Select a line of 10,000 characters and press Ctrl+F3: its next occurrence is found. Then open Find: note whether the find box freezes or stays usable (decides the programmatic-text-limit open point).
 6. Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
 7. Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
@@ -364,17 +364,17 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 6: styles and lexers
 
-1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears.
+1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears. Automated by `theme-readonly-switch` (passes): no box for the unchanged read-only theme, the export error for a changed one; the rest by hand.
 2. With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
-3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them.
+3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them. Automated by `binary-extension-warnings` (passes).
 4. With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.
 5. Dark mode, Customize Schemes: select a style without `fore:`: the foreground colour button shows no colour inlay; a style with `fore:` shows it.
 6. Read-only `Notepad3.ini` with a theme whose file is read-only: Save Settings Now, agree to override: the write error appears, and the INI is read-only again afterwards.
-7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off.
+7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off. Automated by `binary-extension-warnings` (passes).
 8. Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
 ## Final review, layer 7: startup, window lifecycle and Shell
 
-1. `Notepad3.exe /h file.txt` selects Web Source Code, `/x file.txt` selects XML Document.
+1. `Notepad3.exe /h file.txt` selects Web Source Code, `/x file.txt` selects XML Document. Automated by `cmdline-scheme-flags` (passes).
 2. With `ReuseWindow=1` and one instance open: `Notepad3.exe /s Python /m needle file.txt` opens the file in that instance with the Python scheme and finds `needle`; `/t "Excerpt" file.txt` shows the excerpt in the title. With `SingleFileInstance=1` and the file already open: `/s Python file.txt` keeps the scheme and the find pattern handoff works.
 3. Start a shutdown, cancel it in the "apps are preventing shutdown" screen (an unsaved document in another editor): Notepad3 keeps its tray icon, file watching (external change is noticed), AutoSave and drag and drop.
 4. With `MultiFileArg=1`: `Notepad3.exe - a.txt b.txt c.txt` opens three windows; icons in title bar, taskbar, message boxes and the grepWin menu entry look as before.
@@ -387,7 +387,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 9, batch A: cross-cutting fixes and failure reports
 
-- [ ] Run `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests encryption-iv-compat` with `_baseline_exe\Notepad3.exe` present and `np3encrypt.exe` next to the tested `Notepad3.exe`: no WARN, all checks pass.
+- [x] Run `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests encryption-iv-compat` with `_baseline_exe\Notepad3.exe` present and `np3encrypt.exe` next to the tested `Notepad3.exe`: no WARN, all checks pass.
 - [ ] Open a file with a path longer than 4,100 characters, close Notepad3, start it again: the path is in Recent Files whole and opens.
 - [ ] `[Settings2] UndoTransactionTimeout=-1`: typing undoes in the usual steps, not as one 24-hour transaction.
 - [ ] Open a file above `FileLoadWarningMB`, accept the warning, and make the read fail (lock the file exclusively from another process after the warning box appears): the load error box appears. Declining the warning shows no second box.

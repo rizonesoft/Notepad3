@@ -33,11 +33,10 @@ size_t IniFileGetString(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR fallback, LPWSTR outp
     StringCchCopyW(output, capacity, redirectValue ? redirectValue : fallback);
     return wcslen(output);
 }
-static struct TestIni {
-    LPCWSTR GetValue(LPCWSTR, LPCWSTR, LPCWSTR fallback) const {
-        return settingValue ? settingValue : fallback;
-    }
-} s_INI;
+LPCWSTR IniSectionGetValue(LPCWSTR, LPCWSTR, LPCWSTR fallback)
+{
+    return settingValue ? settingValue : fallback;
+}
 static std::wstring savedText; // the last value, whatever its length
 bool IniSectionSetString(LPCWSTR, LPCWSTR key, LPCWSTR value)
 {

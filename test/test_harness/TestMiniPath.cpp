@@ -387,11 +387,11 @@ static void TestIniCache()
     CHECK(IniSectionGetString(L"S", L"text", L"", value, 3) == 2);
     CHECK_STR(value, L"va");
 
-    // The string form reads up to PATHLONG_MAX_CCH - 1 characters; its default may point into the result.
+    // The string form reads the whole value; its default may point into the result.
     std::wstring const longValue(PATHLONG_MAX_CCH + 10, L'v');
     CHECK(IniSectionSetString(L"S", L"long", longValue.c_str()));
     std::wstring read;
-    CHECK(IniSectionGetString(L"S", L"long", L"", read) == PATHLONG_MAX_CCH - 1);
+    CHECK(IniSectionGetString(L"S", L"long", L"", read) == longValue.size());
     read = L"own";
     CHECK(IniSectionGetString(L"S", L"missing", read.c_str(), read) == 3);
     CHECK_STR(read, L"own");
@@ -399,7 +399,6 @@ static void TestIniCache()
 
     CHECK(IniSectionSetString(L"S", L"path", L"C:\\a b"));
     CHECK(IniSectionSetInt(L"S", L"int", -5));
-    CHECK(IniSectionSetHex(L"S", L"hex", 255));
     CHECK(IniSectionSetBool(L"S", L"bool", false));
     CHECK(IniSectionDelete(L"S", L"text", false));
     CHECK(IniSectionClear(L"Other", false));
@@ -413,7 +412,6 @@ static void TestIniCache()
     CHECK(text.find("k=") == std::string::npos);
     CHECK_STR(IniGet(ini, L"S", L"path"), L"C:\\a b");
     CHECK_STR(IniGet(ini, L"S", L"int"), L"-5");
-    CHECK_STR(IniGet(ini, L"S", L"hex"), L"0xff");
     CHECK_STR(IniGet(ini, L"S", L"bool"), L"false");
     CHECK_STR(IniGet(ini, L"S", L"text"), L"<none>");
 
@@ -423,6 +421,7 @@ static void TestIniCache()
         CHECK(IniSectionSetString(L"S", L"guarded", L"1"));
     }
     CHECK_STR(IniGet(ini, L"S", L"guarded"), L"1");
+    CHECK(!IsIniFileCached());
     {
         IniCacheResetGuard const guard;
         CHECK(LoadIniFileCache(ini.c_str()));
@@ -446,13 +445,13 @@ static void TestIniFileAccess()
 
     CHECK(IniFileSetString(ini.c_str(), L"S", L"b", L"2"));
     CHECK(IniFileSetString(ini.c_str(), L"S", L"a", L"1"));
-    CHECK(IniFileSetInt(ini.c_str(), L"S", L"n", 7));
+    CHECK(IniFileSetLong(ini.c_str(), L"S", L"n", 7));
     CHECK(IniFileSetBool(ini.c_str(), L"S", L"f", true));
-    CHECK(IniFileGetInt(ini.c_str(), L"S", L"n", 0) == 7);
-    CHECK(IniFileGetBool(ini.c_str(), L"S", L"f", false));
-    CHECK(IniFileGetInt(L"", L"S", L"n", 3) == 3);
+    CHECK(IniFileGetLong(ini.c_str(), L"S", L"n", 0) == 7);
+    CHECK_STR(IniGet(ini, L"S", L"f"), L"true");
+    CHECK(IniFileGetLong(L"", L"S", L"n", 3) == 3);
     CHECK(IniFileDelete(ini.c_str(), L"S", L"f", false));
-    CHECK(!IniFileGetBool(ini.c_str(), L"S", L"f", false));
+    CHECK_STR(IniGet(ini, L"S", L"f"), L"<none>");
     std::wstring const longPath = L"C:\\" + std::wstring(400, L'p');
     CHECK(IniFileSetString(ini.c_str(), L"S", L"long", longPath.c_str()));
     std::wstring read;
@@ -618,7 +617,7 @@ static void TestSettings()
     // Saving makes the paths application-relative again (directories end in a separator) and keeps the Quick View
     // path and parameters apart.
     SaveSettings(false);
-    CHECK(IsIniFileCached());  // the save guard does not reset the cache
+    CHECK(!IsIniFileCached());  // the save guard resets the cache
     CHECK_STR(IniGet(ini, L"Settings", L"Favorites"), L"fav\\");
     CHECK_STR(IniGet(ini, L"Settings", L"Quikview.exe"), L"qv\\viewer.exe");
     CHECK_STR(IniGet(ini, L"Settings", L"QuikviewParams"), L"-x");

@@ -59,7 +59,7 @@ try {
     & (Join-Path $temp 'TestPathPersistence.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Persistence tests failed' }
 
-    $fallbackSignatures = @('static void _ReportIniFileError(', 'bool CreateIniFile(', 'static bool _IniFileMayExist(', 'static bool _CheckAndSetIniFile(', 'static void _SetIniFileFallback(', 'static DWORD _ReadIniRedirect(', 'static bool _HandleIniFileRedirect(', 'bool FindIniFile(', 'bool TestIniFile(', 'void CmdSaveSettingsNow(')
+    $fallbackSignatures = @('void ReportIniFileError(', 'bool CreateIniFile(', 'static bool _IniFileMayExist(', 'static bool _CheckAndSetIniFile(', 'static void _SetIniFileFallback(', 'static DWORD _ReadIniRedirect(', 'static bool _HandleIniFileRedirect(', 'bool FindIniFile(', 'bool TestIniFile(', 'void CmdSaveSettingsNow(')
     $fallbackFunctions = foreach ($signature in $fallbackSignatures) {
         $start = $config.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }

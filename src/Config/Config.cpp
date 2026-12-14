@@ -78,16 +78,7 @@ extern std::wstring g_tchToolbarBitmapDisabled;
 
 // ----------------------------------------------------------------------------
 
-#include "SimpleIni.h"
 #include "Config.h"
-
-// ============================================================================
-
-constexpr bool const s_bIsUTF8 = true;
-constexpr bool const s_bWriteSIG = true; // IniFileSetXXX()
-constexpr bool const s_bUseMultiKey = false;
-constexpr bool const s_bUseMultiLine = true; // find/replace with line breaks
-constexpr bool const s_bSetSpaces = false;
 
 // ----------------------------------------------------------------------------
 
@@ -109,13 +100,6 @@ WCHAR TextFontPrioListStrgBuf[LARGE_BUFFER] = { 0 };
 // ----------------------------------------------------------------------------
 
 static int s_iStatusbarSections[STATUS_SECTOR_COUNT] = SBS_INIT_MINUS;
-
-// ----------------------------------------------------------------------------
-
-constexpr bool SI_Success(const SI_Error rc) noexcept
-{
-    return ((rc == SI_Error::SI_OK) || (rc == SI_Error::SI_UPDATED) || (rc == SI_Error::SI_INSERTED));
-};
 
 // ============================================================================
 
@@ -178,7 +162,7 @@ bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
 
 
 // ----------------------------------------------------------------------------
-static void _ReportIniFileError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error)
+void ReportIniFileError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error)
 {
     std::wstring message(operation);
     message += L'(';
@@ -186,56 +170,6 @@ static void _ReportIniFileError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail,
     message += L"): ";
     message += detail;
     InfoBoxLastError(message.c_str(), error);
-}
-
-// ----------------------------------------------------------------------------
-
-static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool write)
-{
-    if (StrIsEmpty(path)) {
-        return INVALID_HANDLE_VALUE;
-    }
-
-    LPCWSTR const operation = write ? L"AcquireWriteFileLock" : L"AcquireReadFileLock";
-    HANDLE const hFile = CreateFile(path, write ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                                    write ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (!IS_VALID_HANDLE(hFile)) {
-        _ReportIniFileError(operation, path, L"INVALID FILE HANDLE!", GetLastError());
-        return INVALID_HANDLE_VALUE;
-    }
-
-    if (LockFileEx(hFile, write ? LOCKFILE_EXCLUSIVE_LOCK : 0, 0, MAXDWORD, 0, &overlapped)) {
-        return hFile;
-    }
-
-    DWORD const error = GetLastError();
-    CloseHandle(hFile);
-    _ReportIniFileError(operation, path,
-                        write ? L"NO EXCLUSIVE LOCK ACQUIRED!" : L"NO READER LOCK ACQUIRED!", error);
-    return INVALID_HANDLE_VALUE;
-}
-
-HANDLE AcquireWriteFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
-{
-    return _AcquireIniFileLock(lpIniFilePath, rOvrLpd, true);
-}
-
-HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
-{
-    return _AcquireIniFileLock(lpIniFilePath, rOvrLpd, false);
-}
-
-// ----------------------------------------------------------------------------
-
-// CSimpleIni::SaveFile(HANDLE) reports a failed write or flush; closing the handle releases the lock in any case.
-void ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
-{
-    if (IS_VALID_HANDLE(hFile)) {
-        FlushFileBuffers(hFile);
-        UnlockFileEx(hFile, 0, MAXDWORD, 0, &rOvrLpd);
-        CloseHandle(hFile);
-    }
 }
 
 // ============================================================================
@@ -281,143 +215,6 @@ void CloseIniFileSaveMutex()
 }
 
 // ============================================================================
-
-static CSimpleIni s_TMPINI(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-static size_t _CopyIniString(LPCWSTR value, LPWSTR output, size_t count, bool stripQuotes)
-{
-    if (!output || !count) {
-        return 0;
-    }
-    if (!value) {
-        output[0] = L'\0';
-        return 0;
-    }
-    if (stripQuotes) {
-        while (*value == L'"' || *value == L'\'') {
-            ++value;
-        }
-    }
-    size_t length = wcslen(value);
-    if (stripQuotes) {
-        while (length && (value[length - 1] == L'"' || value[length - 1] == L'\'')) {
-            --length;
-        }
-    }
-    size_t copied = min(length, count - 1);
-    // a cut never splits a surrogate pair; a value that fits is copied whole
-    if ((copied < length) && copied && value[copied - 1] >= 0xD800 && value[copied - 1] <= 0xDBFF) {
-        --copied;
-    }
-    StringCchCopyNW(output, count, value, copied);
-    return copied;
-}
-
-bool CopyToTmpCache(LPCSTR lpIniFileResource) {
-    if (StrIsEmpty(lpIniFileResource)) {
-        return false;
-    }
-    // should be UTF-8 or CP-437
-    return SI_Success(s_TMPINI.LoadData(lpIniFileResource));
-}
-
-size_t TmpCacheGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-    LPWSTR lpReturnedString, const size_t cchReturnedString) {
-    bool bHasMultiple = false;
-    size_t const length = _CopyIniString(
-        s_TMPINI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple),
-        lpReturnedString, cchReturnedString, false);
-    //assert(!bHasMultiple);
-    return length;
-}
-
-bool TmpCacheSetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString) {
-    SI_Error const rc = s_TMPINI.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-bool ResetTmpCache() {
-    s_TMPINI.Reset();
-    return true;
-}
-
-// ============================================================================
-
-static bool s_bIniFileCacheLoaded = false;
-static CSimpleIni s_INI(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-bool ResetIniFileCache()
-{
-    s_INI.Reset();
-    s_bIniFileCacheLoaded = false;
-    return true;
-}
-
-
-bool LoadIniFileCache(LPCWSTR iniPath)
-{
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-    WIN32_FILE_ATTRIBUTE_DATA attributes;
-    DWORD const queried = Path_QueryAttributesPath(iniPath, &attributes);
-    if (queried != ERROR_SUCCESS) {
-        DiagLog(L"Settings: attribute query failed: %lu\n", queried);
-        return false;
-    }
-    if (!IsExistingFile(attributes.dwFileAttributes)) {
-        return false;
-    }
-
-    s_INI.SetSpaces(s_bSetSpaces);
-    s_INI.SetMultiLine(s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE     hIniFile = AcquireReadFileLock(iniPath, ovrLpd);
-
-    if (!IS_VALID_HANDLE(hIniFile)) {
-        return false;
-    }
-
-    s_bIniFileCacheLoaded = SI_Success(s_INI.LoadFile(hIniFile));
-
-    ReleaseFileLock(hIniFile, ovrLpd);
-
-    return s_bIniFileCacheLoaded;
-}
-
-
-bool IsIniFileCached()
-{
-    return s_bIniFileCacheLoaded;
-}
-
-
-bool SaveIniFileCache(LPCWSTR iniPath)
-{
-    if (!s_bIniFileCacheLoaded || StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE hIniFile = AcquireWriteFileLock(iniPath, ovrLpd);
-
-    if (!IS_VALID_HANDLE(hIniFile)) {
-        return false;
-    }
-
-    s_INI.SetSpaces(s_bSetSpaces);
-    s_INI.SetMultiLine(s_bUseMultiLine);
-
-    bool const res = SI_Success(s_INI.SaveFile(hIniFile, s_bWriteSIG));
-
-    ReleaseFileLock(hIniFile, ovrLpd);
-
-    return res;
-}
-
-
-// =============================================================================
 //
 //  OpenSettingsFile()
 //
@@ -500,337 +297,6 @@ bool CloseSettingsFile(LPCSTR fctname, bool bSaveSettings)
     assert(s_iOpenStackDepth == 0);
     return false;
 }
-
-
-
-// =============================================================================
-//
-//  Manipulation of (cached) ini file
-//
-// =============================================================================
-
-
-size_t IniSectionGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                                      LPWSTR lpReturnedString, const size_t cchReturnedString)
-{
-    bool bHasMultiple = false;
-    size_t const length = _CopyIniString(
-        s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple),
-        lpReturnedString, cchReturnedString, false);
-    //assert(!bHasMultiple);
-    return length;
-}
-
-size_t IniSectionGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault, std::wstring& value)
-{
-    bool bHasMultiple = false;
-    LPCWSTR const source = s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple);
-    value.assign(source ? source : L"");
-    return value.size();
-}
-// ============================================================================
-
-
-size_t IniSectionGetStringNoQuotes(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                                              LPWSTR lpReturnedString, const size_t cchReturnedString)
-{
-    bool bHasMultiple = false;
-    size_t const length = _CopyIniString(
-        s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple),
-        lpReturnedString, cchReturnedString, true);
-    //assert(!bHasMultiple);
-    return length;
-}
-// ============================================================================
-
-
-int IniSectionGetInt(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iDefault)
-{
-    bool bHasMultiple = false;
-    auto const iValue = static_cast<int>(s_INI.GetLongValue(lpSectionName, lpKeyName, static_cast<long>(iDefault), &bHasMultiple));
-    //assert(!bHasMultiple);
-    return iValue;
-}
-// ============================================================================
-
-
-long IniSectionGetLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lDefault)
-{
-    bool bHasMultiple = false;
-    auto const lValue = s_INI.GetLongValue(lpSectionName, lpKeyName, lDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return lValue;
-}
-// ============================================================================
-
-
-long long IniSectionGetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long long llDefault)
-{
-    bool bHasMultiple = false;
-    auto const lValue = s_INI.GetLongLongValue(lpSectionName, lpKeyName, llDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return lValue;
-}
-// ============================================================================
-
-
-#if 0 // unused
-double IniSectionGetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dDefault)
-{
-    bool bHasMultiple = false;
-    double const dValue = s_INI.GetDoubleValue(lpSectionName, lpKeyName, dDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return dValue;
-}
-// ============================================================================
-#endif
-
-
-bool IniSectionGetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
-{
-    bool bHasMultiple = false;
-    bool const bValue = s_INI.GetBoolValue(lpSectionName, lpKeyName, bDefault, &bHasMultiple);
-    //assert(!bHasMultiple);
-    return bValue;
-}
-// ============================================================================
-
-
-bool IniSectionSetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString)
-{
-    SI_Error const rc = s_INI.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-bool IniSectionSetInt(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, static_cast<long>(iValue), nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-bool IniSectionSetLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-bool IniSectionSetLongLong(LPCWSTR lpSectionName, LPCWSTR lpKeyName, long long llValue)
-{
-    SI_Error const rc = s_INI.SetLongLongValue(lpSectionName, lpKeyName, llValue, nullptr, false, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-
-#if 0 // unused
-bool IniSectionSetHex(LPCWSTR lpSectionName, LPCWSTR lpKeyName, int iValue)
-{
-    SI_Error const rc = s_INI.SetLongValue(lpSectionName, lpKeyName, static_cast<long>(iValue), nullptr, true, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-#endif
-// ============================================================================
-
-
-#if 0 // unused
-bool IniSectionSetDouble(LPCWSTR lpSectionName, LPCWSTR lpKeyName, double dValue)
-{
-    SI_Error const rc = s_INI.SetDoubleValue(lpSectionName, lpKeyName, dValue, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-#endif
-
-
-bool IniSectionSetBool(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
-{
-    SI_Error const rc = s_INI.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey);
-    return SI_Success(rc);
-}
-// ============================================================================
-
-
-bool IniSectionDelete(LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bRemoveEmpty)
-{
-    return s_INI.Delete(lpSectionName, lpKeyName, bRemoveEmpty);
-}
-// ============================================================================
-
-
-bool IniSectionClear(LPCWSTR lpSectionName, bool bRemoveEmpty)
-{
-    bool const ok = s_INI.Delete(lpSectionName, nullptr, bRemoveEmpty);
-    if (!bRemoveEmpty) {
-        SI_Error const rc = s_INI.SetValue(lpSectionName, nullptr, nullptr);
-        return SI_Success(rc);
-    }
-    return ok;
-}
-// ============================================================================
-
-int IniSectionGetKeyCount(LPCWSTR lpSectionName)
-{
-    return s_INI.GetSectionSize(lpSectionName);
-}
-// ============================================================================
-
-#if 0 // unused
-bool IniClearAllSections(LPCWSTR lpPrefix, bool bRemoveEmpty)
-{
-    CSimpleIni::TNamesDepend Sections;
-    s_INI.GetAllSections(Sections);
-    for (const auto& section : Sections) {
-        if (StrEqualsOrdinalI(section.pItem, lpPrefix)) {
-            IniSectionClear(section.pItem, bRemoveEmpty);
-        }
-    }
-    return true;
-}
-// ============================================================================
-#endif
-
-
-// ============================================================================
-// ============================================================================
-
-
-// Loads iniPath under a read lock and returns read(ini); fallback stands in when the file cannot be loaded.
-// read must copy what it returns: ini ends with the call.
-template <typename T, typename Read>
-static T _ReadIniFile(LPCWSTR iniPath, T fallback, Read read)
-{
-    if (StrIsEmpty(iniPath)) {
-        return fallback;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE const hFile = AcquireReadFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return fallback;
-    }
-
-    SI_Error const rc = Ini.LoadFile(hFile);
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return SI_Success(rc) ? read(Ini) : fallback;
-}
-
-// Loads iniPath under a write lock, applies change(ini) and saves; a failed load or change saves nothing.
-template <typename Change>
-static bool _UpdateIniFile(LPCWSTR iniPath, Change change)
-{
-    if (StrIsEmpty(iniPath)) {
-        return false;
-    }
-
-    CSimpleIni Ini(s_bIsUTF8, s_bUseMultiKey, s_bUseMultiLine);
-    Ini.SetSpaces(s_bSetSpaces);
-
-    OVERLAPPED ovrLpd = { 0 };
-    HANDLE const hFile = AcquireWriteFileLock(iniPath, ovrLpd);
-    if (!IS_VALID_HANDLE(hFile)) {
-        return false;
-    }
-
-    bool const saved = SI_Success(Ini.LoadFile(hFile)) && change(Ini) && SI_Success(Ini.SaveFile(hFile, s_bWriteSIG));
-    ReleaseFileLock(hFile, ovrLpd);
-
-    return saved;
-}
-// ============================================================================
-
-
-size_t IniFileGetString(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault,
-                        LPWSTR lpReturnedString, size_t cchReturnedString)
-{
-    bool const loaded = _ReadIniFile(iniPath, false, [&](const CSimpleIni& ini) {
-        StringCchCopy(lpReturnedString, cchReturnedString, ini.GetValue(lpSectionName, lpKeyName, lpDefault));
-        return true;
-    });
-    if (!loaded) {
-        StringCchCopy(lpReturnedString, cchReturnedString, lpDefault);
-    }
-    return StringCchLenW(lpReturnedString, cchReturnedString);
-}
-// ============================================================================
-
-
-bool IniFileSetString(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpString)
-{
-    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
-        return SI_Success(ini.SetValue(lpSectionName, lpKeyName, lpString, nullptr, !s_bUseMultiKey));
-    });
-}
-// ============================================================================
-
-
-long IniFileGetLong(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lDefault)
-{
-    return _ReadIniFile(iniPath, lDefault, [&](const CSimpleIni& ini) {
-        return ini.GetLongValue(lpSectionName, lpKeyName, lDefault);
-    });
-}
-// ============================================================================
-
-
-bool IniFileSetLong(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, long lValue)
-{
-    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
-        return SI_Success(ini.SetLongValue(lpSectionName, lpKeyName, lValue, nullptr, false, !s_bUseMultiKey));
-    });
-}
-// ============================================================================
-
-
-#if 0 // unused
-bool IniFileGetBool(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bDefault)
-{
-    return _ReadIniFile(iniPath, bDefault, [&](const CSimpleIni& ini) {
-        return ini.GetBoolValue(lpSectionName, lpKeyName, bDefault);
-    });
-}
-// ============================================================================
-#endif
-
-
-bool IniFileSetBool(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bValue)
-{
-    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
-        return SI_Success(ini.SetBoolValue(lpSectionName, lpKeyName, bValue, nullptr, !s_bUseMultiKey));
-    });
-}
-// ============================================================================
-
-
-bool IniFileDelete(LPCWSTR iniPath, LPCWSTR lpSectionName, LPCWSTR lpKeyName, bool bRemoveEmpty)
-{
-    return _UpdateIniFile(iniPath, [&](CSimpleIni& ini) {
-        ini.Delete(lpSectionName, lpKeyName, bRemoveEmpty); // a missing key still saves
-        return true;
-    });
-}
-// ============================================================================
-
-
-#if 0 // unused
-bool IniFileIterateSection(LPCWSTR iniPath, LPCWSTR lpSectionName, IterSectionFunc_t callBack)
-{
-    return _ReadIniFile(iniPath, false, [&](const CSimpleIni& ini) {
-        CSimpleIniW::TNamesDepend keyList;
-        ini.GetAllKeys(lpSectionName, keyList);
-        keyList.sort(CSimpleIniW::Entry::LoadOrder());
-
-        for (const auto& key : keyList) {
-            callBack(key.pItem, ini.GetValue(lpSectionName, key.pItem, L""));
-        }
-        return true;
-    });
-}
-// ============================================================================
-#endif
-
 
 
 // =============================================================================
@@ -1160,7 +626,7 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
     if (queried != ERROR_SUCCESS) {
         WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
         Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
-        _ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO QUERY INI FILE!", queried);
+        ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO QUERY INI FILE!", queried);
         return false;
     }
     if (!IsExistingFile(attributes.dwFileAttributes)) {
@@ -1174,7 +640,7 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
             DWORD const error = GetLastError();
             WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
             Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
-            _ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO CREATE INITIAL INI FILE!", error);
+            ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO CREATE INITIAL INI FILE!", error);
             return false;
         }
     } else {
@@ -1190,7 +656,7 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
             DWORD const error = GetLastError();
             WCHAR fileName[MAX_PATH_EXPLICIT] = { L'\0' };
             Path_GetDisplayNamePath(fileName, COUNTOF(fileName), iniPath, nullptr, true);
-            _ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO READ FILESIZE!", error);
+            ReportIniFileError(L"CreateIniFile", fileName, L"FAILED TO READ FILESIZE!", error);
             dwFileSize = INVALID_FILE_SIZE;
         }
     }
@@ -1209,7 +675,7 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
 //
 static bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key)
 {
-    LPCWSTR const source = s_INI.GetValue(section, key, L"");
+    LPCWSTR const source = IniSectionGetValue(section, key, L"");
     size_t length = 0;
     if (!source || FAILED(StringCchLengthW(source, PATHLONG_MAX_CCH, &length))) {
         DiagLog(L"Settings: unable to prepare %s\n", key);
@@ -1249,7 +715,7 @@ static bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTar
         return true;
     }
 
-    LPCWSTR const source = s_INI.GetValue(section, key, defaultValue.c_str());
+    LPCWSTR const source = IniSectionGetValue(section, key, defaultValue.c_str());
     size_t length = 0;
     if (!source || FAILED(StringCchLengthW(source, PATHLONG_MAX_CCH, &length))) {
         DiagLog(L"Settings: unable to prepare %s\n", key);
@@ -1401,7 +867,7 @@ void LoadSettings()
     StrTrim(Settings2.DefaultExtension, L" \t.");
 
     _PrepareDefaultDirectory(Settings2.DefaultDirectory,
-                             s_INI.GetValue(IniSecSettings2, L"DefaultDirectory", L""),
+                             IniSectionGetValue(IniSecSettings2, L"DefaultDirectory", L""),
                              L"DefaultDirectory", true, false, true);
 
     IniSectionGetStringNoQuotes(IniSecSettings2, L"FileDlgFilters", L"", pPathBuffer, XHUGE_BUFFER);
@@ -1784,7 +1250,7 @@ void LoadSettings()
 
     // DefaultDirectoryOverride (user-settable override for Settings2.DefaultDirectory)
     _PrepareDefaultDirectory(Settings.DefaultDirectoryOverride,
-                             s_INI.GetValue(IniSecSettings, L"DefaultDirectoryOverride", L""),
+                             IniSectionGetValue(IniSecSettings, L"DefaultDirectoryOverride", L""),
                              L"DefaultDirectoryOverride", true, true, false);
 
     LOAD_SETTING(PathNameFormat, 1, 0, 2);

@@ -700,6 +700,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\src\DarkMode\DarkMode.cpp" />
+    <ClCompile Include="..\src\Config\IniFile.cpp" />
     <ClCompile Include="..\src\PathLib.cpp" />
     <ClCompile Include="src\Config.cpp" />
     <ClCompile Include="src\Dialogs.cpp" />
@@ -709,6 +710,7 @@
     <ClCompile Include="src\minipath.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\src\Config\IniFile.h" />
     <ClInclude Include="..\src\Config\SimpleIni.h" />
     <ClInclude Include="..\src\DarkMode\DarkMode.h" />
     <ClInclude Include="..\src\PathLib.h" />

@@ -57,15 +57,16 @@ try {
     }
     if (!$source.Contains('bool LaunchNewInstance(')) { throw 'Missing new-instance launch function' }
     Set-Content (Join-Path $temp 'LaunchNewInstance.inc') ($launchFunctions -join "`n") -Encoding utf8
-    $config = Get-Content (Join-Path $root 'src\Config\Config.cpp') -Raw
+    $iniFile = Get-Content (Join-Path $root 'src\Config\IniFile.cpp') -Raw
     $iniReaders = foreach ($signature in @('static size_t _CopyIniString(', 'size_t TmpCacheGetString(', 'size_t IniSectionGetString(', 'size_t IniSectionGetStringNoQuotes(')) {
-        $start = $config.IndexOf($signature, [StringComparison]::Ordinal)
+        $start = $iniFile.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { continue }
-        $body = $config.IndexOf('{', $start)
-        $functionEnd = [regex]::Match($config.Substring($body), '(?m)^}')
+        $body = $iniFile.IndexOf('{', $start)
+        $functionEnd = [regex]::Match($iniFile.Substring($body), '(?m)^}')
         if (!$functionEnd.Success) { throw "Missing end of $signature" }
-        $config.Substring($start, $body + $functionEnd.Index + 1 - $start)
+        $iniFile.Substring($start, $body + $functionEnd.Index + 1 - $start)
     }
+    $config = Get-Content (Join-Path $root 'src\Config\Config.cpp') -Raw
     if ($iniReaders.Count -ne 4) { throw 'Missing INI string copy helper or readers' }
     Set-Content (Join-Path $temp 'IniStringReaders.inc') ($iniReaders -join "`n") -Encoding utf8
     $filters = $config.IndexOf('    IniSectionGetStringNoQuotes(IniSecSettings2, L"FileDlgFilters"', [StringComparison]::Ordinal)
