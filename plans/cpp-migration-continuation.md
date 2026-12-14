@@ -310,7 +310,7 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 
 ### Cross-cutting audits
 
-After the domain tracks, which already touch most of their sites.
+Layer 9 of the [final step](#final-step-overall-code-review-simplification-and-cross-cutting-audit), after the domain layers, which already touch most of their sites.
 
 - **Audit disruptive error handling.** Inspect existing error paths for optional or nonessential features where a non-modal diagnostic and safe degradation may be preferable to interrupting the primary operation. Distinguish such cases from data integrity, security and essential-operation failures; do not silently treat failures as success. Characterize existing behavior and obtain approval for each material change. Open: `InfoBoxLng` (`src\Dialogs.cpp`) formats its message into an 8 KB `std::wstring`, so a load or save failure from `ERROR_NOT_ENOUGH_MEMORY` ends in `FatalTerminateHandler` instead of its message, and `InfoBoxLastError` shows nothing when its `AllocMem` fails; an 8 KB stack array would show both (the stack inventory below found no function above 16 KB). Open: `EditSortLines` and `EditWrapToColumnEx` skip the command without a message when an allocation fails; decide whether whole-document commands report out of memory.
 - **Fatal out-of-memory instead of local `std::wstring` exception handling (approved plan).** First-party code catches `std::bad_alloc` at 170 sites and `std::length_error` at 158 sites in 11 files (`Notepad3.cpp` 56/50, `Dialogs.cpp` 32/32, `PathLib.cpp` 32/32, `Config\Config.cpp` 19/19, then `FindReplace.cpp`, `Styles.cpp`, `Edit.cpp`, `Helpers.cpp`, `MuiLanguage.cpp`, `Dlapi.cpp`, `ChooseFont.h`), translating each into `false`, `ERROR_OUTOFMEMORY` or an `InfoBoxLastError` and continuing. Local recovery is not meaningful: follow-up calls fail as well, and each handler adds an untested path. Notepad4 has no such handlers (its only `catch` is `..\Notepad4\src\Bridge.cpp:1436`). MiniPath has none; its `__try` blocks are SEH cleanup.
@@ -359,11 +359,18 @@ Differences from Notepad4's completed migration and enhancements the stages abov
 
 ## Final step: overall code review, simplification and cross-cutting audit
 
-Moved here from the migration plan's post-plan open points; it runs last, after the accepted items and the open-point domain tracks, so it reviews the code in its final shape.
+The migration and this plan touch most first-party units (about 80,000 lines), so the review runs in layers. Scope, layers and order are decided (planning session, user's choices):
 
-The migration and this plan touch most first-party units, so a single pass would be too large to review reliably. Start with a planning session that fixes scope, layering and order; they are undecided.
-
-- **Layers:** divide the review by domain (for example PathLib, configuration and INI, file I/O and dialogs, editor and Scintilla integration, startup and window lifecycle, styles and lexers), ordered from shared foundations to their consumers. Use the [open-point tracks](#post-plan-open-points) as the domains and fold in their audits and this plan's results instead of repeating them.
-- **Per domain:** a high-effort correctness review, then a simplification pass (duplicate helpers, dead bridges and shims, redundant copies).
-- **Across domains:** audit each concern separately: error and diagnostic handling, exception policy, memory allocation, string and path contracts, threading and reentry, security-sensitive boundaries, and test coverage.
+- **Open points fold in.** Each layer starts from its [post-plan open points](#post-plan-open-points): characterize them, then review the layer; approved fixes for both land in that layer's batches, so no domain is read twice.
+- **Layers, foundations first:** each consumer is reviewed after what it builds on.
+  1. **Foundations:** `src\PathLib.cpp`, `src\Helpers.cpp`/`.h`, `src\Encoding.cpp`, `src\TypeDefs.h`.
+  2. **Configuration and INI:** `src\Config\Config.cpp`, MRU load and save; open points of "Configuration and INI".
+  3. **File I/O and watcher:** load and save in `src\Edit.cpp`, the file paths of `src\Notepad3.cpp` (`_FileLoad`, `FileSave`, `FileIO`, watcher); open points "Watcher attribute-query failures" and the out-of-memory load.
+  4. **Dialogs:** `src\Dialogs.cpp`, `src\Dlapi.cpp`; the other open points of "File UI, dialogs and watcher".
+  5. **Find, regex and URLs:** `src\FindReplace.cpp`, the hotspot handlers; open points of "Find, regex and URLs".
+  6. **Styles and lexers:** `src\Styles.cpp`, `src\StyleLexers`.
+  7. **Startup, window lifecycle and Shell:** the rest of `src\Notepad3.cpp`; open points of "Launch, relaunch and Shell integration".
+  8. **MiniPath:** `minipath\src`.
+  9. **Cross-cutting audits** over the reviewed code, each concern separately: error and diagnostic handling (with "Audit disruptive error handling"), exception policy, memory allocation, string and path contracts (with the two string entries), threading and reentry, security-sensitive boundaries, test coverage.
+- **Per layer:** Claude reviews at high effort and reports verified findings ranked by severity, with the simplification candidates (duplicate helpers, dead bridges and shims, redundant copies) listed separately; no subagents. The user approves which to fix; fixes follow the batch workflow.
 - **Gate:** each layer needs focused tests and the user's approval of findings before behavior changes.
