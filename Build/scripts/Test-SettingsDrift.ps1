@@ -3,8 +3,8 @@
     Checks that LoadSettings() and _SaveSettings() in src\Config\Config.cpp cover the same [Settings] keys.
 .DESCRIPTION
     Each setting is written once for loading and once for saving. Reports a key that only one of the two
-    functions names, a macro pair whose types disagree, and a SETTINGS_T member (src\TypeDefs.h) that one
-    of them never mentions. Keys are the GET_*/SAVE_* macro arguments and every literal that follows
+    functions names, a key that only one of them maps as an encoding, and a SETTINGS_T member (src\TypeDefs.h)
+    that one of them never mentions. Keys are the LOAD_*/SAVE_* macro arguments and every literal that follows
     IniSecSettings. Exit 1 on any finding.
 #>
 $ErrorActionPreference = 'Stop'
@@ -21,17 +21,16 @@ $config = Get-Content -Raw -LiteralPath (Join-Path $repo 'src\Config\Config.cpp'
 $load = Get-Body $config 'void LoadSettings\('
 $save = Get-Body $config 'static bool _SaveSettings\('
 
+# The plain macros store a value by its member type, so only the encoding mapping can disagree.
 $loadType = @{}
-foreach ($m in [regex]::Matches($load, '\bGET_(BOOL|INT|ENC)_VALUE_FROM_INISECTION\(\s*(\w+)')) { $loadType[$m.Groups[2].Value] = $m.Groups[1].Value }
-foreach ($m in [regex]::Matches($load, '\bGET_CAST_INT_VALUE_FROM_INISECTION\(\s*[\w:]+\s*,\s*(\w+)')) { $loadType[$m.Groups[1].Value] = 'INT' }
+foreach ($m in [regex]::Matches($load, '\bLOAD_(ENCODING_)?SETTING\(\s*(\w+)')) { $loadType[$m.Groups[2].Value] = $m.Groups[1].Success ? 'an encoding' : 'a value' }
 $saveType = @{}
-foreach ($m in [regex]::Matches($save, '\bSAVE_VALUE_IF_NOT_EQ_DEFAULT\(\s*(\w+)\s*,\s*(\w+)')) { $saveType[$m.Groups[2].Value] = $m.Groups[1].Value.ToUpperInvariant() }
-foreach ($m in [regex]::Matches($save, '\bSAVE_ENC_IF_NOT_EQ_DEFAULT\(\s*\w+\s*,\s*(\w+)')) { $saveType[$m.Groups[1].Value] = 'ENC' }
+foreach ($m in [regex]::Matches($save, '\bSAVE_(ENCODING_)?SETTING\(\s*(\w+)')) { $saveType[$m.Groups[2].Value] = $m.Groups[1].Success ? 'an encoding' : 'a value' }
 
 $literal = 'IniSecSettings\s*,\s*L"(\w+)"'
 $loadKeys = @($loadType.Keys) + @([regex]::Matches($load, $literal) | ForEach-Object { $_.Groups[1].Value }) | Sort-Object -Unique
 $saveKeys = @($saveType.Keys) + @([regex]::Matches($save, $literal) | ForEach-Object { $_.Groups[1].Value }) | Sort-Object -Unique
-if ($loadType.Count -eq 0 -or $saveType.Count -eq 0) { Write-Host 'ERROR  no GET_*/SAVE_* macro calls found'; exit 1 }
+if ($loadType.Count -eq 0 -or $saveType.Count -eq 0) { Write-Host 'ERROR  no LOAD_*/SAVE_* macro calls found'; exit 1 }
 
 $findings = @()
 $findings += $loadKeys | Where-Object { $_ -notin $saveKeys } | ForEach-Object { "key '$_' is loaded but not saved" }

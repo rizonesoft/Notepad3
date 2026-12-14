@@ -567,67 +567,6 @@ bool IsRunAsAdmin()
     return static_cast<bool>(fIsRunAsAdmin);
 }
 
-#if defined(BACKGROUND_WORKER)
-void BackgroundWorker_Init(BackgroundWorker* worker, HWND hwnd, LPCWSTR filePath)
-{
-    if (worker) {
-        if (IS_VALID_HANDLE(worker->eventCancel)) {
-            return; // already initialized — call Destroy first
-        }
-        worker->hwnd = hwnd;
-        // manual (not automatic) reset & initial state: not signaled (TRUE, FALSE)
-        worker->eventCancel = CreateEvent(nullptr, TRUE, FALSE, nullptr);
-        worker->workerThread = INVALID_HANDLE_VALUE;
-        if (IS_VALID_HANDLE(worker->eventCancel)) {
-            worker->filePath.assign(filePath ? filePath : L"");
-            return;
-        }
-        worker->eventCancel = INVALID_HANDLE_VALUE;
-    }
-}
-
-void BackgroundWorker_Start(BackgroundWorker* worker, _beginthreadex_proc_type routine, LPVOID property)
-{
-    if (worker && IS_VALID_HANDLE(worker->eventCancel) && !IS_VALID_HANDLE(worker->workerThread) &&
-        ResetEvent(worker->eventCancel)) {
-        uintptr_t const thread = _beginthreadex(nullptr, 0, routine, property, 0, nullptr); // MT(d) static
-        worker->workerThread = thread ? reinterpret_cast<HANDLE>(thread) : INVALID_HANDLE_VALUE;
-    }
-}
-
-void BackgroundWorker_Cancel(BackgroundWorker* worker) {
-    if (worker) {
-        if (IS_VALID_HANDLE(worker->eventCancel)) {
-            SetEvent(worker->eventCancel); // signal
-        }
-        HANDLE const workerThread = worker->workerThread;
-        if (IS_VALID_HANDLE(workerThread)) {
-            if (WaitForSingleObject(workerThread, INFINITE) != WAIT_OBJECT_0) {
-                __fastfail(FAST_FAIL_FATAL_APP_EXIT);
-            }
-            CloseHandle(workerThread);
-            worker->workerThread = INVALID_HANDLE_VALUE;
-        }
-    }
-}
-
-// inline void BackgroundWorker_End(BackgroundWorker* worker, unsigned int retcode);
-
-void BackgroundWorker_Destroy(BackgroundWorker* worker)
-{
-    if (worker) {
-        BackgroundWorker_Cancel(worker);
-        HANDLE const hEvent = InterlockedExchangePointer(&(worker->eventCancel), INVALID_HANDLE_VALUE);
-        if (IS_VALID_HANDLE(hEvent)) {
-            CloseHandle(hEvent);
-        }
-        worker->filePath.clear();
-    }
-}
-
-// inline bool BackgroundWorker_Continue(BackgroundWorker* worker);
-#endif
-
 //=============================================================================
 //
 //  BitmapMergeAlpha()

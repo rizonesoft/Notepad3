@@ -1272,6 +1272,38 @@ void ApplyPrintColorModeDefault()
     }
 }
 
+// A [Settings] value is read and written by the type of its member: bool as a boolean, int and
+// enumerations as an integer. A member of another type does not compile.
+template <typename Default>
+static void _LoadSetting(LPCWSTR section, LPCWSTR key, bool& value, bool& defaultValue, Default initial)
+{
+    defaultValue = static_cast<bool>(initial);
+    value = IniSectionGetBool(section, key, defaultValue);
+}
+
+template <typename T, typename Default, typename Min, typename Max>
+    requires std::is_same_v<T, int> || std::is_enum_v<T>
+static void _LoadSetting(LPCWSTR section, LPCWSTR key, T& value, T& defaultValue, Default initial, Min minValue, Max maxValue)
+{
+    defaultValue = static_cast<T>(initial);
+    value = static_cast<T>(std::clamp(IniSectionGetInt(section, key, static_cast<int>(defaultValue)),
+                                      static_cast<int>(minValue), static_cast<int>(maxValue)));
+}
+
+template <typename T>
+    requires std::is_same_v<T, bool>
+static bool _SaveSetting(LPCWSTR section, LPCWSTR key, T value)
+{
+    return IniSectionSetBool(section, key, value);
+}
+
+template <typename T>
+    requires std::is_same_v<T, int> || std::is_enum_v<T>
+static bool _SaveSetting(LPCWSTR section, LPCWSTR key, T value)
+{
+    return IniSectionSetInt(section, key, static_cast<int>(value));
+}
+
 void LoadSettings()
 {
     WCHAR tchKeyName[MIDSZ_BUFFER] = { L'\0' };
@@ -1675,20 +1707,13 @@ void LoadSettings()
     // Settings: IniSecSettings
     // --------------------------------------------------------------------------
 
-#define GET_BOOL_VALUE_FROM_INISECTION(VARNAME, DEFAULT) \
-  Defaults.VARNAME = DEFAULT;                            \
-  Settings.VARNAME = IniSectionGetBool(IniSecSettings, _W(_STRG(VARNAME)), Defaults.VARNAME)
-
-#define GET_INT_VALUE_FROM_INISECTION(VARNAME, DEFAULT, MIN, MAX) \
-  Defaults.VARNAME = DEFAULT;                                     \
-  Settings.VARNAME = std::clamp<int>(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), Defaults.VARNAME), MIN, MAX)
-
-#define GET_CAST_INT_VALUE_FROM_INISECTION(CAST, VARNAME, DEFAULT, MIN, MAX) \
-  Defaults.VARNAME = static_cast<CAST>(DEFAULT);                             \
-  Settings.VARNAME = static_cast<CAST>(std::clamp<int>(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), static_cast<int>(Defaults.VARNAME)), static_cast<int>(MIN), static_cast<int>(MAX)))
+// LOAD_SETTING(name, default) for a bool member, LOAD_SETTING(name, default, min, max) for an int or enumeration.
+// It sets Defaults.name too.
+#define LOAD_SETTING(VARNAME, ...) \
+  _LoadSetting(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME, Defaults.VARNAME, __VA_ARGS__)
 
 // encoding: internal<->external mapping
-#define GET_ENC_VALUE_FROM_INISECTION(VARNAME, DEFAULT, MIN, MAX)    \
+#define LOAD_ENCODING_SETTING(VARNAME, DEFAULT, MIN, MAX)    \
   Defaults.VARNAME = static_cast<cpi_enc_t>(DEFAULT);                             \
   int const defEncMap = Encoding_MapIniSetting(false, static_cast<int>(DEFAULT)); \
   int const setEncNoMap = std::clamp<int>(IniSectionGetInt(IniSecSettings, _W(_STRG(VARNAME)), defEncMap), static_cast<int>(MIN), static_cast<int>(MAX)); \
@@ -1697,7 +1722,7 @@ void LoadSettings()
 
     // ---  remove deprecated  --------------------------------------------------
 
-    GET_INT_VALUE_FROM_INISECTION(DarkModeHiglightContrast, 75, 0, 6000);
+    LOAD_SETTING(DarkModeHiglightContrast, 75, 0, 6000);
     constexpr const WCHAR* const dmhlctrst = L"DarkModeHiglightContrast";
     int const deprecatedDmHlC = IniSectionGetInt(IniSecSettings2, dmhlctrst, 0);
     if (deprecatedDmHlC != 0) {
@@ -1715,10 +1740,10 @@ void LoadSettings()
     // --------------------------------------------------------------------------
 
 
-    GET_BOOL_VALUE_FROM_INISECTION(SaveRecentFiles, true);
-    GET_BOOL_VALUE_FROM_INISECTION(PreserveCaretPos, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SaveFindReplace, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoLoadMRUFile, false);
+    LOAD_SETTING(SaveRecentFiles, true);
+    LOAD_SETTING(PreserveCaretPos, false);
+    LOAD_SETTING(SaveFindReplace, false);
+    LOAD_SETTING(AutoLoadMRUFile, false);
     // Keep the existing INI key for compatibility with user settings.
     Defaults.DocViewOnlyMode = false;
     Settings.DocViewOnlyMode = IniSectionGetBool(IniSecSettings, L"DocReadOnlyMode", Defaults.DocViewOnlyMode);
@@ -1754,25 +1779,25 @@ void LoadSettings()
                              s_INI.GetValue(IniSecSettings, L"DefaultDirectoryOverride", L""),
                              L"DefaultDirectoryOverride", true, true, false);
 
-    GET_INT_VALUE_FROM_INISECTION(PathNameFormat, 1, 0, 2);
-    GET_INT_VALUE_FROM_INISECTION(WordWrapMode, 0, 0, 1);
-    GET_INT_VALUE_FROM_INISECTION(WordWrapIndent, 0, 0, 6);
+    LOAD_SETTING(PathNameFormat, 1, 0, 2);
+    LOAD_SETTING(WordWrapMode, 0, 0, 1);
+    LOAD_SETTING(WordWrapIndent, 0, 0, 6);
 
-    GET_BOOL_VALUE_FROM_INISECTION(WordWrap, true);
+    LOAD_SETTING(WordWrap, true);
     Globals.fvCurFile.bWordWrap = Settings.WordWrap;
-    GET_BOOL_VALUE_FROM_INISECTION(TabsAsSpaces, false);
+    LOAD_SETTING(TabsAsSpaces, false);
     Globals.fvCurFile.bTabsAsSpaces = Settings.TabsAsSpaces;
-    GET_BOOL_VALUE_FROM_INISECTION(TabIndents, true);
+    LOAD_SETTING(TabIndents, true);
     Globals.fvCurFile.bTabIndents = Settings.TabIndents;
-    GET_INT_VALUE_FROM_INISECTION(TabWidth, 4, 1, 1024);
+    LOAD_SETTING(TabWidth, 4, 1, 1024);
     Globals.fvCurFile.iTabWidth = Settings.TabWidth;
-    GET_INT_VALUE_FROM_INISECTION(IndentWidth, 4, 0, 1024);
+    LOAD_SETTING(IndentWidth, 4, 0, 1024);
     Globals.fvCurFile.iIndentWidth = Settings.IndentWidth;
 
-    GET_BOOL_VALUE_FROM_INISECTION(MarkLongLines, (Globals.iCfgVersionRead < CFG_VER_0002));
+    LOAD_SETTING(MarkLongLines, (Globals.iCfgVersionRead < CFG_VER_0002));
     Defaults.MarkLongLines = false; // new default
-    GET_INT_VALUE_FROM_INISECTION(LongLineMode, EDGE_LINE, EDGE_LINE, EDGE_MULTILINE);
-    GET_INT_VALUE_FROM_INISECTION(LongLinesLimit, 80, 0, LONG_LINES_MARKER_LIMIT);
+    LOAD_SETTING(LongLineMode, EDGE_LINE, EDGE_LINE, EDGE_MULTILINE);
+    LOAD_SETTING(LongLinesLimit, 80, 0, LONG_LINES_MARKER_LIMIT);
     Globals.iWrapCol = Settings.LongLinesLimit;
 
     _itow_s(Settings.LongLinesLimit, Defaults.MultiEdgeLines, COUNTOF(Defaults.MultiEdgeLines), 10);
@@ -1787,65 +1812,65 @@ void LoadSettings()
     int const iWS = IniSectionGetInt(IniSecSettings, L"WordWrapSymbols", Defaults.WordWrapSymbols);
     Settings.WordWrapSymbols = std::clamp<int>(iWS % 10, 0, 2) + std::clamp<int>((iWS % 100 - iWS % 10) / 10, 0, 2) * 10;
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowWordWrapSymbols, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MatchBraces, true);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseTags, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseQuotes, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCloseBrackets, false);
-    GET_INT_VALUE_FROM_INISECTION(HighlightCurrentLine, 1, 0, 2);
-    GET_INT_VALUE_FROM_INISECTION(ChangeHistoryMode, SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS, 0, 7);
-    GET_BOOL_VALUE_FROM_INISECTION(HyperlinkHotspot, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowHypLnkToolTip, false);
-    GET_INT_VALUE_FROM_INISECTION(ColorDefHotspot, 2, 0, 3);
-    GET_BOOL_VALUE_FROM_INISECTION(ScrollPastEOF, false);
-    GET_BOOL_VALUE_FROM_INISECTION(HighlightUnicodePoints, true);
+    LOAD_SETTING(ShowWordWrapSymbols, true);
+    LOAD_SETTING(MatchBraces, true);
+    LOAD_SETTING(AutoCloseTags, false);
+    LOAD_SETTING(AutoCloseQuotes, false);
+    LOAD_SETTING(AutoCloseBrackets, false);
+    LOAD_SETTING(HighlightCurrentLine, 1, 0, 2);
+    LOAD_SETTING(ChangeHistoryMode, SC_CHANGE_HISTORY_ENABLED | SC_CHANGE_HISTORY_MARKERS, 0, 7);
+    LOAD_SETTING(HyperlinkHotspot, true);
+    LOAD_SETTING(ShowHypLnkToolTip, false);
+    LOAD_SETTING(ColorDefHotspot, 2, 0, 3);
+    LOAD_SETTING(ScrollPastEOF, false);
+    LOAD_SETTING(HighlightUnicodePoints, true);
 
-    GET_BOOL_VALUE_FROM_INISECTION(AutoIndent, true);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCompleteWords, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoCLexerKeyWords, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AccelWordNavigation, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowIndentGuides, false);
-    GET_BOOL_VALUE_FROM_INISECTION(BackspaceUnindents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(TabBackspaceAlwaysIndents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(WarnInconsistentIndents, false);
-    GET_BOOL_VALUE_FROM_INISECTION(AutoDetectIndentSettings, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MultipleSelection, true);
+    LOAD_SETTING(AutoIndent, true);
+    LOAD_SETTING(AutoCompleteWords, false);
+    LOAD_SETTING(AutoCLexerKeyWords, false);
+    LOAD_SETTING(AccelWordNavigation, false);
+    LOAD_SETTING(ShowIndentGuides, false);
+    LOAD_SETTING(BackspaceUnindents, false);
+    LOAD_SETTING(TabBackspaceAlwaysIndents, false);
+    LOAD_SETTING(WarnInconsistentIndents, false);
+    LOAD_SETTING(AutoDetectIndentSettings, false);
+    LOAD_SETTING(MultipleSelection, true);
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowBookmarkMargin, IniSectionGetBool(IniSecSettings, L"ShowSelectionMargin", true));
-    GET_BOOL_VALUE_FROM_INISECTION(ShowLineNumbers, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowCodeFolding, true);
+    LOAD_SETTING(ShowBookmarkMargin, IniSectionGetBool(IniSecSettings, L"ShowSelectionMargin", true));
+    LOAD_SETTING(ShowLineNumbers, true);
+    LOAD_SETTING(ShowCodeFolding, true);
     FocusedView.ShowCodeFolding = Settings.ShowCodeFolding;
 
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrences, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesBookmark, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchVisible, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchCase, false);
-    GET_BOOL_VALUE_FROM_INISECTION(MarkOccurrencesMatchWholeWords, true);
+    LOAD_SETTING(MarkOccurrences, true);
+    LOAD_SETTING(MarkOccurrencesBookmark, false);
+    LOAD_SETTING(MarkOccurrencesMatchVisible, false);
+    LOAD_SETTING(MarkOccurrencesMatchCase, false);
+    LOAD_SETTING(MarkOccurrencesMatchWholeWords, true);
 
     Defaults.MarkOccurrencesCurrentWord = !Defaults.MarkOccurrencesMatchWholeWords;
     Settings.MarkOccurrencesCurrentWord = IniSectionGetBool(IniSecSettings, L"MarkOccurrencesCurrentWord", Defaults.MarkOccurrencesCurrentWord);
     Settings.MarkOccurrencesCurrentWord = Settings.MarkOccurrencesCurrentWord && !Settings.MarkOccurrencesMatchWholeWords;
 
-    GET_BOOL_VALUE_FROM_INISECTION(ViewWhiteSpace, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ViewEOLs, false);
-    GET_BOOL_VALUE_FROM_INISECTION(ViewNonPrintingChars, false);
+    LOAD_SETTING(ViewWhiteSpace, false);
+    LOAD_SETTING(ViewEOLs, false);
+    LOAD_SETTING(ViewNonPrintingChars, false);
 
 #ifdef D_NP3_WIN10_DARK_MODE
-    GET_CAST_INT_VALUE_FROM_INISECTION(WIN_DISPL_MODE, WinThemeDarkMode, 0, 0, 2);
+    LOAD_SETTING(WinThemeDarkMode, 0, 0, 2);
 #endif
 
-    GET_ENC_VALUE_FROM_INISECTION(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
+    LOAD_ENCODING_SETTING(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
     Globals.fvCurFile.iEncoding = Settings.DefaultEncoding;
 
     bool const bDefaultEncUTF8 = (Settings.DefaultEncoding == CPI_UTF8 || Settings.DefaultEncoding == CPI_UTF8SIGN);
 
-    GET_BOOL_VALUE_FROM_INISECTION(UseDefaultForFileEncoding, false);
-    GET_BOOL_VALUE_FROM_INISECTION(LoadASCIIasUTF8, bDefaultEncUTF8);
-    GET_BOOL_VALUE_FROM_INISECTION(LoadNFOasOEM, true);
-    GET_BOOL_VALUE_FROM_INISECTION(NoEncodingTags, true);
-    GET_BOOL_VALUE_FROM_INISECTION(SkipUnicodeDetection, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SkipANSICodePageDetection, !bDefaultEncUTF8);
-    GET_INT_VALUE_FROM_INISECTION(AnalyzeReliableConfidenceLevel, 60, 0, 100);
+    LOAD_SETTING(UseDefaultForFileEncoding, false);
+    LOAD_SETTING(LoadASCIIasUTF8, bDefaultEncUTF8);
+    LOAD_SETTING(LoadNFOasOEM, true);
+    LOAD_SETTING(NoEncodingTags, true);
+    LOAD_SETTING(SkipUnicodeDetection, false);
+    LOAD_SETTING(SkipANSICodePageDetection, !bDefaultEncUTF8);
+    LOAD_SETTING(AnalyzeReliableConfidenceLevel, 60, 0, 100);
     constexpr const WCHAR* const arcl_s2 = L"AnalyzeReliableConfidenceLevel";
     int const deprecatedARCL = IniSectionGetInt(IniSecSettings2, arcl_s2, -1);
     if (deprecatedARCL >= 0) {
@@ -1853,14 +1878,14 @@ void LoadSettings()
         IniSectionDelete(IniSecSettings2, arcl_s2, true);
         bDirtyFlag = true;
     }
-    GET_INT_VALUE_FROM_INISECTION(DefaultEOLMode, SC_EOL_CRLF, SC_EOL_CRLF, SC_EOL_LF);
-    GET_BOOL_VALUE_FROM_INISECTION(WarnInconsistEOLs, true);
-    GET_BOOL_VALUE_FROM_INISECTION(FixLineEndings, false);
-    GET_BOOL_VALUE_FROM_INISECTION(FixTrailingBlanks, false);
-    GET_INT_VALUE_FROM_INISECTION(PrintHeader, 1, 0, 3);
-    GET_INT_VALUE_FROM_INISECTION(PrintFooter, 0, 0, 1);
+    LOAD_SETTING(DefaultEOLMode, SC_EOL_CRLF, SC_EOL_CRLF, SC_EOL_LF);
+    LOAD_SETTING(WarnInconsistEOLs, true);
+    LOAD_SETTING(FixLineEndings, false);
+    LOAD_SETTING(FixTrailingBlanks, false);
+    LOAD_SETTING(PrintHeader, 1, 0, 3);
+    LOAD_SETTING(PrintFooter, 0, 0, 1);
     // the default depends on dark mode, which is probed after LoadSettings(): ApplyPrintColorModeDefault()
-    GET_INT_VALUE_FROM_INISECTION(PrintColorMode, SC_PRINT_COLOURONWHITE, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
+    LOAD_SETTING(PrintColorMode, SC_PRINT_COLOURONWHITE, SC_PRINT_NORMAL, SC_PRINT_SCREENCOLOURS);
     s_bPrintColorModeInIni = (IniSectionGetInt(IniSecSettings, L"PrintColorMode", -1) != -1);
 
     //int const zoomScale = 100;
@@ -1893,33 +1918,33 @@ void LoadSettings()
             bDirtyFlag = true;
         }
     }
-    GET_CAST_INT_VALUE_FROM_INISECTION(FILE_WATCHING_MODE, FileWatchingMode, FILE_WATCHING_MODE::FWM_MSGBOX, FILE_WATCHING_MODE::FWM_DONT_CARE, FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK);
+    LOAD_SETTING(FileWatchingMode, FILE_WATCHING_MODE::FWM_MSGBOX, FILE_WATCHING_MODE::FWM_DONT_CARE, FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK);
 
-    GET_INT_VALUE_FROM_INISECTION(AutoSaveInterval, 60000, 2000, (24 * 60 * 60 * 1000)); // 2s - 24h
-    GET_CAST_INT_VALUE_FROM_INISECTION(AutoSaveBackupOptions, AutoSaveOptions, ASB_Default, ASB_None, INT_MAX);
+    LOAD_SETTING(AutoSaveInterval, 60000, 2000, (24 * 60 * 60 * 1000)); // 2s - 24h
+    LOAD_SETTING(AutoSaveOptions, ASB_Default, ASB_None, INT_MAX);
 
-    GET_BOOL_VALUE_FROM_INISECTION(SaveBeforeRunningTools, false);
-    GET_BOOL_VALUE_FROM_INISECTION(EvalTinyExprOnSelection, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ResetFileWatching, true);
-    GET_BOOL_VALUE_FROM_INISECTION(MonitoringLog, false);  // View -> Monitoring Log - fixes #5037
-    GET_INT_VALUE_FROM_INISECTION(EscFunction, 0, 0, 2);
-    GET_BOOL_VALUE_FROM_INISECTION(AlwaysOnTop, false);
+    LOAD_SETTING(SaveBeforeRunningTools, false);
+    LOAD_SETTING(EvalTinyExprOnSelection, true);
+    LOAD_SETTING(ResetFileWatching, true);
+    LOAD_SETTING(MonitoringLog, false);  // View -> Monitoring Log - fixes #5037
+    LOAD_SETTING(EscFunction, 0, 0, 2);
+    LOAD_SETTING(AlwaysOnTop, false);
     if (Globals.CmdLnFlag_AlwaysOnTop) { Settings.AlwaysOnTop = (Globals.CmdLnFlag_AlwaysOnTop == 2); }
-    GET_BOOL_VALUE_FROM_INISECTION(MinimizeToTray, false);
-    GET_BOOL_VALUE_FROM_INISECTION(TransparentMode, false);
-    GET_BOOL_VALUE_FROM_INISECTION(FindReplaceTransparentMode, true);
-    GET_INT_VALUE_FROM_INISECTION(RenderingTechnology, Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC); // default set before
+    LOAD_SETTING(MinimizeToTray, false);
+    LOAD_SETTING(TransparentMode, false);
+    LOAD_SETTING(FindReplaceTransparentMode, true);
+    LOAD_SETTING(RenderingTechnology, Defaults.RenderingTechnology, SC_TECHNOLOGY_DEFAULT, SC_TECHNOLOGY_DIRECTWRITEDC); // default set before
     Defaults.RenderingTechnology = platformRenderingTechnology; // reset, if set by deprecated SciDirectWriteTech; a choice equal to it is not saved
-    GET_INT_VALUE_FROM_INISECTION(Bidirectional, Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L);                // set before
+    LOAD_SETTING(Bidirectional, Defaults.Bidirectional, SC_BIDIRECTIONAL_DISABLED, SC_BIDIRECTIONAL_R2L);                // set before
     Defaults.Bidirectional = SC_BIDIRECTIONAL_DISABLED;                                                                                   // reset
-    GET_BOOL_VALUE_FROM_INISECTION(MuteMessageBeep, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SplitUndoTypingSeqOnLnBreak, true);
-    GET_BOOL_VALUE_FROM_INISECTION(EditLayoutRTL, false);
-    GET_BOOL_VALUE_FROM_INISECTION(DialogsLayoutRTL, false);
-    GET_BOOL_VALUE_FROM_INISECTION(PreferredLocale4DateFmt, false);
-    GET_BOOL_VALUE_FROM_INISECTION(SearchByClipboardIfEmpty, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ReplaceByClipboardTag, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ResolveToUNCPaths, false);
+    LOAD_SETTING(MuteMessageBeep, false);
+    LOAD_SETTING(SplitUndoTypingSeqOnLnBreak, true);
+    LOAD_SETTING(EditLayoutRTL, false);
+    LOAD_SETTING(DialogsLayoutRTL, false);
+    LOAD_SETTING(PreferredLocale4DateFmt, false);
+    LOAD_SETTING(SearchByClipboardIfEmpty, true);
+    LOAD_SETTING(ReplaceByClipboardTag, true);
+    LOAD_SETTING(ResolveToUNCPaths, false);
 
     ///~Settings2.IMEInteraction = std::clamp<int>(IniSectionGetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction), SC_IME_WINDOWED, SC_IME_INLINE);
 
@@ -1927,30 +1952,30 @@ void LoadSettings()
     StringCchCopy(Defaults.ToolbarButtons, COUNTOF(Defaults.ToolbarButtons), (Globals.iCfgVersionRead < CFG_VER_0002) ? TBBUTTON_DEFAULT_IDS_OLD : TBBUTTON_DEFAULT_IDS);
     IniSectionGetStringNoQuotes(IniSecSettings, L"ToolbarButtons", Defaults.ToolbarButtons, Settings.ToolbarButtons, COUNTOF(Settings.ToolbarButtons));
 
-    GET_BOOL_VALUE_FROM_INISECTION(ShowTitlebar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowMenubar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowToolbar, true);
-    GET_BOOL_VALUE_FROM_INISECTION(ShowStatusbar, true);
+    LOAD_SETTING(ShowTitlebar, true);
+    LOAD_SETTING(ShowMenubar, true);
+    LOAD_SETTING(ShowToolbar, true);
+    LOAD_SETTING(ShowStatusbar, true);
 
-    GET_INT_VALUE_FROM_INISECTION(EncodingDlgSizeX, 340, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(EncodingDlgSizeY, 292, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(RecodeDlgSizeX, 340, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(RecodeDlgSizeY, 292, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FileMRUDlgSizeX, 487, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FileMRUDlgSizeY, 377, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(OpenWithDlgSizeX, 305, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(OpenWithDlgSizeY, 281, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FavoritesDlgSizeX, 305, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FavoritesDlgSizeY, 281, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(AddToFavDlgSizeX, 317, INT_MIN, INT_MAX);
+    LOAD_SETTING(EncodingDlgSizeX, 340, INT_MIN, INT_MAX);
+    LOAD_SETTING(EncodingDlgSizeY, 292, INT_MIN, INT_MAX);
+    LOAD_SETTING(RecodeDlgSizeX, 340, INT_MIN, INT_MAX);
+    LOAD_SETTING(RecodeDlgSizeY, 292, INT_MIN, INT_MAX);
+    LOAD_SETTING(FileMRUDlgSizeX, 487, INT_MIN, INT_MAX);
+    LOAD_SETTING(FileMRUDlgSizeY, 377, INT_MIN, INT_MAX);
+    LOAD_SETTING(OpenWithDlgSizeX, 305, INT_MIN, INT_MAX);
+    LOAD_SETTING(OpenWithDlgSizeY, 281, INT_MIN, INT_MAX);
+    LOAD_SETTING(FavoritesDlgSizeX, 305, INT_MIN, INT_MAX);
+    LOAD_SETTING(FavoritesDlgSizeY, 281, INT_MIN, INT_MAX);
+    LOAD_SETTING(AddToFavDlgSizeX, 317, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(FindReplaceDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(FindReplaceDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(FindReplaceDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(FindReplaceDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(CustomSchemesDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
-    GET_INT_VALUE_FROM_INISECTION(CustomSchemesDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(CustomSchemesDlgPosX, CW_USEDEFAULT, INT_MIN, INT_MAX);
+    LOAD_SETTING(CustomSchemesDlgPosY, CW_USEDEFAULT, INT_MIN, INT_MAX);
 
-    GET_INT_VALUE_FROM_INISECTION(FocusViewMarkerMode, FVMM_FOLD, FVMM_MARGIN, (FVMM_LN_BACKGR | FVMM_FOLD));
+    LOAD_SETTING(FocusViewMarkerMode, FVMM_FOLD, FVMM_MARGIN, (FVMM_LN_BACKGR | FVMM_FOLD));
     Settings.FocusViewMarkerMode = (Settings.FocusViewMarkerMode == (FVMM_MARGIN | FVMM_LN_BACKGR) ? FVMM_FOLD : Settings.FocusViewMarkerMode);
 
 
@@ -2110,24 +2135,17 @@ void LoadSettings()
 //  _SaveSettings()
 //
 
-// Saves a scoped enumeration through SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, ...) as its integer value.
-template <typename E>
-    requires std::is_enum_v<E>
-static bool IniSectionSetInt(LPCWSTR lpSectionName, LPCWSTR lpKeyName, E value)
-{
-    return IniSectionSetInt(lpSectionName, lpKeyName, static_cast<int>(value));
-}
-
-#define SAVE_VALUE_IF_NOT_EQ_DEFAULT(TYPE, VARNAME)                               \
+// A value equal to its default is removed from the file.
+#define SAVE_SETTING(VARNAME)                                                     \
   if (Settings.VARNAME != Defaults.VARNAME) {                                     \
-    IniSectionSet##TYPE(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME);    \
+    _SaveSetting(IniSecSettings, _W(_STRG(VARNAME)), Settings.VARNAME);           \
   }                                                                               \
   else {                                                                          \
     IniSectionDelete(IniSecSettings, _W(_STRG(VARNAME)), false);                  \
   }
 
 // encoding: internal<->external mapping
-#define SAVE_ENC_IF_NOT_EQ_DEFAULT(TYPE, VARNAME)                                 \
+#define SAVE_ENCODING_SETTING(VARNAME)                                            \
   if (Settings.VARNAME != Defaults.VARNAME) {                                     \
     int const encValMapped = Encoding_MapIniSetting(false, (int)Settings.VARNAME); \
     IniSectionSetInt(IniSecSettings, _W(_STRG(VARNAME)), encValMapped);           \
@@ -2171,11 +2189,11 @@ static bool _SaveSettings(bool bForceSaveSettings)
 
     IniSectionSetInt(IniSecSettings, L"SettingsVersion", CFG_VER_CURRENT);  // new settings
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveSettings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveRecentFiles);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, PreserveCaretPos);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveFindReplace);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoLoadMRUFile);
+    SAVE_SETTING(SaveSettings);
+    SAVE_SETTING(SaveRecentFiles);
+    SAVE_SETTING(PreserveCaretPos);
+    SAVE_SETTING(SaveFindReplace);
+    SAVE_SETTING(AutoLoadMRUFile);
     if (Settings.DocViewOnlyMode != Defaults.DocViewOnlyMode) {
         IniSectionSetBool(IniSecSettings, L"DocReadOnlyMode", Settings.DocViewOnlyMode);
     } else {
@@ -2248,40 +2266,40 @@ static bool _SaveSettings(bool bForceSaveSettings)
     } else {
         IniSectionDelete(IniSecSettings, L"DefaultDirectoryOverride", false);
     }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PathNameFormat);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WordWrap);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabsAsSpaces);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, TabWidth);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, IndentWidth);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, BackspaceUnindents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TabBackspaceAlwaysIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapIndent);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WordWrapSymbols);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowWordWrapSymbols);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MatchBraces);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseTags);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseQuotes);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCloseBrackets);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, HighlightCurrentLine);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, ChangeHistoryMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, HyperlinkHotspot);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, ColorDefHotspot);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ScrollPastEOF);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowHypLnkToolTip);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, HighlightUnicodePoints);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoIndent);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCompleteWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoCLexerKeyWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AccelWordNavigation);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowIndentGuides);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WarnInconsistentIndents);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AutoDetectIndentSettings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MultipleSelection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkLongLines);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int,  LongLineMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int,  LongLinesLimit);
+    SAVE_SETTING(PathNameFormat);
+    SAVE_SETTING(WordWrap);
+    SAVE_SETTING(TabsAsSpaces);
+    SAVE_SETTING(TabIndents);
+    SAVE_SETTING(TabWidth);
+    SAVE_SETTING(IndentWidth);
+    SAVE_SETTING(BackspaceUnindents);
+    SAVE_SETTING(TabBackspaceAlwaysIndents);
+    SAVE_SETTING(WordWrapMode);
+    SAVE_SETTING(WordWrapIndent);
+    SAVE_SETTING(WordWrapSymbols);
+    SAVE_SETTING(ShowWordWrapSymbols);
+    SAVE_SETTING(MatchBraces);
+    SAVE_SETTING(AutoCloseTags);
+    SAVE_SETTING(AutoCloseQuotes);
+    SAVE_SETTING(AutoCloseBrackets);
+    SAVE_SETTING(HighlightCurrentLine);
+    SAVE_SETTING(ChangeHistoryMode);
+    SAVE_SETTING(HyperlinkHotspot);
+    SAVE_SETTING(ColorDefHotspot);
+    SAVE_SETTING(ScrollPastEOF);
+    SAVE_SETTING(ShowHypLnkToolTip);
+    SAVE_SETTING(HighlightUnicodePoints);
+    SAVE_SETTING(AutoIndent);
+    SAVE_SETTING(AutoCompleteWords);
+    SAVE_SETTING(AutoCLexerKeyWords);
+    SAVE_SETTING(AccelWordNavigation);
+    SAVE_SETTING(ShowIndentGuides);
+    SAVE_SETTING(WarnInconsistentIndents);
+    SAVE_SETTING(AutoDetectIndentSettings);
+    SAVE_SETTING(MultipleSelection);
+    SAVE_SETTING(MarkLongLines);
+    SAVE_SETTING(LongLineMode);
+    SAVE_SETTING(LongLinesLimit);
     if (wcscmp(Settings.MultiEdgeLines, Defaults.MultiEdgeLines) != 0) {
         if (StrIsNotEmpty(Settings.MultiEdgeLines)) {
             IniSectionSetString(IniSecSettings, L"MultiEdgeLines", Settings.MultiEdgeLines);
@@ -2291,43 +2309,43 @@ static bool _SaveSettings(bool bForceSaveSettings)
     } else {
         IniSectionDelete(IniSecSettings, L"MultiEdgeLines", false);
     }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowBookmarkMargin);
+    SAVE_SETTING(ShowBookmarkMargin);
     IniSectionDelete(IniSecSettings, L"ShowSelectionMargin", false); // old
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowLineNumbers);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowCodeFolding);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrences);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesBookmark);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchVisible);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchCase);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesMatchWholeWords);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MarkOccurrencesCurrentWord);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewWhiteSpace);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewEOLs);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ViewNonPrintingChars);
+    SAVE_SETTING(ShowLineNumbers);
+    SAVE_SETTING(ShowCodeFolding);
+    SAVE_SETTING(MarkOccurrences);
+    SAVE_SETTING(MarkOccurrencesBookmark);
+    SAVE_SETTING(MarkOccurrencesMatchVisible);
+    SAVE_SETTING(MarkOccurrencesMatchCase);
+    SAVE_SETTING(MarkOccurrencesMatchWholeWords);
+    SAVE_SETTING(MarkOccurrencesCurrentWord);
+    SAVE_SETTING(ViewWhiteSpace);
+    SAVE_SETTING(ViewEOLs);
+    SAVE_SETTING(ViewNonPrintingChars);
 
     // recalculate encoding-dependent defaults before save comparison
     bool const bCurrentEncUTF8 = (Settings.DefaultEncoding == CPI_UTF8 || Settings.DefaultEncoding == CPI_UTF8SIGN);
     Defaults.LoadASCIIasUTF8 = bCurrentEncUTF8;
     Defaults.SkipANSICodePageDetection = !bCurrentEncUTF8;
 
-    SAVE_ENC_IF_NOT_EQ_DEFAULT(Int, DefaultEncoding);
+    SAVE_ENCODING_SETTING(DefaultEncoding);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, UseDefaultForFileEncoding);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, LoadASCIIasUTF8);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, LoadNFOasOEM);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, NoEncodingTags);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SkipUnicodeDetection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SkipANSICodePageDetection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AnalyzeReliableConfidenceLevel);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, DefaultEOLMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, WarnInconsistEOLs);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FixLineEndings);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FixTrailingBlanks);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintHeader);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintFooter);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintColorMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PrintZoom);
+    SAVE_SETTING(UseDefaultForFileEncoding);
+    SAVE_SETTING(LoadASCIIasUTF8);
+    SAVE_SETTING(LoadNFOasOEM);
+    SAVE_SETTING(NoEncodingTags);
+    SAVE_SETTING(SkipUnicodeDetection);
+    SAVE_SETTING(SkipANSICodePageDetection);
+    SAVE_SETTING(AnalyzeReliableConfidenceLevel);
+    SAVE_SETTING(DefaultEOLMode);
+    SAVE_SETTING(WarnInconsistEOLs);
+    SAVE_SETTING(FixLineEndings);
+    SAVE_SETTING(FixTrailingBlanks);
+    SAVE_SETTING(PrintHeader);
+    SAVE_SETTING(PrintFooter);
+    SAVE_SETTING(PrintColorMode);
+    SAVE_SETTING(PrintZoom);
 
     if (Settings.PrintMargin.left != Defaults.PrintMargin.left) {
         IniSectionSetInt(IniSecSettings, L"PrintMarginLeft", Settings.PrintMargin.left);
@@ -2351,34 +2369,34 @@ static bool _SaveSettings(bool bForceSaveSettings)
     }
 
     if (bForceSaveSettings) { Settings.FileWatchingMode = FileWatching.FileWatchingMode; }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileWatchingMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ResetFileWatching);
+    SAVE_SETTING(FileWatchingMode);
+    SAVE_SETTING(ResetFileWatching);
     if (bForceSaveSettings) { Settings.MonitoringLog = FileWatching.MonitoringLog; }  // fixes #5037
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MonitoringLog);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AutoSaveInterval);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AutoSaveOptions);
+    SAVE_SETTING(MonitoringLog);
+    SAVE_SETTING(AutoSaveInterval);
+    SAVE_SETTING(AutoSaveOptions);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SaveBeforeRunningTools);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, EvalTinyExprOnSelection);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EscFunction);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, AlwaysOnTop);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MinimizeToTray);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, TransparentMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, FindReplaceTransparentMode);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RenderingTechnology);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, Bidirectional);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, MuteMessageBeep);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SplitUndoTypingSeqOnLnBreak);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, EditLayoutRTL);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, DialogsLayoutRTL);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, PreferredLocale4DateFmt);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, SearchByClipboardIfEmpty);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ReplaceByClipboardTag);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ResolveToUNCPaths);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, DarkModeHiglightContrast);
+    SAVE_SETTING(SaveBeforeRunningTools);
+    SAVE_SETTING(EvalTinyExprOnSelection);
+    SAVE_SETTING(EscFunction);
+    SAVE_SETTING(AlwaysOnTop);
+    SAVE_SETTING(MinimizeToTray);
+    SAVE_SETTING(TransparentMode);
+    SAVE_SETTING(FindReplaceTransparentMode);
+    SAVE_SETTING(RenderingTechnology);
+    SAVE_SETTING(Bidirectional);
+    SAVE_SETTING(MuteMessageBeep);
+    SAVE_SETTING(SplitUndoTypingSeqOnLnBreak);
+    SAVE_SETTING(EditLayoutRTL);
+    SAVE_SETTING(DialogsLayoutRTL);
+    SAVE_SETTING(PreferredLocale4DateFmt);
+    SAVE_SETTING(SearchByClipboardIfEmpty);
+    SAVE_SETTING(ReplaceByClipboardTag);
+    SAVE_SETTING(ResolveToUNCPaths);
+    SAVE_SETTING(DarkModeHiglightContrast);
 
 #ifdef D_NP3_WIN10_DARK_MODE
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, WinThemeDarkMode);
+    SAVE_SETTING(WinThemeDarkMode);
 #endif
 
     ///~IniSectionSetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction);
@@ -2393,30 +2411,30 @@ static bool _SaveSettings(bool bForceSaveSettings)
     } else {
         IniSectionDelete(IniSecSettings, L"ToolbarButtons", false);
     }
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowTitlebar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowMenubar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowToolbar);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Bool, ShowStatusbar);
+    SAVE_SETTING(ShowTitlebar);
+    SAVE_SETTING(ShowMenubar);
+    SAVE_SETTING(ShowToolbar);
+    SAVE_SETTING(ShowStatusbar);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EncodingDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, EncodingDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RecodeDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, RecodeDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileMRUDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FileMRUDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, OpenWithDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, OpenWithDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FavoritesDlgSizeX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FavoritesDlgSizeY);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, AddToFavDlgSizeX);
+    SAVE_SETTING(EncodingDlgSizeX);
+    SAVE_SETTING(EncodingDlgSizeY);
+    SAVE_SETTING(RecodeDlgSizeX);
+    SAVE_SETTING(RecodeDlgSizeY);
+    SAVE_SETTING(FileMRUDlgSizeX);
+    SAVE_SETTING(FileMRUDlgSizeY);
+    SAVE_SETTING(OpenWithDlgSizeX);
+    SAVE_SETTING(OpenWithDlgSizeY);
+    SAVE_SETTING(FavoritesDlgSizeX);
+    SAVE_SETTING(FavoritesDlgSizeY);
+    SAVE_SETTING(AddToFavDlgSizeX);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FindReplaceDlgPosX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FindReplaceDlgPosY);
+    SAVE_SETTING(FindReplaceDlgPosX);
+    SAVE_SETTING(FindReplaceDlgPosY);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, CustomSchemesDlgPosX);
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, CustomSchemesDlgPosY);
+    SAVE_SETTING(CustomSchemesDlgPosX);
+    SAVE_SETTING(CustomSchemesDlgPosY);
 
-    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, FocusViewMarkerMode);
+    SAVE_SETTING(FocusViewMarkerMode);
 
     // --------------------------------------------------------------------------
     //const WCHAR* const IniSecSettings2 = Constants.Settings2_Section;

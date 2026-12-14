@@ -956,17 +956,6 @@ extern FOCUSEDVIEW_T FocusedView;
 
 //=============================================================================
 
-#if defined(BACKGROUND_WORKER)
-struct BackgroundWorker {
-    HWND   hwnd = nullptr;
-    HANDLE eventCancel = nullptr;
-    HANDLE workerThread = INVALID_HANDLE_VALUE;
-    std::wstring filePath;
-};
-#endif
-
-//=============================================================================
-
 #define MIN_FC_POLL_INTERVAL (200LL)
 #define MAX_FC_POLL_INTERVAL ((24LL * 60 * 60 * 1000) << 1) // max: 48h
 

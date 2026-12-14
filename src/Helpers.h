@@ -393,19 +393,6 @@ bool IsProcessElevated();
 bool IsUserInAdminGroup();
 bool IsRunAsAdmin();
 
-#if defined(BACKGROUND_WORKER)
-// Lifecycle calls belong to one owner thread; the routine must not wait on that owner.
-void        BackgroundWorker_Init(BackgroundWorker* worker, HWND hwnd, LPCWSTR filePath);
-void        BackgroundWorker_Start(BackgroundWorker* worker, _beginthreadex_proc_type routine, LPVOID property);
-void        BackgroundWorker_Cancel(BackgroundWorker* worker);
-void        BackgroundWorker_Destroy(BackgroundWorker* worker);
-
-inline bool BackgroundWorker_Continue(BackgroundWorker* worker) {
-    return worker && IS_VALID_HANDLE(worker->eventCancel) && WaitForSingleObject(worker->eventCancel, 0) == WAIT_TIMEOUT;
-}
-inline void BackgroundWorker_End(BackgroundWorker* worker, unsigned int retcode) { if (worker) { _endthreadex(retcode); }}
-#endif
-
 [[nodiscard]] bool BitmapMergeAlpha(HBITMAP hbmp,COLORREF crDest);
 [[nodiscard]] bool BitmapAlphaBlend(HBITMAP hbmp,COLORREF crDest,BYTE alpha);
 [[nodiscard]] bool BitmapGrayScale(HBITMAP hbmp);

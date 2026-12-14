@@ -46,7 +46,7 @@ try {
     Set-Content -LiteralPath (Join-Path $temp 'Persistence.inc') -Encoding utf8 -Value ($extracted -join "`n`n")
     $directorySaveStart = $config.IndexOf('    if (!StrEqualsOrdinalI(Settings.OpenWithDir.c_str()', [StringComparison]::Ordinal)
     if ($directorySaveStart -lt 0) { throw 'Missing directory settings save block' }
-    $directorySaveEnd = $config.IndexOf('    SAVE_VALUE_IF_NOT_EQ_DEFAULT(Int, PathNameFormat);', $directorySaveStart, [StringComparison]::Ordinal)
+    $directorySaveEnd = $config.IndexOf('    SAVE_SETTING(PathNameFormat);', $directorySaveStart, [StringComparison]::Ordinal)
     if ($directorySaveEnd -lt 0) { throw 'Missing directory settings save block end' }
     Set-Content -LiteralPath (Join-Path $temp 'DirectorySettingsSave.inc') -Encoding utf8 -Value $config.Substring($directorySaveStart, $directorySaveEnd - $directorySaveStart)
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $flags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestPathPersistence.cpp`" PathLib.obj TestPathLibCpp.obj /Fe:TestPathPersistence.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib"
