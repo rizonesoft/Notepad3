@@ -92,7 +92,6 @@ WCHAR* StrCutIW(WCHAR* s,const WCHAR* pattern)
 //=============================================================================
 
 
-
 //=============================================================================
 //
 //  StrDelChrA()
@@ -411,36 +410,6 @@ bool IsProcessElevated()
 
     return bIsElevated;
 }
-
-#if 0
-//=============================================================================
-//
-//  IsUserAdmin()
-//
-// Routine Description: This routine returns TRUE if the caller's
-// process is a member of the Administrators local group. Caller is NOT
-// expected to be impersonating anyone and is expected to be able to
-// open its own process and process token.
-// Arguments: None.
-// Return Value:
-// true - Caller has Administrators local group.
-// false - Caller does not have Administrators local group. --
-//
-bool IsUserAdmin()
-{
-    PSID pAdminGroup;
-    SID_IDENTIFIER_AUTHORITY NtAuthority = SECURITY_NT_AUTHORITY;
-    BOOL bIsAdmin = AllocateAndInitializeSid(&NtAuthority, 2,
-                    SECURITY_BUILTIN_DOMAIN_RID, DOMAIN_ALIAS_RID_ADMINS, 0, 0, 0, 0, 0, 0, &pAdminGroup);
-    if (bIsAdmin) {
-        if (!CheckTokenMembership(nullptr, pAdminGroup, &bIsAdmin)) {
-            bIsAdmin = false;
-        }
-        FreeSid(pAdminGroup);
-    }
-    return bIsAdmin;
-}
-#endif
 
 //=============================================================================
 //
@@ -954,10 +923,11 @@ bool WriteFileXL(HANDLE hFile, const char* const lpBuffer, const size_t nNumberO
         bytesLeft -= static_cast<size_t>(dwWritten);
     } while (bWriteOk && ((dwWritten != 0) && (bytesLeft > 0)));
 
-    FlushFileBuffers(hFile);
+    // a deferred write error (network share, full disk) surfaces only here; the atomic save relies on it
+    bool const flushed = FlushFileBuffers(hFile);
 
     *lpNumberOfBytesWritten = bytesWritten;
-    return (bytesWritten == nNumberOfBytesToWrite);
+    return (bytesWritten == nNumberOfBytesToWrite) && flushed;
 }
 
 
@@ -1062,68 +1032,6 @@ char* StrStrIA_UTF8(const char* pszSource, const char* pszSub)
 }
 
 
-#if 0
-
-//=============================================================================
-//
-//  TrimStringA()
-//
-bool TrimStringA(LPSTR lpString)
-{
-    if (!lpString || !*lpString) {
-        return false;
-    }
-
-    // Trim left
-    LPSTR psz = lpString;
-    while (*psz == ' ') {
-        psz = CharNextA(psz);
-    }
-
-    MoveMemory(lpString, psz, sizeof(CHAR)*(StringCchLenA(psz,0) + 1));
-
-    // Trim right
-    psz = StrEndA(lpString,0);
-    while (*(psz = CharPrevA(lpString, psz)) == ' ') {
-        *psz = '\0';
-    }
-
-    return true;
-}
-
-
-
-//=============================================================================
-//
-//  TrimStringW()
-//
-bool TrimStringW(LPWSTR lpString)
-{
-    if (!lpString || !*lpString) {
-        return false;
-    }
-
-    // Trim left
-    LPWSTR psz = lpString;
-    while (*psz == L' ') {
-        psz = CharNextW(psz);
-    }
-
-    MoveMemory(lpString,psz,sizeof(WCHAR)*(StringCchLenA(psz,0) + 1));
-
-    // Trim right
-    psz = StrEndW(lpString,0);
-    while (*(psz = CharPrevW(lpString, psz)) == L' ') {
-        *psz = L'\0';
-    }
-
-    return true;
-}
-
-#endif
-
-
-
 //=============================================================================
 //
 //  ExtractFirstArgument()
@@ -1201,24 +1109,6 @@ void StrTab2Space(LPWSTR lpsz)
     while (c) {
         *c = L' ';
         c = StrChr(lpsz, L'\t');  // next
-    }
-}
-
-
-//=============================================================================
-//
-//  PathFixBackslashes() - in place conversion
-//
-void PathFixBackslashes(LPWSTR lpsz)
-{
-    WCHAR *c = StrChr(lpsz, L'/');
-    while (c) {
-        if ((*CharPrev(lpsz,c) == L':') && (*CharNext(c) == L'/')) {
-            c += 2;
-        } else {
-            *c = L'\\';
-        }
-        c = StrChr(c, L'/');  // next
     }
 }
 
@@ -1725,21 +1615,6 @@ UINT CodePageFromCharSet(const UINT uCharSet)
     return GetACP(); // fallback: systems locale ANSI CP
 }
 
-#if 0
-//=============================================================================
-//
-//  CharSetFromCodePage()
-//
-UINT CharSetFromCodePage(const UINT uCodePage)
-{
-    CHARSETINFO ci;
-    if (TranslateCharsetInfo(static_cast<DWORD*>(static_cast<UINT_PTR>(uCodePage)), &ci, TCI_SRCCODEPAGE)) {
-        return(ci.ciCharset);  // corresponds to SCI: SC_CHARSET_XXX
-    }
-    return(ANSI_CHARSET);
-}
-#endif
-
 /** ******************************************************************************
  *
  *  UnSlash functions
@@ -1939,8 +1814,9 @@ size_t SlashCtrlW(LPWSTR pchOutput, size_t cchOutLen, LPCWSTR pchInput)
 
     size_t i = 0;
     size_t k = 0;
-    size_t const maxcnt = cchOutLen - 2;
-    while ((pchInput[k] != L'\0') && (i < maxcnt)) {
+    size_t const maxcnt = cchOutLen - 1; // the terminator's place
+    // every escaped character is a control character: room for its pair is checked before it is written
+    while ((pchInput[k] != L'\0') && (i + ((pchInput[k] < L' ') ? 2 : 1) <= maxcnt)) {
         switch (pchInput[k]) {
         //~case L'\\':
         //~    pchOutput[i++] = L'\\';
@@ -1984,11 +1860,7 @@ size_t SlashCtrlW(LPWSTR pchOutput, size_t cchOutLen, LPCWSTR pchInput)
         }
         ++k;
     }
-    pchOutput[i] = pchInput[k];
-    // ensure string end
-    if (pchInput[k] != L'\0') {
-        pchOutput[++i] = L'\0';
-    }
+    pchOutput[i] = L'\0'; // a character that does not fit whole is cut
     return i;
 }
 
@@ -2064,48 +1936,6 @@ size_t UnSlashCharW(LPWSTR pchInOut, WCHAR wch)
     return static_cast<size_t>(static_cast<ptrdiff_t>(o - sStart));
 }
 
-
-#if 0
-void TransformMetaChars(char* pszInput, size_t cch, bool bRegEx, int iEOLMode)
-{
-    if (!bRegEx) {
-        return;
-    }
-    char* const buffer = AllocMem((cch << 1) * sizeof(char), HEAP_ZERO_MEMORY);
-    if (buffer) {
-        char* s = pszInput;
-        char* o = buffer;
-        while (*s) {
-            if ((s[0] != '\\') && (s[1] == '$')) {
-                *o++ = *s++;
-                switch (iEOLMode) {
-                case SC_EOL_LF:
-                    *o++ = '\n';
-                    break;
-                case SC_EOL_CR:
-                    *o++ = '\r';
-                    break;
-                case SC_EOL_CRLF:
-                default:
-                    *o++ = '\r';
-                    *o++ = '\n';
-                    break;
-                }
-                ++s; // skip $
-            }
-            else {
-                *o++ = *s;
-            }
-            if (*s) {
-                ++s;
-            }
-        }
-        *o = '\0';
-        StringCchCopyA(pszInput, cch, buffer);
-        FreeMem(buffer);
-    }
-}
-#endif
 
 //=============================================================================
 //
@@ -2235,9 +2065,9 @@ int ReadStrgsFromCSV(LPCWSTR wchCSVStrg, prefix_t sMatrix[], int iCount, int iLe
 //
 size_t ReadVectorFromString(LPCWSTR wchStrg, int iVector[], size_t iCount, int iMin, int iMax, int iDefault, bool ordered)
 {
-    static WCHAR wchTmpBuff[SMALL_BUFFER];
+    static WCHAR wchTmpBuff[SMALL_BUFFER + 1]; // one more for the double zero after the longest copy
 
-    StringCchCopyW(wchTmpBuff, COUNTOF(wchTmpBuff), wchStrg);
+    StringCchCopyW(wchTmpBuff, SMALL_BUFFER, wchStrg);
     TrimSpcW(wchTmpBuff);
 
     // replace ',' and ';' by space
@@ -2262,7 +2092,7 @@ size_t ReadVectorFromString(LPCWSTR wchStrg, int iVector[], size_t iCount, int i
         p = StrStr(wchTmpBuff, L"  ");  // next
     }
     // separate values
-    int const len = static_cast<int>(StringCchLenW(wchTmpBuff, COUNTOF(wchTmpBuff)));
+    int const len = static_cast<int>(StringCchLenW(wchTmpBuff, SMALL_BUFFER));
     for (int i = 0; i < len; ++i) {
         if (wchTmpBuff[i] == L' ') {
             wchTmpBuff[i] = L'\0';

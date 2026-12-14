@@ -923,8 +923,9 @@ unsigned char * Encoding_Base64Decode(const unsigned char *src, const size_t len
     int const pad = len > 0 && (len % 4 || p[len - 1] == '=');
 
     size_t const L = ((len + 3) / 4 - pad) * 4;
-    size_t const olen = L / 4 * 3 + pad;
-    
+    size_t const tail = len - L; // the last, padded or short group: up to two bytes
+    size_t const olen = L / 4 * 3 + (pad ? 2 : 0);
+
     auto * out = static_cast<unsigned char*>(AllocMem(olen, HEAP_ZERO_MEMORY));
     if (!out) {
         return nullptr;
@@ -940,10 +941,10 @@ unsigned char * Encoding_Base64Decode(const unsigned char *src, const size_t len
         out[j++] = static_cast<unsigned char>(n >> 8 & 0xFF);
         out[j++] = static_cast<unsigned char>(n & 0xFF);
     }
-    if (pad) {
+    if (pad && (tail >= 2)) { // a single character carries no whole byte
         unsigned n = _Base64Index[p[L]] << 18 | _Base64Index[p[L + 1]] << 12;
         out[j++] = static_cast<unsigned char>(n >> 16);
-        if (len > L + 2 && p[L + 2] != '=') {
+        if (tail >= 3 && p[L + 2] != '=') {
             n |= _Base64Index[p[L + 2]] << 6;
             out[j++] = static_cast<unsigned char>(n >> 8 & 0xFF);
         }

@@ -309,6 +309,12 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 - [ ] Current build without the box: scroll a page down and back, or resize the window. Does the box appear (a redraw problem) or not (indicator not set or invisible)?
 - [ ] Customize Schemes, Common Base, "Mark Occurrences (Indicator)": does the value read `fore:#3399FF; alpha:60; alpha2:60; indic_roundbox`?
 - [ ] Turn "Use bookmarks too" on, then off again: does the box stay after it is off?
+## Final review, layer 1: foundations
+
+1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`.
+2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
+3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash.
+4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

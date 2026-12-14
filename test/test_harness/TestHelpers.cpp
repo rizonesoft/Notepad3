@@ -452,6 +452,19 @@ int main(void)
     CHECK(SlashCtrlW(escaped, ARRAYSIZE(escaped), L"a\nb\tc") == 7);
     CHECK(wcscmp(escaped, L"a\\nb\\tc") == 0);
     CHECK(UnSlashCtrlW(escaped) == 5 && wcscmp(escaped, L"a\nb\tc") == 0);
+    WCHAR shortEscaped[4];
+    CHECK(SlashCtrlW(shortEscaped, ARRAYSIZE(shortEscaped), L"ab\n") == 2 && wcscmp(shortEscaped, L"ab") == 0); // a pair that does not fit is cut whole
+    CHECK(SlashCtrlW(shortEscaped, ARRAYSIZE(shortEscaped), L"a\nb") == 3 && wcscmp(shortEscaped, L"a\\n") == 0);
+
+    WCHAR longVector[SMALL_BUFFER + 8];
+    for (size_t i = 0; i < ARRAYSIZE(longVector) - 1; ++i) {
+        longVector[i] = (i % 2) ? L' ' : L'7';
+    }
+    longVector[ARRAYSIZE(longVector) - 1] = L'\0';
+    int vector[4] = { 0 };
+    CHECK(ReadVectorFromString(longVector, vector, ARRAYSIZE(vector), 0, 100, -1, false) == 4 && vector[3] == 7); // input cut at SMALL_BUFFER - 1 characters
+
+    CHECK(ContrastColor(RGB(0x20, 0x80, 0xE0), 2.0f) == RGB(0x00, 0x80, 0xFF)); // dark channels clamp to 0, not wrap to 0xFF
     char hex[64] = "a\xc3\xa4\\x41\\u00E4\\q";
     CHECK(Hex2Char(hex, ARRAYSIZE(hex)) == 7 && strcmp(hex, "a\xc3\xa4" "A\xc3\xa4q") == 0); // UTF-8 text passes through
     CHECK(SUCCEEDED(StringCchCopyA(hex, ARRAYSIZE(hex), "x\\")));

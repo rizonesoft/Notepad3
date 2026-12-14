@@ -39,6 +39,14 @@ static void CheckUTF8(const char* bytes, size_t length, bool valid, bool ascii, 
     CHECK(actualWithNull == withNull);
 }
 
+static void CheckBase64Decode(const char* base64, const char* expected)
+{
+    size_t decodedLen = 0;
+    unsigned char* decoded = Encoding_Base64Decode(reinterpret_cast<const unsigned char*>(base64), strlen(base64), &decodedLen);
+    CHECK(decoded && decodedLen == strlen(expected) && memcmp(decoded, expected, decodedLen) == 0);
+    if (decoded) FreeMem(decoded);
+}
+
 int main(void)
 {
     static const char utf32le[] = "\xff\xfe\x00\x00";
@@ -95,6 +103,10 @@ int main(void)
         if (decoded) FreeMem(decoded);
         FreeMem(encoded);
     }
+    CheckBase64Decode("QUI=", "AB");
+    CheckBase64Decode("QUI", "AB");
+    CheckBase64Decode("QQ==", "A");
+    CheckBase64Decode("QUJDQ", "ABC"); // a single trailing character carries no whole byte
     if (failures) return 1;
     puts("Encoding unit tests passed.");
     return 0;

@@ -143,11 +143,6 @@ inline DocPos abs_p(const DocPos x) {
 }
 
 // swap
-inline void swapi(int *a, int *b) {
-    int const t = *a;
-    *a = *b;
-    *b = t;
-}
 inline void swapos(DocPos *a, DocPos *b) {
     DocPos const t = *a;
     *a = *b;
@@ -237,19 +232,12 @@ inline COLORREF CalcContrastColor(COLORREF rgb, int alpha) {
 }
 
 
-inline COLORREF AdjustColor(const COLORREF rgb, const int amount) {
-
-    return RGB(std::clamp<unsigned>(GetRValue(rgb) + amount, 0, 0xFF),
-               std::clamp<unsigned>(GetGValue(rgb) + amount, 0, 0xFF),
-               std::clamp<unsigned>(GetBValue(rgb) + amount, 0, 0xFF));
-}
-
-
+// factor > 1 pushes dark channels below 0: clamped as int, not wrapped to 0xFF
 inline COLORREF ContrastColor(const COLORREF rgb, const float factor)
 {
-    return RGB(std::clamp<unsigned>(f2int(factor * (GetRValue(rgb) - 128) + 128.0f), 0, 0xFF),
-               std::clamp<unsigned>(f2int(factor * (GetGValue(rgb) - 128) + 128.0f), 0, 0xFF),
-               std::clamp<unsigned>(f2int(factor * (GetBValue(rgb) - 128) + 128.0f), 0, 0xFF));
+    return RGB(std::clamp<int>(f2int(factor * (GetRValue(rgb) - 128) + 128.0f), 0, 0xFF),
+               std::clamp<int>(f2int(factor * (GetGValue(rgb) - 128) + 128.0f), 0, 0xFF),
+               std::clamp<int>(f2int(factor * (GetBValue(rgb) - 128) + 128.0f), 0, 0xFF));
 }
 
 
@@ -393,20 +381,6 @@ inline void GetCurrentMonitorResolution(HWND hwnd, int* pCXScreen, int* pCYScree
     *pCYScreen = (mi.rcMonitor.bottom - mi.rcMonitor.top);
 }
 
-// FullHD? =>   0:'==',   -1:'<',   +1:'>'
-inline int IsFullHD(HWND hwnd, int resX, int resY)
-{
-    int cxScreen = 0, cyScreen = 0;
-    GetCurrentMonitorResolution(hwnd, &cxScreen, &cyScreen);
-    if (resX <= 0) {
-        resX = cxScreen;
-    }
-    if (resY <= 0) {
-        resY = cyScreen;
-    }
-    return ((resX == 1920) && (resY == 1080)) ? 0 : (((resX < 1920) || (resY < 1080)) ? -1 : +1);
-}
-
 // ----------------------------------------------------------------------------
 
 HRESULT PrivateSetCurrentProcessExplicitAppUserModelID(PCWSTR AppID);
@@ -416,7 +390,6 @@ HRESULT GetWindowAppUserModelID(HWND hwnd, LPWSTR AppID, size_t cchAppID);
 [[nodiscard]] HRESULT GetLaunchLinkAppUserModelID(LPWSTR AppID, size_t cchAppID);
 
 bool IsProcessElevated();
-//bool IsUserAdmin();
 bool IsUserInAdminGroup();
 bool IsRunAsAdmin();
 
@@ -523,7 +496,6 @@ bool ExtractFirstArgument(LPCWSTR lpArgs, LPWSTR lpArg1, LPWSTR lpArg2, int len)
 void PrepareFilterStr(LPWSTR lpFilter);
 
 void StrTab2Space(LPWSTR lpsz);
-void PathFixBackslashes(LPWSTR lpsz);
 
 
 size_t FormatNumberStr(LPWSTR lpNumberStr, size_t cch, int fixedWidth);
@@ -534,7 +506,6 @@ bool SetDlgItemIntEx(HWND hwnd,int nIdItem,UINT uValue);
 ///////////////////////////////////////////////////////////////////////
 constexpr int GdiCharsetToSci(UINT charset) noexcept { return static_cast<int>(charset); }
 UINT CodePageFromCharSet(const UINT uCharSet);
-//~UINT CharSetFromCodePage(const UINT uCodePage);
 
 
 //==== UnSlash Functions ======================================================
@@ -546,8 +517,6 @@ size_t UnSlashCharW(LPWSTR pchInOut, WCHAR wch);
 
 size_t SlashCtrlW(LPWSTR pchOutput, size_t cchOutLen, LPCWSTR pchInput);
 size_t UnSlashCtrlW(LPWSTR pchInOut);
-
-//void TransformMetaChars(char *pszInput, size_t cch, bool bRegEx, int iEOLMode);
 
 
 //==== Large Text Conversion ==================================================
@@ -662,7 +631,6 @@ inline void SwabEx(char* src, char* dest, size_t n)
 //==== StrCut methods ===================
 
 WCHAR* StrCutIW(WCHAR* s, const WCHAR* pattern);
-#define StrCutI StrCutIW
 
 
 //==== StrNextTok methods ===================
@@ -731,9 +699,6 @@ inline bool IsSameCharSequence(const char* pSrc, const char* pCmp, CONST DocPos 
 }
 
 
-#undef nullptr
-#define nullptr nullptr
-
 // ----------------------------------------------------------------------------
 
 // Is the character an octal digit?
@@ -763,13 +728,6 @@ inline bool IsBlankCharW(const WCHAR wch)
 }
 
 // no encoding for safe chars
-inline bool IsAlphaNumericA(const char ch)
-{
-    return ((ch >= '0') && (ch <= '9')) ||
-           ((ch >= 'a') && (ch <= 'z')) ||
-           ((ch >= 'A') && (ch <= 'Z'));
-}
-
 inline bool IsAlphaNumericW(const WCHAR ch)
 {
     return
@@ -818,7 +776,6 @@ size_t NormalizeColumnVector(LPSTR chStrg_in, LPWSTR wchStrg_out, size_t iCount)
 inline constexpr int MAX_ESCAPE_HEX_DIGIT = 4;
 int Hex2Char(char* ch, int cnt);
 
-size_t SimpleHash(LPCWSTR string);
 
 void CloseNonModalDialogs();
 void CloseApplication();
@@ -853,23 +810,6 @@ inline POINT POINTFromLParam(LPARAM lParam)
 };
 
 // ----------------------------------------------------------------------------
-
-#if 0
-inline bool IsCursorVisible()
-{
-    CURSORINFO ci = { sizeof(CURSORINFO) };
-    return GetCursorInfo(&ci) ? (ci.flags != 0UL) : true;
-}
-
-inline bool IsMouseVanish()
-{
-    BOOL bMouseVanish = FALSE;
-    return SystemParametersInfo(SPI_GETMOUSEVANISH, 0, &bMouseVanish, 0) ? bMouseVanish : false;
-}
-
-// ----------------------------------------------------------------------------
-#endif
-
 
 
 #endif //_NP3_HELPERS_H_
