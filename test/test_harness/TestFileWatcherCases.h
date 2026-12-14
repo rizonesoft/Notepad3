@@ -205,9 +205,26 @@ int main() {
     attempts = 0;
     ProbeFileWatch(L"owned", s_fileWatch.generation);
     assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 0);
+    // A restart does not repost a kept change; dropping its stale message reposts it and wakes the worker.
     StopFileWatch(Globals.hwndMain);
     observedCancel = NULL;
     assert(IsStaleFileWatchMessage(postedGeneration, postedVersion));
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 0);
+    run = NewRun(true);
+    RepostStaleFileWatchChange();
+    assert(WaitForSingleObject(run->baselineChanged, 0) == WAIT_OBJECT_0);
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
+    StopFileWatch(Globals.hwndMain);
+    ReleaseFileWatchRun(run);
+    // A further write to a kept change re-arms the post, across a restart too.
+    attempts = 0;
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 0);
+    fileSize = 12;
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
+    assert(IsFileChangedFlagSet() && !PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
+    ProbeFileWatch(L"owned", s_fileWatch.generation);
     assert(!PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);
     SetFileObservationData(true, &baseline);
     assert(!IsFileChangedFlagSet() && !PostFileWatchChange(Globals.hwndMain, s_fileWatch.generation) && attempts == 1);

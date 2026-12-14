@@ -290,6 +290,17 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests web-actions-envvar -Baseline` (`web action 3 runs the expanded percent template` and `no error box` pass).
 - [ ] By hand: `WebTemplate1=https://www.google.com/search?q=%s+%USERNAME%` searches for the selection plus your user name; `WebTemplate1=https://example.com/?q=%s&p=100%%` opens with `p=100%`.
 
+## ARGB colour swap in colour definition hotspots (GUI-test failures open point)
+
+- [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests colordef-hotspot -Baseline` (`mode 1 - #80112233 opens the dialog with R,G,B` and `mode 1 - OK without a change keeps the text` pass).
+- [ ] By hand, `ColorDefHotspot=1`: hovering `#80FF0000` shows red; Ctrl+click opens the dialog at 255,0,0, picking blue writes `#800000FF`; modes 2 and 3 unchanged.
+
+## File-watch follow-ups (GUI-test failures open point)
+
+- [ ] By hand, message-box mode: change the file outside, Cancel the box (silent indicator); switch to auto-reload: no reload at once; change the file again: it reloads.
+- [ ] Same start, switch back to the message-box mode: no box at once; the next external change asks.
+- [ ] With a kept change, toggle the exclusive lock off and on: no box or reload at once.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

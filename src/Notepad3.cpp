@@ -626,6 +626,8 @@ static struct FileWatchState {
     ULONG baselineVersion;
     WIN32_FILE_ATTRIBUTE_DATA baseline;
     bool hasBaseline;
+    WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
+    bool hasSeen;
     bool changed; // set until the change is handled (reload, save, new file)
     bool deleted;
     bool notified; // the current change or deletion is posted
@@ -659,6 +661,21 @@ static inline void RearmFileWatchNotification() {
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
+// A dropped stale message carried an unhandled change: wake the worker to post it in the current generation.
+static inline void RepostStaleFileWatchChange() {
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    s_fileWatch.notified = false;
+    if (s_fileWatch.run) {
+        SetEvent(s_fileWatch.run->baselineChanged);
+    }
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+}
+
+static inline bool SameFileWatchState(const WIN32_FILE_ATTRIBUTE_DATA& a, const WIN32_FILE_ATTRIBUTE_DATA& b) {
+    return a.nFileSizeLow == b.nFileSizeLow && a.nFileSizeHigh == b.nFileSizeHigh &&
+        CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) == 0;
+}
+
 static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
     if (!path || !*path) { return; }
     for (;;) {
@@ -684,23 +701,24 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
         }
         bool const wasChanged = s_fileWatch.changed;
         bool const wasDeleted = s_fileWatch.deleted;
+        bool rewritten = false;
         if (!exists) {
             s_fileWatch.changed |= !s_fileWatch.deleted;
             s_fileWatch.deleted = true;
+            s_fileWatch.hasSeen = false;
         } else {
-            auto const& baseline = s_fileWatch.baseline;
             s_fileWatch.changed |= s_fileWatch.deleted ||
-                (s_fileWatch.hasBaseline &&
-                 (baseline.nFileSizeLow != current.nFileSizeLow ||
-                  baseline.nFileSizeHigh != current.nFileSizeHigh ||
-                  CompareFileTime(&baseline.ftLastWriteTime, &current.ftLastWriteTime) != 0));
+                (s_fileWatch.hasBaseline && !SameFileWatchState(s_fileWatch.baseline, current));
             s_fileWatch.deleted = false;
             if (!s_fileWatch.hasBaseline) {
                 s_fileWatch.baseline = current;
                 s_fileWatch.hasBaseline = true;
             }
+            rewritten = wasChanged && s_fileWatch.hasSeen && !SameFileWatchState(s_fileWatch.seen, current);
+            s_fileWatch.seen = current;
+            s_fileWatch.hasSeen = true;
         }
-        if (s_fileWatch.changed != wasChanged || s_fileWatch.deleted != wasDeleted) {
+        if (s_fileWatch.changed != wasChanged || s_fileWatch.deleted != wasDeleted || rewritten) {
             s_fileWatch.notified = false;
         }
         ReleaseSRWLockExclusive(&s_fileWatch.lock);
@@ -715,6 +733,7 @@ static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTR
         s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = false;
     }
     s_fileWatch.hasBaseline = baseline != nullptr;
+    s_fileWatch.hasSeen = false;
     if (baseline) {
         s_fileWatch.baseline = *baseline;
     }
@@ -750,7 +769,7 @@ static inline void StopFileWatch(HWND hwnd) {
 
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     if (++s_fileWatch.generation == 0) { ++s_fileWatch.generation; }
-    s_fileWatch.notified = false; // a pending change is posted again in the next generation
+    // notified stays: a kept change is not posted again; a pending message is reposted when it is dropped as stale
     FileWatchRun* const run = s_fileWatch.run;
     s_fileWatch.run = nullptr;
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
@@ -14555,7 +14574,10 @@ static inline bool IsStaleFileWatchMessage(WPARAM wParam, LPARAM lParam)
 LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 {
     if (!IsWindow(hwnd) || IsAppClosing()) { return TRUE; }
-    if (IsStaleFileWatchMessage(wParam, lParam)) { return TRUE; }
+    if (IsStaleFileWatchMessage(wParam, lParam)) {
+        RepostStaleFileWatchChange();
+        return TRUE;
+    }
 
     static bool s_running = false;
     if (s_running) {

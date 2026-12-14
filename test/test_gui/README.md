@@ -145,11 +145,7 @@ Known product failures are in [Known failures](#known-failures).
 ### Known failures
 
 Product bugs a fixture reports on purpose; the check stays failing until the
-product is fixed.
-
-| Fixture | Check | Cause |
-|---|---|---|
-| `colordef-hotspot` | `mode 1 - …` | ARGB mode: `ARGB_TO_COLREF` keeps the bytes as `0x00RRGGBB`, a COLORREF reads them as BGR, so red and blue swap. |
+product is fixed. None is known.
 
 `context-menus` opens the margin menu at the real mouse cursor: moving the mouse during the
 test fails that check.

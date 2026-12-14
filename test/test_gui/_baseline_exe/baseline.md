@@ -22,6 +22,8 @@ every section below count alike.
 - autocomplete-order | order by upper-case bytes | the baseline lists AL_X first; one comparison rule per intent
 - autocomplete-order | no word twice | the baseline lists "alpha" twice; one comparison rule per intent
 - ci-smoke | exit with SaveSettings=0 leaves Notepad3_distrib.ini unchanged | the baseline rewrites SaveSettings and the styles on exit with saving off
+- colordef-hotspot | mode 1 - #80112233 opens the dialog with R,G,B | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
+- colordef-hotspot | mode 1 - OK without a change keeps the text | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
 - customize-schemes-clamp | mark occurrences - size 999 -> stroke 1000 | the baseline clamps the stroke width to 64000; Scintilla ignores widths above 1000
 - customize-schemes-font | lexer default - colors in the style | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
 - customize-schemes-font | editor default foreground | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
