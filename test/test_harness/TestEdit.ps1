@@ -23,8 +23,8 @@ try {
     if (!$autoCWordLen.Success) { throw 'Missing _MAX_AUTOC_WORD_LEN' }
     $strCmp = [regex]::Match($source, '(?m)^using FNSTRCMP = .*$')
     if (!$strCmp.Success) { throw 'Missing FNSTRCMP' }
-    $functions = foreach ($name in @('EditReplaceSelection', 'EditDetectEOLMode', '_BumpUInt', '_ParseUInt32', '_ModifyDec', '_ModifyHex', '_ModifyBin', 'CmpStd', 'CmpStdI', 'CmpLexicographical', 'CmpStdLogical', '_SortLines', '_wcscmp_s', '_CmpLinguistic', '_CmpOrdinalI', '_CmpLinguisticI', '_JoinSortedLines', '_InsertAutoCWord', '_ReplaceCCharsInUndo', '_EditCChars', 'EditEscapeCChars', 'EditUnescapeCChars', 'EditUpdateTimestamps')) {
-        $start = [regex]::Match($source, "(?m)^(?:static\s+)?(?:unsigned int|void|bool|int|char\*)\s+$name\(")
+    $functions = foreach ($name in @('EditGetBookmarkList', 'EditReplaceSelection', 'EditDetectEOLMode', '_BumpUInt', '_ParseUInt32', '_ModifyDec', '_ModifyHex', '_ModifyBin', 'CmpStd', 'CmpStdI', 'CmpLexicographical', 'CmpStdLogical', '_SortLines', '_wcscmp_s', '_CmpLinguistic', '_CmpOrdinalI', '_CmpLinguisticI', '_JoinSortedLines', '_InsertAutoCWord', '_ReplaceCCharsInUndo', '_EditCChars', 'EditEscapeCChars', 'EditUnescapeCChars', 'EditUpdateTimestamps')) {
+        $start = [regex]::Match($source, "(?m)^(?:static\s+)?(?:unsigned int|void|bool|int|char\*|std::wstring)\s+$name\(")
         if (!$start.Success) { throw "Missing $name" }
         $body = $source.IndexOf('{', $start.Index)
         $end = [regex]::Match($source.Substring($body), '(?m)^}')

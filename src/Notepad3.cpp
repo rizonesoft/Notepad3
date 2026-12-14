@@ -445,7 +445,7 @@ static void _DelayClearCallTip(const LONG64 delay);
 static void _DelaySplitUndoTransaction(const LONG64 delay);
 static void _DelayUpdateVisibleIndicators(const LONG64 delay);
 static void _PruneOldDropSnapshots(DWORD maxAgeSecs);
-static bool _IsDropSnapshotPath(LPCWSTR path, bool* failed = nullptr);
+static bool _IsDropSnapshotPath(std::wstring_view path, bool* failed = nullptr);
 static bool _RegisterDropSnapshot(LPCWSTR path);
 static void _CleanupDropSnapshots(bool dropAll);
 static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags);
@@ -2561,7 +2561,7 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
     // If this instance was launched with a snapshot path as CLI argument
     // (i.e. spawned by a parent NP3 in MsgDropFiles), register it so we
     // own its cleanup on exit.
-    if (_IsDropSnapshotPath(Paths.CurrentFile.c_str()) && !_RegisterDropSnapshot(Paths.CurrentFile.c_str())) {
+    if (_IsDropSnapshotPath(Paths.CurrentFile) && !_RegisterDropSnapshot(Paths.CurrentFile.c_str())) {
         DiagLog(L"Drop snapshot registration failed at startup\n");
     }
 
@@ -4250,47 +4250,36 @@ static bool _GetDropSnapshotDir(std::wstring& directory)
     return true;
 }
 
-static bool _PathHasPrefixW(LPCWSTR p, LPCWSTR pfx)
+static bool _PathHasPrefixW(std::wstring_view const p, std::wstring_view pfx)
 {
-    if (!pfx || !*pfx) {
-        return false;
-    }
-    if (!p) {
-        return false;
-    }
-    size_t pfxLen = wcslen(pfx);
     // Trim a trailing separator on the prefix so the boundary check below is uniform.
-    while ((pfxLen > 0) && ((pfx[pfxLen - 1] == L'\\') || (pfx[pfxLen - 1] == L'/'))) {
-        --pfxLen;
+    while (!pfx.empty() && ((pfx.back() == L'\\') || (pfx.back() == L'/'))) {
+        pfx.remove_suffix(1);
     }
-    if (pfxLen == 0) {
+    if (pfx.empty() || (p.size() < pfx.size())) {
         return false;
     }
-    size_t const pLen = wcslen(p);
-    if (pLen < pfxLen) {
-        return false;
-    }
-    if (!StrEqualsOrdinalI(std::wstring_view(p, pfxLen), std::wstring_view(pfx, pfxLen))) {
+    if (!StrEqualsOrdinalI(p.substr(0, pfx.size()), pfx)) {
         return false;
     }
     // Require a path boundary right after the prefix to avoid \Temp matching \TempOther.
-    if (pLen == pfxLen) {
+    if (p.size() == pfx.size()) {
         return true;
     }
-    return (p[pfxLen] == L'\\') || (p[pfxLen] == L'/');
+    return (p[pfx.size()] == L'\\') || (p[pfx.size()] == L'/');
 }
 
-static bool _HasLocalAppDataPrefix(LPCWSTR path, LPCWSTR localAppData, LPCWSTR more)
+static bool _HasLocalAppDataPrefix(std::wstring_view const path, std::wstring_view const localAppData, LPCWSTR more)
 {
     std::wstring candidate(localAppData);
     Path_AppendText(candidate, more);
-    return _PathHasPrefixW(path, candidate.c_str());
+    return _PathHasPrefixW(path, candidate);
 }
 
-static DWORD _IsEphemeralPath(LPCWSTR path, bool* ephemeral)
+static DWORD _IsEphemeralPath(std::wstring_view const path, bool* ephemeral)
 {
     *ephemeral = false;
-    if (StrIsEmpty(path)) {
+    if (path.empty()) {
         return ERROR_INVALID_PARAMETER;
     }
 
@@ -4299,7 +4288,7 @@ static DWORD _IsEphemeralPath(LPCWSTR path, bool* ephemeral)
     if (!length || length >= COUNTOF(wchTemp)) {
         return length ? ERROR_INSUFFICIENT_BUFFER : (GetLastError() ? GetLastError() : ERROR_GEN_FAILURE);
     }
-    if (_PathHasPrefixW(path, wchTemp)) {
+    if (_PathHasPrefixW(path, std::wstring_view(wchTemp, length))) {
         *ephemeral = true;
         return ERROR_SUCCESS;
     }
@@ -4309,8 +4298,8 @@ static DWORD _IsEphemeralPath(LPCWSTR path, bool* ephemeral)
     if (error != ERROR_SUCCESS) {
         return error == ERROR_OUTOFMEMORY || error == ERROR_INSUFFICIENT_BUFFER ? error : ERROR_SUCCESS;
     }
-    *ephemeral = _HasLocalAppDataPrefix(path, localAppData.c_str(), L"Temp") ||
-        _HasLocalAppDataPrefix(path, localAppData.c_str(), L"Microsoft\\Windows\\INetCache");
+    *ephemeral = _HasLocalAppDataPrefix(path, localAppData, L"Temp") ||
+        _HasLocalAppDataPrefix(path, localAppData, L"Microsoft\\Windows\\INetCache");
     return ERROR_SUCCESS;
 }
 
@@ -4424,15 +4413,15 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
 //
 static std::vector<std::wstring> s_dropSnapshots;
 
-static bool _IsDropSnapshotPath(LPCWSTR path, bool* failed)
+static bool _IsDropSnapshotPath(std::wstring_view const path, bool* failed)
 {
     if (failed) { *failed = false; }
-    if (StrIsEmpty(path)) {
+    if (path.empty()) {
         return false;
     }
     std::wstring directory;
     if (_GetDropSnapshotDir(directory)) {
-        return _PathHasPrefixW(path, directory.c_str());
+        return _PathHasPrefixW(path, directory);
     }
     if (failed) { *failed = true; }
     return false;
@@ -4536,7 +4525,7 @@ static DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry)
     entry.isDir = (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
     if (!entry.isDir) {
         bool ephemeral = false;
-        DWORD const error = _IsEphemeralPath(entry.orig.c_str(), &ephemeral);
+        DWORD const error = _IsEphemeralPath(entry.orig, &ephemeral);
         if (error) { return error; }
         if (ephemeral) {
             if (!_BuildSnapshotPath(entry.orig.c_str(), index, entry.eff)) {
@@ -7643,7 +7632,7 @@ static bool _HandleEditFind(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
     case IDM_EDIT_SAVEFIND: {
         LPEDITFINDREPLACE const lpefr = FindReplaceUseSelection();
         if (lpefr) {
-            MRU_Add(Globals.pMRUfind, GetFindPattern(), 0, -1, -1, nullptr);
+            MRU_Add(Globals.pMRUfind, GetFindPattern().c_str(), 0, -1, -1, nullptr);
             lpefr->fuFlags &= (~(SCFIND_REGEXP | SCFIND_POSIX));
             lpefr->bTransformBS = false;
             lpefr->bWildcardSearch = false;
@@ -12827,9 +12816,7 @@ bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
             Globals.pFileMRU->iCaretPos[idx] = bSkipCaretMRU ? -1 : SciCall_GetCurrentPos();
             Globals.pFileMRU->iSelAnchPos[idx] = bSkipCaretMRU ? -1 : SciCall_GetAnchor();
 
-            WCHAR wchBookMarks[MRU_BMRK_SIZE] = { L'\0' };
-            EditGetBookmarkList(Globals.hwndEdit, wchBookMarks, COUNTOF(wchBookMarks));
-            Globals.pFileMRU->bookMarks[idx] = wchBookMarks;
+            Globals.pFileMRU->bookMarks[idx] = EditGetBookmarkList(Globals.hwndEdit);
         }
         bSuccess = EditSaveFile(Globals.hwndEdit, path, status, fSaveFlags, Flags.bPreserveFileModTime);
     }
@@ -13441,9 +13428,7 @@ static void _MRU_UpdateSession()
         Globals.pFileMRU->iCaretPos[idx] = bSkipCaretMRU ? -1 : SciCall_GetCurrentPos();
         Globals.pFileMRU->iSelAnchPos[idx] = bSkipCaretMRU ? -1 : (Sci_IsMultiOrRectangleSelection() ? -1 : SciCall_GetAnchor());
         Globals.pFileMRU->bDirty[idx] = true;
-        WCHAR wchBookMarks[MRU_BMRK_SIZE] = { L'\0' };
-        EditGetBookmarkList(Globals.hwndEdit, wchBookMarks, COUNTOF(wchBookMarks));
-        Globals.pFileMRU->bookMarks[idx] = wchBookMarks;
+        Globals.pFileMRU->bookMarks[idx] = EditGetBookmarkList(Globals.hwndEdit);
     }
 }
 
@@ -13453,9 +13438,8 @@ static void _MRU_AddSession()
     cpi_enc_t    const iCurrEnc = Encoding_GetCurrent();
     const DocPos iCaretPos = bIsLogFile ? -1 : SciCall_GetCurrentPos();
     const DocPos iAnchorPos = bIsLogFile ? -1 : (Sci_IsMultiOrRectangleSelection() ? -1 : SciCall_GetAnchor());
-    WCHAR        wchBookMarks[MRU_BMRK_SIZE] = { L'\0' };
-    EditGetBookmarkList(Globals.hwndEdit, wchBookMarks, COUNTOF(wchBookMarks));
-    MRU_AddPath(Globals.pFileMRU, Paths.CurrentFile.c_str(), Flags.RelativeFileMRU, Flags.PortableMyDocs, iCurrEnc, iCaretPos, iAnchorPos, wchBookMarks);
+    std::wstring const bookMarks = EditGetBookmarkList(Globals.hwndEdit);
+    MRU_AddPath(Globals.pFileMRU, Paths.CurrentFile.c_str(), Flags.RelativeFileMRU, Flags.PortableMyDocs, iCurrEnc, iCaretPos, iAnchorPos, bookMarks.c_str());
 }
 
 // ----------------------------------------------------------------------------

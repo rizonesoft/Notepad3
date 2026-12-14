@@ -78,7 +78,7 @@ static void TestPreparedFind()
     efr.chFindPattern = L"current";
     SetFindPattern(L"last");
     CHECK(_EditGetFindStrg(NULL, &efr, true) == L"current");
-    CHECK(std::wcscmp(GetFindPattern(), L"current") == 0);
+    CHECK(GetFindPattern() == L"current");
 
     efr.chFindPattern = L"";
     SetFindPattern(L"last");
@@ -111,7 +111,7 @@ static void TestPreparedFind()
     efr.fuFlags = 0;
     CHECK(_EditGetFindStrg(NULL, &efr, false) == L"a.*b.c");
     CHECK((efr.fuFlags & SCFIND_REGEXP) != 0);
-    CHECK(std::wcscmp(GetFindPattern(), L"a*b?c") == 0);
+    CHECK(GetFindPattern() == L"a*b?c");
 
     efr.bWildcardSearch = false;
     efr.fuFlags = 0;
@@ -146,7 +146,7 @@ static void TestPreparedFind()
     failPatternHeap = true;
     CHECK(_EditGetFindStrg(NULL, &efr, false).empty());
     CHECK(!failPatternHeap && diagnostics == before + 1 && efr.fuFlags == 0);
-    CHECK(std::wcscmp(GetFindPattern(), L"a*b") == 0);
+    CHECK(GetFindPattern() == L"a*b");
     efr.chFindPattern.clear();
 }
 
@@ -195,15 +195,15 @@ int main()
 
     SetFindPattern(L"wide \u00e9");
     CHECK(!IsFindPatternEmpty() && LengthOfFindPattern() == 6);
-    CHECK(std::wcscmp(GetFindPattern(), L"wide \u00e9") == 0);
+    CHECK(GetFindPattern() == L"wide \u00e9");
     SetFindPatternMB("utf8 \xf0\x9f\x98\x80");
-    CHECK(std::wcscmp(GetFindPattern(), L"utf8 \U0001f600") == 0);
+    CHECK(GetFindPattern() == L"utf8 \U0001f600");
     CHECK(LengthOfFindPattern() == 7);
-    CHECK(SetFindPatternMB("\xff") && std::wcscmp(GetFindPattern(), L"\ufffd") == 0);
+    CHECK(SetFindPatternMB("\xff") && GetFindPattern() == L"\ufffd");
     CHECK(SetFindPatternMB(NULL) && IsFindPatternEmpty());
     SetFindPattern(L"prefix suffix");
-    SetFindPattern(GetFindPattern() + 7);
-    CHECK(std::wcscmp(GetFindPattern(), L"suffix") == 0);
+    SetFindPattern(GetFindPattern().c_str() + 7);
+    CHECK(GetFindPattern() == L"suffix");
     SetFindPattern(NULL);
     CHECK(IsFindPatternEmpty() && LengthOfFindPattern() == 0);
 
@@ -213,13 +213,13 @@ int main()
         failConversionAt = failure;
         CHECK(!SetFindPatternMB("replacement"));
         CHECK(failConversionAt == 0 && diagnostics == before + 1);
-        CHECK(std::wcscmp(GetFindPattern(), L"previous") == 0);
+        CHECK(GetFindPattern() == L"previous");
     }
 
     selectionData.chFindPattern.clear();
     selectionText = "selection \xc3\xa9";
     CHECK(FindReplaceUseSelection() == &selectionData);
-    CHECK(prepared == 1 && std::wcscmp(GetFindPattern(), L"selection \u00e9") == 0);
+    CHECK(prepared == 1 && GetFindPattern() == L"selection \u00e9");
     CHECK(std::wcscmp(selectionData.chFindPattern.c_str(), L"selection \u00e9") == 0);
     char longSelection[256];
     std::memset(longSelection, 'y', 255);
@@ -228,7 +228,7 @@ int main()
     failConversionAt = 2;
     CHECK(FindReplaceUseSelection() == NULL);
     CHECK(failConversionAt == 0 && prepared == 1);
-    CHECK(std::wcscmp(GetFindPattern(), L"selection \u00e9") == 0);
+    CHECK(GetFindPattern() == L"selection \u00e9");
     selectionText = "";
     CHECK(FindReplaceUseSelection() == NULL && prepared == 1);
     selectionData.chFindPattern.clear();

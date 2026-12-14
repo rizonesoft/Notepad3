@@ -337,9 +337,37 @@ static int TestTimestamp(void)
     return 0;
 }
 
+static std::vector<DocLn> bookmarkLines;
+DocLn TestMarkerNext(DocLn line, int mask)
+{
+    if (mask != BOOKMARK_BITMASK()) { return -1; }
+    for (DocLn const bookmark : bookmarkLines) {
+        if (bookmark >= line) { return bookmark; }
+    }
+    return -1;
+}
+
+// A list longer than the 512 characters of an MRU buffer keeps every line number whole.
+static int TestBookmarkList(void)
+{
+    if (!EditGetBookmarkList(nullptr).empty()) { return 1; }
+    bookmarkLines = { 7 };
+    if (EditGetBookmarkList(nullptr) != L"7") { return 1; }
+    bookmarkLines.clear();
+    std::wstring expected;
+    for (DocLn line = 1000000; line < 1000100; ++line) {
+        bookmarkLines.push_back(line);
+        expected += (expected.empty() ? L"" : L";") + std::to_wstring(line);
+    }
+    std::wstring const list = EditGetBookmarkList(nullptr);
+    bookmarkLines.clear();
+    if (list.size() <= 512 || list != expected) { fputs("bookmark list\n", stderr); return 1; }
+    return 0;
+}
+
 int main(void)
 {
-    if (TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
+    if (TestBookmarkList() || TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
     puts("Edit helper checks passed");
     return 0;
 }

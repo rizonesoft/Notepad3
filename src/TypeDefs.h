@@ -352,7 +352,6 @@ inline constexpr int MRU_ITEMSFILE   = 32;
 inline constexpr int MRU_ITEMSFNDRPL = 16;
 inline constexpr int MRU_NOCASE       = 1;
 inline constexpr int MRU_UTF8         = 2;
-inline constexpr int MRU_BMRK_SIZE  = 512;
 
 struct MRULIST {
 

@@ -424,6 +424,13 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] MiniPath `/p 10,20` (partial) leaves the saved position; `/p 10,20,600,400` places the window.
 - [ ] `[Settings2] FileWatchingMethod=0/1/2` and `ZoomTooltipPosition=0..3` behave as before; out-of-range values fall back to 0.
 
+## Final review, layer 9, batch C4: text conversions
+
+- [ ] Set more than 100 bookmarks on high line numbers (over 512 characters as a list), close and reopen the file from the MRU: every bookmark returns, none on a wrong line.
+- [ ] Find/Replace with "use selection", Find Next from the MRU find history, and Ctrl+F3 on a selection: the pattern and its MRU entry are the selected text.
+- [ ] MiniPath: Go To with a quoted path, `/path` command in Go To, drop a folder, start with a path argument and with the favorites directory: each displays the folder.
+- [ ] Drop a file from `%TEMP%` and from `%LOCALAPPDATA%\Microsoft\Windows\INetCache`: a snapshot copy opens; a file from another folder opens directly.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

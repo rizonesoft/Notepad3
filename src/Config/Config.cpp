@@ -2489,10 +2489,10 @@ bool MRU_Load(LPMRULIST pmru, bool bFileProps)
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"BMRK%.2i", i + 1);
 
-                    WCHAR wchBookMarks[MRU_BMRK_SIZE] = { L'\0' };
-                    IniSectionGetString(RegKey_Section, tchName, L"", wchBookMarks, COUNTOF(wchBookMarks));
+                    std::wstring bookMarks;
+                    IniSectionGetString(RegKey_Section, tchName, L"", bookMarks);
                     if (bFileProps) {
-                        pmru->bookMarks[n] = wchBookMarks;
+                        pmru->bookMarks[n] = std::move(bookMarks);
                     }
 
                     ++n;

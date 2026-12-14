@@ -99,7 +99,7 @@ static int s_flagSetEOLMode;
 static int g_flagMatchText;
 static std::wstring findPattern;
 static bool IsFindPatternEmpty() { return findPattern.empty(); }
-static LPCWSTR GetFindPattern() { return findPattern.c_str(); }
+static const std::wstring& GetFindPattern() { return findPattern; }
 static std::vector<BYTE> sentParams;
 static LRESULT TestSendMessage(HWND, UINT, WPARAM, LPARAM lParam)
 {

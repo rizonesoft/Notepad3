@@ -82,8 +82,13 @@ size_t IniSectionGetString(LPCWSTR, LPCWSTR key, LPCWSTR fallback, LPWSTR output
 }
 size_t IniSectionGetString(LPCWSTR, LPCWSTR key, LPCWSTR fallback, std::wstring& value)
 {
-    int const index = _wtoi(key) - 1;
-    value = (index >= 0 && index < diskList.iSize && diskList.items[index]) ? *diskList.items[index] : fallback;
+    bool const bookmark = wcsncmp(key, L"BMRK", 4) == 0;
+    int const index = _wtoi(key + (bookmark ? 4 : 0)) - 1;
+    value = fallback;
+    if (index >= 0 && index < diskList.iSize) {
+        if (bookmark) { value = diskList.bookMarks[index]; }
+        else if (diskList.items[index]) { value = *diskList.items[index]; }
+    }
     return value.size();
 }
 bool IniSectionClear(LPCWSTR, bool) { return true; }

@@ -5,9 +5,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$source = Get-Content -LiteralPath (Join-Path $root 'src\Config\Config.cpp') -Raw
-$start = $source.IndexOf('static void _ReportIniFileError(', [StringComparison]::Ordinal)
-$end = $source.IndexOf('void ReleaseFileLock(', [StringComparison]::Ordinal)
+$config = Get-Content -LiteralPath (Join-Path $root 'src\Config\Config.cpp') -Raw
+$report = [regex]::Match($config, '(?ms)^void ReportIniFileError\(.*?^}')
+if (!$report.Success) { throw 'Missing ReportIniFileError' }
+$source = Get-Content -LiteralPath (Join-Path $root 'src\Config\IniFile.cpp') -Raw
+$start = $source.IndexOf('static bool _IsEmpty(LPCWSTR s)', [StringComparison]::Ordinal)
+$end = $source.IndexOf('static void ReleaseFileLock(', [StringComparison]::Ordinal)
 if ($start -lt 0 -or $end -le $start) { throw 'Missing INI lock acquisition code' }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -20,7 +23,7 @@ $tempRoot = Join-Path $root 'test\test_tmp'
 $temp = Join-Path $tempRoot ('np3-ini-lock-' + [guid]::NewGuid())
 [void](New-Item -ItemType Directory -Path $temp)
 try {
-    Set-Content -LiteralPath (Join-Path $temp 'IniFileLock.inc') -Encoding utf8 -Value $source.Substring($start, $end - $start)
+    Set-Content -LiteralPath (Join-Path $temp 'IniFileLock.inc') -Encoding utf8 -Value ($report.Value + "`n" + $source.Substring($start, $end - $start))
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /nologo /std:c++20 /EHsc /MT /W4 /WX /DUNICODE /D_UNICODE /I`"$temp`" `"$test`" /Fe:TestIniFileLock.exe"
     if ($LASTEXITCODE -ne 0) { throw 'INI lock test build failed' }
     & (Join-Path $temp 'TestIniFileLock.exe')

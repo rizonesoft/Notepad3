@@ -26,7 +26,7 @@ struct FindReplaceDlgRestore {
 void FindReplaceInit();
 void FindReplaceRelease();
 bool IsFindPatternEmpty();
-LPCWSTR GetFindPattern();
+const std::wstring& GetFindPattern();
 void SetFindPattern(LPCWSTR wchFindPattern);
 size_t LengthOfFindPattern();
 void ReleaseEFR(LPEDITFINDREPLACE efr);

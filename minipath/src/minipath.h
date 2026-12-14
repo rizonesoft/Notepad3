@@ -205,7 +205,7 @@ void ShowNotifyIcon(HWND,bool);
 bool ChangeDirectory(HWND,LPCWSTR,bool);
 void ParseCommandLine();
 
-bool DisplayPath(LPCWSTR,UINT);
+bool DisplayPath(std::wstring_view,UINT);
 bool DisplayLnkFile(LPCWSTR);
 
 void LoadTargetParamsOnce(void);

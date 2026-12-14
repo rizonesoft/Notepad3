@@ -68,8 +68,6 @@ static void InfoBoxLastError(LPCWSTR message, DWORD error)
     CHECK(SUCCEEDED(StringCchCopyW(reportedMessage, ARRAYSIZE(reportedMessage), message)));
 }
 
-static bool StrIsEmpty(LPCWSTR text) { return !text || !*text; }
-#define IS_VALID_HANDLE(handle) ((handle) && (handle) != INVALID_HANDLE_VALUE)
 #undef CreateFile
 #define CreateFile TestCreateFile
 #define LockFileEx TestLockFileEx

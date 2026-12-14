@@ -122,7 +122,7 @@ void EditUpdateIndicators(DocPos startPos, DocPos endPos, bool bClearOnly);
 void EditReducedWordSeparatorSet(HWND hwnd, bool);
 bool EditAutoCompleteWord(HWND hwnd, bool autoInsert);
 bool EditCheckNewLineInACFillUps();
-void EditGetBookmarkList(HWND hwnd,LPWSTR pszBookMarks,int cchLength);
+std::wstring EditGetBookmarkList(HWND hwnd);
 void EditSetBookmarkList(HWND hwnd,LPCWSTR pszBookMarks);
 void EditBookmarkNext(HWND hwnd, const DocLn iLine);
 void EditBookmarkPrevious(HWND hwnd, const DocLn iLine);

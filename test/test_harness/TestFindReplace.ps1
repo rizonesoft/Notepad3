@@ -38,7 +38,7 @@ try {
     if (!$patternState.Success) { throw 'Missing current find pattern state' }
     if ($patternState.Success) {
         $patternFunctions = foreach ($name in @('FindReplaceInit', 'FindReplaceRelease', 'IsFindPatternEmpty', 'GetFindPattern', 'SetFindPattern', 'SetFindPatternMB', 'LengthOfFindPattern', 'FindReplaceUseSelection', '_EditGetFindStrg')) {
-            $start = [regex]::Match($source, "(?m)^(?:static )?(?:void|bool|size_t|LPCWSTR|LPEDITFINDREPLACE|std::wstring)\s+$name\([^\r\n]*\)\s*(?=\{)")
+            $start = [regex]::Match($source, "(?m)^(?:static )?(?:void|bool|size_t|LPCWSTR|LPEDITFINDREPLACE|std::wstring|const std::wstring&)\s+$name\([^\r\n]*\)\s*(?=\{)")
             if (!$start.Success) { throw "Missing $name" }
             $body = $source.IndexOf('{', $start.Index)
             $end = [regex]::Match($source.Substring($body), '(?m)^}')

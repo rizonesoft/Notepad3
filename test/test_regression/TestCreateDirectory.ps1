@@ -30,7 +30,7 @@ try {
     Set-Content (Join-Path $temp 'PathLibCreateDirectory.inc') (Get-Function $PathLibSource 'HRESULT Path_CreateDirectoryExPath(') -Encoding ascii
     Set-Content (Join-Path $temp 'PathLibCreateFile.inc') (Get-Function $PathLibSource 'HANDLE Path_CreateFilePath(') -Encoding ascii
     Set-Content (Join-Path $temp 'PathLibMoveFile.inc') (Get-Function $PathLibSource 'bool Path_MoveFileExPath(') -Encoding ascii
-    Set-Content (Join-Path $temp 'ReportIniFileError.inc') (Get-Function (Join-Path $root 'src\Config\Config.cpp') 'static void _ReportIniFileError(') -Encoding ascii
+    Set-Content (Join-Path $temp 'ReportIniFileError.inc') (Get-Function (Join-Path $root 'src\Config\Config.cpp') 'void ReportIniFileError(') -Encoding ascii
     $config = Join-Path $root 'src\Config\Config.cpp'
     Set-Content (Join-Path $temp 'CreateIniFile.inc') (Get-Function $config 'bool CreateIniFile(') -Encoding ascii
     $notepad3 = Join-Path $root 'src\Notepad3.cpp'

@@ -156,7 +156,7 @@ static LPCWSTR openDialogChoice;
 [[maybe_unused]] static bool IsFileVarLogFile() { return false; }
 [[maybe_unused]] static DocPos SciCall_GetCurrentPos() { return 0; }
 [[maybe_unused]] static DocPos SciCall_GetAnchor() { return 0; }
-[[maybe_unused]] static void EditGetBookmarkList(HWND, LPWSTR, int) {}
+[[maybe_unused]] static std::wstring EditGetBookmarkList(HWND) { return {}; }
 [[maybe_unused]] static bool OpenFileDlg(HWND, std::wstring& output, LPCWSTR initialDir)
 {
     ++openDialogs;

@@ -7670,23 +7670,22 @@ void EditReducedWordSeparatorSet(HWND hwnd, bool bAccelWordNav)
 //
 //  EditGetBookmarkList()
 //
-void  EditGetBookmarkList(HWND hwnd, LPWSTR pszBookMarks, int cchLength)
+std::wstring EditGetBookmarkList(HWND hwnd)
 {
     UNREFERENCED_PARAMETER(hwnd);
+    std::wstring bookMarks;
     WCHAR tchLine[32];
-    StringCchCopyW(pszBookMarks, cchLength, L"");
     int const bitmask = BOOKMARK_BITMASK();
     DocLn iLine = 0;
     do {
         iLine = SciCall_MarkerNext(iLine, bitmask);
         if (iLine >= 0) {
-            StringCchPrintfW(tchLine, COUNTOF(tchLine), DOCPOSFMTW L";", iLine);
-            StringCchCatW(pszBookMarks, cchLength, tchLine);
+            StringCchPrintfW(tchLine, COUNTOF(tchLine), bookMarks.empty() ? DOCPOSFMTW : L";" DOCPOSFMTW, iLine);
+            bookMarks += tchLine;
             ++iLine;
         }
     } while (iLine >= 0);
-
-    StrTrim(pszBookMarks, L";");
+    return bookMarks;
 }
 
 

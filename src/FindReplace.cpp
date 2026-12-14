@@ -71,9 +71,9 @@ bool IsFindPatternEmpty()
 //
 //  GetFindPattern()
 //
-LPCWSTR GetFindPattern()
+const std::wstring& GetFindPattern()
 {
-    return s_currentFindPattern.c_str();
+    return s_currentFindPattern;
 }
 
 //=============================================================================
@@ -188,9 +188,9 @@ LPEDITFINDREPLACE FindReplaceUseSelection()
         if (!lpefr) {
             return nullptr;
         }
-        LPCWSTR const text = GetFindPattern();
+        std::wstring const& text = GetFindPattern();
         if (lpefr->chFindPattern != text) {
-            lpefr->chFindPattern.assign(text);
+            lpefr->chFindPattern = text;
         }
         return lpefr;
     }
@@ -1791,10 +1791,10 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
                 if (!selection) {
                     break;
                 }
-                MRU_Add(Globals.pMRUfind, GetFindPattern(), 0, -1, -1, nullptr);
+                MRU_Add(Globals.pMRUfind, GetFindPattern().c_str(), 0, -1, -1, nullptr);
                 selection->fuFlags &= ~(SCFIND_REGEXP | SCFIND_POSIX);
                 selection->bTransformBS = false;
-                text = GetFindPattern();
+                text = GetFindPattern().c_str();
             }
             // Setting the text runs the incremental search, which reads the checkboxes.
             CheckDlgButton(hwnd, IDC_FINDREGEXP, BST_UNCHECKED);

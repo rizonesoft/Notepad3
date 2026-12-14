@@ -272,7 +272,7 @@ INT_PTR CALLBACK RunDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noe
 
                     // Call DisplayPath() when dialog ended
                     ExtractFirstArgument(command.c_str() + 1,arg1,arg2);
-                    DisplayPath(arg1.c_str(),IDS_ERR_CMDLINE);
+                    DisplayPath(arg1,IDS_ERR_CMDLINE);
                 }
 
                 else {
@@ -487,7 +487,7 @@ INT_PTR CALLBACK GotoDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
 
             if (!path.empty()) {
                 EndDialog(hwnd,IDOK);
-                DisplayPath(std::wstring(Path_UnQuoteSpacesView(path)).c_str(),IDS_ERR_CMDLINE);
+                DisplayPath(Path_UnQuoteSpacesView(path),IDS_ERR_CMDLINE);
             }
 
             else

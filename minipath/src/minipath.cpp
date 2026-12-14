@@ -607,7 +607,7 @@ HWND InitInstance(HINSTANCE hInstance,LPCWSTR pszCmdLine,int nCmdShow)
 
     // Pathname parameter
     if (!lpPathArg.empty()) {
-        DisplayPath(lpPathArg.c_str(),IDS_ERR_CMDLINE);
+        DisplayPath(lpPathArg,IDS_ERR_CMDLINE);
     }
 
     // Use a startup directory
@@ -615,18 +615,18 @@ HWND InitInstance(HINSTANCE hInstance,LPCWSTR pszCmdLine,int nCmdShow)
         if (Settings.iStartupDir == 1) {
             std::wstring mruDirectory;
             if (IniFileGetString(g_wchIniFile.c_str(), L"Settings", L"MRUDirectory", L"", mruDirectory)) {
-                DisplayPath(mruDirectory.c_str(),IDS_ERR_STARTUPDIR);
+                DisplayPath(mruDirectory,IDS_ERR_STARTUPDIR);
             } else {
                 ErrorMessage(2,IDS_ERR_STARTUPDIR);
             }
         } else {
-            DisplayPath(Settings.tchFavoritesDir.c_str(),IDS_ERR_STARTUPDIR);
+            DisplayPath(Settings.tchFavoritesDir,IDS_ERR_STARTUPDIR);
         }
     }
 
     // Favorites
     else if (flagGotoFavorites) {
-        DisplayPath(Settings.tchFavoritesDir.c_str(),IDS_ERR_FAVORITES);
+        DisplayPath(Settings.tchFavoritesDir,IDS_ERR_FAVORITES);
     }
 
     // Update Dirlist
@@ -1005,7 +1005,7 @@ CASE_WM_CTLCOLOR_SET:
         UINT const length = DragQueryFile(hDrop,0,nullptr,0);
         std::wstring dropped(length + 1, L'\0');
         dropped.resize(DragQueryFile(hDrop,0,dropped.data(),length + 1));
-        DisplayPath(dropped.c_str(),IDS_ERR_DROP1);
+        DisplayPath(dropped,IDS_ERR_DROP1);
 
         if (DragQueryFile(hDrop,static_cast<UINT>(-1),nullptr,0) > 1) {
             ErrorMessage(1,IDS_ERR_DROP2);
@@ -2472,7 +2472,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     case IDM_VIEW_FAVORITES:
         // Goto Favorites Directory
-        DisplayPath(Settings.tchFavoritesDir.c_str(),IDS_ERR_FAVORITES);
+        DisplayPath(Settings.tchFavoritesDir,IDS_ERR_FAVORITES);
         break;
 
 
@@ -2742,7 +2742,7 @@ LRESULT MsgCommand(HWND hwnd, WPARAM wParam, LPARAM lParam)
     case ACC_SELECTINIFILE:
         if (!g_wchIniFile.empty()) {
             CreateIniFile();
-            DisplayPath(g_wchIniFile.c_str(),IDS_ERR_INIOPEN);
+            DisplayPath(g_wchIniFile,IDS_ERR_INIOPEN);
         }
         break;
 
@@ -3391,12 +3391,12 @@ void ParseCommandLine()
 //  DisplayPath()
 //
 //
-bool DisplayPath(LPCWSTR lpPath,UINT uIdError)
+bool DisplayPath(std::wstring_view const lpPath,UINT uIdError)
 {
 
     DWORD dwAttr;
 
-    if (StrIsEmpty(lpPath)) {
+    if (lpPath.empty()) {
         return false;
     }
 
