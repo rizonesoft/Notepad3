@@ -38,9 +38,11 @@ static struct TestIni {
         return settingValue ? settingValue : fallback;
     }
 } s_INI;
+static std::wstring savedText; // the last value, whatever its length
 bool IniSectionSetString(LPCWSTR, LPCWSTR key, LPCWSTR value)
 {
     ++saves;
+    savedText = value;
     StringCchCopyW(savedKey, ARRAYSIZE(savedKey), key);
     return SUCCEEDED(StringCchCopyW(savedValue, ARRAYSIZE(savedValue), value));
 }
@@ -79,6 +81,15 @@ size_t IniSectionGetString(LPCWSTR, LPCWSTR key, LPCWSTR fallback, LPWSTR output
     }
     return SUCCEEDED(StringCchCopyW(output, capacity, value)) ? wcslen(value) : 0;
 }
+size_t IniSectionGetString(LPCWSTR, LPCWSTR key, LPCWSTR fallback, std::wstring& value)
+{
+    int const index = _wtoi(key) - 1;
+    value = (index >= 0 && index < diskList.iSize && diskList.items[index]) ? *diskList.items[index] : fallback;
+    return value.size();
+}
+bool IniSectionClear(LPCWSTR, bool) { return true; }
+bool IniSectionSetInt(LPCWSTR, LPCWSTR, int) { return true; }
+bool IniSectionSetLongLong(LPCWSTR, LPCWSTR, long long) { return true; }
 int IniSectionGetInt(LPCWSTR, LPCWSTR key, int fallback)
 {
     int const index = _wtoi(key + 3) - 1;
@@ -329,6 +340,20 @@ int main()
     CHECK(*savedList.items[0] == L"D:\\app\\first.txt");
     CHECK(*savedList.items[1] == L"D:\\app\\second.txt");
     TestSetPersistenceMode(1);
+
+    // a path longer than any fixed INI line buffer round-trips whole, quotes included
+    std::wstring const longPath = L"D:\\" + std::wstring(5000, L'x') + L".txt";
+    MRULIST longList = {};
+    longList.iSize = 1;
+    longList.items[0] = longPath;
+    TestMruSave(&longList);
+    CHECK(savedText == L"\"" + longPath + L"\"");
+    Clear(diskList);
+    diskList.iSize = 1;
+    diskList.items[0] = savedText;
+    MRULIST loaded = {};
+    loaded.iSize = 1;
+    CHECK(MRU_Load(&loaded, false) && loaded.items[0] && *loaded.items[0] == longPath);
 
     // A case-sensitive list, as the find and replace histories are; an empty replace text is an entry.
     MRULIST history = {};

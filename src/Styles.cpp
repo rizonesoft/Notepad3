@@ -5267,14 +5267,8 @@ CASE_WM_CTLCOLOR_SET:
             bool const darkModeEnabled = CheckDarkModeEnabled();
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
-            int const buttons[] = { IDOK, IDCANCEL, IDC_STYLEFORE, IDC_STYLEBACK, IDC_STYLEFONT, IDC_PREVIEW,
-                                    IDC_STYLEDEFAULT, IDC_PREVSTYLE, IDC_NEXTSTYLE, IDC_IMPORT, IDC_EXPORT
-                                  };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_STYLEFORE, IDC_STYLEBACK, IDC_STYLEFONT, IDC_PREVIEW,
+                                                             IDC_STYLEDEFAULT, IDC_PREVSTYLE, IDC_NEXTSTYLE, IDC_IMPORT, IDC_EXPORT });
             SendMessage(hwndTV, WM_THEMECHANGED, 0, 0);
             _UpdateTitleText(hwnd);
             SendDlgItemMessageW(hwnd, IDC_TITLE, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(s_TitleTxt)); // scheme may have changed
@@ -5895,12 +5889,7 @@ CASE_WM_CTLCOLOR_SET:
             bool const darkModeEnabled = CheckDarkModeEnabled();
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             SendMessage(hwndLV, WM_THEMECHANGED, 0, 0);
             UpdateWindowEx(hwnd);
         }

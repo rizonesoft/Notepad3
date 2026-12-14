@@ -385,6 +385,15 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 3. Settings with Clear Read-Only and Rename On Collision: copy a read-only file into a folder that already holds a read-only file of that name: the new copy ("... - Copy") loses its read-only attribute, the existing file keeps it. Copy without a collision and through Open With into a folder link: the copy loses the attribute.
 4. Open a file with the target application in each mode (drop message to a running Notepad3, no running instance, no target defined, a `.lnk` file): it opens as before.
 
+## Final review, layer 9, batch A: cross-cutting fixes and failure reports
+
+- [ ] Run `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests encryption-iv-compat` with `_baseline_exe\Notepad3.exe` present and `np3encrypt.exe` next to the tested `Notepad3.exe`: no WARN, all checks pass.
+- [ ] Open a file with a path longer than 4,100 characters, close Notepad3, start it again: the path is in Recent Files whole and opens.
+- [ ] `[Settings2] UndoTransactionTimeout=-1`: typing undoes in the usual steps, not as one 24-hour transaction.
+- [ ] Open a file above `FileLoadWarningMB`, accept the warning, and make the read fail (lock the file exclusively from another process after the warning box appears): the load error box appears. Declining the warning shows no second box.
+- [ ] A theme switch (dark and light) with the About, Encoding, Find/Replace, Customize Schemes, Sort Lines and Column Wrap dialogs open: all buttons follow the theme.
+- [ ] Optional (needs a memory-limited process, for example a job object): Sort Lines and Column Wrap on a very large document show an out-of-memory box instead of doing nothing; a failed paste shows one "Edit" out-of-memory box, and the document can still be saved; a failure that recurs on repaint shows no further box until the next edit.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

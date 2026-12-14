@@ -118,6 +118,7 @@ static bool IsSaveNeeded() { return modified; }
 static bool IsFileChangedFlagSet() { return changed; }
 static bool IsFileDeletedFlagSet() { return deleted; }
 static BOOL TestIsWindow(HWND) { return TRUE; }
+static void _ReportEditFailure(bool) {}
 static BOOL TestNotifyIcon(DWORD, NOTIFYICONDATAW* data)
 {
     ++trayUpdates;

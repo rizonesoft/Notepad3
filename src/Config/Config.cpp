@@ -520,6 +520,14 @@ size_t IniSectionGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpD
     //assert(!bHasMultiple);
     return length;
 }
+
+size_t IniSectionGetString(LPCWSTR lpSectionName, LPCWSTR lpKeyName, LPCWSTR lpDefault, std::wstring& value)
+{
+    bool bHasMultiple = false;
+    LPCWSTR const source = s_INI.GetValue(lpSectionName, lpKeyName, lpDefault, &bHasMultiple);
+    value.assign(source ? source : L"");
+    return value.size();
+}
 // ============================================================================
 
 
@@ -1445,7 +1453,7 @@ void LoadSettings()
 
     IniSectionGetString(IniSecSettings2, L"DocViewOnlyIndicator", L"(VO)", Settings2.DocViewOnlyIndicator, COUNTOF(Settings2.DocViewOnlyIndicator));
 
-    Settings2.UndoTransactionTimeout = std::clamp<unsigned long>(IniSectionGetInt(IniSecSettings2, L"UndoTransactionTimeout", 0UL), 0UL, 86400000UL);
+    Settings2.UndoTransactionTimeout = static_cast<unsigned long>(std::clamp(IniSectionGetInt(IniSecSettings2, L"UndoTransactionTimeout", 0), 0, 86400000)); // a negative value is 0, not the maximum
 
 #if defined(_M_ARM64)
     // ARM64: use DirectWriteRetain to preserve back buffer between frames,
@@ -2995,14 +3003,12 @@ bool MRU_Load(LPMRULIST pmru, bool bFileProps)
             for (int i = 0; i < pmru->iSize; ++i) {
                 WCHAR tchName[32] = { L'\0' };
                 StringCchPrintf(tchName, COUNTOF(tchName), L"%.2i", i + 1);
-                WCHAR tchItem[MRU_FNDRPL_ITEM_LEN] = { L'\0' };
-                if (IniSectionGetString(RegKey_Section, tchName, L"", tchItem, COUNTOF(tchItem))) {
-                    size_t const len = StringCchLenW(tchItem, 0);
-                    if ((len > 1) && (tchItem[0] == L'"') && (tchItem[len - 1] == L'"')) {
-                        MoveMemory(tchItem, (tchItem + 1), len * sizeof(WCHAR));
-                        tchItem[len - 2] = L'\0'; // clear dangling '"'
+                std::wstring item;
+                if (IniSectionGetString(RegKey_Section, tchName, L"", item)) {
+                    if ((item.size() > 1) && (item.front() == L'"') && (item.back() == L'"')) {
+                        item = item.substr(1, item.size() - 2);
                     }
-                    pmru->items[n] = tchItem;
+                    pmru->items[n] = std::move(item);
 
                     StringCchPrintf(tchName, COUNTOF(tchName), L"ENC%.2i", i + 1);
                     auto const iCP = static_cast<cpi_enc_t>(IniSectionGetInt(RegKey_Section, tchName, 0));
@@ -3039,7 +3045,6 @@ void MRU_Save(LPMRULIST pmru)
         if (OpenSettingsFile(__func__)) {
 
             WCHAR tchName[32] = { L'\0' };
-            WCHAR tchItem[MRU_FNDRPL_ITEM_LEN] = { L'\0' };
 
             const WCHAR* const RegKey_Section = pmru->szRegKey;
             IniSectionClear(pmru->szRegKey, false);
@@ -3047,8 +3052,8 @@ void MRU_Save(LPMRULIST pmru)
             for (int i = 0; i < pmru->iSize; ++i) {
                 if (pmru->items[i]) {
                     StringCchPrintf(tchName, COUNTOF(tchName), L"%.2i", i + 1);
-                    StringCchPrintf(tchItem, COUNTOF(tchItem), L"\"%s\"", pmru->items[i]->c_str());
-                    IniSectionSetString(RegKey_Section, tchName, tchItem);
+                    std::wstring const item = L"\"" + *pmru->items[i] + L"\"";
+                    IniSectionSetString(RegKey_Section, tchName, item.c_str());
 
                     if (pmru->iEncoding[i] > 0) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"ENC%.2i", i + 1);

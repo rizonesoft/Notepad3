@@ -1393,6 +1393,27 @@ static void _ReportEarlyStartupError(DWORD error)
     MessageBoxW(nullptr, message, _W(SAPPNAME), MB_OK | MB_ICONERROR);
 }
 
+// Scintilla catches its own exceptions and keeps a sticky failure status: it is reported and cleared, and the
+// document stays saveable (Undo reverts a partial edit). EditLoadFile() reports and clears its own failure.
+// A failure that recurs on every repaint shows one box: the next report waits for an edit or a load (bRearm).
+static void _ReportEditFailure(bool bRearm = false)
+{
+    static bool s_bReported = false;
+    if (bRearm) {
+        s_bReported = false;
+        return;
+    }
+    if (!Sci_IsStatusFailure()) {
+        return;
+    }
+    DWORD const error = (SciCall_GetStatus() == SC_STATUS_BADALLOC) ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INTERNAL_ERROR;
+    SciCall_SetStatus(SC_STATUS_OK);
+    if (!s_bReported) {
+        s_bReported = true;
+        InfoBoxLastError(L"Edit", error);
+    }
+}
+
 static bool _InitializeStartupDirectories()
 {
     std::wstring app;
@@ -1686,6 +1707,12 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
 
     MSG msg;
     while (GetMessage(&msg, nullptr, 0, 0)) {
+
+        // a failure of the previous message, whichever path below dispatched it;
+        // messages still arrive after the edit window, and with it the Scintilla object, is destroyed
+        if (IsWindow(Globals.hwndEdit)) {
+            _ReportEditFailure();
+        }
 
         if (IsWindow(Globals.hwndDlgFindReplace) && ((msg.hwnd == Globals.hwndDlgFindReplace) || IsChild(Globals.hwndDlgFindReplace, msg.hwnd))) {
             const int iTr = TranslateAccelerator(Globals.hwndDlgFindReplace, hAccFindReplace, &msg);
@@ -10526,6 +10553,7 @@ inline static LRESULT _MsgNotifyLean(const SCNotification* const scn, bool* bMod
                 }
             }
             *bModified = true;
+            _ReportEditFailure(true);
         }
         if (*bModified) {
             LONG64 const timeout = Settings2.UndoTransactionTimeout;
@@ -12688,7 +12716,6 @@ LONG BeginUndoActionSelection()
         SciCall_BeginUndoAction();
         if (SciCall_GetUndoSequence() == 1) {
             DisableDocChangeNotification();
-            SciCall_SetStatus(SC_STATUS_OK);
         }
     }
     return 0L;
@@ -12706,12 +12733,7 @@ void EndUndoActionSelection(const LONG token)
         SciCall_EndUndoAction();
         if (SciCall_GetUndoSequence() == 0) {
             EnableDocChangeNotification(EVM_Default);
-            // Scintilla catches out-of-memory and reports it only in the status; Undo reverts the partial edit.
-            // EditLoadFile() handles its own failure.
-            if (Sci_IsStatusFailure() && !EditIsLoadingFile()) {
-                InfoBoxLastError(L"Edit", ERROR_NOT_ENOUGH_MEMORY);
-                SciCall_SetStatus(SC_STATUS_OK);
-            }
+            _ReportEditFailure(true); // the action's changes sent no notification
         }
     }
 }
@@ -12749,6 +12771,9 @@ bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
 
     if (fLoad) {
         bSuccess = EditLoadFile(Globals.hwndEdit, path, status, fLoadFlags, bSetSavePoint);
+        if (bSuccess) {
+            _ReportEditFailure(true);
+        }
         if (bSuccess) {
             // A failed query keeps the previous view-only state.
             (void)_QueryFileReadOnly(path, &Flags.bDocViewOnlyFromFileAttr);
@@ -12842,7 +12867,7 @@ static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
     if (status.bOutOfMemory) {
         InfoBoxLastError(path, ERROR_NOT_ENOUGH_MEMORY);
     }
-    else if (status.bTextDiscarded || !(Flags.bHugeFileLoadState || status.bUnknownExt)) {
+    else if (status.bTextDiscarded || !(status.bSizeReported || status.bUnknownExt)) {
         WCHAR displayName[80];
         Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);

@@ -26,7 +26,7 @@ otherwise the ticked fixtures run.
 | Option | Meaning |
 |---|---|
 | `-Tests a,b,...` | Fixture folders to run in that order, wildcards allowed (`'*'` runs all); default from `test-selection.md`. |
-| `-Binary path` | Notepad3.exe to test; its `lng\` and `Themes\` are copied along. |
+| `-Binary path` | Notepad3.exe to test; its `lng\`, `Themes\` and `np3encrypt.exe` are copied along. |
 | `-Baseline` | Also run each fixture on [`_baseline_exe\Notepad3.exe`](_baseline_exe/baseline.md) and classify failures (see [Results](#results)). |
 | `-TimeoutSec n` | Per test and build; default 90. |
 | `-Ahk path` | AutoHotkey v2 executable; default from `%ProgramFiles%\AutoHotkey`. |
@@ -99,6 +99,7 @@ Known product failures are in [Known failures](#known-failures).
 | `dark-mode-setting` | Auto, dark and light save to `WinThemeDarkMode` and survive a restart. | Look. |
 | `dialog-placement` | Encoding, Find/Replace and Customize Schemes stay in the work area from off-screen positions. | Second monitor. |
 | `edit-commands` | Go To beyond the end, Align, Pad with Spaces, Split Lines, line comments. | Brace highlighting. |
+| `encryption-iv-compat` | Files encrypted with the passphrase and with a master key by the baseline editor, the current editor and `np3encrypt.exe` decrypt in each of the others, by passphrase and by master key; a missing baseline or tool is a WARN. | – |
 | `error-msgbox-no-checkbox` | A save error box and the "Save changes?" prompt have no "don't show again" check box; the prompt keeps no gap where it would be. | – |
 | `favorites-names` | Add to Favorites with the prefilled, an edited and a non-ASCII name creates the `.lnk`. | Listing in the Favorites dialog. |
 | `file-change-dialog-modes` | Each of the five file-watching modes is preselected, saves its `FileWatchingMode` number and survives a restart. | – |

@@ -1104,10 +1104,12 @@ static bool ConvertToSciCPAndSetText(
 //
 static bool s_bLoadingFile = false;
 
+#if 0 // unused
 bool EditIsLoadingFile()
 {
     return s_bLoadingFile;
 }
+#endif
 
 bool EditLoadFile(
     HWND hwnd,
@@ -1129,6 +1131,7 @@ bool EditLoadFile(
     status->hasLoadedFileSnapshot = false;
     status->bOutOfMemory = false;
     status->bTextDiscarded = false;
+    status->bSizeReported = false;
     Flags.bHugeFileLoadState = false;
 
     bool       bReadSuccess = false;
@@ -1193,6 +1196,7 @@ bool EditLoadFile(
                 CloseHandle(hFile);
                 Encoding_Forced(CPI_NONE);
                 Flags.bHugeFileLoadState = true;
+                status->bSizeReported = true;
                 goto observe;
             }
         }
@@ -1211,6 +1215,7 @@ bool EditLoadFile(
         if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileSizeWarning, IDS_MUI_WARN_LOAD_BIG_FILE, sizeStr, sizeWarnStr))) {
             CloseHandle(hFile);
             Encoding_Forced(CPI_NONE);
+            status->bSizeReported = true;
             goto observe;
         }
     }
@@ -1557,11 +1562,14 @@ observe:
 
     // Scintilla catches out-of-memory and reports it only in the status;
     // a partial document must not be saved over a file.
-    if (bReadSuccess && Sci_IsStatusFailure()) {
-        status->bOutOfMemory = (SciCall_GetStatus() == SC_STATUS_BADALLOC);
-        status->bTextDiscarded = true;
-        EditSetNewText(hwnd, "", 0, true, false);
-        bReadSuccess = false;
+    if (Sci_IsStatusFailure()) {
+        if (bReadSuccess) {
+            status->bOutOfMemory = (SciCall_GetStatus() == SC_STATUS_BADALLOC);
+            status->bTextDiscarded = true;
+            EditSetNewText(hwnd, "", 0, true, false);
+            bReadSuccess = false;
+        }
+        SciCall_SetStatus(SC_STATUS_OK); // the caller reports the failed load
     }
     s_bLoadingFile = false;
 
@@ -5312,6 +5320,7 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
 
     HeapMemPtr<WCHAR[]> pszTextW(static_cast<LPWSTR>(AllocMem((iSelCount+1)*sizeof(WCHAR), HEAP_ZERO_MEMORY)));
     if (pszTextW == nullptr) {
+        InfoBoxLastError(L"EditWrapToColumnEx", ERROR_NOT_ENOUGH_MEMORY);
         return;
     }
 
@@ -5328,6 +5337,7 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
     DocPosU const convSize = (cchTextW * sizeof(WCHAR) * 3) + (cchEOL * (iSelCount/nColumn + 1)) + 1;
     HeapMemPtr<WCHAR[]> const pszConvW(static_cast<LPWSTR>(AllocMem(convSize, HEAP_ZERO_MEMORY)));
     if (pszConvW == nullptr) {
+        InfoBoxLastError(L"EditWrapToColumnEx", ERROR_NOT_ENOUGH_MEMORY);
         return;
     }
 
@@ -5772,6 +5782,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         if (bSelEmpty) {
             SciCall_SetSel(iResetPos, iResetPos);
         }
+        InfoBoxLastError(L"EditSortLines", ERROR_NOT_ENOUGH_MEMORY);
         return;
     }
 
@@ -5852,7 +5863,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
     }
     std::string().swap(lineBuffer); // a line long: free it before the document-sized result
 
-    // a failed line copy or result allocation skips the sort; a rectangular selection stays padded
+    // a failed line copy or result allocation skips the sort and is reported; a rectangular selection stays padded
     char* pmszResult = nullptr;
     if (bLinesCopied) {
         _SortLines(pLines, iLineCount, iSortFlags);
@@ -5883,6 +5894,9 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         SciCall_SetTargetRange(SciCall_PositionFromLine(iLineStart), SciCall_GetLineEndPosition(iLineEnd));
         Sci_ReplaceTargetTestChgHist(-1, pmszResult);
         FreeMem(pmszResult);
+    }
+    else {
+        InfoBoxLastError(L"EditSortLines", ERROR_NOT_ENOUGH_MEMORY);
     }
     if (bSelEmpty) {
         SciCall_SetSel(iResetPos, iResetPos);
@@ -6695,12 +6709,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -6920,12 +6929,7 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -7097,12 +7101,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -7209,12 +7208,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -7329,12 +7323,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -7562,12 +7551,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112 };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112 });
             UpdateWindowEx(hwnd);
         }
         break;

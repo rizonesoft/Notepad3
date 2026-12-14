@@ -123,7 +123,7 @@ if ($Baseline) { Write-Host "Baseline: $baselineExe" }
 Write-Host "Runs:     $runRoot`n"
 
 # --- Helpers: run folder, process cleanup, dialog detection, one fixture run ----
-# Copies the exe with the lng\ and Themes\ found next to it; a build's resources are never mixed with another's.
+# Copies the exe with the lng\, Themes\ and np3encrypt.exe found next to it; a build's files are never mixed with another's.
 function Copy-Binary([string]$exe, [string]$runDir) {
     $binDir = Split-Path -Parent $exe
     Copy-Item -LiteralPath $exe -Destination (Join-Path $runDir 'Notepad3.exe')
@@ -142,6 +142,8 @@ function Copy-Binary([string]$exe, [string]$runDir) {
     }
     $themes = Join-Path $binDir 'Themes'
     if (Test-Path -LiteralPath $themes) { Copy-Item -LiteralPath $themes -Destination $runDir -Recurse }
+    $tool = Join-Path $binDir 'np3encrypt.exe'
+    if (Test-Path -LiteralPath $tool) { Copy-Item -LiteralPath $tool -Destination $runDir }
 }
 
 # Every Notepad3 started from a run dir: by the test, by Notepad3 itself (New Window) or by a hanging test.

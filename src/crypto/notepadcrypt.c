@@ -14,9 +14,9 @@
 #define VC_EXTRALEAN 1
 #define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
+#include <bcrypt.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include <time.h>
 #include <string.h>
 
 #include "rijndael-api-fst.h"
@@ -36,10 +36,14 @@ typedef struct AES_file
 } AES_file;
 
 
+#pragma comment(lib, "bcrypt")
+
+// CBC needs an unpredictable IV; without one the tool stops before writing the preamble.
 void gen_iv(unsigned char *buf, int size)
 {
-    for (int i = 0; i < size; i++) {
-        buf[i] = ((i % 2) == 0) ? HIBYTE(rand()) : LOBYTE(rand());
+    if (!BCRYPT_SUCCESS(BCryptGenRandom(NULL, buf, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG))) {
+        fputs("No random IV available\n", stderr);
+        exit(EXIT_FAILURE);
     }
 }
 
@@ -283,8 +287,6 @@ int main(int argc, char *argv[])
         char *outfile = argv[idx++];
         char *pass1 = argv[idx++];
         char *pass2 = (idx < argc) ? argv[idx++] : "";
-
-        srand((unsigned int)time(NULL)); // init pseudo random generator
 
         if (_stricmp(op, "EF") == 0)  	// encrypt with file passphrase only
         {

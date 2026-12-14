@@ -411,7 +411,7 @@ try {
         throw 'Missing recent file result migration'
     }
 
-    $failureFunctions = foreach ($signature in @('static void _HandleFailedLoad(', 'bool FileRevert(')) {
+    $failureFunctions = foreach ($signature in @('static void _ReportEditFailure(', 'static void _HandleFailedLoad(', 'bool FileRevert(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $source.IndexOf('{', $start)

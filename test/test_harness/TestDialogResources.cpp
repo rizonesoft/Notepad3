@@ -1,4 +1,4 @@
-// Ownership of dialog GDI objects, image lists and InfoBox message buffers.
+// Ownership of dialog GDI objects, image lists, and the InfoBox error message.
 #include <windows.h>
 #include <commctrl.h>
 #include <strsafe.h>
@@ -11,7 +11,6 @@
 static uintptr_t nextHandle = 0x1000;
 static std::set<uintptr_t> liveBitmaps;
 static std::set<uintptr_t> liveImageLists;
-static std::set<void*> liveAllocs;
 static int invalidReleases;
 
 static HBITMAP NewBitmap()
@@ -82,27 +81,12 @@ static BOOL FakeImageList_Destroy(HIMAGELIST himl)
     return himl != NULL;
 }
 
-static void* AllocMem(size_t numBytes, DWORD)
-{
-    void* const p = calloc(1, numBytes);
-    liveAllocs.insert(p);
-    return p;
-}
-static bool FreeMem(void* p)
-{
-    if (liveAllocs.erase(p) == 0) {
-        ++invalidReleases;
-        return false;
-    }
-    free(p);
-    return true;
-}
+constexpr int LARGE_BUFFER = 512;
+constexpr int INFOBOX_MSG_BUFFER = 4096;
 
-static DWORD FakeFormatMessage(DWORD, LPCVOID, DWORD, DWORD, LPWSTR buffer, DWORD, va_list*)
+static DWORD FakeFormatMessage(DWORD, LPCVOID, DWORD, DWORD, LPWSTR buffer, DWORD size, va_list*)
 {
-    LPWSTR const text = (LPWSTR)LocalAlloc(LPTR, 16 * sizeof(WCHAR));
-    StringCchCopyW(text, 16, L"Access denied.");
-    *(LPWSTR*)buffer = text;
+    StringCchCopyW(buffer, size, L"Access denied.");
     return 14;
 }
 
@@ -154,7 +138,7 @@ static INT_PTR ThemedDialogBoxParam(HINSTANCE, LPCWSTR, HWND, DLGPROC, LPARAM lP
 
 static bool NoLeaks()
 {
-    return liveBitmaps.empty() && liveImageLists.empty() && liveAllocs.empty() && (invalidReleases == 0);
+    return liveBitmaps.empty() && liveImageLists.empty() && (invalidReleases == 0);
 }
 
 int main(void)

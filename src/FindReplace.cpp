@@ -644,10 +644,11 @@ static DocPos  _FindInTarget(LPCWSTR wchFind, int sFlags,
     }
     LPCSTR const chFind = s_chFind.c_str();
 
-    // Clear any lingering regex-warning status so the post-call state reflects
-    // this search only. Without this, a stale SC_STATUS_WARN_REGEX from an
-    // earlier _FindInTarget call could leak into the next caller's Sci_ConsumeRegexWarnStatus.
-    SciCall_SetStatus(SC_STATUS_OK);
+    // Clear a lingering regex warning so the post-call state reflects this search only. A failure status
+    // stays for the main loop to report: a Replace All would otherwise lose a failed replacement.
+    if (SciCall_GetStatus() == SC_STATUS_WARN_REGEX) {
+        SciCall_SetStatus(SC_STATUS_OK);
+    }
 
     // Scintilla treats a nonpositive pattern length as a match at the target start.
     if (len > 0) {
@@ -1228,14 +1229,8 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             bool const darkModeEnabled = CheckDarkModeEnabled();
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
-            int const ctlx[] = { IDOK, IDCANCEL, IDC_FINDPREV, IDC_REPLACE, IDC_SWAPSTRG,
-                                 IDC_REPLACEALL, IDC_REPLACEINSEL, IDC_TOGGLE_VISIBILITY
-                               };
-            for (auto const ctlId : ctlx) {
-                HWND const hBtn = GetDlgItem(hwnd, ctlId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_FINDPREV, IDC_REPLACE, IDC_SWAPSTRG,
+                                                             IDC_REPLACEALL, IDC_REPLACEINSEL, IDC_TOGGLE_VISIBILITY });
             UpdateWindowEx(hwnd);
         }
         break;

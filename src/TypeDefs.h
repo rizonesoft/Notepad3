@@ -343,8 +343,6 @@ inline constexpr int MRU_ITEMSFNDRPL = 16;
 inline constexpr int MRU_NOCASE       = 1;
 inline constexpr int MRU_UTF8         = 2;
 inline constexpr int MRU_BMRK_SIZE  = 512;
-// INI line buffer for find/replace MRU items: pattern + surrounding quotes + NUL + spare
-inline constexpr int MRU_FNDRPL_ITEM_LEN  = FNDRPL_BUFFER + 4;
 
 struct MRULIST {
 
@@ -1026,10 +1024,11 @@ struct EditFileIOStatus {
     WIN32_FILE_ATTRIBUTE_DATA loadedFileSnapshot;
     bool bOutOfMemory;    // the load failed for lack of memory
     bool bTextDiscarded;  // the failed load cleared the document
+    bool bSizeReported;   // the size check reported the failure: too large, or a declined warning
 
 };
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false }
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false }
 
 //=============================================================================
 

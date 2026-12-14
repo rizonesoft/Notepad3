@@ -447,13 +447,8 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            for (int btn = IDOK; btn <= IDCONTINUE; ++btn) {
-                HWND const hBtn = GetDlgItem(hwnd, btn);
-                if (hBtn) {
-                    AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                    SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-                }
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDABORT, IDRETRY, IDIGNORE, IDYES, IDNO,
+                                                             IDCLOSE, IDHELP, IDTRYAGAIN, IDCONTINUE });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -511,6 +506,9 @@ CASE_WM_CTLCOLOR_SET:
 //
 //
 
+// Info boxes format into stack buffers, so an out-of-memory error can still be shown.
+constexpr int INFOBOX_MSG_BUFFER = 4096; // accommodates long help/error strings; LARGE_BUFFER (512) was truncating
+
 LONG InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...)
 {
     int const iMode = StrIsEmpty(lpstrSetting) ? 0 : IniFileGetLong(Paths.IniFile.c_str(), Constants.SectionSuppressedMessages, lpstrSetting, 0);
@@ -544,7 +542,6 @@ LONG InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...)
         break;
     }
 
-    constexpr int INFOBOX_MSG_BUFFER = 4096; // accommodates long help/error strings; LARGE_BUFFER (512) was truncating
     WCHAR wchMessage[INFOBOX_MSG_BUFFER];
     if (!GetLngString(uidMsg, wchMessage, COUNTOF(wchMessage))) {
         return MAKELONG(0, iMode);
@@ -552,15 +549,15 @@ LONG InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...)
 
     INFOBOXLNG msgBox = { 0 };
     msgBox.uType = uType;
-    std::wstring message(COUNTOF(wchMessage), L'\0');
-    msgBox.lpstrMessage = message.c_str();
+    WCHAR message[INFOBOX_MSG_BUFFER] = { L'\0' };
+    msgBox.lpstrMessage = message;
 
     // Use va_list (not the &uidMsg+1 stack-walk hack): on Windows ARM64 the first 8
     // varargs are in registers X0–X7, not at &uidMsg+1, so the old code read garbage and
     // typically fell through to the no-args branch — leaving literal "%s" in the message.
     va_list args = nullptr;
     va_start(args, uidMsg);
-    StringCchVPrintfW(message.data(), COUNTOF(wchMessage), wchMessage, args);
+    StringCchVPrintfW(message, COUNTOF(message), wchMessage, args);
     va_end(args);
 
     bool bLastError = false;
@@ -594,15 +591,15 @@ LONG InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...)
         }
 
         if (lpMsgBuf) {
-            StringCchCat(message.data(), COUNTOF(wchMessage), L"\n\n");
-            StringCchCat(message.data(), COUNTOF(wchMessage), static_cast<LPCWSTR>(lpMsgBuf));
+            StringCchCat(message, COUNTOF(message), L"\n\n");
+            StringCchCat(message, COUNTOF(message), static_cast<LPCWSTR>(lpMsgBuf));
             LocalFree(lpMsgBuf);
             lpMsgBuf = nullptr;
         }
 
-        WCHAR const wcht = *CharPrev(message.c_str(), StrEndW(message.c_str(), COUNTOF(wchMessage)));
+        WCHAR const wcht = *CharPrev(message, StrEndW(message, COUNTOF(message)));
         if (IsCharAlphaNumeric(wcht) || wcht == '"' || wcht == '\'') {
-            StringCchCat(message.data(), COUNTOF(wchMessage), L".");
+            StringCchCat(message, COUNTOF(message), L".");
         }
     }
 
@@ -668,40 +665,25 @@ DWORD InfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID)
         dwErrID = GetLastError();
     }
 
-    LPVOID lpMsgBuf = nullptr;
-    FormatMessage(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER |
-        FORMAT_MESSAGE_FROM_SYSTEM |
-        FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr,
-        dwErrID,
-        GetLangIdByLocaleName(Globals.CurrentLngLocaleName),
-        reinterpret_cast<LPWSTR>(&lpMsgBuf),
-        0, nullptr);
+    WCHAR systemText[LARGE_BUFFER] = { L'\0' }; // empty when the code has no system text
+    FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, dwErrID,
+                  GetLangIdByLocaleName(Globals.CurrentLngLocaleName), systemText, COUNTOF(systemText), nullptr);
 
-    if (lpMsgBuf) {
-        size_t const len = StringCchLenW(static_cast<LPCWSTR>(lpMsgBuf), 0) + StringCchLenW(lpszMessage, 0) + 160;
-        auto const lpDisplayBuf = static_cast<LPWSTR>(AllocMem(len * sizeof(WCHAR), HEAP_ZERO_MEMORY));
+    WCHAR msgFormat[128] = { L'\0' };
+    GetLngString(IDS_MUI_ERR_DLG_FORMAT, msgFormat, COUNTOF(msgFormat));
+    WCHAR display[INFOBOX_MSG_BUFFER] = { L'\0' }; // a longer message is cut
+    StringCchPrintf(display, COUNTOF(display), msgFormat, lpszMessage ? lpszMessage : L"", systemText, dwErrID);
 
-        if (lpDisplayBuf) {
-            WCHAR msgFormat[128] = { L'\0' };
-            GetLngString(IDS_MUI_ERR_DLG_FORMAT, msgFormat, COUNTOF(msgFormat));
-            StringCchPrintf(lpDisplayBuf, len, msgFormat, lpszMessage, static_cast<LPCWSTR>(lpMsgBuf), dwErrID);
+    INFOBOXLNG msgBox = { 0 };
+    msgBox.uType = MB_OK | MB_ICONERROR | (Settings.DialogsLayoutRTL ? MB_RTLREADING : 0);
+    msgBox.lpstrMessage = display;
+    msgBox.lpstrSetting = nullptr;
+    msgBox.bDisableCheckBox = true;
 
-            INFOBOXLNG msgBox = { 0 };
-            msgBox.uType = MB_OK | MB_ICONERROR | (Settings.DialogsLayoutRTL ? MB_RTLREADING : 0);
-            msgBox.lpstrMessage = lpDisplayBuf;
-            msgBox.lpstrSetting = nullptr;
-            msgBox.bDisableCheckBox = true;
-
-            HWND const focus = GetFocus();
-            HWND const hwnd = focus ? focus : Globals.hwndMain;
-            ThemedDialogBoxParam(Globals.hLngResContainer, MAKEINTRESOURCE(IDD_MUI_INFOBOX),
-                                 hwnd, _InfoBoxLngDlgProc, reinterpret_cast<LPARAM>(&msgBox));
-            FreeMem(lpDisplayBuf);
-        }
-        LocalFree(lpMsgBuf);
-    }
+    HWND const focus = GetFocus();
+    HWND const hwnd = focus ? focus : Globals.hwndMain;
+    ThemedDialogBoxParam(Globals.hLngResContainer, MAKEINTRESOURCE(IDD_MUI_INFOBOX),
+                         hwnd, _InfoBoxLngDlgProc, reinterpret_cast<LPARAM>(&msgBox));
     return dwErrID;
 }
 
@@ -969,13 +951,8 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            for (int btn = IDOK; btn <= IDCONTINUE; ++btn) {
-                HWND const hBtn = GetDlgItem(hwnd, btn);
-                if (hBtn) {
-                    AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                    SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-                }
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDABORT, IDRETRY, IDIGNORE, IDYES, IDNO,
+                                                             IDCLOSE, IDHELP, IDTRYAGAIN, IDCONTINUE });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -1324,12 +1301,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDC_COPYVERSTRG };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDC_COPYVERSTRG });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -1581,12 +1553,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_SEARCHEXE };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_SEARCHEXE });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -1918,12 +1885,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_RESIZEGRIP };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_RESIZEGRIP });
             SendMessage(hwndLV, WM_THEMECHANGED, 0, 0);
 
             UpdateWindowEx(hwnd);
@@ -2164,12 +2126,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_RESIZEGRIP };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_RESIZEGRIP });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -2833,12 +2790,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_REMOVE, IDC_RESIZEGRIP };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_REMOVE, IDC_RESIZEGRIP });
             SendMessage(hwndLV, WM_THEMECHANGED, 0, 0);
 
             UpdateWindowEx(hwnd);
@@ -3075,12 +3027,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_RADIO_BTN_A, IDC_RADIO_BTN_B, IDC_RADIO_BTN_C, IDC_RADIO_BTN_D, IDC_RADIO_BTN_E, IDC_CHECK_BOX_A, IDC_CHECK_BOX_B };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_RADIO_BTN_A, IDC_RADIO_BTN_B, IDC_RADIO_BTN_C, IDC_RADIO_BTN_D, IDC_RADIO_BTN_E, IDC_CHECK_BOX_A, IDC_CHECK_BOX_B });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -3271,12 +3218,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -3415,12 +3357,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -3555,12 +3492,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -3714,12 +3646,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -3911,12 +3838,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -4147,12 +4069,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_RESIZEGRIP };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_RESIZEGRIP });
             SendMessage(hwndLV, WM_THEMECHANGED, 0, 0);
 
             UpdateWindowEx(hwnd);
@@ -4320,12 +4237,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -4443,12 +4355,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -4590,12 +4497,7 @@ CASE_WM_CTLCOLOR_SET:
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -4721,12 +4623,7 @@ static INT_PTR CALLBACK AutoSaveBackupSettingsDlgProc(HWND hwnd, UINT umsg, WPAR
             AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
             RefreshTitleBarThemeColor(hwnd);
 
-            int const buttons[] = { IDOK, IDCANCEL, IDC_AS_BACKUP_OPENFOLDER };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hwnd, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDCANCEL, IDC_AS_BACKUP_OPENFOLDER });
             UpdateWindowEx(hwnd);
         }
         break;
@@ -7205,12 +7102,7 @@ INT_PTR CALLBACK FontDialogHookProc(
             bool const darkModeEnabled = CheckDarkModeEnabled();
             AllowDarkModeForWindowEx(hdlg, darkModeEnabled);
             RefreshTitleBarThemeColor(hdlg);
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hdlg, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hdlg, darkModeEnabled, { IDOK, IDCANCEL });
         }
         UpdateWindowEx(hdlg);
         break;
@@ -7305,12 +7197,7 @@ INT_PTR CALLBACK ColorDialogHookProc(
             bool const darkModeEnabled = CheckDarkModeEnabled();
             AllowDarkModeForWindowEx(hdlg, darkModeEnabled);
             RefreshTitleBarThemeColor(hdlg);
-            int const buttons[] = { IDOK, IDCANCEL };
-            for (auto const buttonId : buttons) {
-                HWND const hBtn = GetDlgItem(hdlg, buttonId);
-                AllowDarkModeForWindowEx(hBtn, darkModeEnabled);
-                SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
-            }
+            AllowDarkModeForButtons(hdlg, darkModeEnabled, { IDOK, IDCANCEL });
         }
         UpdateWindowEx(hdlg);
         break;

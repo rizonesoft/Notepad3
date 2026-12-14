@@ -43,6 +43,11 @@ try {
         if (!$end.Success) { throw "Missing end for $name" }
         $config.Substring($start, $body + $end.Index + 1 - $start)
     }
+    $mruSave = $config.IndexOf('void MRU_Save(', [StringComparison]::Ordinal)
+    if ($mruSave -lt 0) { throw 'Missing MRU_Save' }
+    $mruSaveEnd = [regex]::Match($config.Substring($mruSave), '(?m)^}')
+    if (!$mruSaveEnd.Success) { throw 'Missing end for MRU_Save' }
+    $extracted += $config.Substring($mruSave, $mruSaveEnd.Index + 1).Replace('void MRU_Save(', 'void TestMruSave(')
     Set-Content -LiteralPath (Join-Path $temp 'Persistence.inc') -Encoding utf8 -Value ($extracted -join "`n`n")
     $directorySaveStart = $config.IndexOf('    if (!StrEqualsOrdinalI(Settings.OpenWithDir.c_str()', [StringComparison]::Ordinal)
     if ($directorySaveStart -lt 0) { throw 'Missing directory settings save block' }

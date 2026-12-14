@@ -240,6 +240,20 @@ bool AllowDarkModeForWindowEx(HWND hWnd, bool allow)
 // ============================================================================
 
 
+void AllowDarkModeForButtons(HWND hDlg, bool allow, std::initializer_list<int> buttonIds)
+{
+    for (int const buttonId : buttonIds) {
+        HWND const hBtn = GetDlgItem(hDlg, buttonId);
+        if (!hBtn) {
+            continue;
+        }
+        AllowDarkModeForWindowEx(hBtn, allow);
+        SendMessage(hBtn, WM_THEMECHANGED, 0, 0);
+    }
+}
+// ============================================================================
+
+
 void RefreshTitleBarThemeColor(HWND hWnd)
 {
     if (!s_bDarkModeSupported) {

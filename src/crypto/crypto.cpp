@@ -27,7 +27,8 @@ see ecryption-doc.txt for details
 #define NOMINMAX 1
 #include <windows.h>
 #include <shellapi.h>
-#include <ctime>
+#include <bcrypt.h>
+#pragma comment(lib, "bcrypt")
 
 #include "../src/Dialogs.h"
 #include "../src/Helpers.h"
@@ -612,6 +613,12 @@ int ReadAndDecryptFile(HWND hwnd, HANDLE hFile, size_t fileSize, void** result, 
     return returnFlag;
 }
 
+// CBC needs an unpredictable IV; the IV is stored in the file, so its source does not affect decryption.
+static bool _GenerateIV(BYTE* buffer, ULONG size)
+{
+    return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, buffer, size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
+}
+
 bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_t*written)
 {
     UNREFERENCED_PARAMETER(hwnd);
@@ -627,13 +634,10 @@ bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_
         PREAMBLE_data[0] = PREAMBLE;
         PREAMBLE_data[1] = FILEKEY_FORMAT;
 
-        static int sequence = 1;  // sequence counter so each time is unique
-        srand(sequence++ ^ static_cast<unsigned int>(time(nullptr)));
+        if (!_GenerateIV(&precodedata[PREAMBLE_SIZE], AES_MAX_IV_SIZE))
         {
-            for (int i = 0; i < AES_MAX_IV_SIZE; i++)
-            {
-                precodedata[PREAMBLE_SIZE + i] = ((i % 2) == 0) ? HIBYTE(rand()) : LOBYTE(rand());
-            }
+            *written = 0;
+            return false;
         }
 
         {
@@ -668,12 +672,11 @@ bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_
                         */
                 AES_keygen(masterKey, binMasterKey);
                 AES_bin_setup(&masterencode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binMasterKey);
+                // another IV for the master key
+                if (!_GenerateIV(masterFileIV, sizeof(masterFileIV)))
                 {
-                    // generate another IV for the master key
-                    for (size_t i = 0; i < sizeof(masterFileIV); i++)
-                    {
-                        masterFileIV[i] = ((i % 2) == 0) ? HIBYTE(rand()) : LOBYTE(rand());
-                    }
+                    *written = 0;
+                    return false;
                 }
 
                 AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);

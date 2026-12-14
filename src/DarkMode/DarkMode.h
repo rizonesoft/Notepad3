@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Windows.h>
+#include <initializer_list>
 
 #pragma comment(lib, "NtDll.lib")
 #pragma comment(lib, "Comctl32.lib")
@@ -30,6 +31,7 @@ bool ShouldAppsUseDarkModeEx();
 
 void AllowDarkModeForAppEx(bool allow);
 bool AllowDarkModeForWindowEx(HWND hWnd, bool allow);
+void AllowDarkModeForButtons(HWND hDlg, bool allow, std::initializer_list<int> buttonIds); // a missing control is skipped
 
 bool IsHighContrast();
 void RefreshTitleBarThemeColor(HWND hWnd);
