@@ -15,13 +15,11 @@
 
 #ifdef SCI_OWNREGEX
 
-#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <mbstring.h>
 
 #define VC_EXTRALEAN 1
 #define NOMINMAX 1
@@ -56,8 +54,6 @@ using namespace Scintilla;
 using namespace Scintilla::Internal;
 
 #define SciPos(pos)     static_cast<Sci::Position>(pos)
-#define SciLn(line)     static_cast<Sci::Line>(line)
-#define SciPosExt(pos)  static_cast<Sci_Position>(pos)
 
 // ============================================================================
 // ***   PCRE2 configuration   ***
@@ -78,19 +74,22 @@ public:
     , m_MatchData(nullptr)
     , m_CompileContext(nullptr)
     , m_MatchContext(nullptr)
-    , m_RangeBeg(-1)
-    , m_RangeEnd(-1)
+    , m_ContextInitializationFailed(false)
     , m_ErrorInfo()
     , m_MatchPos(-1)
     , m_MatchLen(0)
   {
     m_CompileContext = pcre2_compile_context_create(nullptr);
-    pcre2_set_newline(m_CompileContext, PCRE2_NEWLINE_ANYCRLF);
+    if (!m_CompileContext || pcre2_set_newline(m_CompileContext, PCRE2_NEWLINE_ANYCRLF) != 0) {
+      m_ContextInitializationFailed = true;
+    }
 
     m_MatchContext = pcre2_match_context_create(nullptr);
-    // Set match limits to prevent catastrophic backtracking
-    pcre2_set_match_limit(m_MatchContext, 10000000);
-    pcre2_set_depth_limit(m_MatchContext, 10000000);
+    if (!m_MatchContext
+        || pcre2_set_match_limit(m_MatchContext, 10000000) != 0
+        || pcre2_set_depth_limit(m_MatchContext, 10000000) != 0) {
+      m_ContextInitializationFailed = true;
+    }
   }
 
   ~PCRE2RegExEngine() override
@@ -128,16 +127,12 @@ private:
   pcre2_match_data*      m_MatchData;
   pcre2_compile_context* m_CompileContext;
   pcre2_match_context*   m_MatchContext;
-
-  Sci::Position          m_RangeBeg;
-  Sci::Position          m_RangeEnd;
+  bool                   m_ContextInitializationFailed;
 
   char                   m_ErrorInfo[256];
 
   Sci::Position          m_MatchPos;
   Sci::Position          m_MatchLen;
-
-public:
   std::string m_SubstBuffer;
 
 };
@@ -228,8 +223,6 @@ void PCRE2RegExEngine::clear()
     pcre2_code_free(m_CompiledPattern);
     m_CompiledPattern = nullptr;
   }
-  m_RangeBeg = -1;
-  m_RangeEnd = -1;
   m_MatchPos = -1;
   m_MatchLen = 0;
 }
@@ -244,10 +237,15 @@ void PCRE2RegExEngine::clear()
 Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sci::Position maxPos, const char *pattern,
                                          bool caseSensitive, bool word, bool wordStart, Scintilla::FindOption searchFlags, Sci::Position *length)
 {
-  if (!(pattern && (strlen(pattern) > 0))) {
+  m_MatchPos = SciPos(-1);
+  m_MatchLen = 0;
+
+  if (!pattern || !*pattern) {
     *length = 0;
     return SciPos(-1);
   }
+
+  if (m_ContextInitializationFailed) throw RegexError();
 
   bool const findForward = (minPos <= maxPos);
   int const increment = findForward ? 1 : -1;
@@ -276,15 +274,13 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
 
   std::string const sRegExprStrg = translateRegExpr(pattern, word, wordStart);
 
-  bool const bReCompile = (m_CompiledPattern == nullptr) || (m_CompileOptions != compileOptions)
-                          || (m_RegExprStrg.compare(sRegExprStrg) != 0);
+  bool const recompileRequired = (m_CompiledPattern == nullptr) || (m_CompileOptions != compileOptions)
+                                || (m_RegExprStrg != sRegExprStrg);
 
-  if (bReCompile) {
+  if (recompileRequired) {
     clear();
     m_RegExprStrg = sRegExprStrg;
     m_CompileOptions = compileOptions;
-    m_RangeBeg = rangeBeg;
-    m_RangeEnd = rangeEnd;
     m_ErrorInfo[0] = '\0';
 
     try {
@@ -320,23 +316,12 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
       clear();
       throw RegexError();
     }
-  } else {
-    // check if already searched for (same range = same result)
-    if ((m_RangeBeg == rangeBeg) && (m_RangeEnd == rangeEnd)) {
-      *length = m_MatchLen;
-      return m_MatchPos;
-    }
   }
 
   // ---  search document range for pattern match   ---
   // !!! Performance issue: Scintilla: moving Gap needs memcopy - high costs for find/replace in large document
   auto const docBegPtr = reinterpret_cast<PCRE2_SPTR>(doc->BufferPointer());
   auto const docLen = static_cast<PCRE2_SIZE>(doc->Length());
-
-  m_RangeBeg = rangeBeg;
-  m_RangeEnd = rangeEnd;
-  m_MatchPos = SciPos(-1);  // not found
-  m_MatchLen = SciPos(0);
 
   try {
     // Match options
@@ -380,107 +365,53 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
       }
     }
     else {
-      // --- Backward search (reverse chunking) ---
-      // PCRE2 has no native backward search. Instead of scanning the entire
-      // range forward (O(n)), we search in reverse chunks starting near rangeEnd.
-      // Each chunk searches forward within a window and keeps the last match.
-      // Average case is O(chunk_size) instead of O(range_size).
-      //
-      // PCRE2_USE_OFFSET_LIMIT (compile flag) + pcre2_set_offset_limit() let the
-      // engine itself prune match attempts whose start position would exceed
-      // rangeEnd, so the inner loop needs no post-match bounds check.
+      // PCRE2 has no native backward search. Try each start position so
+      // overlapping matches and constructs such as \K respect the range.
       pcre2_set_offset_limit(m_MatchContext, static_cast<PCRE2_SIZE>(rangeEnd));
 
-      Sci::Position lastMatchPos = SciPos(-1);
-      Sci::Position lastMatchLen = SciPos(0);
+      std::vector<PCRE2_SIZE> savedOvec;
+      PCRE2_SIZE searchStart = static_cast<PCRE2_SIZE>(rangeBeg);
+      while (searchStart <= static_cast<PCRE2_SIZE>(rangeEnd)) {
+        int rc = pcre2_match(
+          m_CompiledPattern,
+          docBegPtr,
+          docLen,
+          searchStart,
+          matchOptions | PCRE2_ANCHORED,
+          m_MatchData,
+          m_MatchContext
+        );
 
-      // Snapshot the ovector of the rightmost successful match so the loop can
-      // keep advancing without losing it. Sized for the same cap that
-      // SubstituteByPosition supports ($0..$99 → 100 pairs).
-      constexpr size_t kMaxOvecPairs = 100;
-      PCRE2_SIZE savedOvec[kMaxOvecPairs * 2];
-      uint32_t   savedOvecCount = 0;
-
-      Sci::Position const chunkSize = 4096;  // search window size
-      Sci::Position chunkStart = (rangeEnd > chunkSize) ? (rangeEnd - chunkSize) : rangeBeg;
-      if (chunkStart < rangeBeg) chunkStart = rangeBeg;
-
-      // Align chunkStart to a valid UTF-8 character boundary
-      chunkStart = doc->MovePositionOutsideChar(chunkStart, -1, true);
-
-      bool found = false;
-      while (!found) {
-        // Search forward within [chunkStart, rangeEnd] and keep the last match
-        PCRE2_SIZE searchStart = static_cast<PCRE2_SIZE>(chunkStart);
-
-        while (searchStart <= static_cast<PCRE2_SIZE>(rangeEnd)) {
-          int rc = pcre2_match(
-            m_CompiledPattern,
-            docBegPtr,
-            docLen,
-            searchStart,
-            matchOptions,
-            m_MatchData,
-            m_MatchContext
-          );
-
-          if (rc < 0 && rc != PCRE2_ERROR_NOMATCH) throw RegexError();  // e.g. match/depth limit
-          if (rc <= 0) break;  // no more matches (offset_limit enforces upper bound)
-
+        if (rc < 0 && rc != PCRE2_ERROR_NOMATCH) throw RegexError();  // e.g. match/depth limit
+        if (rc > 0) {
           PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(m_MatchData);
-          uint32_t    ovecCount = pcre2_get_ovector_count(m_MatchData);
-          if (ovecCount > kMaxOvecPairs) ovecCount = kMaxOvecPairs;
-          memcpy(savedOvec, ovector, ovecCount * 2 * sizeof(PCRE2_SIZE));
-          savedOvecCount = ovecCount;
-
-          Sci::Position pos = SciPos(savedOvec[0]);
-          Sci::Position len = SciPos(savedOvec[1]) - pos;
-
-          lastMatchPos = pos;
-          lastMatchLen = len;
-          found = true;
-
-          // Advance past this match (at least 1 byte, handle UTF-8)
-          if (savedOvec[1] > savedOvec[0]) {
-            searchStart = savedOvec[1];
-          } else {
-            searchStart = static_cast<PCRE2_SIZE>(
-              doc->MovePositionOutsideChar(SciPos(searchStart + 1), 1, true)
-            );
+          Sci::Position const pos = SciPos(ovector[0]);
+          Sci::Position const savedPos = savedOvec.empty() ? SciPos(-1) : SciPos(savedOvec[0]);
+          if ((pos >= rangeBeg) && (pos <= rangeEnd) && (pos >= savedPos)) {
+            size_t const ovecSize = static_cast<size_t>(pcre2_get_ovector_count(m_MatchData)) * 2;
+            savedOvec.assign(ovector, ovector + ovecSize);
           }
         }
 
-        // If we already searched from the very beginning, we're done
-        if (chunkStart <= rangeBeg) break;
-
-        // Step back by another chunk
-        if (!found) {
-          Sci::Position newStart = (chunkStart > chunkSize) ? (chunkStart - chunkSize) : rangeBeg;
-          if (newStart < rangeBeg) newStart = rangeBeg;
-          newStart = doc->MovePositionOutsideChar(newStart, -1, true);
-          if (newStart < rangeBeg) newStart = rangeBeg;
-          chunkStart = newStart;
-        }
+        PCRE2_SIZE const nextSearchStart = static_cast<PCRE2_SIZE>(
+          doc->MovePositionOutsideChar(SciPos(searchStart + 1), 1, true));
+        if (nextSearchStart <= searchStart) break;
+        searchStart = nextSearchStart;
       }
 
-      // Restore the rightmost-match ovector into m_MatchData so SubstituteByPosition
-      // sees the correct groups. The loop's final pcre2_match call returned
-      // PCRE2_ERROR_NOMATCH and left m_MatchData's ovector in an undefined state;
-      // memcpy'ing the snapshot back is cheaper than a re-anchored pcre2_match call.
-      if (lastMatchPos >= 0 && savedOvecCount > 0) {
+      // Restore the last match's captures for SubstituteByPosition.
+      if (!savedOvec.empty()) {
         memcpy(pcre2_get_ovector_pointer(m_MatchData),
-               savedOvec,
-               savedOvecCount * 2 * sizeof(PCRE2_SIZE));
+               savedOvec.data(),
+               savedOvec.size() * sizeof(PCRE2_SIZE));
+        m_MatchPos = SciPos(savedOvec[0]);
+        m_MatchLen = SciPos(savedOvec[1]) - m_MatchPos;
       }
-
-      m_MatchPos = lastMatchPos;
-      m_MatchLen = lastMatchLen;
     }
   }
   catch (...) {
-    // a failed search must not be served from the same-range cache
-    m_RangeBeg = SciPos(-1);
-    m_RangeEnd = SciPos(-1);
+    m_MatchPos = SciPos(-1);
+    m_MatchLen = 0;
     throw RegexError();   // signals SC_STATUS_WARN_REGEX via Editor::FindText catch
   }
 
