@@ -232,7 +232,7 @@ Automated on x64 by `minipath\test\test_gui` after the linked build; by hand, ea
 
 ## GUI-test failures characterized: confirm the causes (continuation open point)
 
-No code changed; each check confirms a cause read from the code (`plans\cpp-migration-continuation.md`, "Proposed bug fixes"). On the current build:
+No code changed; each check confirms a cause read from the code (then in the continuation plan's "Proposed bug fixes"; the causes are recorded with their fixes in `plans\cpp-migration-done.md`). On the current build:
 
 - [x] `customize-schemes-font` with Windows in light mode: both failing checks pass (the failure needs dark mode).
 - [x] `mark-occurrences-large` with `FileLoadWarningMB=2048` in its `settings.ini` (temporary edit): whole-word marks pass (100 marks); `last match marked` fails on a fixture defect (it probes column 13, the match on line 119400 starts at 16).
