@@ -38,12 +38,15 @@ LPCWSTR IniSectionGetValue(LPCWSTR, LPCWSTR, LPCWSTR fallback)
     return settingValue ? settingValue : fallback;
 }
 static std::wstring savedText; // the last value, whatever its length
+static bool failSetString;
+static bool s_bIFCDiscard; // MRU_Save() marks the cache it could not complete
 bool IniSectionSetString(LPCWSTR, LPCWSTR key, LPCWSTR value)
 {
     ++saves;
     savedText = value;
     StringCchCopyW(savedKey, ARRAYSIZE(savedKey), key);
-    return SUCCEEDED(StringCchCopyW(savedValue, ARRAYSIZE(savedValue), value));
+    StringCchCopyW(savedValue, ARRAYSIZE(savedValue), value); // cut for the fixed buffer; savedText has it whole
+    return !failSetString;
 }
 bool IniSectionDelete(LPCWSTR, LPCWSTR key, bool)
 {
@@ -351,7 +354,13 @@ int main()
     longList.iSize = 1;
     longList.items[0] = longPath;
     TestMruSave(&longList);
-    CHECK(savedText == L"\"" + longPath + L"\"");
+    CHECK(savedText == L"\"" + longPath + L"\"" && !s_bIFCDiscard);
+    // a row that cannot be stored marks the cache, so that the cleared section is not written
+    failSetString = true;
+    int const beforeFailedRow = diagnostics;
+    TestMruSave(&longList);
+    failSetString = false;
+    CHECK(s_bIFCDiscard && diagnostics == beforeFailedRow + 1);
     Clear(diskList);
     diskList.iSize = 1;
     diskList.items[0] = savedText;

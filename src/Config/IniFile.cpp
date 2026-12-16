@@ -20,6 +20,8 @@
 #include <strsafe.h>
 
 #include <algorithm>
+#include <memory>
+#include <new>
 #include <string>
 
 #include "../PathLib.h"
@@ -81,7 +83,7 @@ static HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
 
 // ----------------------------------------------------------------------------
 
-// CSimpleIni::SaveFile(HANDLE) reports a failed write or flush; closing the handle releases the lock in any case.
+// _SaveIniFile() reports a failed write or flush; closing the handle releases the lock in any case.
 static void ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
 {
     if (_IsValidHandle(hFile)) {
@@ -89,6 +91,60 @@ static void ReleaseFileLock(HANDLE hFile, OVERLAPPED& rOvrLpd)
         UnlockFileEx(hFile, 0, MAXDWORD, 0, &rOvrLpd);
         CloseHandle(hFile);
     }
+}
+
+
+static bool _SetIniFileSize(HANDLE hFile, DWORD size)
+{
+    LARGE_INTEGER position = {};
+    position.QuadPart = size;
+    return SetFilePointerEx(hFile, position, nullptr, FILE_BEGIN) && SetEndOfFile(hFile);
+}
+
+static bool _WriteIniFileContent(HANDLE hFile, const char* data, DWORD size)
+{
+    DWORD written = 0;
+    return SetFilePointerEx(hFile, {}, nullptr, FILE_BEGIN) &&
+           (!size || (WriteFile(hFile, data, size, &written, nullptr) && (written == size))) &&
+           SetEndOfFile(hFile) && FlushFileBuffers(hFile);
+}
+
+// Saves ini over the locked file. A failure leaves the previous content: the new size is reserved
+// before anything is modified, and the previous bytes are written back after a failed write.
+static bool _SaveIniFile(const CSimpleIni& ini, HANDLE hFile)
+{
+    std::string data;
+    if (!SI_Success(ini.Save(data, s_bWriteSIG))) {
+        return false;
+    }
+    LARGE_INTEGER fileSize = {};
+    if ((data.size() > SI_MAX_FILE_SIZE) || !GetFileSizeEx(hFile, &fileSize) ||
+        (static_cast<unsigned long long>(fileSize.QuadPart) > SI_MAX_FILE_SIZE)) {
+        return false;
+    }
+    auto const newSize = static_cast<DWORD>(data.size());
+    auto const oldSize = static_cast<DWORD>(fileSize.QuadPart);
+
+    std::unique_ptr<char[]> const previous(new (std::nothrow) char[oldSize + 1]);
+    DWORD read = 0;
+    if (!previous || !SetFilePointerEx(hFile, {}, nullptr, FILE_BEGIN) ||
+        (oldSize && (!ReadFile(hFile, previous.get(), oldSize, &read, nullptr) || (read != oldSize)))) {
+        return false;
+    }
+
+    if ((newSize > oldSize) && !_SetIniFileSize(hFile, newSize)) {
+        DWORD const error = GetLastError();
+        _SetIniFileSize(hFile, oldSize);
+        SetLastError(error);
+        return false;
+    }
+    if (!_WriteIniFileContent(hFile, data.data(), newSize)) {
+        DWORD const error = GetLastError();
+        _WriteIniFileContent(hFile, previous.get(), oldSize);
+        SetLastError(error);
+        return false;
+    }
+    return true;
 }
 
 
@@ -214,7 +270,7 @@ bool SaveIniFileCache(LPCWSTR iniPath)
     s_INI.SetSpaces(s_bSetSpaces);
     s_INI.SetMultiLine(s_bUseMultiLine);
 
-    bool const res = SI_Success(s_INI.SaveFile(hIniFile, s_bWriteSIG));
+    bool const res = _SaveIniFile(s_INI, hIniFile);
 
     ReleaseFileLock(hIniFile, ovrLpd);
 
@@ -464,7 +520,7 @@ static bool _UpdateIniFile(LPCWSTR iniPath, Change change)
         return false;
     }
 
-    bool const saved = SI_Success(Ini.LoadFile(hFile)) && change(Ini) && SI_Success(Ini.SaveFile(hFile, s_bWriteSIG));
+    bool const saved = SI_Success(Ini.LoadFile(hFile)) && change(Ini) && _SaveIniFile(Ini, hFile);
     ReleaseFileLock(hFile, ovrLpd);
 
     return saved;

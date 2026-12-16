@@ -18,5 +18,11 @@
 DWORD WINAPI TestMpGetModuleFileNameW(HMODULE module, LPWSTR buffer, DWORD cch);
 HRESULT WINAPI TestMpGetKnownFolderPath(REFKNOWNFOLDERID id, DWORD flags, HANDLE token, PWSTR* path);
 
+// The test fails or cuts short single writes and size changes of the INI save.
+BOOL WINAPI TestMpWriteFile(HANDLE file, LPCVOID buffer, DWORD size, LPDWORD written, LPOVERLAPPED overlapped);
+BOOL WINAPI TestMpSetEndOfFile(HANDLE file);
+
 #define GetModuleFileNameW TestMpGetModuleFileNameW
+#define WriteFile TestMpWriteFile
+#define SetEndOfFile TestMpSetEndOfFile
 #define SHGetKnownFolderPath TestMpGetKnownFolderPath

@@ -73,6 +73,30 @@ DWORD WINAPI TestMpGetModuleFileNameW(HMODULE, LPWSTR buffer, DWORD cch)
     return static_cast<DWORD>(s_module.size());
 }
 
+static int s_writeFailures;  // each cuts a write to half its bytes and fails it
+static int s_resizeFailures; // each fails a SetEndOfFile() before the size changes
+
+BOOL WINAPI TestMpWriteFile(HANDLE file, LPCVOID buffer, DWORD size, LPDWORD written, LPOVERLAPPED overlapped)
+{
+    if (s_writeFailures > 0) {
+        --s_writeFailures;
+        WriteFile(file, buffer, size / 2, written, overlapped);
+        SetLastError(ERROR_DISK_FULL);
+        return FALSE;
+    }
+    return WriteFile(file, buffer, size, written, overlapped);
+}
+
+BOOL WINAPI TestMpSetEndOfFile(HANDLE file)
+{
+    if (s_resizeFailures > 0) {
+        --s_resizeFailures;
+        SetLastError(ERROR_DISK_FULL);
+        return FALSE;
+    }
+    return SetEndOfFile(file);
+}
+
 HRESULT WINAPI TestMpGetKnownFolderPath(REFKNOWNFOLDERID id, DWORD, HANDLE, PWSTR* path)
 {
     *path = nullptr;
@@ -429,6 +453,50 @@ static void TestIniCache()
     CHECK(!IsIniFileCached());
 }
 
+// A failed save leaves the INI with its previous content, whether the file would grow or shrink.
+static void TestIniSaveFailure()
+{
+    std::wstring const ini = s_base + L"\\savefail.ini";
+    std::string const before = "[S]\r\nk=v\r\n";
+    std::wstring const longValue(4000, L'x');
+
+    WriteText(ini, before.c_str());
+    CHECK(LoadIniFileCache(ini.c_str()));
+    CHECK(IniSectionSetString(L"S", L"long", longValue.c_str()));
+    s_resizeFailures = 1; // the new size cannot be reserved
+    SetLastError(ERROR_SUCCESS);
+    CHECK(!SaveIniFileCache(ini.c_str()));
+    CHECK(GetLastError() == ERROR_DISK_FULL);
+    CHECK(s_resizeFailures == 0 && ReadText(ini) == before);
+    s_writeFailures = 1; // the write stops halfway
+    SetLastError(ERROR_SUCCESS);
+    CHECK(!SaveIniFileCache(ini.c_str()));
+    CHECK(GetLastError() == ERROR_DISK_FULL);
+    CHECK(s_writeFailures == 0 && ReadText(ini) == before);
+    CHECK(SaveIniFileCache(ini.c_str()));
+    CHECK(ResetIniFileCache());
+    std::string const grown = ReadText(ini);
+    CHECK(grown.size() > 4000);
+    CHECK_STR(IniGet(ini, L"S", L"long"), longValue);
+
+    CHECK(LoadIniFileCache(ini.c_str()));
+    CHECK(IniSectionDelete(L"S", L"long", false));
+    s_writeFailures = 1;
+    CHECK(!SaveIniFileCache(ini.c_str()));
+    CHECK(ReadText(ini) == grown);
+    CHECK(ResetIniFileCache());
+
+    s_writeFailures = 1;
+    CHECK(!IniFileSetString(ini.c_str(), L"S", L"k", L"changed"));
+    CHECK(ReadText(ini) == grown);
+    s_resizeFailures = 1;
+    CHECK(!IniFileSetString(ini.c_str(), L"S", L"added", longValue.c_str()));
+    CHECK(ReadText(ini) == grown);
+    CHECK(IniFileSetString(ini.c_str(), L"S", L"k", L"changed"));
+    CHECK_STR(IniGet(ini, L"S", L"k"), L"changed");
+    CHECK(s_writeFailures == 0 && s_resizeFailures == 0);
+}
+
 static void CALLBACK CollectKey(LPCWSTR key, LPCWSTR value);
 static std::wstring s_collected;
 static void CALLBACK CollectKey(LPCWSTR key, LPCWSTR value) { s_collected += std::wstring(key) + L"=" + value + L";"; }
@@ -703,6 +771,7 @@ int wmain()
     TestHistory();
     TestMru();
     TestIniCache();
+    TestIniSaveFailure();
     TestIniFileAccess();
     TestCheckIniFile();
     TestFindIniFile();

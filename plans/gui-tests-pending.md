@@ -431,6 +431,25 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] MiniPath: Go To with a quoted path, `/path` command in Go To, drop a folder, start with a path argument and with the favorites directory: each displays the folder.
 - [ ] Drop a file from `%TEMP%` and from `%LOCALAPPDATA%\Microsoft\Windows\INetCache`: a snapshot copy opens; a file from another folder opens directly.
 
+## Full sweep: `DirList_Fill` default icons
+
+- [ ] Open With and Favorites (File menu): the lists show their entries with file and folder icons; closing a dialog directly after opening it on a folder with many entries does not crash.
+
+## MiniPath: directory list destroyed while filling
+
+- [ ] MiniPath: navigate through folders (small, large, a network share), change the filter and the sort order, refresh: the list fills and the icons appear as before.
+- [ ] MiniPath: close the window while a large or slow folder is still loading its icons, several times: no crash.
+- [ ] MiniPath Open With dialog: the list fills; change the folder with the browse button; close the dialog.
+
+## INI open points: save durability, load-only redirect, `MRU_Save`
+
+- [ ] Change settings, exit, restart (Notepad3 and MiniPath): the settings, the recent files and the find/replace history are kept; the INI has a BOM and no leftover bytes at its end after a save that makes it shorter (remove recent files, save).
+- [ ] Two Notepad3 instances, change a setting in each, close both: both changes are in the INI.
+- [ ] Toggle "Reuse Window", save a default window position, tick "don't show again" in a message box: each is written to the INI directly.
+- [ ] Redirect to a target that cannot be created (for example `Notepad3.ini=Z:\missing-drive\Notepad3.ini` in `[Notepad3]`): the error box appears once at start, the settings of the redirecting INI apply, the save commands other than "Save Settings Now" are disabled, and the redirecting INI is unchanged after exit (compare its content).
+- [ ] In that session make the target creatable (or use "Save Settings Now" while it is not: the creation-failure box appears and the redirecting INI stays unchanged), then "Save Settings Now": the target is created with the settings, and the next start uses it.
+- [ ] Redirect to an existing or creatable target, and start without any INI then "Save Settings Now": both work as before.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

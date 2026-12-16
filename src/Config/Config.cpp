@@ -104,9 +104,19 @@ static sectors_t<int> s_iStatusbarSections = SectorsFilledWith(-1);
 // ============================================================================
 
 
+// A redirect whose target could not be created leaves the redirecting INI active and the target in
+// Paths.IniFileDefault: that INI is loaded, but the settings belong in the target and are not saved to it.
+static bool _IsLoadOnlyIniFile(LPCWSTR path)
+{
+    return !Paths.IniFileDefault.empty() && !Paths.IniFile.empty() && StrEqualsOrdinalI(path, Paths.IniFile.c_str());
+}
+
 bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
 {
     if (StrIsEmpty(path)) {
+        return false;
+    }
+    if ((genericAccessRights & GENERIC_WRITE) && _IsLoadOnlyIniFile(path)) {
         return false;
     }
     DWORD                      length  = 0;
@@ -223,6 +233,7 @@ void CloseIniFileSaveMutex()
 static LPCSTR s_OpenStackNames[8] = { nullptr };
 static int    s_iOpenStackDepth = 0;
 static bool   s_bIFCReadOnly = true;
+static bool   s_bIFCDiscard = false; // the cache holds an incomplete change and must not be saved
 
 static inline void pushStackHead(LPCSTR fctname)
 {
@@ -242,6 +253,7 @@ bool OpenSettingsFile(LPCSTR fctname)
             ResetIniFileCache();
             LoadIniFileCache(Paths.IniFile.c_str());
             s_bIFCReadOnly = true; 
+            s_bIFCDiscard = false;
         }
     } else {
         Globals.bCanSaveIniFile = false;
@@ -287,7 +299,7 @@ bool CloseSettingsFile(LPCSTR fctname, bool bSaveSettings)
 
         bool bSaved = false;
         if (s_iOpenStackDepth == 0) {
-            if (!s_bIFCReadOnly) {
+            if (!s_bIFCReadOnly && !s_bIFCDiscard) {
                 bSaved = SaveIniFileCache(Paths.IniFile.c_str());
             }
             ResetIniFileCache();
@@ -520,7 +532,8 @@ static bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std
             if (CreateIniFile(redirect.c_str(), nullptr)) {
                 path.swap(redirect);
             } else {
-                // Creation failed — retain the target as a fallback; another pass would repeat the attempt and its error box.
+                // Creation failed — retain the target for "Save Settings Now" (the redirecting INI is load-only, see
+                // _IsLoadOnlyIniFile()); another pass would repeat the attempt and its error box.
                 _SetIniFileFallback(redirect.c_str());
                 (void)Path_CanonicalizeText(path, Paths.ModuleDirectory.c_str());
                 result = true;
@@ -2113,22 +2126,23 @@ bool SaveAllSettings(bool bForceSaveSettings)
 void CmdSaveSettingsNow()
 {
     bool bCreateFailure = false;
-    if (Paths.IniFile.empty()) {
-        if (!Paths.IniFileDefault.empty()) {
-            Paths.IniFile = Paths.IniFileDefault;
-            DWORD dwFileSize        = 0UL;
-            Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), &dwFileSize);
-            if (Globals.bCanSaveIniFile) {
-                Globals.bIniFileFromScratch = (dwFileSize == 0UL);
-                Paths.IniFileDefault.clear();
-            } else {
-                Paths.IniFile.clear();
-                Globals.bCanSaveIniFile = false;
-                bCreateFailure          = true;
-            }
+    if (!Paths.IniFileDefault.empty()) {
+        // No INI, or a load-only redirecting INI: create the retained target and save there.
+        std::wstring const loaded(Paths.IniFile);
+        std::wstring target;
+        target.swap(Paths.IniFileDefault);
+        Paths.IniFile = target;
+        DWORD dwFileSize        = 0UL;
+        Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), &dwFileSize);
+        if (Globals.bCanSaveIniFile) {
+            Globals.bIniFileFromScratch = (dwFileSize == 0UL);
         } else {
-            return;
+            Paths.IniFile = loaded;
+            Paths.IniFileDefault.swap(target);
+            bCreateFailure = true;
         }
+    } else if (Paths.IniFile.empty()) {
+        return;
     }
     if (bCreateFailure) {
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_CREATEINI_FAIL);
@@ -2514,32 +2528,37 @@ void MRU_Save(LPMRULIST pmru)
             WCHAR tchName[32] = { L'\0' };
 
             const WCHAR* const RegKey_Section = pmru->szRegKey;
-            IniSectionClear(pmru->szRegKey, false);
+            bool ok = IniSectionClear(pmru->szRegKey, false);
 
             for (int i = 0; i < pmru->iSize; ++i) {
                 if (pmru->items[i]) {
                     StringCchPrintf(tchName, COUNTOF(tchName), L"%.2i", i + 1);
                     std::wstring const item = L"\"" + *pmru->items[i] + L"\"";
-                    IniSectionSetString(RegKey_Section, tchName, item.c_str());
+                    ok = IniSectionSetString(RegKey_Section, tchName, item.c_str()) && ok;
 
                     if (pmru->iEncoding[i] > 0) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"ENC%.2i", i + 1);
                         auto const iCP = Encoding_MapIniSetting(false, static_cast<int>(pmru->iEncoding[i]));
-                        IniSectionSetInt(RegKey_Section, tchName, iCP);
+                        ok = IniSectionSetInt(RegKey_Section, tchName, iCP) && ok;
                     }
                     if (pmru->iCaretPos[i] >= 0) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"POS%.2i", i + 1);
-                        IniSectionSetPos(RegKey_Section, tchName, pmru->iCaretPos[i]);
+                        ok = IniSectionSetPos(RegKey_Section, tchName, pmru->iCaretPos[i]) && ok;
                     }
                     if (pmru->iSelAnchPos[i] >= 0) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"ANC%.2i", i + 1);
-                        IniSectionSetPos(RegKey_Section, tchName, pmru->iSelAnchPos[i]);
+                        ok = IniSectionSetPos(RegKey_Section, tchName, pmru->iSelAnchPos[i]) && ok;
                     }
                     if (!pmru->bookMarks[i].empty()) {
                         StringCchPrintf(tchName, COUNTOF(tchName), L"BMRK%.2i", i + 1);
-                        IniSectionSetString(RegKey_Section, tchName, pmru->bookMarks[i].c_str());
+                        ok = IniSectionSetString(RegKey_Section, tchName, pmru->bookMarks[i].c_str()) && ok;
                     }
                 }
+            }
+            if (!ok) {
+                // The section is cleared and only partly rewritten: the INI keeps its content on disk.
+                s_bIFCDiscard = true;
+                DiagLog(L"MRU: save failed, settings not written\n");
             }
             CloseSettingsFile(__func__, true);
         }

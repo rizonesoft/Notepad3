@@ -20,6 +20,8 @@ Or for per-user settings:
 Notepad3.ini=%WINDIR%\Notepad3-%USERNAME%.ini
 ```
 
+If the target file cannot be created, the redirecting file is loaded for that session but not written. *Save Settings Now* retries creating the target and saves there.
+
 ---
 
 ## `[Settings]`
