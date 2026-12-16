@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "कन्फ़िगरेशन फ़ाईल में सेटिंग लिखने में त्रुटि"
     IDS_MUI_INIFILE_READONLY
                             "कन्फ़िगरेशन फ़ाईल सिर्फ़ पढ़ने लायक है - नजरंदाज करें और नियंत्रण में लेके सेटिंग बदलें?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "पहले से मौजूद कोई कन्फ़िगरेशन फ़ाईल नहीं पाई गई\nअपनी बदली हुई शैली को रखने के लिए, अभी सेटिंग सहेजें (F7) या स्कीम कन्फ़िगरेशन में वापस जाएं (Ctrl+F12) और अपनी शैली निर्यात करें"
 END

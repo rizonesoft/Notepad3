@@ -205,6 +205,7 @@
 #define IDS_MUI_MRU_COPY_FULLPATH       14028
 #define IDS_MUI_MRU_COPY_DIRPATH        14029
 #define IDS_MUI_MRU_COPY_FILENAME       14030
+#define IDS_MUI_INIFILE_OVERWRITE       14031
 
 #define IDS_MUI_ASK_SAVE                15000
 #define IDS_MUI_ASK_REVERT              15001

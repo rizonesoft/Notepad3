@@ -1834,8 +1834,10 @@ static WININFO _GetDefaultWinInfoByStrg(HWND hwnd, LPCWSTR strDefaultWinPos)
     }
     else {
         wi = wiDef;
-        // overwrite bad defined default position
-        _IniFileWriteDefaultWindowPosition(wi);
+        if (Globals.bCanSaveIniFile) {
+            // overwrite bad defined default position
+            _IniFileWriteDefaultWindowPosition(wi);
+        }
     }
     return wi;
 }
@@ -6339,13 +6341,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         if (Settings.SaveBeforeRunningTools && !FileSave(FSF_Ask)) {
             break;
         }
-        PIDLIST_ABSOLUTE pidl = nullptr;
-        SHParseDisplayName(!Paths.CurrentFile.empty() ? Paths.CurrentFile.c_str() : Paths.WorkingDirectory.c_str(),
-                           nullptr, &pidl, SFGAO_BROWSABLE | SFGAO_FILESYSTEM, nullptr);
-        if (pidl) {
-            SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
-            ILFree(pidl);
-        }
+        ShellRevealInExplorer(!Paths.CurrentFile.empty() ? Paths.CurrentFile.c_str() : Paths.WorkingDirectory.c_str());
     }
     break;
 
@@ -9067,8 +9063,10 @@ static bool _HandleCmdCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPara
         WCHAR tchScrnDim[64] = { L'\0' };
         StringCchPrintf(tchScrnDim, COUNTOF(tchScrnDim), L"%ix%i " DEF_WIN_POSITION_STRG,
             GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN));
-        IniFileDelete(Paths.IniFile.c_str(), Constants.Window_Section, tchScrnDim, true);
-        IniFileDelete(Paths.IniFile.c_str(), Constants.Settings2_Section, DEF_WIN_POSITION_STRG, true);
+        if (Globals.bCanSaveIniFile) {
+            IniFileDelete(Paths.IniFile.c_str(), Constants.Window_Section, tchScrnDim, true);
+            IniFileDelete(Paths.IniFile.c_str(), Constants.Settings2_Section, DEF_WIN_POSITION_STRG, true);
+        }
         break;
     }
 
@@ -14019,6 +14017,61 @@ bool RelaunchMultiInst()
 }
 
 
+// Removes the unquoted /u and -u arguments in place and reports an unquoted INI-file option (/f, /f0, /fo, /fx).
+// An argument ends at a blank, a quoted one at its closing quote as in ExtractFirstArgument().
+// The other text keeps its blanks: an unquoted file name is the rest of the line as written.
+static bool _StripElevationArgument(std::wstring& args)
+{
+    bool hasIniArgument = false;
+    size_t pos = 0;
+    while (pos < args.size()) {
+        if (args[pos] == L' ') {
+            ++pos;
+            continue;
+        }
+        size_t const start = pos;
+        if (args[pos] == L'"') {
+            ++pos;
+            // an escaped quote does not close the argument
+            while ((pos < args.size()) && !((args[pos] == L'"') && (args[pos - 1] != L'\\'))) {
+                ++pos;
+            }
+            if (pos < args.size()) {
+                ++pos;
+            }
+        }
+        else {
+            while ((pos < args.size()) && (args[pos] != L' ')) {
+                ++pos;
+            }
+        }
+        std::wstring_view const argument(args.data() + start, pos - start);
+        if (StrEqualsOrdinalI(argument, L"/u") || StrEqualsOrdinalI(argument, L"-u")) {
+            while ((pos < args.size()) && (args[pos] == L' ')) {
+                ++pos;
+            }
+            args.erase(start, pos - start);
+            pos = start;
+            continue;
+        }
+        if (argument.starts_with(L'/') || argument.starts_with(L'-')) {
+            // as ParseCommandLine() reads it: any run of '/' and '-', then f, f0, fo or fx
+            std::wstring_view option = argument;
+            while (option.starts_with(L'/') || option.starts_with(L'-')) {
+                option.remove_prefix(1);
+            }
+            if (StrEqualsOrdinalI(option, L"f") || StrEqualsOrdinalI(option, L"f0") ||
+                StrEqualsOrdinalI(option, L"fo") || StrEqualsOrdinalI(option, L"fx")) {
+                hasIniArgument = true;
+            }
+        }
+    }
+    args.erase(0, args.find_first_not_of(L' '));
+    args.erase(args.find_last_not_of(L' ') + 1);
+    return hasIniArgument;
+}
+
+
 //=============================================================================
 //
 //  RelaunchElevated()
@@ -14052,11 +14105,7 @@ bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs)
             ExtractFirstArgument(command, executable.data(), args.data(), static_cast<int>(args.size()));
             args.resize(wcslen(args.c_str()));
         }
-        args += L' ';
-        StrCutIW(args.data(), L"/u ");
-        StrCutIW(args.data(), L"-u ");
-        args.resize(wcslen(args.c_str()));
-        if (!(StrStrIW(args.c_str(), L"/f ") || StrStrIW(args.c_str(), L"-f ") || Paths.IniFile.empty())) {
+        if (!_StripElevationArgument(args) && !Paths.IniFile.empty() && !IsLoadOnlyIniFile()) {
             args.insert(0, L"/f \"" + Paths.IniFile + L"\" ");
         }
         if (args.size() > CMDLN_LENGTH_LIMIT) {

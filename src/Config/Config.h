@@ -84,6 +84,9 @@ extern const WCHAR* const g_TextFontPrioList[7];
 bool FindIniFile();
 bool TestIniFile();
 bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights);
+// The active INI is a redirecting INI whose target could not be created: it is loaded, never written,
+// and a child process must rediscover it (a /f argument skips the redirect).
+bool IsLoadOnlyIniFile();
 [[nodiscard]] bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out);
 
 

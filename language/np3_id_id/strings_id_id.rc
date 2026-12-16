@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Kesalahan menyimpan pengaturan ke berkas konfigurasi"
     IDS_MUI_INIFILE_READONLY
                             "Berkas konfigurasi hanya dapat dibaca saja. Abaikan pemberitahuan dan timpa pengaturan?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Tidak ada berkas konfigurasi yang ditemukan\nUntuk menyimpan gaya tampilan, simpan pengaturan sekarang (F7) atau kembali ke konfigurasi skema dan ekspor gaya tampilan (Ctrl+F12)"
 END

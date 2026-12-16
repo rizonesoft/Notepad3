@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Error al escribir los parámetros en el archivo de configuración"
     IDS_MUI_INIFILE_READONLY
                             "El archivo de configuración es de sólo lectura: ¿ignorar y anular la configuración?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Ningún archivo de configuración existente encontrado\nPara mantener los cambios de estilo, guardar la configuración ahora (F7) o volver a la configuración del esquema (Ctrl+F12) y exportar sus estilos"
 END

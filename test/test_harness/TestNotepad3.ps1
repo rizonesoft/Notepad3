@@ -49,9 +49,11 @@ try {
     & (Join-Path $temp 'TestNotepad3.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Notepad3 tests failed' }
 
-    $start = $source.IndexOf('bool RelaunchElevated(', [StringComparison]::Ordinal)
-    if ($start -lt 0) { throw 'Missing RelaunchElevated' }
-    $body = $source.IndexOf('{', $start)
+    $start = $source.IndexOf('static bool _StripElevationArgument(', [StringComparison]::Ordinal)
+    if ($start -lt 0) { throw 'Missing _StripElevationArgument' }
+    $relaunchStart = $source.IndexOf('bool RelaunchElevated(', $start, [StringComparison]::Ordinal)
+    if ($relaunchStart -lt 0) { throw 'Missing RelaunchElevated' }
+    $body = $source.IndexOf('{', $relaunchStart)
     $end = [regex]::Match($source.Substring($body), '(?m)^}')
     if (!$end.Success) { throw 'Missing RelaunchElevated end' }
     $relaunch = $source.Substring($start, $body + $end.Index + 1 - $start)

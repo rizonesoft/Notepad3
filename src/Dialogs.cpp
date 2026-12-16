@@ -2274,9 +2274,9 @@ static bool _ShellRevealInExplorer(LPCWSTR path, DWORD* preparationError)
     PIDLIST_ABSOLUTE pidl = nullptr;
     SHParseDisplayName(shellPath.c_str(), nullptr, &pidl, SFGAO_BROWSABLE | SFGAO_FILESYSTEM, nullptr);
     if (pidl) {
-        SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+        bool const revealed = SUCCEEDED(SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0));
         ILFree(pidl);
-        return true;
+        return revealed;
     }
     return false;
 }
@@ -2286,6 +2286,7 @@ bool ShellRevealInExplorer(LPCWSTR path)
     DWORD error = ERROR_SUCCESS;
     bool const result = _ShellRevealInExplorer(path, &error);
     if (error != ERROR_SUCCESS) { InfoBoxLastError(L"ShellRevealInExplorer", error); }
+    else if (!result) { SimpleBeep(); }
     return result;
 }
 
@@ -5111,7 +5112,9 @@ static void _PrepareNewWindowArguments(HWND hwnd, LPCWSTR filePath, WININFO* wi,
 
     StringCchPrintf(wch, COUNTOF(wch), L" -sysmru=\"%i\"", (Flags.ShellUseSystemMRU ? 1 : 0));
     parameters += wch;
-    if (!Paths.IniFile.empty()) {
+    if (IsLoadOnlyIniFile()) {
+        // no -f: the new window follows the INI redirect itself
+    } else if (!Paths.IniFile.empty()) {
         parameters += L" -f ";
         appendQuotedPath(Paths.IniFile.c_str());
     } else {
@@ -5238,12 +5241,13 @@ static grepWin_t grepWinIniSettings[] = {
     { L"UTF8",              L"1" }
 };
 
-static void _PrepareGrepWinArguments(bool portableApps, bool iniExists, LPCWSTR options,
+// iniWritten: the INI holds this call's pattern; otherwise the pattern goes on the command line.
+static void _PrepareGrepWinArguments(bool portableApps, bool iniWritten, LPCWSTR options,
     LPCWSTR searchPattern, LPCWSTR iniPath, std::wstring_view searchDir, std::wstring& result)
 {
     std::wstring args = portableApps ? L"/content " : L"/portable /content ";
     args += options;
-    if (!portableApps && iniExists) {
+    if (!portableApps && iniWritten) {
         args += L" /searchini:\"";
         args += iniPath;
         args += L"\" /name:\"np3cmds\"";
@@ -5270,8 +5274,15 @@ static void _PrepareGrepWinArguments(bool portableApps, bool iniExists, LPCWSTR 
         }
         args += L'"';
     }
+    // A trailing backslash would escape the closing quote; a drive root keeps its meaning as "X:\.".
+    while (searchDir.ends_with(L'\\')) {
+        searchDir.remove_suffix(1);
+    }
     args += L" /searchpath:\"";
     args += searchDir;
+    if (searchDir.ends_with(L':')) {
+        args += L"\\.";
+    }
     args += L'"';
     result.swap(args);
 }
@@ -5303,7 +5314,9 @@ static DWORD _UpdateGrepWinLanguage(LPCWSTR section, LPCWSTR defaultLanguage, LP
         if (error != ERROR_SUCCESS) {
             return error;
         }
-        IniSectionSetString(section, L"languagefile", text.c_str());
+        if (!IniSectionSetString(section, L"languagefile", text.c_str())) {
+            return ERROR_WRITE_FAULT;
+        }
     }
     return ERROR_SUCCESS;
 }
@@ -5339,14 +5352,10 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
         Path_AppendText(exe, L"grepWin");
         Path_AppendText(exe, Constants.FileSearchGrepWin);
     }
-    // A failed query is reported rather than read as a missing executable or INI file.
+    // A failed query of this location continues with the next; it is reported when that one has no executable either.
     WIN32_FILE_ATTRIBUTE_DATA attributes;
     DWORD queried = Path_QueryAttributesPath(exe.c_str(), &attributes);
-    if (queried != ERROR_SUCCESS) {
-        InfoBoxLastError(L"DialogGrepWin", queried);
-        return;
-    }
-    if (!IsExistingFile(attributes.dwFileAttributes)) {
+    if ((queried != ERROR_SUCCESS) || !IsExistingFile(attributes.dwFileAttributes)) {
         // 2nd: %APPDATA%\Rizonesoft\Notepad3\grepWin\<exe>
         std::wstring appdata;
         DWORD const error = Path_GetKnownFolderText(FOLDERID_RoamingAppData, appdata);
@@ -5359,9 +5368,13 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             Path_AppendText(appdata, L"Notepad3");
             Path_AppendText(appdata, L"grepWin");
             Path_AppendText(appdata, Constants.FileSearchGrepWin);
-            queried = Path_QueryAttributesPath(appdata.c_str(), &attributes);
-            if (queried == ERROR_SUCCESS && IsExistingFile(attributes.dwFileAttributes)) {
+            DWORD const appdataQueried = Path_QueryAttributesPath(appdata.c_str(), &attributes);
+            if (appdataQueried == ERROR_SUCCESS && IsExistingFile(attributes.dwFileAttributes)) {
                 exe.swap(appdata);
+                queried = ERROR_SUCCESS;
+            }
+            else if (queried == ERROR_SUCCESS) {
+                queried = appdataQueried;
             }
         }
         if (queried != ERROR_SUCCESS) {
@@ -5379,12 +5392,8 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
         && StrEqualsOrdinalI(wchExeFileName, L"grepWinPortable.exe");
 
 
-    WIN32_FILE_ATTRIBUTE_DATA exeAttributes;
-    DWORD const exeQueried = Path_QueryAttributesPath(exe.c_str(), &exeAttributes);
-    if (exeQueried != ERROR_SUCCESS) {
-        InfoBoxLastError(L"DialogGrepWin", exeQueried);
-    }
-    else if (!IsExistingFile(exeAttributes.dwFileAttributes)) {
+    // attributes: the last location queried above, which is exe when it has the executable
+    if (!IsExistingFile(attributes.dwFileAttributes)) {
 
         InfoBoxLng(MB_ICONWARNING, nullptr, bIsPortableApps ? IDS_MUI_ERR_GREPWIN_PORTAPPS : IDS_MUI_ERR_GREPWIN);
 
@@ -5407,7 +5416,16 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
         // create/modify grepWin INI-File
         ResetIniFileCache();
 
+        bool iniWritten = false;
         if (CreateIniFile(grepWinIniPath.c_str(), nullptr) && LoadIniFileCache(grepWinIniPath.c_str())) {
+
+            bool cacheComplete = true;
+            auto const setString = [&cacheComplete](LPCWSTR section, LPCWSTR key, LPCWSTR value) {
+                cacheComplete = IniSectionSetString(section, key, value) && cacheComplete;
+            };
+            auto const setInt = [&cacheComplete](LPCWSTR section, LPCWSTR key, int value) {
+                cacheComplete = IniSectionSetInt(section, key, value) && cacheComplete;
+            };
 
             // =================================================================
             // preserve [global] user settings from last call
@@ -5417,7 +5435,7 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             WCHAR value[SMALL_BUFFER];
             for (auto const& setting : grepWinIniSettings) {
                 IniSectionGetString(globalSection, setting.key, setting.val, value, COUNTOF(value));
-                IniSectionSetString(globalSection, setting.key, value);
+                setString(globalSection, setting.key, value);
             }
 
             // get grepWin language
@@ -5448,16 +5466,16 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
                 return;
             }
 
-            IniSectionSetInt(globalSection, L"darkmode", UseDarkMode() ? 1 : 0);
+            setInt(globalSection, L"darkmode", UseDarkMode() ? 1 : 0);
 
             int const iCaseSens = IniSectionGetInt(globalSection, L"CaseSensitive", ((Settings.EFR_Data.fuFlags & SCFIND_MATCHCASE) != 0) ? 1 : 0);
-            IniSectionSetInt(globalSection, L"CaseSensitive", iCaseSens);
+            setInt(globalSection, L"CaseSensitive", iCaseSens);
             int const iWholeWord = IniSectionGetInt(globalSection, L"WholeWords", ((Settings.EFR_Data.fuFlags & SCFIND_WHOLEWORD) != 0) ? 1 : 0);
-            IniSectionSetInt(globalSection, L"WholeWords", iWholeWord);
+            setInt(globalSection, L"WholeWords", iWholeWord);
             int const iUseRegex = IniSectionGetInt(globalSection, L"UseRegex", Settings.EFR_Data.bRegExprSearch ? 1 : 0);
-            IniSectionSetInt(globalSection, L"UseRegex", iUseRegex);
+            setInt(globalSection, L"UseRegex", iUseRegex);
             int const idotMLn = IniSectionGetInt(globalSection, L"DotMatchesNewline", ((Settings.EFR_Data.fuFlags & SCFIND_DOT_MATCH_ALL) != 0) ? (Settings.EFR_Data.bRegExprSearch) : 0);
-            IniSectionSetInt(globalSection, L"DotMatchesNewline", idotMLn);
+            setInt(globalSection, L"DotMatchesNewline", idotMLn);
 
             // Notepad3 path (for grepWin's EditorCmd)
             // If grepWin adds a column placeholder, extend /g to use line,column.
@@ -5467,7 +5485,7 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
                 InfoBoxLastError(L"DialogGrepWin", ERROR_PATH_NOT_FOUND);
                 return;
             }
-            IniSectionSetString(globalSection, L"editorcmd", editorcmd.c_str());
+            setString(globalSection, L"editorcmd", editorcmd.c_str());
 
 
             // =================================================================
@@ -5476,10 +5494,10 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             
             // search pattern
             if (StrIsNotEmpty(searchPattern))
-                IniSectionSetString(np3cmdSection, L"searchfor", searchPattern);
+                setString(np3cmdSection, L"searchfor", searchPattern);
             else {
-                IniSectionSetString(np3cmdSection, L"searchfor", Settings.EFR_Data.chFindPattern.c_str());
-                IniSectionSetString(np3cmdSection, L"replacewith", Settings.EFR_Data.chReplaceTemplate.c_str());
+                setString(np3cmdSection, L"searchfor", Settings.EFR_Data.chFindPattern.c_str());
+                setString(np3cmdSection, L"replacewith", Settings.EFR_Data.chReplaceTemplate.c_str());
             }
 
             options += ((Settings.EFR_Data.fuFlags & SCFIND_MATCHCASE) != 0) ? L" /i:no " : L" /i:yes";
@@ -5494,9 +5512,9 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             const WCHAR* const settingsSection = L"settings";
 
             int const iEscClose = IniSectionGetInt(settingsSection, L"escclose", (Settings.EscFunction == 2) ? 1 : 0);
-            IniSectionSetInt(settingsSection, L"escclose", iEscClose);
+            setInt(settingsSection, L"escclose", iEscClose);
             int const iBackupInFolder = IniSectionGetInt(settingsSection, L"backupinfolder", 1);
-            IniSectionSetInt(settingsSection, L"backupinfolder", iBackupInFolder);
+            setInt(settingsSection, L"backupinfolder", iBackupInFolder);
 
 
             // =================================================================
@@ -5504,28 +5522,21 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             // =================================================================
             const WCHAR* const exportSection = L"export";
             int const          iExpPaths = IniSectionGetInt(exportSection, L"paths", 1);
-            IniSectionSetInt(exportSection, L"paths", iExpPaths);
+            setInt(exportSection, L"paths", iExpPaths);
             int const iExpLnNums = IniSectionGetInt(exportSection, L"linenumbers", 1);
-            IniSectionSetInt(exportSection, L"linenumbers", iExpLnNums);
+            setInt(exportSection, L"linenumbers", iExpLnNums);
             int const iExpContent = IniSectionGetInt(exportSection, L"linecontent", 1);
-            IniSectionSetInt(exportSection, L"linecontent", iExpContent);
+            setInt(exportSection, L"linecontent", iExpContent);
 
-            SaveIniFileCache(grepWinIniPath.c_str());
+            iniWritten = cacheComplete && SaveIniFileCache(grepWinIniPath.c_str());
             ResetIniFileCache();
         }
 
         // search directory
-        WIN32_FILE_ATTRIBUTE_DATA iniAttributes;
-        DWORD const iniQueried = Path_QueryAttributesPath(grepWinIniPath.c_str(), &iniAttributes);
-        if (iniQueried != ERROR_SUCCESS) {
-            InfoBoxLastError(L"DialogGrepWin", iniQueried);
-            return;
-        }
-        bool const iniExists = IsExistingFile(iniAttributes.dwFileAttributes);
         std::wstring_view const searchDir = !Paths.CurrentFile.empty()
             ? Path_DirectoryViewText(Paths.CurrentFile.c_str()) : std::wstring_view(Paths.WorkingDirectory.c_str()); // c_str() cuts at an embedded NUL
         std::wstring params;
-        _PrepareGrepWinArguments(bIsPortableApps, iniExists, options.c_str(),
+        _PrepareGrepWinArguments(bIsPortableApps, iniWritten, options.c_str(),
             searchPattern, grepWinIniPath.c_str(), searchDir, params);
 
         SHELLEXECUTEINFO sei = { sizeof(SHELLEXECUTEINFO) };

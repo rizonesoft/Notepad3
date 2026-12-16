@@ -111,6 +111,11 @@ static bool _IsLoadOnlyIniFile(LPCWSTR path)
     return !Paths.IniFileDefault.empty() && !Paths.IniFile.empty() && StrEqualsOrdinalI(path, Paths.IniFile.c_str());
 }
 
+bool IsLoadOnlyIniFile()
+{
+    return _IsLoadOnlyIniFile(Paths.IniFile.c_str());
+}
+
 bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
 {
     if (StrIsEmpty(path)) {
@@ -2134,11 +2139,20 @@ void CmdSaveSettingsNow()
         Paths.IniFile = target;
         DWORD dwFileSize        = 0UL;
         Globals.bCanSaveIniFile = CreateIniFile(Paths.IniFile.c_str(), &dwFileSize);
-        if (Globals.bCanSaveIniFile) {
+        // A target with content holds settings this session never loaded.
+        bool const bKeepTarget = Globals.bCanSaveIniFile && (dwFileSize != 0UL) &&
+            !IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_INIFILE_OVERWRITE, Paths.IniFile.c_str()));
+        if (Globals.bCanSaveIniFile && !bKeepTarget) {
             Globals.bIniFileFromScratch = (dwFileSize == 0UL);
+            InitIniFileSaveMutex();
+            Style_UpdateStdThemeFile();
         } else {
             Paths.IniFile = loaded;
             Paths.IniFileDefault.swap(target);
+            Globals.bCanSaveIniFile = false;
+            if (bKeepTarget) {
+                return;
+            }
             bCreateFailure = true;
         }
     } else if (Paths.IniFile.empty()) {

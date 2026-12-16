@@ -67,6 +67,9 @@ DWORD InfoBoxLastError(LPCWSTR context, DWORD error) {
     reportedContext = context;
     return error;
 }
+static bool loadOnlyIni;
+static bool TestIsLoadOnlyIniFile() { return loadOnlyIni; }
+#define IsLoadOnlyIniFile TestIsLoadOnlyIniFile
 #define ShellExecuteExW TestShellExecuteExW
 #include "NewWindow.inc"
 
@@ -289,6 +292,11 @@ int main()
     CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
     CHECK(launches == 1 && launchedArguments ==
         L"-appid=\"NP3.Test\" -sysmru=\"0\" -f \"already quoted.ini\" -n \"already quoted.txt\"");
+    // a load-only redirecting INI is not passed: the new window follows the redirect itself
+    loadOnlyIni = true;
+    CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
+    CHECK(launches == 2 && launchedArguments == L"-appid=\"NP3.Test\" -sysmru=\"0\" -n \"already quoted.txt\"");
+    loadOnlyIni = false;
 
     launches = saves = 0;
     Flags.bSingleFileInstance = true;
