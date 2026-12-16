@@ -43,7 +43,9 @@ void EditIndentationStatistic(HWND hwnd, EditFileIOStatus* const status);
 #if 0 // unused
 bool EditIsLoadingFile();
 #endif
-[[nodiscard]] bool EditSaveFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp);
+// hTarget: an open, writable handle of path to write through instead of opening path (no atomic save)
+[[nodiscard]] bool EditSaveFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp,
+                                HANDLE hTarget = nullptr);
 
 void EditInvertCase(HWND hwnd);
 void EditTitleCase(HWND hwnd);

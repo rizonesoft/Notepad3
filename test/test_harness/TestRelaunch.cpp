@@ -82,9 +82,11 @@ static int Encoding_GetNameW(int, LPWSTR output, size_t capacity) {
 }
 DEFINE_ENUM_FLAG_OPERATORS(FileSaveFlags)
 static FileSaveFlags snapshotFlags;
-static bool FileIO(bool, LPCWSTR path, EditFileIOStatus*, FileLoadFlags, FileSaveFlags flags, bool) {
+static HANDLE snapshotTarget;
+static bool FileIO(bool, LPCWSTR path, EditFileIOStatus*, FileLoadFlags, FileSaveFlags flags, bool, HANDLE target) {
     ++snapshotSaves;
     snapshotFlags = flags;
+    snapshotTarget = target;
     snapshotPath = path ? path : L"";
     if (!snapshotSaveSuccess) { Globals.dwLastError = ERROR_WRITE_FAULT; }
     return snapshotSaveSuccess;
@@ -121,13 +123,21 @@ static UINT WINAPI TestGetTempFileNameW(LPCWSTR, LPCWSTR, UINT, LPWSTR output) {
     return 1;
 }
 static BOOL WINAPI TestDeleteFileW(LPCWSTR) { ++deletedFiles; return TRUE; }
-static HANDLE TestSnapshotCreateFile(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) {
+static HANDLE const snapshotHandle = reinterpret_cast<HANDLE>(1);
+static DWORD snapshotShare;
+static DWORD snapshotDisposition;
+static int openSnapshotHandles;
+static HANDLE TestSnapshotCreateFile(LPCWSTR, DWORD, DWORD share, LPSECURITY_ATTRIBUTES, DWORD disposition, DWORD, HANDLE) {
     ++snapshotReservations;
+    snapshotShare = share;
+    snapshotDisposition = disposition;
     if (!snapshotReservationSuccess) { SetLastError(ERROR_FILE_EXISTS); return INVALID_HANDLE_VALUE; }
-    return reinterpret_cast<HANDLE>(1);
+    ++openSnapshotHandles;
+    return snapshotHandle;
 }
-static bool TestSnapshotDeleteFile(LPCWSTR) { ++deletedSnapshots; return true; }
-static BOOL WINAPI TestCloseHandle(HANDLE) { return TRUE; }
+static int deletesWhileHeld;
+static bool TestSnapshotDeleteFile(LPCWSTR) { ++deletedSnapshots; deletesWhileHeld += openSnapshotHandles; return true; }
+static BOOL WINAPI TestCloseHandle(HANDLE handle) { if (handle == snapshotHandle) { --openSnapshotHandles; } return TRUE; }
 #undef GetTempPathW
 #undef GetTempFileNameW
 #undef DeleteFileW
@@ -213,9 +223,13 @@ int main() {
     CHECK(DoElevatedRelaunch(&status, true));
     CHECK(snapshotSaves == 1 && snapshotLaunches == 1 && saveDone == 1);
     CHECK(snapshotFlags == (FSF_SaveCopy | FSF_AsIs)); // the snapshot is the document as it is
+    // written through the reserving handle, which lets others only read until the child confirms
+    CHECK(snapshotTarget == snapshotHandle && snapshotShare == FILE_SHARE_READ && snapshotDisposition == CREATE_NEW);
+    CHECK(openSnapshotHandles == 0 && deletesWhileHeld == 0);
     CHECK(snapshotPath == L"C:\\Temp\\NP3A123.txt");
     CHECK(snapshotArgs == L"/QS /UTF-8 /pos 1,2,300,400,96,0 /g 3,5 /tmpfbuf=\"C:\\Temp\\NP3A123.txt\"  \"C:\\Work\\document.txt\"");
-    CHECK(waits == 1 && waitTimeout == RELAUNCH_LOADED_TIMEOUT_MS && deletedFiles == 0 && deletedSnapshots == 0);
+    // the child cannot delete the held snapshot: a confirmed load removes it and the guard here
+    CHECK(waits == 1 && waitTimeout == RELAUNCH_LOADED_TIMEOUT_MS && deletedFiles == 1 && deletedSnapshots == 1);
     CHECK(snapshotArgs.find(L"/QS ") != std::wstring::npos);
     CHECK(snapshotArgs.find(L"/tmpfbuf=\"C:\\Temp\\NP3A123.txt\"") != std::wstring::npos);
     CHECK(snapshotArgs.find(L"\"C:\\Work\\document.txt\"") != std::wstring::npos);
@@ -226,17 +240,17 @@ int main() {
     snapshotReservationSuccess = false;
     CHECK(!DoElevatedRelaunch(&status, true));
     CHECK(snapshotSaves == 1 && snapshotLaunches == 1 && saveDone == 1 && Globals.dwLastError == ERROR_FILE_EXISTS);
-    CHECK(deletedFiles == 1 && deletedSnapshots == 0);
+    CHECK(deletedFiles == 2 && deletedSnapshots == 1);
     snapshotReservationSuccess = true;
     snapshotSaveSuccess = false;
     CHECK(!DoElevatedRelaunch(&status, true));
     CHECK(snapshotSaves == 2 && snapshotLaunches == 1 && saveDone == 1 && Globals.dwLastError == ERROR_WRITE_FAULT);
-    CHECK(deletedFiles == 2 && deletedSnapshots == 1);
+    CHECK(deletedFiles == 3 && deletedSnapshots == 2 && openSnapshotHandles == 0);
     snapshotSaveSuccess = true;
     snapshotLaunchSuccess = false;
     CHECK(!DoElevatedRelaunch(&status, true));
     CHECK(snapshotSaves == 3 && snapshotLaunches == 2 && saveDone == 1 && Globals.dwLastError == ERROR_CANCELLED);
-    CHECK(deletedFiles == 3 && deletedSnapshots == 2);
+    CHECK(deletedFiles == 4 && deletedSnapshots == 3);
     snapshotLaunchSuccess = true;
     CHECK(!DoElevatedRelaunch(nullptr, true));
     CHECK(snapshotSaves == 3 && snapshotLaunches == 2 && Globals.dwLastError == ERROR_INVALID_PARAMETER);
@@ -246,7 +260,9 @@ int main() {
     int const previousSnapshotDeletes = deletedSnapshots;
     int const previousGuardDeletes = deletedFiles;
     CHECK(!DoElevatedRelaunch(&status, true));
-    CHECK(snapshotReservations == previousReservations && snapshotPath == L"C:\\Temp\\NP3A123.tmp");
+    // a snapshot named like its guard opens the guard GetTempFileNameW created
+    CHECK(snapshotReservations == previousReservations + 1 && snapshotDisposition == OPEN_EXISTING);
+    CHECK(snapshotPath == L"C:\\Temp\\NP3A123.tmp");
     CHECK(deletedSnapshots == previousSnapshotDeletes && deletedFiles == previousGuardDeletes + 1);
     snapshotSaveSuccess = true;
     CHECK(_RelaunchLoadedEventName(L"C:\\Temp\\NP3A123.txt") == L"Local\\Notepad3_Relaunch_NP3A123.txt");
@@ -267,7 +283,7 @@ int main() {
     int const beforeTimeoutSnapshots = deletedSnapshots;
     CHECK(!DoElevatedRelaunch(&status, true) && Globals.dwLastError == ERROR_TIMEOUT);
     CHECK(saveDone == beforeSaves + 1 && infoBoxes == 1 && infoBoxText == L"C:\\Temp\\NP3A123.txt");
-    CHECK(deletedFiles == beforeTimeoutGuards && deletedSnapshots == beforeTimeoutSnapshots);
+    CHECK(deletedFiles == beforeTimeoutGuards && deletedSnapshots == beforeTimeoutSnapshots && openSnapshotHandles == 0);
     waitResult = WAIT_OBJECT_0;
     std::printf("Elevated relaunch checks: %d failures\n", failures);
     return failures ? 1 : 0;

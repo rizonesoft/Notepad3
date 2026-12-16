@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Esta operação não pode ser feita dentro de uma seleção retangular"
     IDS_MUI_BUFFERTOOSMALL  "Esta operação não pode ser feita (linhas muito longas)"
     IDS_MUI_FIND_WRAPFW     "Fim do documento alcançado, recomeçando busca no início"
     IDS_MUI_FIND_WRAPRE     "Início do documento alcançado, recomeçando busca pelo fim"

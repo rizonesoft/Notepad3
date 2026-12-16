@@ -2619,7 +2619,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 
     case WM_QUERYENDSESSION:
         // The automatic save asks nothing; a document it leaves unsaved (untitled, read-only, failed write) is asked about.
-        if ((Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && FileSave(FSF_AutoSave | FSF_ShutDown)) {
+        if ((Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && FileSave(FSF_AutoSave | FSF_ShutDown | FSF_NoFailureReport)) {
             return TRUE;
         }
         if (FileSave(FSF_Ask | FSF_ShutDown)) {
@@ -12816,7 +12816,7 @@ static inline bool IsFileVarLogFile()
 //
 //
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint)
+    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget)
 {
     if (!path) {
         assert("FileIO: path must be non-null" && false);
@@ -12847,7 +12847,7 @@ bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
 
             Globals.pFileMRU->bookMarks[idx] = EditGetBookmarkList(Globals.hwndEdit);
         }
-        bSuccess = EditSaveFile(Globals.hwndEdit, path, status, fSaveFlags, Flags.bPreserveFileModTime);
+        bSuccess = EditSaveFile(Globals.hwndEdit, path, status, fSaveFlags, Flags.bPreserveFileModTime, hSaveTarget);
     }
     return bSuccess;
 }
@@ -13379,6 +13379,8 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
     bool sameAsGuard = false;
     bool launched = false;
     bool keepFiles = false; // an unconfirmed child may still own the snapshot
+    // Held until the child confirms its load: others may read the snapshot, not change, replace or delete it.
+    HANDLE snapshotFile = INVALID_HANDLE_VALUE;
     HANDLE loaded = nullptr;
     HANDLE child = nullptr;
     DWORD const error = [&]() -> DWORD {
@@ -13401,19 +13403,15 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
         snapshot.resize(dot);
         snapshot += !Paths.CurrentFile.empty() ? Path_FindExtensionPath(Paths.CurrentFile.c_str()) : L".txt";
         sameAsGuard = StrEqualsOrdinalI(snapshot.c_str(), wchTempFileName);
-        if (!sameAsGuard) {
-            HANDLE const file = Path_CreateFilePath(snapshot.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (file == INVALID_HANDLE_VALUE) {
-                return GetLastError();
-            }
-            snapshotCreated = true;
-            if (!CloseHandle(file)) {
-                return GetLastError();
-            }
+        snapshotFile = Path_CreateFilePath(snapshot.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                           sameAsGuard ? OPEN_EXISTING : CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (snapshotFile == INVALID_HANDLE_VALUE) {
+            return GetLastError();
         }
+        snapshotCreated = !sameAsGuard;
         Globals.dwLastError = ERROR_SUCCESS;
         // the elevated instance's save applies the fixes; a cancelled relaunch leaves the document unchanged
-        if (!FileIO(false, snapshot.c_str(), pFioStatus, FLF_None, FSF_SaveCopy | FSF_AsIs, true)) {
+        if (!FileIO(false, snapshot.c_str(), pFioStatus, FLF_None, FSF_SaveCopy | FSF_AsIs, true, snapshotFile)) {
             return Globals.dwLastError ? Globals.dwLastError : ERROR_WRITE_FAULT;
         }
         WCHAR encoding[80] = { L'\0' };
@@ -13466,13 +13464,19 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
     if (child) {
         CloseHandle(child);
     }
-    if (!launched) {
-        if (snapshotCreated && !keepFiles) {
+    if (snapshotFile != INVALID_HANDLE_VALUE) {
+        CloseHandle(snapshotFile);
+    }
+    // the child cannot delete a held snapshot, so it is removed here after a confirmed load as well
+    if (!keepFiles) {
+        if (snapshotCreated) {
             (void)Path_DeleteFilePath(snapshot.c_str()); // best effort
         }
-        if (guardCreated && !keepFiles) {
+        if (guardCreated) {
             DeleteFileW(wchTempFileName);
         }
+    }
+    if (!launched) {
         Globals.dwLastError = error ? error : ERROR_GEN_FAILURE;
         Flags.bDoRelaunchElevated = false;
     }
@@ -13549,13 +13553,14 @@ static void _FinishSave(const FileSaveFlags fSaveFlags)
 }
 
 // An automatic save asks nothing. Its failure stops the timer (the next edit restarts it) and is
-// reported once, until a save succeeds or the user saves.
+// reported once, until a save succeeds or the user saves. At shutdown the save question follows
+// instead (FSF_NoFailureReport); a failure at suspend is reported.
 static bool s_bAutoSaveFailureReported = false;
 
-static void _ReportAutoSaveFailure()
+static void _ReportAutoSaveFailure(bool bNoReport)
 {
     AutoSaveStop();
-    if (!s_bAutoSaveFailureReported) {
+    if (!bNoReport && !s_bAutoSaveFailureReported) {
         s_bAutoSaveFailureReported = true;
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
     }
@@ -13641,7 +13646,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
             UpdateToolbar();
             if (bAutoSave) {
                 Globals.dwLastError = ERROR_FILE_READ_ONLY;
-                _ReportAutoSaveFailure();
+                _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
                 return false;
             }
             INT_PTR const answer = InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_READONLY_SAVE, Paths.CurrentFile.c_str());
@@ -13732,7 +13737,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     } else if (!fioStatus.bCancelDataLoss) {
 
         if (bAutoSave) {
-            _ReportAutoSaveFailure();
+            _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
         } else if (bSaveAsDialog) {
             // Elevation and directory recreation below act on the current file, not the chosen one.
             InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, filePath.c_str());

@@ -276,7 +276,6 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 ### Launch, relaunch and Shell integration
 
 - **Elevated relaunch argument rewriting.** `RelaunchElevated` removes `/u` and `-u` in place and detects the INI-file option (`f`, `f0`, `fo`, `fx` after any run of `/` and `-`) as unquoted whole arguments (`_StripElevationArgument`); the other text keeps its blanks. Accepted (user): an unquoted switch argument or an unquoted file-name part that is exactly `/u` or `-u` is removed (`notes -u draft.txt` loses its `-u`); quoting the name avoids it. Accepted (user): `ExtractFirstArgument` and `_StripElevationArgument` read a backslash before a quote as an escaped quote, as `CommandLineToArgvW` does for a single one; producers quote through `Path_AppendQuotedSpaces`, which emits no trailing backslash before a closing quote. Covering it means filtering only before the parser's file list or mirroring the switch rules of `ParseCmdLnOption`, which then have to be kept in step.
-- **Elevated snapshot ownership.** The snapshot reservation, the atomic-save replacement and the child's read and delete are all by path in the user-writable `%TEMP%`, so a same-user process could swap the content between write and load (plausible, needs a runtime check; a handle-based write needs an `EditSaveFile` overload).
 
 ### File UI, dialogs and watcher
 
@@ -289,7 +288,7 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 
 Layer 9 of the [final step](#final-step-overall-code-review-simplification-and-cross-cutting-audit), after the domain layers, which already touch most of their sites.
 
-- **Deleted most-recent file at start (from the disruptive-error survey).** `AutoLoadMRUFile` with a deleted most-recent file asks to create it at every start; a GUI check of the current behavior comes before a change. `IDS_MUI_SELRECT` has no caller either (it predates the selection-mode beep); the user decides whether it goes.
+- **Deleted most-recent file at start (from the disruptive-error survey).** `AutoLoadMRUFile` with a deleted most-recent file asks to create it at every start; a GUI check of the current behavior comes before a change.
 
 ### Triage: Notepad4 comparison findings
 

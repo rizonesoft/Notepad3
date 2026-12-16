@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "이 작업은 직사각형 선택 내에서 수행할 수 없습니다"
     IDS_MUI_BUFFERTOOSMALL  "이 작업을 수행할 수 없습니다 (줄이 너무 깁니다)"
     IDS_MUI_FIND_WRAPFW     "문서의 끝에 도달하여 검색을 처음부터 다시 시작합니다"
     IDS_MUI_FIND_WRAPRE     "문서의 시작 부분에 도달하여 끝에서 검색을 다시 시작합니다"

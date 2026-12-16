@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Tätä toimintoa ei voi suorittaa suorakulmaisen valinnan sisällä"
     IDS_MUI_BUFFERTOOSMALL  "Tätä toimintoa ei voida suorittaa (liian pitkät rivit)"
     IDS_MUI_FIND_WRAPFW     "Dokumentin loppu saavutettiin, haku aloitetaan alusta"
     IDS_MUI_FIND_WRAPRE     "Dokumentin alku saavutettu, haku aloitetaan uudelleen sen lopusta"

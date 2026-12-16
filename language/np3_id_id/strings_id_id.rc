@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Operasi ini tidak dapat dilakukan dengan seleksi area"
     IDS_MUI_BUFFERTOOSMALL  "Operasi ini tidak dapat dilakukan (baris terlalu panjang)"
     IDS_MUI_FIND_WRAPFW     "Mencapai akhir dari dokumen, memulai pencarian dari awal"
     IDS_MUI_FIND_WRAPRE     "Mencapai awal dari dokumen, memulai pencarian dari akhir"

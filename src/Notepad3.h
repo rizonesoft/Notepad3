@@ -143,7 +143,7 @@ bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn
 bool FileSave(FileSaveFlags fSaveFlags);
 bool FileRevert(bool bIgnoreCmdLnEnc);
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint);
+            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr);
 
 void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 bool          IsPasteBoardActive();

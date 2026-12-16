@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Tác vụ này không thể thực hiện trong lựa chọn hình chữ nhật"
     IDS_MUI_BUFFERTOOSMALL  "Không thể thực hiện tác vụ này (dòng quá dài)"
     IDS_MUI_FIND_WRAPFW     "Đã đến cuối tài liệu và bắt đầu tìm kiếm lại từ đầu"
     IDS_MUI_FIND_WRAPRE     "Đã đến đầu tài liệu và bắt đầu tìm kiếm lại từ cuối"

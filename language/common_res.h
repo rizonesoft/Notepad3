@@ -174,7 +174,6 @@
 #define IDS_MUI_WARN_UTF32_CONVERTED    13028
 
 
-#define IDS_MUI_SELRECT                 14000
 #define IDS_MUI_BUFFERTOOSMALL          14001
 #define IDS_MUI_FIND_WRAPFW             14002
 #define IDS_MUI_FIND_WRAPRE             14003

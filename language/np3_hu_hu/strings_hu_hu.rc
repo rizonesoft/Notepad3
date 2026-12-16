@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Ez a művelet nem hajtható végre függőleges kijelölésnél"
     IDS_MUI_BUFFERTOOSMALL  "Ez a művelet nem hajtható végre (túl hosszú sorok)"
     IDS_MUI_FIND_WRAPFW     "A dokumentum végére ért, a keresés újrakezdődik az elején"
     IDS_MUI_FIND_WRAPRE     "A dokumentum elejére ért, a keresés a végén folytatódik"

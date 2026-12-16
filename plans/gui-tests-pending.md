@@ -504,7 +504,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Modified named file, sign out of Windows: the file is saved, no question, the sign-out is not held up by Notepad3.
 - [ ] Unmodified document, sign out: no question, the sign-out is not held up.
 - [ ] Modified untitled document, sign out: the save question appears; Cancel keeps Notepad3 and the session.
-- [ ] Modified read-only file, sign out: one save warning, then the save question.
+- [ ] Modified read-only file, sign out: the save question only, no save warning before it.
 - [ ] Afrikaans UI: the Settings menu shows no AutoSave / Backup entry.
 
 ## Silent failures, snapshot as is, unused strings
@@ -514,6 +514,14 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] With the INI made read-only after start, toggle Reuse Window twice and pick another language: one error box naming the INI, the settings apply for the session.
 - [ ] Fix Line Endings and Fix Trailing Blanks on, mixed line endings and trailing spaces in a document, Relaunch as Administrator and cancel the UAC prompt: the document is unchanged (no line-ending or blank fixes); with the relaunch confirmed, the elevated window shows the document unfixed until it saves.
 - [ ] Terminate path of the fatal handler (fault-injection or debugger-forced `std::terminate`) with unsaved changes: the recovery question appears; Yes writes a copy to `%LOCALAPPDATA%\Rizonesoft\Notepad3\Recovery` and the closing message names it; Windows Error Reporting records the crash.
+
+## Shutdown warning, snapshot owned by handle
+
+- [ ] `AutoSaveOptions=2` in `[Settings]` (autosave on suspend), a read-only document modified, put Windows to sleep and resume: the one-time "could not save" warning is shown.
+- [ ] Relaunch as Administrator with a modified document (UTF-8, then UTF-16 and Windows-1252): the elevated window shows the same text and encoding; afterwards `%TEMP%` holds no `NP3*` snapshot or `.tmp` guard.
+- [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
+- [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
+- [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

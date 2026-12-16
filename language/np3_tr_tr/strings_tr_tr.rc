@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Bir dikdörtgen seçimde bu işlem yapılamaz"
     IDS_MUI_BUFFERTOOSMALL  "Bu işlem yapılamaz (satırlar çok uzun)"
     IDS_MUI_FIND_WRAPFW     "Belgenin sonuna ulaşıldı. Arama belgenin başından sürdürülüyor"
     IDS_MUI_FIND_WRAPRE     "Belgenin başına ulaşıldı. Arama belgenin sonundan sürdürülüyor"

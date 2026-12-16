@@ -169,7 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Åtgärden kan inte utföras inom en rektangulär markering"
     IDS_MUI_BUFFERTOOSMALL  "Åtgärden kan inte utföras eftersom raderna är för långa"
     IDS_MUI_FIND_WRAPFW     "Kommit till slutet av dokumentet, börjar från början"
     IDS_MUI_FIND_WRAPRE     "Kommit till slutet av dokumentet, startar om sökning från slutet"

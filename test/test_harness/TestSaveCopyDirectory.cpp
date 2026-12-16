@@ -145,7 +145,7 @@ static LPCWSTR openDialogChoice;
     editPath = path;
     return true;
 }
-[[maybe_unused]] static bool EditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags, bool)
+[[maybe_unused]] static bool EditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags, bool, HANDLE)
 {
     ++editSaves;
     editPath = path;
@@ -172,6 +172,7 @@ static DWORD TestQueryAttributes(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
     return Path_QueryAttributesPath(path, data);
 }
 #define Path_QueryAttributesPath TestQueryAttributes
+bool FileIO(bool, LPCWSTR, EditFileIOStatus*, FileLoadFlags, FileSaveFlags, bool, HANDLE = nullptr);
 #include "FileLoadPath.inc"
 
 static int failures;

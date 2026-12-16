@@ -1581,7 +1581,8 @@ bool EditSaveFile(
     LPCWSTR path,
     EditFileIOStatus * const status,
     FileSaveFlags fSaveFlags,
-    bool bPreserveTimeStamp)
+    bool bPreserveTimeStamp,
+    HANDLE hTarget)
 {
     if (!path || !status) {
         assert("EditSaveFile: path and status must be non-null (FileIO checks the path)" && false);
@@ -1618,7 +1619,7 @@ bool EditSaveFile(
     // When enabled, write to a temp file first, then atomically replace the target.
     // This minimizes the time the target file is locked and prevents data loss on crash.
     // Skip atomic save at Windows shutdown or suspend (speed is critical there).
-    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown);
+    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown) && !hTarget;
 
     FILETIME modTime = {};
     bool bHaveModTime = false;
@@ -1673,7 +1674,7 @@ bool EditSaveFile(
         }
     }
 
-    if (!bUseTempFile) {
+    if (!bUseTempFile && !hTarget) {
         // Direct write to target file (original behavior / fallback)
         hFile = MakeHandlePtr(Path_CreateFilePath(path,
                             GENERIC_READ | GENERIC_WRITE,
@@ -1697,13 +1698,14 @@ bool EditSaveFile(
         }
     }
 
-    if (!hFile) {
+    if (!hFile && !hTarget) {
         return bWriteSuccess;
     }
+    HANDLE const hOut = hTarget ? hTarget : hFile.get();
 
     if (!bHaveModTime) {
         // Capture modTime from the file handle (direct-write path or new file)
-        if (!GetFileTime(hFile.get(), nullptr, nullptr, &modTime)) {
+        if (!GetFileTime(hOut, nullptr, nullptr, &modTime)) {
             hFile.reset();
             if (bUseTempFile) {
                 DeleteFileW(wchTempFile);
@@ -1729,7 +1731,7 @@ bool EditSaveFile(
     if (cbData >= DWORD_MAX) {
         Globals.dwLastError = ERROR_FILE_TOO_LARGE;
     } else if (cbData <= 0) {
-        bWriteSuccess = SetEndOfFile(hFile.get());
+        bWriteSuccess = SetEndOfFile(hOut);
         Globals.dwLastError = GetLastError();
     } else {
 
@@ -1748,8 +1750,8 @@ bool EditSaveFile(
                         CopyMemory(lpData, bom, bomoffset);
                     }
                     SciCall_GetText(cbData, &lpData[bomoffset]);
-                    SetEndOfFile(hFile.get());
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
+                    SetEndOfFile(hOut);
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
                     Globals.dwLastError = GetLastError();
                     FreeMem(lpData);
                 } else {
@@ -1757,10 +1759,10 @@ bool EditSaveFile(
                 }
             } else { // raw data handling of UTF-8 or >2GB file size
                 DWORD dwBytesWritten = 0;
-                SetEndOfFile(hFile.get());
+                SetEndOfFile(hOut);
                 bool const bomWritten = !bom ||
-                    (WriteFile(hFile.get(), bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
-                bWriteSuccess = bomWritten && WriteFileXL(hFile.get(), pchDoc, cbData, &bytesWritten);
+                    (WriteFile(hOut, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
+                bWriteSuccess = bomWritten && WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
                 Globals.dwLastError = GetLastError();
             }
         }
@@ -1785,8 +1787,8 @@ bool EditSaveFile(
                     if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
                         SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
                     }
-                    SetEndOfFile(hFile.get());
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
+                    SetEndOfFile(hOut);
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
                 }
                 Globals.dwLastError = GetLastError();
                 FreeMem(lpDataWide);
@@ -1827,8 +1829,8 @@ bool EditSaveFile(
                     if (cbDataConverted == 0) {
                         Globals.dwLastError = GetLastError();
                     } else if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
-                        SetEndOfFile(hFile.get());
-                        bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
+                        SetEndOfFile(hOut);
+                        bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
                         Globals.dwLastError = GetLastError();
                     } else {
                         bWriteSuccess = false;
@@ -1847,22 +1849,22 @@ bool EditSaveFile(
                 char* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
                 if (lpData) {
                     SciCall_GetText(cbData, lpData);
-                    SetEndOfFile(hFile.get());
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hFile.get(), reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
+                    SetEndOfFile(hOut);
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
                     Globals.dwLastError = GetLastError();
                     FreeMem(lpData);
                 } else {
                     Globals.dwLastError = GetLastError();
                 }
             } else {
-                SetEndOfFile(hFile.get());
-                bWriteSuccess = WriteFileXL(hFile.get(), pchDoc, cbData, &bytesWritten);
+                SetEndOfFile(hOut);
+                bWriteSuccess = WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
             }
         }
     }
 
     if (bPreserveTimeStamp && bHaveModTime) {
-        SetFileTime(hFile.get(), nullptr, nullptr, &modTime);
+        SetFileTime(hOut, nullptr, nullptr, &modTime);
     }
 
     hFile.reset();
