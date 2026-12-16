@@ -198,19 +198,28 @@ int main()
     CHECK(creates == 1 && createdPath == redirectValue);
     CHECK(wcscmp(GetFallback(), redirectValue) == 0);
     CHECK(admin == L"C:\\admin.ini");
+    // The redirecting INI is load-only: "Save Settings Now" creates the target and saves there, never into it.
     Paths.IniFile = L"C:\\admin.ini";
-    Globals.bCanSaveIniFile = true;
+    CHECK(_IsLoadOnlyIniFile(L"c:\\ADMIN.ini") && !_IsLoadOnlyIniFile(redirectValue));
     saves = 0;
     CmdSaveSettingsNow();
-    CHECK(creates == 1 && saves == 1 && wcscmp(GetFallback(), redirectValue) == 0);
-
-    Paths.IniFile.clear();
-    createSuccess = false;
-    CmdSaveSettingsNow();
-    CHECK(creates == 2 && Paths.IniFile.empty() && wcscmp(GetFallback(), redirectValue) == 0);
+    CHECK(creates == 2 && saves == 0 && Paths.IniFile == L"C:\\admin.ini" && wcscmp(GetFallback(), redirectValue) == 0);
     createSuccess = true;
     CmdSaveSettingsNow();
-    CHECK(creates == 3 && createdPath == redirectValue && !*GetFallback());
+    CHECK(creates == 3 && saves == 1 && createdPath == redirectValue && !*GetFallback());
+    CHECK(Paths.IniFile == redirectValue && Globals.bIniFileFromScratch && !_IsLoadOnlyIniFile(redirectValue));
+
+    // Without an INI the retained target is created the same way.
+    Paths.IniFile.clear();
+    SetFallback(redirectValue);
+    CHECK(!_IsLoadOnlyIniFile(redirectValue));
+    createSuccess = false;
+    CmdSaveSettingsNow();
+    CHECK(creates == 4 && Paths.IniFile.empty() && wcscmp(GetFallback(), redirectValue) == 0);
+    createSuccess = true;
+    Globals.bIniFileFromScratch = false;
+    CmdSaveSettingsNow();
+    CHECK(creates == 5 && createdPath == redirectValue && !*GetFallback());
     CHECK(Paths.IniFile == redirectValue && Globals.bIniFileFromScratch);
 
     admin = L"C:\\admin.ini";
@@ -280,6 +289,7 @@ int main()
     CHECK(!_HandleIniFileRedirect(L"Notepad3", L"Notepad3.ini", admin, 1) && redirectReads == 1);
     queryError = ERROR_ACCESS_DENIED;
     Globals.bCanSaveIniFile = false;
+    SetFallback(L"");
     int const beforeSaves = saves;
     int const beforeSaveErrors = errors;
     CmdSaveSettingsNow();
@@ -325,9 +335,14 @@ int main()
     }
     CHECK(CloseSettingsFile("deep", true) && !cached && cacheSaves == 2);
     CHECK(!CloseSettingsFile("unopened", true) && cacheSaves == 2);
+    // a cache marked incomplete is not saved; the next load clears the mark
+    CHECK(OpenSettingsFile("discard"));
+    s_bIFCDiscard = true;
+    CHECK(!CloseSettingsFile("discard", true) && !cached && cacheSaves == 2);
+    CHECK(OpenSettingsFile("after") && CloseSettingsFile("after", true) && cacheSaves == 3);
     // without a save permission nothing is written, but the stack still balances
     createSuccess = false;
-    CHECK(OpenSettingsFile("nosave") && !CloseSettingsFile("nosave", true) && cached && cacheSaves == 2);
+    CHECK(OpenSettingsFile("nosave") && !CloseSettingsFile("nosave", true) && cached && cacheSaves == 3);
     cached = false;
 
     // A relative INI path or redirect target is relative to the application directory.

@@ -1,6 +1,6 @@
 ---
 status: agent-observed
-verified-at: 862d2b8b886837ef5ed42a6e53b407673efc1b2d
+verified-at: 3e0cad23462f6abdd88055632009f487ff35e003
 owner: "@RaiKoHoff"
 anchors:
   - path: src/Config/Config.cpp
@@ -16,6 +16,10 @@ anchors:
   - path: src/Config/Config.cpp
     symbol: CmdSaveSettingsNow
   - path: src/Config/Config.cpp
+    symbol: _IsLoadOnlyIniFile
+  - path: src/Config/IniFile.cpp
+    symbol: _SaveIniFile
+  - path: src/Config/Config.cpp
     symbol: SaveAllSettings
   - path: src/MuiLanguage.cpp
     symbol: SetMuiLanguage
@@ -30,10 +34,10 @@ When to read: INI settings, persistence
 Evidence scope: code inspection of redirect creation/depth/fallback, initialization, from-scratch state, conditional lexer ordering/pruning, encoding-setting mapping, and encoding-dependent save defaults at the commit above. Other entries are existing guidance to verify when used; this pilot does not certify the whole page. Human review is pending.
 
 - `FindIniFile()` in `src\Config\Config.cpp` searches beside the executable when no explicit INI path is supplied. The application uses defaults if there is no INI; the user can create one with "Save Settings Now".
-- Admin redirect: `Notepad3.ini=<path>` in `[Notepad3]` redirects to a per-user path (up to two levels). In `src\Config\Config.cpp`, `FindIniFile()` limits `_HandleIniFileRedirect()` to two levels and follows it only for the INI it discovers itself, never for one given with `/f`; a relative target (after environment expansion) resolves against the executable's folder, not the redirecting INI's; missing targets are created with `CreateIniFile()`. Each redirecting INI can supply `Settings2.DefaultDirectory`, with later values overriding earlier ones. If target creation fails, its path is retained in `Paths.IniFileDefault`, but `CmdSaveSettingsNow()` uses that fallback only when `Paths.IniFile` is empty; otherwise it saves using the active INI. The redirect-failure sequence is characterized with stubbed persistence in `test\test_harness\TestIniFallback.cpp`.
+- Admin redirect: `Notepad3.ini=<path>` in `[Notepad3]` redirects to a per-user path (up to two levels). In `src\Config\Config.cpp`, `FindIniFile()` limits `_HandleIniFileRedirect()` to two levels and follows it only for the INI it discovers itself, never for one given with `/f`; a relative target (after environment expansion) resolves against the executable's folder, not the redirecting INI's; missing targets are created with `CreateIniFile()`. Each redirecting INI can supply `Settings2.DefaultDirectory`, with later values overriding earlier ones. If target creation fails, its path is retained in `Paths.IniFileDefault` and the redirecting INI is load-only: `_IsLoadOnlyIniFile()` makes `CanAccessPath(..., GENERIC_WRITE)` false for it, so `Globals.bCanSaveIniFile` is false and nothing is saved into it. `CmdSaveSettingsNow()` creates the retained target whenever one is set (no INI or a load-only INI) and saves there. The redirect-failure sequence is characterized with stubbed persistence in `test\test_harness\TestIniFallback.cpp`.
 - `Paths.IniFile` (`std::wstring`) identifies the active INI: empty means no settings file; `/f0` sets `Globals.CmdLnFlag_NoIniFile`, which makes `FindIniFile` and `TestIniFile` skip discovery. `Globals.bCanSaveIniFile` tracks save eligibility. `Paths.IniFileDefault` retains a fallback creation target.
 - A relative `/f` argument resolves against `Paths.WorkingDirectory` (the launch directory), like a file argument; `/fx` resolves it against the module directory. See `_PrepareIniFileArgument` in `src\Notepad3.cpp` and `test\test_harness\TestStartupPaths.cpp`. MiniPath follows the same rule, and a path given with `/f` skips the executable / `%APPDATA%` / profile search that its discovery and redirects use (`FindIniFile` in `minipath\src\Config.cpp`, `ParseCommandLine` in `minipath\src\minipath.cpp`, `test\test_harness\TestMiniPath.cpp`).
-- The INI-cache, `IniSection*` and `IniFile*` APIs are in `src\Config\IniFile.h`, shared with MiniPath; each program defines `ReportIniFileError`, which shows a failed INI access. `CreateIniFile` and `CanAccessPath` take `LPCWSTR` with C++ linkage in `src\Config\Config.h`. `FindIniFile()` and `TestIniFile()` return whether the INI was found or is present; a missing INI is not an error. Redirect and fallback cases are characterized in `test\test_harness\TestIniFallback.cpp`.
+- The INI-cache, `IniSection*` and `IniFile*` APIs are in `src\Config\IniFile.h`, shared with MiniPath; each program defines `ReportIniFileError`, which shows a failed INI access. The `IniSection*` setters only change the cache; the disk write happens in the outermost `CloseSettingsFile()`. Every INI write of both programs goes through `_SaveIniFile()` in `src\Config\IniFile.cpp` (`SaveIniFileCache`, `_UpdateIniFile`), which leaves the previous content after a failed write; `test\test_harness\TestMiniPath.cpp` injects the failures. `CreateIniFile` and `CanAccessPath` take `LPCWSTR` with C++ linkage in `src\Config\Config.h`. `FindIniFile()` and `TestIniFile()` return whether the INI was found or is present; a missing INI is not an error. Redirect and fallback cases are characterized in `test\test_harness\TestIniFallback.cpp`.
 - Initialization calls are in `src\Notepad3.cpp:wWinMain`: `FindIniFile()` → `TestIniFile()` → `CreateIniFile()` → `LoadSettings()`; the functions are defined in `src\Config\Config.cpp`.
 - Missing `SettingsVersion` defaults to `CFG_VER_CURRENT`; a new or empty INI gets current defaults.
 - `bIniFileFromScratch` is set from the INI size at startup and when `CmdSaveSettingsNow()` successfully creates/opens a fallback target; it is reset in `SaveAllSettings()`. While set, `src\MuiLanguage.cpp:SetMuiLanguage` suppresses writing `PreferredLanguageLocaleName`.

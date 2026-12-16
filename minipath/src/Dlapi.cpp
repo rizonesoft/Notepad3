@@ -134,7 +134,9 @@ bool DirList_Destroy(HWND hwnd)
     auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
 
     // Release multithreading objects
-    DirList_TerminateIconThread(hwnd);
+    if (!DirList_TerminateIconThread(hwnd)) {
+        return false;
+    }
     if (lpdl->hExitThread) {
         CloseHandle(lpdl->hExitThread);
     }
@@ -169,7 +171,9 @@ bool DirList_StartIconThread(HWND hwnd)
 {
     auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
 
-    DirList_TerminateIconThread(hwnd);
+    if (!DirList_TerminateIconThread(hwnd)) {
+        return false;
+    }
 
     ResetEvent(lpdl->hExitThread);
     ResetEvent(lpdl->hTerminatedThread);
@@ -183,12 +187,16 @@ bool DirList_StartIconThread(HWND hwnd)
 //
 //  DirList_TerminateIconThread()
 //
-//  Terminate Icon Thread and reset multithreading control structures
+//  Terminate Icon Thread and reset multithreading control structures.
+//  Returns false if the list has no state or was destroyed while waiting.
 //
 bool DirList_TerminateIconThread(HWND hwnd)
 {
 
     auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
+    if (!lpdl) {
+        return false;
+    }
 
     SetEvent(lpdl->hExitThread);
 
@@ -198,6 +206,10 @@ bool DirList_TerminateIconThread(HWND hwnd)
         if (PeekMessage(&msg,nullptr,0,0,PM_REMOVE)) {
             TranslateMessage(&msg);
             DispatchMessage(&msg);
+            // A dispatched message can destroy the list.
+            if (GetProp(hwnd,pDirListProp) != lpdl) {
+                return false;
+            }
         }
     }
 
@@ -237,18 +249,26 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
     SHFILEINFO shfi = {};
 
     auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
+    if (!lpdl) {
+        return(-1);
+    }
 
     // Initialize default icons
     SHGetFileInfo(L"Icon",FILE_ATTRIBUTE_DIRECTORY,&shfi,sizeof(SHFILEINFO),
                   SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_SYSICONINDEX);
-    lpdl->iDefIconFolder = shfi.iIcon;
+    // The fill loop uses the copies: the list, and with it lpdl, can be destroyed while filling.
+    int const iDefIconFolder = shfi.iIcon;
+    lpdl->iDefIconFolder = iDefIconFolder;
 
     SHGetFileInfo(L"Icon",FILE_ATTRIBUTE_NORMAL,&shfi,sizeof(SHFILEINFO),
                   SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_SYSICONINDEX);
-    lpdl->iDefIconFile = shfi.iIcon;
+    int const iDefIconFile = shfi.iIcon;
+    lpdl->iDefIconFile = iDefIconFile;
 
     // First of all terminate running icon thread
-    DirList_TerminateIconThread(hwnd);
+    if (!DirList_TerminateIconThread(hwnd)) {
+        return(-1);
+    }
 
     // A Directory is strongly required
     if (!lpszDir || !*lpszDir) {
@@ -338,7 +358,7 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
 
                                     // Setup default Icon - Folder or File
                                     lvi.iImage = (dwAttributes & SFGAO_FOLDER) ?
-                                        lpdl->iDefIconFolder : lpdl->iDefIconFile;
+                                        iDefIconFolder : iDefIconFile;
 
                                     if (ListView_InsertItem(hwnd, &lvi) >= 0) {
                                         transferred = true;
@@ -370,6 +390,15 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
         lpsfDesktop->Release();
 
     } // SHGetDesktopFolder()
+
+    // The Shell calls above can dispatch messages, and with them destroy the list.
+    if (GetProp(hwnd,pDirListProp) != lpdl) {
+        if (lpsf) {
+            lpsf->Release();
+        }
+        CoTaskMemFree(pidl);
+        return(-1);
+    }
 
     if (lpdl->pidl) {
         CoTaskMemFree(lpdl->pidl);
@@ -944,6 +973,9 @@ void DirList_DoDragDrop(HWND hwnd,LPARAM lParam)
 bool DirList_GetLongPathName(HWND hwnd,std::wstring& longPath)
 {
     auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
+    if (!lpdl) {
+        return(false);
+    }
     std::wstring path(PATHLONG_MAX_CCH, L'\0');
     if (!SHGetPathFromIDListEx(lpdl->pidl, path.data(), static_cast<DWORD>(path.size()), GPFIDL_DEFAULT)) {
         return(false);

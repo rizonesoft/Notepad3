@@ -320,11 +320,14 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
     SHFILEINFO shfi = {};
     SHGetFileInfo(L"Icon",FILE_ATTRIBUTE_DIRECTORY,&shfi,sizeof(SHFILEINFO),
                   SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_SYSICONINDEX);
-    lpdl->iDefIconFolder = shfi.iIcon;
+    // The fill loop uses the copies: the list, and with it lpdl, can be destroyed while filling.
+    int const iDefIconFolder = shfi.iIcon;
+    lpdl->iDefIconFolder = iDefIconFolder;
 
     SHGetFileInfo(L"Icon",FILE_ATTRIBUTE_NORMAL,&shfi,sizeof(SHFILEINFO),
                   SHGFI_USEFILEATTRIBUTES | SHGFI_SMALLICON | SHGFI_SYSICONINDEX);
-    lpdl->iDefIconFile = shfi.iIcon;
+    int const iDefIconFile = shfi.iIcon;
+    lpdl->iDefIconFile = iDefIconFile;
 
     // Init ListView
     SendMessage(hwnd,WM_SETREDRAW,0,0);
@@ -415,7 +418,7 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
 
                                     // Setup default Icon - Folder or File
                                     lvi.iImage = (dwAttributes & SFGAO_FOLDER) ?
-                                                 lpdl->iDefIconFolder : lpdl->iDefIconFile;
+                                                 iDefIconFolder : iDefIconFile;
 
                                     if (ListView_InsertItem(hwnd, &lvi) >= 0) {
                                         transferred = true;
