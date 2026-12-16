@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Bir dikdörtgen seçimde bu işlem yapılamaz"
-    IDS_MUI_SELMULTI        "Bir çoklu seçimde bu işlem yapılamaz"
-    IDS_MUI_SELRECTORMULTI  "Bir dikdörtgen ya da çoklu seçimde bu işlem yapılamaz"
     IDS_MUI_BUFFERTOOSMALL  "Bu işlem yapılamaz (satırlar çok uzun)"
     IDS_MUI_FIND_WRAPFW     "Belgenin sonuna ulaşıldı. Arama belgenin başından sürdürülüyor"
     IDS_MUI_FIND_WRAPRE     "Belgenin başına ulaşıldı. Arama belgenin sonundan sürdürülüyor"
@@ -193,6 +190,8 @@ BEGIN
                             "Yapılandırma dosyası salt okunur. Yok sayıp ayarları değiştirmek istiyor musunuz?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Var olan bir yapılandırma dosyası bulunamadı\nBiçem değişikliklerinizi korumak için şimdi ayarları kaydedin (F7) ya da şema yapılandırmasına geri dönüp (Ctrl+F12) biçemlerinizi dışa aktarın"
 END

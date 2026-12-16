@@ -94,7 +94,8 @@ int  CountRunningInstances();
 bool ActivatePrevInst(const bool bSetForground);
 bool LaunchNewInstance(HWND hwnd, LPCWSTR lpszParameter, LPCWSTR lpszFilePath);
 [[nodiscard]] bool RelaunchMultiInst();
-[[nodiscard]] bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs);
+[[nodiscard]] bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs, HANDLE* phProcess = nullptr); // *phProcess: the child, to close
+// True once the elevated instance has loaded the snapshot. An unconfirmed load (ERROR_TIMEOUT) is reported here and keeps the snapshot.
 [[nodiscard]] bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch);
 void ShowNotifyIcon(HWND hwnd, bool bAdd);
 void SetNotifyIconTitle(HWND hwnd);
@@ -142,7 +143,7 @@ bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn
 bool FileSave(FileSaveFlags fSaveFlags);
 bool FileRevert(bool bIgnoreCmdLnEnc);
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint);
+            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr);
 
 void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 bool          IsPasteBoardActive();

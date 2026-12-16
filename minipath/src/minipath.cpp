@@ -389,7 +389,14 @@ int WINAPI wWinMain(HINSTANCE hInstance,HINSTANCE hPrevInst,LPWSTR lpCmdLine,int
     CreateIniFile();
     LoadFlags();
 
-    // Try to activate another window
+#ifdef D_NP3_WIN10_DARK_MODE
+    SetDarkMode(IsDarkModeSupported() /* && Settings.WinThemeDarkMode*/); // settings
+#endif
+
+    g_hbrDarkModeBkgBrush = CreateSolidBrush(GetModeBkColor(UseDarkMode()));
+    g_hbrDarkModeBtnFcBrush = CreateSolidBrush(GetModeBtnfaceColor(UseDarkMode()));
+
+    // Try to activate another window; its question box follows dark mode
     if (ActivatePrevInst()) {
         return 0;
     }
@@ -405,13 +412,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,HINSTANCE hPrevInst,LPWSTR lpCmdLine,int
 
     // Load Settings
     LoadSettings();
-
-#ifdef D_NP3_WIN10_DARK_MODE
-    SetDarkMode(IsDarkModeSupported() /* && Settings.WinThemeDarkMode*/); // settings
-#endif
-
-    g_hbrDarkModeBkgBrush = CreateSolidBrush(GetModeBkColor(UseDarkMode()));
-    g_hbrDarkModeBtnFcBrush = CreateSolidBrush(GetModeBtnfaceColor(UseDarkMode()));
 
 
     // ----------------------------------------------------
@@ -3639,7 +3639,7 @@ bool ActivatePrevInst()
             }
 
             // Ask...
-            if (MessageBox(nullptr,c,szBuf,MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDYES) {
+            if (ThemedMessageBox(nullptr, c ? c : L"", szBuf, MB_YESNO | MB_ICONQUESTION) == IDYES) {
                 return(false);
             } else {
                 return(true);
@@ -3825,8 +3825,7 @@ void LaunchTarget(LPCWSTR lpFileName,bool bOpenNew)
                 }
 
                 // Ask...
-                if (MessageBox(hwndMain,c,szBuf,
-                               MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) == IDNO) {
+                if (ThemedMessageBox(hwndMain, c ? c : L"", szBuf, MB_YESNO | MB_ICONQUESTION) == IDNO) {
                     return;
                 }
             }

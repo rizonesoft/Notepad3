@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Αυτή η λειτουργία δεν μπορεί να εκτελεστεί σε ορθογώνια επιλογή"
-    IDS_MUI_SELMULTI        "Αυτή η λειτουργία δεν μπορεί να εκτελεστεί σε πολλαπλή επιλογή"
-    IDS_MUI_SELRECTORMULTI  "Αυτή η λειτουργία δεν μπορεί να εκτελεστεί σε ορθογώνια ή πολλαπλή επιλογή"
     IDS_MUI_BUFFERTOOSMALL  "Αυτή η λειτουργία δεν μπορεί να εκτελεστεί (οι γραμμές είναι πολύ μεγάλες)"
     IDS_MUI_FIND_WRAPFW     "Η αναζήτηση έφτασε στο τέλος του εγγράφου. Επανεκκίνηση της αναζήτησης από την αρχή"
     IDS_MUI_FIND_WRAPRE     "Η αναζήτηση έφτασε στην αρχή του εγγράφου. Επανεκκίνηση της αναζήτησης από το τέλος"
@@ -193,6 +190,8 @@ BEGIN
                             "Το αρχείο διαμόρφωσης είναι μόνο για ανάγνωση. Παράβλεψη και παράκαμψη των ρυθμίσεων;"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Δεν βρέθηκε υπάρχον αρχείο διαμόρφωσης\nΓια να διατηρήσετε τις τροποποιήσεις του στυλ σας, αποθηκεύστε τις ρυθμίσεις τώρα (F7) ή επιστρέψτε στη διαμόρφωση συνδυασμούς (Ctrl+F12) και εξαγάγετε τα στυλ σας"
 END

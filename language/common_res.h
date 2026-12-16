@@ -174,7 +174,6 @@
 #define IDS_MUI_WARN_UTF32_CONVERTED    13028
 
 
-#define IDS_MUI_SELRECT                 14000
 #define IDS_MUI_BUFFERTOOSMALL          14001
 #define IDS_MUI_FIND_WRAPFW             14002
 #define IDS_MUI_FIND_WRAPRE             14003
@@ -194,8 +193,6 @@
 #define IDS_MUI_EXPORT_FAIL             14017
 #define IDS_MUI_REGEX_INVALID           14018
 #define IDS_MUI_DROP_NO_FILE            14019
-#define IDS_MUI_SELMULTI                14020
-#define IDS_MUI_SELRECTORMULTI          14021
 #define IDS_MUI_INIFILE_READONLY        14022
 #define IDS_MUI_DOCUMENT_VIEWONLY       14023
 #define IDS_MUI_ASK_CLEAR_UNDO          14024
@@ -206,6 +203,7 @@
 #define IDS_MUI_MRU_COPY_DIRPATH        14029
 #define IDS_MUI_MRU_COPY_FILENAME       14030
 #define IDS_MUI_INIFILE_OVERWRITE       14031
+#define IDS_MUI_RELAUNCH_UNCONFIRMED    14032
 
 #define IDS_MUI_ASK_SAVE                15000
 #define IDS_MUI_ASK_REVERT              15001

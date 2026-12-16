@@ -162,6 +162,9 @@
 #define IDPP_PROG                       113
 #define IDC_TRANSL_AUTH                 114
 #define IDI_MINIPATH                    115
+#define IDD_MSGBOX                      116
+#define IDC_MSGBOXICON                  100
+#define IDC_MSGBOXTEXT                  101
 
 #define IDS_APPTITLE                    10000
 #define IDS_NUMFILES                    10001

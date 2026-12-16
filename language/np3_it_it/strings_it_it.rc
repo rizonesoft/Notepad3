@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Questa operazione non può essere eseguita in una selezione rettangolare"
-    IDS_MUI_SELMULTI        "Questa operazione non può essere eseguita in una multi-selezione"
-    IDS_MUI_SELRECTORMULTI  "Questa operazione non può essere eseguita in una selezione rettangolare o in una multi selezione"
     IDS_MUI_BUFFERTOOSMALL  "Questa operazione non può essere eseguita (linee troppo lunghe)"
     IDS_MUI_FIND_WRAPFW     "Raggiunta la fine del documento, la ricerca riprenderà dall'inizio"
     IDS_MUI_FIND_WRAPRE     "Raggiunto l'inizio del documento, la ricerca riprenderà dalla fine"
@@ -193,6 +190,8 @@ BEGIN
                             "Il file di configurazione è in sola lettura - Vuoi ignorare e sovrascrivere le impostazioni?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Non è stato trovato un file delle impostazioni\nPer conservare le modifiche agli stili, salva le impostazioni (F7) o ritorna alla configurazione degli schemi (Ctrl+F12) ed esporta gli stili"
 END

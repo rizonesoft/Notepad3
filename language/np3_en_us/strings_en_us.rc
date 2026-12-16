@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "This operation can't be performed within a rectangular selection"
-    IDS_MUI_SELMULTI        "This operation can't be performed within a multi-selection"
-    IDS_MUI_SELRECTORMULTI  "This operation can't be performed within a rectangular or multi-selection"
     IDS_MUI_BUFFERTOOSMALL  "This operation can't be performed (lines too long)"
     IDS_MUI_FIND_WRAPFW     "Reached the end of the document, restarting search at the beginning"
     IDS_MUI_FIND_WRAPRE     "Reached the beginning of the document, restarting search at the end"
@@ -193,6 +190,8 @@ BEGIN
                             "Configuration file is readonly - ignore and override settings?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "No existing configuration file was found\nTo keep your style modifications, save settings now (F7) or go back to scheme configuration (Ctrl+F12) and export your styles"
 END

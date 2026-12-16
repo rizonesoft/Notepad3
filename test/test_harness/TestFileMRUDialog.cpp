@@ -232,7 +232,11 @@ static DWORD TestQueryAttributes(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data) 
 static INT_PTR CALLBACK FileMRUDlgProc(HWND, UINT, WPARAM, LPARAM) { return FALSE; }
 static INT_PTR TestThemedDialog(HINSTANCE, LPCWSTR, HWND, DLGPROC, LPARAM);
 #define ThemedDialogBoxParam TestThemedDialog
+static int retryBeeps;
+static void TestRetryBeep() { ++retryBeeps; }
+#define SimpleBeep TestRetryBeep
 #include "MRUDialog.inc"
+#undef SimpleBeep
 static bool acceptDialog;
 static INT_PTR TestThemedDialog(HINSTANCE, LPCWSTR, HWND, DLGPROC, LPARAM parameter) {
     void* const previousData = dialogData;
@@ -326,8 +330,10 @@ int main()
     _FileMRU_UpdateView(nullptr, nullptr);
     CHECK(!data.ready && !enabledOK && !enabledRemove);
     selectedRow = 0;
+    int const beforeRetryErrors = errors;
     _FileMRU_HandleSelection(nullptr, nullptr, IDOK);
-    CHECK(ended == 0 && deleted == -1);
+    // a list that is not ready beeps instead of reporting an error
+    CHECK(ended == 0 && deleted == -1 && retryBeeps == 1 && errors == beforeRetryErrors);
     failClear = false;
     _FileMRU_UpdateView(nullptr, nullptr);
     failInsert = 1;

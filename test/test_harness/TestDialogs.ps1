@@ -105,7 +105,7 @@ try {
         Set-Content -LiteralPath (Join-Path $temp 'ShellActions.inc') -Encoding utf8 -Value ($shellActions -join "`n")
         $mruDialogFunctions = foreach ($signature in @(
             'static FileMRUDialogData* _FileMRU_Data(', 'static DWORD _FileMRU_ReadEntry(', 'static DWORD _FileMRU_GetSelectedPath(',
-            'static void _GetParentDirText(', 'static bool _FileMRU_HandleContextCmd(',
+            'static void _GetParentDirText(', 'static void _FileMRU_BeepRetry(', 'static bool _FileMRU_HandleContextCmd(',
             'static void _FileMRU_UpdateView(', 'static void _FileMRU_HandleSelection(')) {
             $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
             if ($start -lt 0) { throw "Missing $signature" }

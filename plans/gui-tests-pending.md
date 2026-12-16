@@ -460,6 +460,69 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] Admin redirect whose target cannot be created (redirecting `Notepad3.ini` with `Notepad3.ini=<path in a read-only folder>`): File > New Window and Relaunch elevated open with the redirecting INI's settings, and an elevated instance writes its settings to the target. With the folder writable again, Save Settings Now (F7) creates the target and saves; with a target that already has settings it first asks, No leaves the target unchanged. After a Yes, the Themes menu's standard entry and a second instance use the target.
 - [ ] File > Explore Directory, Open Containing Folder for a selected path, and "Open folder" in the recent-files dialog: Explorer opens with the item selected; for a recent file that no longer exists the nearest existing folder opens.
 
+## Argument quoting: trailing backslash before a closing quote
+
+- [ ] MiniPath View > New Window while showing a share root with a blank (`\\srv\my share\`), a drive root and a folder with a blank: the new MiniPath window shows the same directory and uses the same INI.
+- [ ] MiniPath Open With / Quick View on a folder whose path has a blank: the target program gets the folder path.
+- [ ] Search in Files from a file in a drive root and in a folder with a blank: grepWin's search path is the folder (a root shows as `D:\.`), as before.
+
+## Toolbar variants and MiniPath message boxes
+
+- [ ] Notepad3 with a read-only INI (or `/f0`): View > Toolbar > select a custom bitmap that has `<name>Hot.bmp` and `<name>Disabled.bmp` beside it: hover and disabled buttons use the new variants; then a bitmap without variants: no old variant remains.
+- [ ] MiniPath in dark mode and in light mode: an error message (for example Go To a nonexistent directory, or File > Save Settings with a read-only INI): the box has the MiniPath title or the message title, the warning or error icon, the wrapped text, a dark title bar, background and button in dark mode; Enter and Esc close it.
+- [ ] MiniPath with an existing MiniPath window that has a dialog open, start a second MiniPath: the Yes/No question appears themed (dark in dark mode) before the language DLL is loaded; Yes opens another window, No and Esc do not.
+- [ ] MiniPath with a target window that is busy or has a dialog open, launch a file: the Yes/No question appears themed; No cancels the launch.
+- [ ] MiniPath with a language pack (for example German): the message box buttons and texts; switch the Windows theme while a box is open: the box follows.
+
+## Survey fixes: elevated handoff, taskbar reply, automatic saves, fewer boxes
+
+- [ ] Relaunch as administrator (File menu) with a modified document, and save to a protected folder (`Yes` to the access-denied question): the elevated window shows the document (modified, or saved for the save case), then the original closes; `%TEMP%` has no `NP3*` snapshot left.
+- [ ] Same with an elevated Notepad3 already open on that file and `SingleFileInstance` on (and once with `ReuseWindow` on): a second elevated window with the snapshot opens; nothing is lost.
+- [ ] Cancel the UAC prompt: the original stays with the document modified and shows the elevation error once.
+- [ ] Relaunch an extensionless file named `Temp` (or `Local`): the elevated window shows that path in its title, not Untitled.
+- [ ] Taskbar Shift+Click on a Notepad3 button while its window is saving settings to a slow or locked INI: exactly one new window opens.
+- [ ] Periodic autosave on (short interval): a read-only file and a file on a removed drive show one warning, not one per interval; after an edit and another failure the warning does not repeat; a manual save (Ctrl+S) asks as usual; an untitled modified document opens no Save As from the timer.
+- [ ] With the INI locked exclusively by another program: start Notepad3 and use commands with "don't show again" messages: one INI read error box per session.
+- [ ] Drop three files of which two cannot be read (for example locked temp copies from an archive): one error box naming the count, the readable file opens.
+- [ ] Rectangular or multiple selection, then a command that does not support it (URL Encode, Copy Line, Replace in selection): a beep, no box; with Mute Message Beep, nothing.
+
+## PCRE2 backward search (`423106b54`)
+
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`.
+
+- [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
+- [ ] Overlapping matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 2-3, then 1-2.
+- [ ] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
+- [ ] A pattern with `\K` searched backward: the selection starts at the `\K` position.
+- [ ] Replace with `$1` after a backward find: the group of that match is inserted.
+- [ ] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
+
+## Auto-save on shutdown: session-end answer
+
+Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry) and a linked build.
+
+- [ ] Modified named file, sign out of Windows: the file is saved, no question, the sign-out is not held up by Notepad3.
+- [ ] Unmodified document, sign out: no question, the sign-out is not held up.
+- [ ] Modified untitled document, sign out: the save question appears; Cancel keeps Notepad3 and the session.
+- [ ] Modified read-only file, sign out: the save question only, no save warning before it.
+- [ ] Afrikaans UI: the Settings menu shows no AutoSave / Backup entry.
+
+## Silent failures, snapshot as is, unused strings
+
+- [ ] Ctrl+Click a `file://` link (open-in-Notepad3 mode) to a missing file: a beep; with Mute Message Beep, nothing.
+- [ ] Help > Check for Updates with no handler for the update URL (or the launch blocked): an error box instead of nothing.
+- [ ] With the INI made read-only after start, toggle Reuse Window twice and pick another language: one error box naming the INI, the settings apply for the session.
+- [ ] Fix Line Endings and Fix Trailing Blanks on, mixed line endings and trailing spaces in a document, Relaunch as Administrator and cancel the UAC prompt: the document is unchanged (no line-ending or blank fixes); with the relaunch confirmed, the elevated window shows the document unfixed until it saves.
+- [ ] Terminate path of the fatal handler (fault-injection or debugger-forced `std::terminate`) with unsaved changes: the recovery question appears; Yes writes a copy to `%LOCALAPPDATA%\Rizonesoft\Notepad3\Recovery` and the closing message names it; Windows Error Reporting records the crash.
+
+## Shutdown warning, snapshot owned by handle
+
+- [ ] `AutoSaveOptions=2` in `[Settings]` (autosave on suspend), a read-only document modified, put Windows to sleep and resume: the one-time "could not save" warning is shown.
+- [ ] Relaunch as Administrator with a modified document (UTF-8, then UTF-16 and Windows-1252): the elevated window shows the same text and encoding; afterwards `%TEMP%` holds no `NP3*` snapshot or `.tmp` guard.
+- [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
+- [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
+- [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

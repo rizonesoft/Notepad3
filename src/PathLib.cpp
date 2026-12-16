@@ -1166,10 +1166,20 @@ static bool _PathShouldQuoteSpaces(std::wstring_view source, bool force)
 
 void Path_AppendQuotedSpaces(std::wstring& output, std::wstring_view source, bool force)
 {
-    bool const quote = _PathShouldQuoteSpaces(source, force);
-    if (quote) { output.push_back(L'"'); }
+    if (!_PathShouldQuoteSpaces(source, force)) {
+        output.append(source);
+        return;
+    }
+    bool const cut = source.ends_with(L'\\');
+    while (source.ends_with(L'\\')) {
+        source.remove_suffix(1);
+    }
+    output.push_back(L'"');
     output.append(source);
-    if (quote) { output.push_back(L'"'); }
+    if (cut && (source.empty() || source.ends_with(L':'))) {
+        output.append(L"\\.");
+    }
+    output.push_back(L'"');
 }
 
 // ----------------------------------------------------------------------------

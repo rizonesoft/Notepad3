@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Hierdie operasie kan nie binne 'n reghoekige seleksie uitgevoer word nie"
-    IDS_MUI_SELMULTI        "Hierdie bewerking kan nie binne 'n multiseleksie uitgevoer word nie"
-    IDS_MUI_SELRECTORMULTI  "Hierdie bewerking kan nie binne 'n reghoekige of multi-seleksie uitgevoer word nie"
     IDS_MUI_BUFFERTOOSMALL  "Hierdie operasie kan nie uitgevoer word nie (lyne te lank)"
     IDS_MUI_FIND_WRAPFW     "Het die einde van die dokument bereik en begin die soektog weer vanaf die begin"
     IDS_MUI_FIND_WRAPRE     "Het die begin van die dokument bereik en begin die soektog weer vanaf die einde"
@@ -193,6 +190,8 @@ BEGIN
                             "Die konfigurasielêer is leesalleen - ignoreer en ignoreer instellings?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Geen bestaande konfigurasielêer is gevind nie\nOm jou stylwysigings te hou, stoor instellings nou (F7) of gaan terug na skemakonfigurasie (Ctrl + F12) en voer jou styl uit"
 END

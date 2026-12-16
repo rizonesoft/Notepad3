@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Дзеянне не можа быць выкананым з прамавугольным вылучэннем"
-    IDS_MUI_SELMULTI        "Дзеянне не можа быць выкананым з мульцівылучэннем"
-    IDS_MUI_SELRECTORMULTI  "Дзеянне не можа быць выкананым з прамавугольным вылучэннем альбо мульцівылучэннем"
     IDS_MUI_BUFFERTOOSMALL  "Дзеянне не можа быць выкананым (вельмі доўгія радкі)"
     IDS_MUI_FIND_WRAPFW     "Дасягнуты канец дакумента, пошук будзе працягнуты з пачатку"
     IDS_MUI_FIND_WRAPRE     "Дасягнуты пачатак дакумента, пошук будзе працягнуты з канцу"
@@ -193,6 +190,8 @@ BEGIN
                             "Файл наладаў толькі для чытання - ігнараваць і перазапісаць налады?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Файл наладаў не знойдзены\nКаб захаваць змяненні стыляў, захавайце налады (F7) альбо вярніцеся да наладаў схемаў (Ctrl+F12) і эспартуйце іх"
 END

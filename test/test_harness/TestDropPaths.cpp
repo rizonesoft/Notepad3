@@ -98,10 +98,12 @@ static DWORD TestListFiles(LPCWSTR, std::vector<std::wstring>& names)
     return pruneListError;
 }
 static bool _IsProcessAlive(DWORD) { return false; }
-static void TestReport(LPCWSTR, DWORD error)
+static std::wstring lastContext;
+static void TestReport(LPCWSTR context, DWORD error)
 {
     ++reports;
     lastReport = error;
+    lastContext = context;
     reportBeforeFinish = reportBeforeFinish || !finished;
 }
 static LONG TestInfoBox(UINT, LPCWSTR, UINT, ...) { ++missing; return 0; }
@@ -237,7 +239,16 @@ int main()
     MsgDropFiles(nullptr, reinterpret_cast<WPARAM>(drop), 0);
     CHECK(finishCount == 1 && reports == 1 && lastReport == ERROR_ACCESS_DENIED && !reportBeforeFinish);
     CHECK(launched == 1 && opened == 1 && watcherOff == 1 && watcherOn == 1);
-    CHECK(deleted.empty());
+    CHECK(deleted.empty() && lastContext == L"Drop file");
+
+    // Several unusable entries: one report, after the dispatch, with the first error and the count.
+    reports = 0;
+    sources = { L"C:\\Temp\\one.txt", L"C:\\Temp\\two.txt", L"C:\\work\\other.txt" };
+    finished = false;
+    int const launchedBefore = launched;
+    MsgDropFiles(nullptr, reinterpret_cast<WPARAM>(drop), 0);
+    CHECK(reports == 1 && lastReport == ERROR_ACCESS_DENIED && lastContext == L"Drop file (2 of 3 not opened)");
+    CHECK(launched == launchedBefore + 1); // the usable third file still opens
 
     copyError = 0;
 

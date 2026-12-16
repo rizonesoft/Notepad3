@@ -2,7 +2,7 @@
 
 The only active plan is [cpp-migration-continuation.md](cpp-migration-continuation.md) (modernization items after the triage, with their order, and the [post-plan open points](cpp-migration-continuation.md#post-plan-open-points)); [cpp-migration.md](cpp-migration.md) keeps the history, the current state and stage 9's gates (the user's linked builds and GUI tests); finished batches are recorded in [cpp-migration-done.md](cpp-migration-done.md#string-migration-progress). Read `AGENTS.md` and the relevant agent-trail guidance before continuing. This handoff is a snapshot, not permission to bypass decision gates; it is written so that a fresh session can continue from it alone.
 
-Snapshot: `cpp_dev_master`, 2026-12-14 end of day, HEAD `cbf535738` (layer 9, batch C4), worktree clean apart from this handoff and the unstaged trail line in `agent-trail/build-and-test/focused-native-tests.md` (extraction runners need updating when an extracted function changes its return type or moves to another file; the user approved it, still to commit). Stages 6 to 8 and the continuation plan's steps 1 to 6 are complete in code. The [final step](cpp-migration-continuation.md#final-step-overall-code-review-simplification-and-cross-cutting-audit) is complete in code: layers 1 to 8 and layer 9's batches A (`68a40792c`), B (`ec37cb27c`, `b8485d0a6`) and C1 to C4 (`912382577`, `abd942a48`, `391ccea4e`, `cbf535738`). C4 also repaired `TestCreateDirectory` and `TestIniFileLock`, which batch B had left extracting from `Config.cpp`. The full sweep ran on 2026-12-16 at `1c4f9eef9`, x64 only (the user's choice), plain and with `-Sanitize`: 23 passed, 2 skipped, after a use-after-free fix in `DirList_Fill` (`src\Dlapi.cpp`). After it, the same guard for MiniPath's directory list and the three INI open points (in-place save with reserve and restore, load-only redirecting INI, `MRU_Save` all or nothing) were implemented and swept on x64, plain and with `-Sanitize`; committed as `17f077939`. The launch and Shell open points followed (quote-aware relaunch arguments, Explorer selection result, grepWin search path and INI fallback), with a full sweep on x86 and x64, plain and with `-Sanitize` (46 passed, 2 skipped); they are uncommitted with this handoff. Open: the user's GUI checks in [gui-tests-pending.md](gui-tests-pending.md) (C1 to C4 sections included), layer 7's runtime open points, stage 9's completion gates (linked builds and GUI tests, the user's), then closing the plans.
+Snapshot: `cpp_dev_master`, 2026-12-16, HEAD `55ca2735a`; uncommitted: the last batch (shutdown warning with the other session's `FSF_NoFailureReport`, `IDS_MUI_SELRECT`, snapshot owned by handle, this close-out prep). All migration work is complete in code: stages 6 to 8, the continuation plan's steps 1 to 6 and the [final step](cpp-migration-continuation.md#final-step-overall-code-review-simplification-and-cross-cutting-audit) (layers 1 to 9 and the survey follow-ups); the batches are in the [done list](cpp-migration-done.md#string-migration-progress). The last full sweep passed on x86 and x64, plain and with `-Sanitize` (46 passed, 2 skipped). Open in code only by decision: the plan's remaining open points (relaunch argument rewriting accepted as is, find/replace text limits and `AutoLoadMRUFile` waiting for GUI checks). What remains is the [close-out](#close-out).
 
 ## Next session
 
@@ -46,12 +46,25 @@ The continuation plan's [Order](cpp-migration-continuation.md#order) decides; it
    - **Investigation:** done: the Windows-1252 fixture (a euro sign in `setup.ps1`) and `%ENVVAR%` in `%s` web templates (`_EscapeWebTemplateEnvironment`); their GUI checks are open.
    Runners: these functions sit in `src\Notepad3.cpp`, `src\Edit.cpp`, `src\Styles.cpp`, `src\FindReplace.cpp` and `src\Config\Config.cpp`; grep `test\test_harness` per batch (`TestFileWatcher`, `TestWebTemplates`, `TestDialogs`, `TestNotepad3`, `TestToolbarPaths`, `TestDropPaths` and `TestRunDialog` mention some of them; `EditMarkAll`, `Style_SelectColor` and `CreateNewDocument` have no runner). The GUI fixtures are the real check and are the user's to run.
 6. **The [final step](cpp-migration-continuation.md#final-step-overall-code-review-simplification-and-cross-cutting-audit): complete in code.** Eight domain layers, then layer 9 (cross-cutting audits) in batches A (fixes, failure reports, dark-mode helper), B (the shared INI module `src\Config\IniFile.cpp`, compiled by Notepad3 and MiniPath) and C1 to C4 (owners and wait-cursor guard; `std::optional` style parsers and `_SaveStyleSetting`; parse fixes, scoped enums, status-bar `std::array`, `{}` initialization; text conversions). The INI open points (redirect precedence, save durability, `MRU_Save` partial writes) are done (2026-12-16). Unused helpers go into `#if 0 ... #endif`, not deleted (user's choice).
-7. **Next, in this order (recommended to the user, not yet approved):**
-   1. Done on x86 and x64: the full sweep, plain and with `-Sanitize` (hidden-window tests only with `-IncludeWindowTests` and the user's approval).
-   2. Depending on the user's GUI results: fix confirmed failures as a batch.
-   3. Close-out once the user confirms the GUI checks and linked builds: mark the final step and stage 9 done in both plans and this handoff, remove finished open points, keep the layer 7 open points listed.
+7. **Next:** the [close-out](#close-out).
 
 The remaining Visual Assist findings in `workspace\_inbox` are accepted nits: `modernize-use-auto` on short type names and `ListView_*` macros below clang-tidy's `MinTypeNameLength`, `readability-redundant-string-cstr` where `.c_str()` cuts at the first NUL on purpose, and `misc-include-cleaner` on headers that later headers or SDK umbrella headers need.
+
+## Close-out
+
+Stage 9's gates are listed in the [migration plan](cpp-migration.md) (step 9, "Run completion gates and review"); the user runs them, and each result decides the next step.
+
+1. **Linked builds (the user's):** Release Win32, x64, x64_AVX2 and ARM64, Debug Win32 and x64, with Notepad3, MiniPath and the language DLLs. Report warnings and errors per configuration.
+2. **Automated GUI suite (the user's):** `test\test_gui\RunGuiTests.ps1 -Baseline` on the linked Release x64 build; failures are compared with `test\test_gui\_baseline_exe\baseline.md`.
+3. **Manual checks (the user's):** [gui-tests-pending.md](gui-tests-pending.md), 265 open checks in 61 sections (2026-12-16), by group:
+   - continuation items and plan open points (12 sections, 29 checks);
+   - MiniPath, item 15 (12 sections, 74 checks; the phase 6 long-folder checks and the M6 language switch first);
+   - GUI-test failures open point (11 sections, 30 checks, including the unexplained Mark Occurrences highlight);
+   - final review layers 1 to 8 (9 sections, 52 numbered checks) and layer 9 (6 sections, 25 checks);
+   - batches since the final review (11 sections, 55 checks; relaunch, autosave, INI, PCRE2 backward search).
+   Report failures by section title; a section whose checks all pass is removed.
+4. **Fixes (Claude, per the user's decision):** each failure becomes a batch: fix the product, fix the fixture, or accept; fixes of baseline bugs get a line in `baseline.md`.
+5. **Closing the plans (Claude, after the user's confirmation):** mark the final step and stage 9 done in both plans and this handoff, remove the finished open points, keep the accepted ones listed, and move the remaining manual checks that the user accepts as unrun into the plan's record.
 
 ## Open GUI tests (the user's)
 
@@ -64,7 +77,7 @@ MiniPath intermezzo (`75bf3aeb9`): with no Notepad3 window, MiniPath started one
 TimSort, uthash and the C-style COM calls are done, and the runners have an ASan switch.
 
 - **Stage 8 assessment batches** ([assessment](cpp-migration-stage8-assessment.md)), done; no PathLib open point remains. The `NormalizedPath` type is not worth building on `std::filesystem::path`.
-- **Fatal out-of-memory plan** (the continuation plan's open point "Fatal out-of-memory instead of local `std::wstring` exception handling" is the spec): done in all domains. The remaining catches are `FatalExceptionMessage`'s classification, the COM `ExceptionToHResult` blocks and `np3tinyexpr.cpp`'s catch-alls, which pass `std::bad_alloc` to `std::terminate`.
+- **Fatal out-of-memory plan** (spec and record in the [done list](cpp-migration-done.md)): done in all domains. The remaining catches are `FatalExceptionMessage`'s classification, the COM `ExceptionToHResult` blocks and `np3tinyexpr.cpp`'s catch-alls, which pass `std::bad_alloc` to `std::terminate`.
 - **Recovery copy:** done in code; the manual GUI test of the terminate path is open, and no command in Notepad3 provokes a fatal error.
 - **C idioms:** done for Notepad3 and MiniPath. `src\.clang-tidy` and `minipath\.clang-tidy` enforce named casts, `auto`, `nullptr`, `using`, `starts_with`/`ends_with` and the ranges algorithms (`modernize-use-ranges`, `readability-use-anyofallof`); `Test-CppIdioms.ps1` also runs a second pass with `--system-headers` for `bugprone-undefined-memory-manipulation` and `bugprone-suspicious-memory-comparison` (`ZeroMemory`/`CopyMemory` are SDK macros), and its `-Path` checks fixture files; `Build\scripts\tests\Test-CppIdioms.Tests.ps1` tests it. `SciCall.h`'s `DeclareSciCallV0(Null, NULL)` must stay, because the macro token-pastes it into `SCI_NULL`.
 

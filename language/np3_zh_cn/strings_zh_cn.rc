@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "该操作不能在矩形选区上执行"
-    IDS_MUI_SELMULTI        "该操作不能在多个选区上执行"
-    IDS_MUI_SELRECTORMULTI  "该操作不能在矩形或多个选区上执行"
     IDS_MUI_BUFFERTOOSMALL  "该操作不能执行，因为有些行太长了"
     IDS_MUI_FIND_WRAPFW     "已到达文件结尾，将从开头开始重新查找"
     IDS_MUI_FIND_WRAPRE     "已到达文件开头，将从结尾开始重新查找"
@@ -193,6 +190,8 @@ BEGIN
                             "配置文件是只读的。是否忽略并替换设置？"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "当前无配置文件可用\n\n若要保存已修改的样式，请按 F7 保存设置，或按 Ctrl+F12 导出样式"
 END

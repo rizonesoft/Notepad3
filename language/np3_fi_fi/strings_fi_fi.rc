@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Tätä toimintoa ei voi suorittaa suorakulmaisen valinnan sisällä"
-    IDS_MUI_SELMULTI        "Tätä toimintoa ei voi suorittaa monivalinnassa"
-    IDS_MUI_SELRECTORMULTI  "Tätä toimintoa ei voi suorittaa suorakulmaisen tai monivalinnan sisällä"
     IDS_MUI_BUFFERTOOSMALL  "Tätä toimintoa ei voida suorittaa (liian pitkät rivit)"
     IDS_MUI_FIND_WRAPFW     "Dokumentin loppu saavutettiin, haku aloitetaan alusta"
     IDS_MUI_FIND_WRAPRE     "Dokumentin alku saavutettu, haku aloitetaan uudelleen sen lopusta"
@@ -193,6 +190,8 @@ BEGIN
                             "Määritystiedosto on vain luettavissa - sivuutetaanko ja ohitetaan asetukset?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Olemassa olevaa määritystiedostoa ei löytynyt\nJos haluat säilyttää tyylimuutoksesi, tallenna asetukset nyt (F7) tai palaa järjestelmämääritykseen (Ctrl+F12) ja vie tyylisi"
 END

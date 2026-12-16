@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Ta operacja nie może zostać przeprowadzona w obrębie prostkątnego zaznaczenia"
-    IDS_MUI_SELMULTI        "Nie można wykonać tej operacji w obrębie multiwyboru"
-    IDS_MUI_SELRECTORMULTI  "Nie można wykonać tej operacji w obrębie prostokątnego multiwyboru"
     IDS_MUI_BUFFERTOOSMALL  "Ta operacja nie może zostać przeprowadzona (zbyt długie wiersze)"
     IDS_MUI_FIND_WRAPFW     "Dotarto do końca dokumentu, ponowne przeszukiwanie od początku"
     IDS_MUI_FIND_WRAPRE     "Dotarto do początku dokumentu, ponowne przeszukiwanie do końca"
@@ -193,6 +190,8 @@ BEGIN
                             "Plik konfiguracyjny tylko do odczytu - zignorować (pominąć) ustawienia?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Nie znaleziono istniejącego pliku konfiguracyjnego\nAby zachować zmiany stylów, zapisz ustawienia (F7) lub wróć do schematu konfiguracji (Ctrl+F12) i eksportuj style"
 END

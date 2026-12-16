@@ -126,6 +126,23 @@ int main()
         CHECK(dialogCalls == previousCalls + 1 && writes == 0 && deletes == 0 && logs == 1 && Settings.ToolBarTheme == 0);
         CHECK(g_tchToolbarBitmap == previous && g_tchToolbarBitmapHot == previousHot && g_tchToolbarBitmapDisabled == previousDisabled);
     }
+    // Without a writable INI the choice and its variants hold for the session; nothing is written.
+    Globals.bCanSaveIniFile = false;
+    g_tchToolbarBitmapHot = L"old-hot";
+    g_tchToolbarBitmapDisabled.clear();
+    writes = deletes = 0;
+    CHECK(SelectExternalToolBar(nullptr) && writes == 0 && deletes == 0 && g_tchToolbarBitmap == selected);
+    CHECK(g_tchToolbarBitmapHot == L"C:\\toolbar\\a_very_long_toolbar_bitmap_nameHot.bmp");
+    CHECK(g_tchToolbarBitmapDisabled == L"C:\\toolbar\\a_very_long_toolbar_bitmap_nameDisabled.bmp");
+    exists = false;
+    CHECK(SelectExternalToolBar(nullptr) && writes == 0 && deletes == 0);
+    CHECK(g_tchToolbarBitmapHot.empty() && g_tchToolbarBitmapDisabled.empty());
+    exists = true;
+    Globals.bCanSaveIniFile = true;
+    g_tchToolbarBitmapHot = previousHot;
+    g_tchToolbarBitmapDisabled = previousDisabled;
+    g_tchToolbarBitmap = previous;
+
     selectFile = false;
     writes = deletes = 0;
     CHECK(!SelectExternalToolBar(nullptr) && writes == 0 && deletes == 0);

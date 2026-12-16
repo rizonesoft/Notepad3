@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Åtgärden kan inte utföras inom en rektangulär markering"
-    IDS_MUI_SELMULTI        "Åtgärden kan inte utföras med multipla markeringar"
-    IDS_MUI_SELRECTORMULTI  "Åtgärden kan inte utföras med en rektangulär markering eller multipla markeringar"
     IDS_MUI_BUFFERTOOSMALL  "Åtgärden kan inte utföras eftersom raderna är för långa"
     IDS_MUI_FIND_WRAPFW     "Kommit till slutet av dokumentet, börjar från början"
     IDS_MUI_FIND_WRAPRE     "Kommit till slutet av dokumentet, startar om sökning från slutet"
@@ -193,6 +190,8 @@ BEGIN
                             "Konfigurationsfilen är ej skrivbar - vill du ignorera och implementera inställningar?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Inga existerande konfigurationsfiler kunde hittas\nFör att spara dina stiländringar, spara nu (F7) eller gå tillbaka till schemakonfiguration (Ctrl+F12) och exportera din stilmall"
 END

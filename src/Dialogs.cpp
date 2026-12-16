@@ -2416,13 +2416,19 @@ static void _FileMRU_ContextMenu(HWND hwnd, HWND hwndLV, LPARAM lParam)
     DestroyMenu(hMenu);
 }
 
+// The list is refreshing or changed under the user's action: a beep asks for another try.
+static void _FileMRU_BeepRetry()
+{
+    SimpleBeep();
+}
+
 // Handles the context menu commands; returns true if the dialog has to be closed with IDOK.
 static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
 {
     FileMRUDialogData* const data = _FileMRU_Data(hwnd);
     if (!data || data->closed) { return false; }
     if (!data->ready) {
-        InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY);
+        _FileMRU_BeepRetry();
         return false;
     }
     unsigned long const generation = data->generation;
@@ -2432,7 +2438,7 @@ static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
     std::wstring path;
     DWORD const selected = _FileMRU_GetSelectedPath(hwndLV, path, &item);
     if (data->closed || data->generation != generation) {
-        if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+        if (!data->closed) { _FileMRU_BeepRetry(); }
         return false;
     }
     if (selected == ERROR_SUCCESS) {
@@ -2468,7 +2474,7 @@ static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
             std::wstring renamed;
             if (OpenFileDlg(hwnd, renamed, path.c_str()) && !renamed.empty()) {
                 if (data->closed || data->generation != generation) {
-                    if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+                    if (!data->closed) { _FileMRU_BeepRetry(); }
                     break;
                 }
                 data->output->swap(renamed);
@@ -2604,7 +2610,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
     FileMRUDialogData* const data = _FileMRU_Data(hwnd);
     if (!data || data->closed) { return; }
     if (!data->ready) {
-        InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY);
+        _FileMRU_BeepRetry();
         return;
     }
     unsigned long const generation = data->generation;
@@ -2613,7 +2619,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
     int item = -1;
     DWORD const error = _FileMRU_GetSelectedPath(hwndLV, path, &item);
     if (data->closed || data->generation != generation) {
-        if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+        if (!data->closed) { _FileMRU_BeepRetry(); }
         return;
     }
     if (error != ERROR_SUCCESS) {
@@ -2637,7 +2643,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
         LONG const answer = IsYesOkay(command) ? InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_ERR_MRUDLG)
                             : ((current == item) ? IDNO : IDYES);
         if (data->closed || data->generation != generation) {
-            if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+            if (!data->closed) { _FileMRU_BeepRetry(); }
             return;
         }
         if (IsYesOkay(answer)) { MRU_Delete(Globals.pFileMRU, item); }
@@ -5274,16 +5280,8 @@ static void _PrepareGrepWinArguments(bool portableApps, bool iniWritten, LPCWSTR
         }
         args += L'"';
     }
-    // A trailing backslash would escape the closing quote; a drive root keeps its meaning as "X:\.".
-    while (searchDir.ends_with(L'\\')) {
-        searchDir.remove_suffix(1);
-    }
-    args += L" /searchpath:\"";
-    args += searchDir;
-    if (searchDir.ends_with(L':')) {
-        args += L"\\.";
-    }
-    args += L'"';
+    args += L" /searchpath:";
+    Path_AppendQuotedSpaces(args, searchDir, true);
     result.swap(args);
 }
 
@@ -5566,9 +5564,14 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     sei.hwnd = hwnd;
     sei.lpDirectory = Paths.WorkingDirectory.c_str();
     sei.nShow = SW_SHOWNORMAL;
-    if (!bExecInstaller) {
+    auto const openUpdateCheck = [&sei]() {
         sei.lpFile = VERSION_UPDATE_CHECK;
-        ShellExecuteExW(&sei);
+        if (!ShellExecuteExW(&sei)) {
+            InfoBoxLastError(L"DialogAdminExe", GetLastError());
+        }
+    };
+    if (!bExecInstaller) {
+        openUpdateCheck();
         return;
     }
     if (Settings2.AdministrationTool.empty()) { return; }
@@ -5599,8 +5602,7 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     }
     // the tool is missing or does not start
     if (IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.NoAdminTool, IDS_MUI_ERR_ADMINEXE))) {
-        sei.lpFile = VERSION_UPDATE_CHECK;
-        ShellExecuteExW(&sei);
+        openUpdateCheck();
     }
 }
 

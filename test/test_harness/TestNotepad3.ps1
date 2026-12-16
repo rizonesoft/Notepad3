@@ -64,7 +64,9 @@ try {
     $end = [regex]::Match($source.Substring($body), '(?m)^}')
     if (!$end.Success) { throw 'Missing DoElevatedRelaunch end' }
     $snapshot = $source.Substring($start, $body + $end.Index + 1 - $start)
-    Set-Content -LiteralPath (Join-Path $temp 'DoElevatedRelaunch.inc') -Encoding utf8 -Value $snapshot
+    $eventName = [regex]::Match($source, '(?ms)^static std::wstring _RelaunchLoadedEventName\(LPCWSTR snapshot\)\r?\n\{.*?^\}')
+    if (!$eventName.Success) { throw 'Missing _RelaunchLoadedEventName' }
+    Set-Content -LiteralPath (Join-Path $temp 'DoElevatedRelaunch.inc') -Encoding utf8 -Value ($eventName.Value + "`n" + $snapshot)
     $helperSource = Get-Content -LiteralPath (Join-Path $root 'src\Helpers.cpp') -Raw
     $helpers = foreach ($signature in @('WCHAR* StrCutIW(', 'size_t UnSlashCharW(', 'bool ExtractFirstArgument(')) {
         $start = $helperSource.IndexOf($signature, [StringComparison]::Ordinal)

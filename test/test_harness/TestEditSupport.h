@@ -47,6 +47,7 @@ std::string TestJoinSortedLines(const char* const* lines, int count, int mode);
 bool TestInsertAutoCWord(std::vector<std::string>& words, const char* word, size_t length);
 bool Sci_IsMultiOrRectangleSelection(void);
 LONG InfoBoxLng(UINT type, LPCWSTR setting, UINT id, ...);
+void SelectionModeBeep(void);
 bool TestCReplacement(LPCWSTR find, LPCWSTR replacement);
 bool TestTimestampReplacement(HWND hwnd, LPCWSTR find, LPCWSTR replacement, UINT flags, bool selection, bool showInfo);
 void TestInitTimestamp(void);
@@ -64,4 +65,3 @@ void EditUnescapeCChars(HWND hwnd);
 #define SciCall_MarkerNext TestMarkerNext
 DocLn TestMarkerNext(DocLn line, int mask);
 std::wstring EditGetBookmarkList(HWND hwnd);
-#define IDS_MUI_SELRECTORMULTI 1

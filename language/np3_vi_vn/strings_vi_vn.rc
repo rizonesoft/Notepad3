@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "Tác vụ này không thể thực hiện trong lựa chọn hình chữ nhật"
-    IDS_MUI_SELMULTI        "Tác vụ này không thể thực hiện trong lựa chọn đa mục"
-    IDS_MUI_SELRECTORMULTI  "Tác vụ này không thể thực hiện trong lựa chọn hình chữ nhật hoặc đa mục"
     IDS_MUI_BUFFERTOOSMALL  "Không thể thực hiện tác vụ này (dòng quá dài)"
     IDS_MUI_FIND_WRAPFW     "Đã đến cuối tài liệu và bắt đầu tìm kiếm lại từ đầu"
     IDS_MUI_FIND_WRAPRE     "Đã đến đầu tài liệu và bắt đầu tìm kiếm lại từ cuối"
@@ -193,6 +190,8 @@ BEGIN
                             "Tệp cấu hình chỉ đọc. Có muốn bỏ qua cài đặt và ghi đè không?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Không tìm thấy tệp cấu hình hiện tại\nĐể giữ các thay đổi kiểu, hãy lưu cài đặt ngay bây giờ (F7) hoặc quay lại cấu hình chủ đề (Ctrl+F12) để xuất kiểu"
 END

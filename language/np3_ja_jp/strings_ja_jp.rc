@@ -169,9 +169,6 @@ END
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_SELRECT         "この操作は矩形選択では使えません"
-    IDS_MUI_SELMULTI        "この操作は複数選択では使えません"
-    IDS_MUI_SELRECTORMULTI  "この操作は矩形選択や複数選択では使えません"
     IDS_MUI_BUFFERTOOSMALL  "この操作は実行できません。行が長すぎます"
     IDS_MUI_FIND_WRAPFW     "文書の最後に到達しました。先頭から検索しますか?"
     IDS_MUI_FIND_WRAPRE     "文書の先頭に到達しました。終端から検索しますか?"
@@ -193,6 +190,8 @@ BEGIN
                             "設定ファイルは読み取り専用です。無視して設定を上書しますか?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "設定ファイルがありません\n配色の変更を保存するには、すぐに設定を保存するか(F7)、配色の設定(Ctrl+F12)から配色設定をエクスポートしてください"
 END
