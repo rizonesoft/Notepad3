@@ -45,6 +45,26 @@ static bool _IsEmpty(LPCSTR s) { return !s || !*s; }
 static bool _IsEmpty(LPCWSTR s) { return !s || !*s; }
 static bool _IsValidHandle(HANDLE h) { return h && (h != INVALID_HANDLE_VALUE); }
 
+// A failed read falls back to defaults: only the first in a session is shown, later ones go to the debugger output.
+// Every failed write is shown.
+static bool s_bReadLockFailureShown = false;
+
+static void _ReportIniFileLockError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error, bool write)
+{
+    if (!write && s_bReadLockFailureShown) {
+        std::wstring line(operation);
+        line += L'(';
+        line += path;
+        line += L"): ";
+        line += detail;
+        line += L" error " + std::to_wstring(error) + L'\n';
+        OutputDebugStringW(line.c_str());
+        return;
+    }
+    s_bReadLockFailureShown = s_bReadLockFailureShown || !write;
+    ReportIniFileError(operation, path, detail, error);
+}
+
 static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool write)
 {
     if (_IsEmpty(path)) {
@@ -56,7 +76,7 @@ static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool wri
                                     FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                                     write ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (!_IsValidHandle(hFile)) {
-        ReportIniFileError(operation, path, L"INVALID FILE HANDLE!", GetLastError());
+        _ReportIniFileLockError(operation, path, L"INVALID FILE HANDLE!", GetLastError(), write);
         return INVALID_HANDLE_VALUE;
     }
 
@@ -66,8 +86,8 @@ static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool wri
 
     DWORD const error = GetLastError();
     CloseHandle(hFile);
-    ReportIniFileError(operation, path,
-                        write ? L"NO EXCLUSIVE LOCK ACQUIRED!" : L"NO READER LOCK ACQUIRED!", error);
+    _ReportIniFileLockError(operation, path,
+                            write ? L"NO EXCLUSIVE LOCK ACQUIRED!" : L"NO READER LOCK ACQUIRED!", error, write);
     return INVALID_HANDLE_VALUE;
 }
 

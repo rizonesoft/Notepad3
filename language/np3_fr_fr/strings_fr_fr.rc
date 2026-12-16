@@ -193,6 +193,8 @@ BEGIN
                             "Le fichier de configuration est en lecture seule - Ignorer et écraser les paramètres ?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Aucun fichier de configuration existant n'a été trouvé\nPour conserver vos modifications de style, enregistrez les paramètres maintenant (F7) ou revenez à la configuration du thème (Ctrl+F12) et exportez vos styles"
 END

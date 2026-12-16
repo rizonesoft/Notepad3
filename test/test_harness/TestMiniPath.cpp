@@ -729,7 +729,7 @@ static void TestSettings()
     CHECK_STR(Settings.tchOpenWithDir, s_app + L"\\np3ow");
     int const boxes = messageBoxes;
     LoadFrom(ini, s_app + L"\\absent.ini");
-    CHECK(messageBoxes == boxes + 2);
+    CHECK(messageBoxes == boxes); // the session's first failed read was shown above
     CHECK_STR(Settings.tchFavoritesDir, s_documents);
 
     // Without SaveSettings only that flag (and the MRU directory) is written.

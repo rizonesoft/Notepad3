@@ -98,6 +98,7 @@ LPCWSTR WordBookMarks[MARKER_NP3_BOOKMARK] = {
 
 
 #define RELAUNCH_ELEVATED_BUF_ARG L"tmpfbuf="
+constexpr DWORD RELAUNCH_LOADED_TIMEOUT_MS = 30000;
 
 CONSTANTS_T const Constants = {
       2                                    // StdDefaultLexerID
@@ -195,6 +196,7 @@ static bool      s_bIsUserInAdminGroup = false;
 static bool      s_bIsRunAsAdmin = false;
 static bool      s_flagSaveOnRelaunch = false;
 static bool      s_IsThisAnElevatedRelaunch = false;
+static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot);
 
 static WCHAR     s_wchWndClass[64] = { L'\0' };
 
@@ -1535,7 +1537,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
                                    5000, &dwResult) && dwResult) {
                 OleUninitialize();
                 CoUninitialize();
-                return FALSE; // the target launched the new window
+                return FALSE; // the target opens the new window
             }
         }
         StringCchCopy(Settings2.AppUserModelID, COUNTOF(Settings2.AppUserModelID), wchLinkAppID); // join the clicked taskbar group
@@ -1646,12 +1648,13 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
         return FALSE;
     }
 
+    // An elevated relaunch must load its snapshot itself: another window would leave it unloaded.
     // Try to run multiple instances
-    if (RelaunchMultiInst()) {
+    if (!s_IsThisAnElevatedRelaunch && RelaunchMultiInst()) {
         return FALSE;
     }
     // Try to activate another window
-    if (ActivatePrevInst(!bIsAutoLoadMostRecent)) {
+    if (!s_IsThisAnElevatedRelaunch && ActivatePrevInst(!bIsAutoLoadMostRecent)) {
         if (!bIsAutoLoadMostRecent) {
             return FALSE;
         }
@@ -2395,6 +2398,12 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
                         }
                         SetSaveNeeded(true);
                     }
+                    // the relaunching window closes only after this confirmation
+                    HANDLE const loaded = OpenEventW(EVENT_MODIFY_STATE, FALSE, _RelaunchLoadedEventName(snapshot).c_str());
+                    if (loaded) {
+                        SetEvent(loaded);
+                        CloseHandle(loaded);
+                    }
 
                     if (!Paths.CurrentFile.empty()) {
                         if (s_flagSaveOnRelaunch) {
@@ -2406,6 +2415,10 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
                     FileWatching.MonitoringLog = false; // will be reset in IDM_VIEW_CHASING_DOCTAIL
                     PostWMCommand(hwndMain, IDM_VIEW_CHASING_DOCTAIL);
                 }
+            }
+            else if (s_IsThisAnElevatedRelaunch) {
+                // the relaunching window keeps the document and removes the snapshot once this process ends
+                CloseApplication();
             }
         }
 
@@ -2711,6 +2724,9 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         return MsgTrayMessage(hwnd, wParam, lParam);
 
     case WM_NEWWINDOWCONFIRM:
+        // Confirm before the slow work: a launcher that times out opens a window of its own.
+        // A failing launch below shows its own error.
+        ReplyMessage(TRUE);
         SaveAllSettings(false);
         return DialogNewWindow(hwnd, false, nullptr, nullptr);
 
@@ -4615,15 +4631,16 @@ LRESULT MsgDropFiles(HWND hwnd, WPARAM wParam, LPARAM lParam)
     int const  cap     = Settings2.MaxFileDropInstances;
     int        spawned = 0;
     bool       warned  = false;
+    // unusable entries are reported once per drop, after the dispatch: the first one and their count
+    UINT       unusable = 0;
+    DWORD      firstUnusableError = ERROR_SUCCESS;
 
     for (UINT i = 0; i < cnt; ++i) {
         DropEntry const& entry = entries[i];
-        if (entry.error) {
-            InfoBoxLastError(L"Drop file", entry.error);
-            continue;
-        }
-        if (!entry.isOk) {
-            InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_DROP_NO_FILE);
+        if (entry.error || !entry.isOk) {
+            if (unusable++ == 0) {
+                firstUnusableError = entry.error;
+            }
             continue;
         }
         LPCWSTR const effective = entry.eff.c_str();
@@ -4681,6 +4698,15 @@ LRESULT MsgDropFiles(HWND hwnd, WPARAM wParam, LPARAM lParam)
     // then re-arm the watcher on whatever is current now.
     _CleanupDropSnapshots(false);
     InstallFileWatching(true);
+    if (unusable && firstUnusableError) {
+        std::wstring context(L"Drop file");
+        if (unusable > 1) {
+            context += L" (" + std::to_wstring(unusable) + L" of " + std::to_wstring(cnt) + L" not opened)";
+        }
+        InfoBoxLastError(context.c_str(), firstUnusableError);
+    } else if (unusable) {
+        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_DROP_NO_FILE);
+    }
 
     UpdateToolbar_Now(hwnd);
     return 0;
@@ -6354,7 +6380,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
 
         if (DoElevatedRelaunch(&fioStatus, false)) {
             CloseApplication();
-        } else {
+        } else if (Globals.dwLastError != ERROR_TIMEOUT) {
             InfoBoxLng(MB_ICONSHIELD, nullptr, IDS_MUI_ERR_ELEVATED_RIGHTS);
         }
     }
@@ -6688,7 +6714,7 @@ static bool _HandleEditBasicCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM
 
     case IDM_EDIT_COPYLINE: {
         if (Sci_IsMultiOrRectangleSelection()) {
-            InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+            SelectionModeBeep();
             break;
         }
         if (s_flagPasteBoard) {
@@ -6714,7 +6740,7 @@ static bool _HandleEditBasicCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM
 
     case IDM_EDIT_COPYADD: {
         if (Sci_IsMultiOrRectangleSelection()) {
-            InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+            SelectionModeBeep();
             break;
         }
         if (s_flagPasteBoard) {
@@ -13311,6 +13337,14 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
 //  DoElevatedRelaunch()
 //
 //
+// The event an elevated relaunch sets once it has loaded the snapshot; both sides derive it from the snapshot's unique name.
+static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot)
+{
+    std::wstring name(L"Local\\Notepad3_Relaunch_");
+    name += Path_FindFileNamePath(snapshot);
+    return name;
+}
+
 bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
 {
     SaveAllSettings(false);
@@ -13340,6 +13374,9 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
     bool snapshotCreated = false;
     bool sameAsGuard = false;
     bool launched = false;
+    bool keepFiles = false; // an unconfirmed child may still own the snapshot
+    HANDLE loaded = nullptr;
+    HANDLE child = nullptr;
     DWORD const error = [&]() -> DWORD {
         if (!pFioStatus) {
             return ERROR_INVALID_PARAMETER;
@@ -13389,24 +13426,46 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
         args += L"/" RELAUNCH_ELEVATED_BUF_ARG L"\"";
         args += snapshot;
         args += L"\" ";
-        if (!Paths.CurrentFile.empty() && !StrStrI(args.c_str(), Path_FindFileNamePath(Paths.CurrentFile.c_str()))) {
+        if (!Paths.CurrentFile.empty()) {
             args += L" \"";
             args += Paths.CurrentFile;
             args += L"\"";
         }
-        if (!RelaunchElevated(args.c_str())) {
+        loaded = CreateEventW(nullptr, TRUE, FALSE, _RelaunchLoadedEventName(snapshot.c_str()).c_str());
+        if (!loaded) {
+            return GetLastError();
+        }
+        if (!RelaunchElevated(args.c_str(), &child)) {
             DWORD const launchError = GetLastError();
             return launchError ? launchError : ERROR_GEN_FAILURE;
+        }
+        // the launch returns after the child's first idle moment, usually after its load
+        HANDLE const waitFor[] = { loaded, child };
+        DWORD const waited = child ? WaitForMultipleObjects(2, waitFor, FALSE, RELAUNCH_LOADED_TIMEOUT_MS)
+                                   : WaitForSingleObject(loaded, RELAUNCH_LOADED_TIMEOUT_MS);
+        if (waited == WAIT_TIMEOUT) {
+            keepFiles = true;
+            InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_RELAUNCH_UNCONFIRMED, snapshot.c_str());
+            return ERROR_TIMEOUT;
+        }
+        if (waited != WAIT_OBJECT_0) {
+            return (waited == WAIT_FAILED) ? GetLastError() : ERROR_PROCESS_ABORTED;
         }
         launched = true;
         SetSaveDone();
         return ERROR_SUCCESS;
     }();
+    if (loaded) {
+        CloseHandle(loaded);
+    }
+    if (child) {
+        CloseHandle(child);
+    }
     if (!launched) {
-        if (snapshotCreated) {
+        if (snapshotCreated && !keepFiles) {
             (void)Path_DeleteFilePath(snapshot.c_str()); // best effort
         }
-        if (guardCreated) {
+        if (guardCreated && !keepFiles) {
             DeleteFileW(wchTempFileName);
         }
         Globals.dwLastError = error ? error : ERROR_GEN_FAILURE;
@@ -13484,11 +13543,28 @@ static void _FinishSave(const FileSaveFlags fSaveFlags)
     InstallFileWatching(true);
 }
 
+// An automatic save asks nothing. Its failure stops the timer (the next edit restarts it) and is
+// reported once, until a save succeeds or the user saves.
+static bool s_bAutoSaveFailureReported = false;
+
+static void _ReportAutoSaveFailure()
+{
+    AutoSaveStop();
+    if (!s_bAutoSaveFailureReported) {
+        s_bAutoSaveFailureReported = true;
+        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
+    }
+}
+
 bool FileSave(FileSaveFlags fSaveFlags)
 {
     bool fSuccess = false;
     bool bWatchStopped = false;
     FileSaveFlags const passedFlags = fSaveFlags & (FSF_AutoSave | FSF_ShutDown); // reach EditSaveFile on every path
+    bool const bAutoSave = (fSaveFlags & FSF_AutoSave) != 0;
+    if (!bAutoSave) {
+        s_bAutoSaveFailureReported = false;
+    }
 
     EditFileIOStatus fioStatus = INIT_FILEIO_STATUS;
     fioStatus.iEncoding        = Encoding_GetCurrent();
@@ -13558,6 +13634,11 @@ bool FileSave(FileSaveFlags fSaveFlags)
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveCopy) && !Paths.CurrentFile.empty()) {
         if (IsFileReadOnly()) {
             UpdateToolbar();
+            if (bAutoSave) {
+                Globals.dwLastError = ERROR_FILE_READ_ONLY;
+                _ReportAutoSaveFailure();
+                return false;
+            }
             INT_PTR const answer = InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_READONLY_SAVE, Paths.CurrentFile.c_str());
             if (IsYesOkay(answer)) {
                 fSaveFlags |= FSF_SaveAs;
@@ -13569,6 +13650,10 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     // Save As...
     bool const bSaveAsDialog = (fSaveFlags & FSF_SaveAs) || (fSaveFlags & FSF_SaveCopy) || Paths.CurrentFile.empty();
+    if (bSaveAsDialog && bAutoSave) {
+        AutoSaveStop(); // an untitled document waits for the user to name it
+        return false;
+    }
     std::wstring filePath;
     if (bSaveAsDialog) {
 
@@ -13624,7 +13709,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
         _FinishSave(fSaveFlags);
 
         // if current file is settings/config file: ask to start
-        if (Flags.bSettingsFileSoftLocked && !IsAppClosing()) {
+        if (Flags.bSettingsFileSoftLocked && !IsAppClosing() && !bAutoSave) {
             ///~ LoadSettings(); NOT all settings will be applied ...
             WCHAR tch[256] = { L'\0' };
             if (Settings.SaveSettings) { LoadLngStringW(IDS_MUI_RELOADCFGSEX, tch, COUNTOF(tch)); }
@@ -13641,7 +13726,9 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     } else if (!fioStatus.bCancelDataLoss) {
 
-        if (bSaveAsDialog) {
+        if (bAutoSave) {
+            _ReportAutoSaveFailure();
+        } else if (bSaveAsDialog) {
             // Elevation and directory recreation below act on the current file, not the chosen one.
             InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, filePath.c_str());
         } else if (!s_bIsProcessElevated && (Globals.dwLastError == ERROR_ACCESS_DENIED)) {
@@ -13651,7 +13738,9 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     CloseApplication();
                 } else {
                     ResetEvent(s_hEventAppIsClosing);
-                    InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
+                    if (Globals.dwLastError != ERROR_TIMEOUT) {
+                        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
+                    }
                 }
             }
         } else if (Globals.dwLastError == ERROR_PATH_NOT_FOUND) {
@@ -13687,6 +13776,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     if (fSuccess) {
         AutoSaveStop();
+        s_bAutoSaveFailureReported = false;
     }
     else if (bWatchStopped && !Flags.bDoRelaunchElevated) {
         InstallFileWatching(true); // a failed save keeps the current file
@@ -14078,7 +14168,7 @@ static bool _StripElevationArgument(std::wstring& args)
 //  RelaunchElevated()
 //
 //
-bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs)
+bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs, HANDLE* phProcess)
 {
     if (!Flags.bDoRelaunchElevated ||
             s_bIsProcessElevated || s_IsThisAnElevatedRelaunch || s_bIsRunAsAdmin ||
@@ -14123,7 +14213,8 @@ bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs)
         GetStartupInfo(&si);
 
         SHELLEXECUTEINFO sei = { sizeof(SHELLEXECUTEINFO) };
-        sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_UNICODE | SEE_MASK_HMONITOR | SEE_MASK_NOZONECHECKS | SEE_MASK_WAITFORINPUTIDLE;
+        sei.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC | SEE_MASK_UNICODE | SEE_MASK_HMONITOR | SEE_MASK_NOZONECHECKS | SEE_MASK_WAITFORINPUTIDLE |
+                    (phProcess ? SEE_MASK_NOCLOSEPROCESS : 0);
         sei.hwnd = GetForegroundWindow();
         sei.hMonitor = MonitorFromWindow(sei.hwnd, MONITOR_DEFAULTTONEAREST);
         sei.lpVerb = L"runas";
@@ -14132,6 +14223,9 @@ bool RelaunchElevated(LPCWSTR lpNewCmdLnArgs)
         sei.lpDirectory = Paths.WorkingDirectory.c_str();
         sei.nShow = si.wShowWindow ? si.wShowWindow : SW_SHOWNORMAL;
         res = ShellExecuteExW(&sei);
+        if (res && phProcess) {
+            *phProcess = sei.hProcess; // may be null
+        }
         return res ? ERROR_SUCCESS : GetLastError();
     }();
     if (!res) {

@@ -193,6 +193,8 @@ BEGIN
                             "A beállításfájl csak olvasható - Kihagyás és beállítások felülbírálása?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Nincs létező beállításfájl\nAhhoz, hogy megtartsa a stílusbéli módosításokat, mentse a beállításokat most (F7) vagy menjen vissza a színkiemelés konfigurációjához (Ctrl+F12) és exportálja a stílusokat"
 END

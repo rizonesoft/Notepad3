@@ -474,6 +474,29 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] MiniPath with a target window that is busy or has a dialog open, launch a file: the Yes/No question appears themed; No cancels the launch.
 - [ ] MiniPath with a language pack (for example German): the message box buttons and texts; switch the Windows theme while a box is open: the box follows.
 
+## Survey fixes: elevated handoff, taskbar reply, automatic saves, fewer boxes
+
+- [ ] Relaunch as administrator (File menu) with a modified document, and save to a protected folder (`Yes` to the access-denied question): the elevated window shows the document (modified, or saved for the save case), then the original closes; `%TEMP%` has no `NP3*` snapshot left.
+- [ ] Same with an elevated Notepad3 already open on that file and `SingleFileInstance` on (and once with `ReuseWindow` on): a second elevated window with the snapshot opens; nothing is lost.
+- [ ] Cancel the UAC prompt: the original stays with the document modified and shows the elevation error once.
+- [ ] Relaunch an extensionless file named `Temp` (or `Local`): the elevated window shows that path in its title, not Untitled.
+- [ ] Taskbar Shift+Click on a Notepad3 button while its window is saving settings to a slow or locked INI: exactly one new window opens.
+- [ ] Periodic autosave on (short interval): a read-only file and a file on a removed drive show one warning, not one per interval; after an edit and another failure the warning does not repeat; a manual save (Ctrl+S) asks as usual; an untitled modified document opens no Save As from the timer.
+- [ ] With the INI locked exclusively by another program: start Notepad3 and use commands with "don't show again" messages: one INI read error box per session.
+- [ ] Drop three files of which two cannot be read (for example locked temp copies from an archive): one error box naming the count, the readable file opens.
+- [ ] Rectangular or multiple selection, then a command that does not support it (URL Encode, Copy Line, Replace in selection): a beep, no box; with Mute Message Beep, nothing.
+
+## PCRE2 backward search (`423106b54`)
+
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`.
+
+- [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
+- [ ] Overlapping matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 2-3, then 1-2.
+- [ ] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
+- [ ] A pattern with `\K` searched backward: the selection starts at the `\K` position.
+- [ ] Replace with `$1` after a backward find: the group of that match is inserted.
+- [ ] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

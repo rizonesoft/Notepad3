@@ -25,6 +25,7 @@ void TestSetSel(DocPos start, DocPos end) { selectedStart = start; selectedEnd =
 bool Sci_IsMultiOrRectangleSelection(void) { return multiSelection; }
 LONG InfoBoxLng(UINT type, LPCWSTR setting, UINT id, ...)
 { (void)type; (void)setting; (void)id; ++warnings; return 0; }
+void SelectionModeBeep(void) { ++warnings; }
 bool TestTimestampReplacement(HWND hwnd, LPCWSTR find, LPCWSTR replacement, UINT flags, bool selection, bool showInfo)
 {
     if (hwnd != (HWND)1 || wcscmp(find, L"timestamp-regular-expression") ||

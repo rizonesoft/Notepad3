@@ -2154,7 +2154,7 @@ void EditURLEncode(const bool isPathConvert)
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2232,7 +2232,7 @@ void EditURLDecode(const bool isPathConvert)
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2298,7 +2298,7 @@ void EditReplaceAllChr(const WCHAR chSearch, const WCHAR chReplace) {
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2345,7 +2345,7 @@ void EditBase64Code(HWND hwnd, const bool bEncode, cpi_enc_t cpi) {
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
     bool const bDecode = !bEncode;
@@ -2412,7 +2412,7 @@ static void _EditCChars(HWND hwnd, bool escape)
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2449,7 +2449,7 @@ void EditChar2Hex(HWND hwnd)
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2527,7 +2527,7 @@ void EditHex2Char(HWND hwnd)
         return;
     }
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -2849,7 +2849,7 @@ void EditModifyNumber(HWND hwnd, bool bIncrease)
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
     if (SciCall_IsSelectionEmpty()) {
@@ -3057,7 +3057,7 @@ void EditTabsToSpaces(int nTabWidth,bool bOnlyIndentingWS)
     }
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -3150,7 +3150,7 @@ void EditSpacesToTabs(int nTabWidth,bool bOnlyIndentingWS)
     }
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -3257,7 +3257,7 @@ void EditSpacesToTabs(int nTabWidth,bool bOnlyIndentingWS)
 static void  _EditMoveLines(bool bMoveUp)
 {
     if (Sci_IsMultiSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -3782,7 +3782,7 @@ static void _EditModifyLinesImpl(const PENCLOSESELDATA pEnclData, DocPos iResetP
 
 void EditModifyLines(const PENCLOSESELDATA pEnclData) {
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -3927,7 +3927,7 @@ static DocPos _LineEndWithoutTrailingBlanks(const DocPos iStartPos, const DocPos
 void EditAlignText(int nMode)
 {
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -4147,7 +4147,7 @@ void EditAlignText(int nMode)
 void EditEncloseSelection(LPCWSTR pszOpen, LPCWSTR pszClose) {
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -4861,7 +4861,7 @@ void EditCompressBlanks()
 
     } else if (Sci_IsMultiSelection()) {
         // @@@ not implemented
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELMULTI);
+        SelectionModeBeep();
     } else { // SC_SEL_LINES | SC_SEL_STREAM
         const DocPos iCurPos = SciCall_GetCurrentPos();
         const DocPos iAnchorPos = SciCall_GetAnchor();
@@ -4961,7 +4961,7 @@ void EditRemoveBlankLines(HWND hwnd, bool bMerge, bool bRemoveWhiteSpace)
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -5036,7 +5036,7 @@ void EditUniteDuplicateLines(HWND hwnd, bool bRemoveEmptyLines, bool bRemoveLast
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -5242,7 +5242,7 @@ void EditWrapToColumn(HWND hwnd, DocPosU nColumn)
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -5275,7 +5275,7 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
     UNREFERENCED_PARAMETER(hwnd);
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -5442,7 +5442,7 @@ void EditWrapToColumnEx(HWND hwnd, DocPosU nColumn)
 void EditSplitLines(HWND hwnd)
 {
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 
@@ -5486,7 +5486,7 @@ void EditJoinLinesEx(bool bPreserveParagraphs, bool bCRLF2Space)
     }
 
     if (Sci_IsMultiOrRectangleSelection()) {
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_SELRECTORMULTI);
+        SelectionModeBeep();
         return;
     }
 

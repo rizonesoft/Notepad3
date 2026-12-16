@@ -193,6 +193,8 @@ BEGIN
                             "O ficheiro de configuração é só de leitura - ignorar e sobrescrever definições?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Não foi encontrado nenhum ficheiro de configuração\nPara manter as suas modificações de estilo, guarde as definições agora (F7) ou regresse à configuração do esquema (Ctrl+F12) e exporte os seus estilos"
 END

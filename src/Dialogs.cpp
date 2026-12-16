@@ -2416,13 +2416,19 @@ static void _FileMRU_ContextMenu(HWND hwnd, HWND hwndLV, LPARAM lParam)
     DestroyMenu(hMenu);
 }
 
+// The list is refreshing or changed under the user's action: a beep asks for another try.
+static void _FileMRU_BeepRetry()
+{
+    SimpleBeep();
+}
+
 // Handles the context menu commands; returns true if the dialog has to be closed with IDOK.
 static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
 {
     FileMRUDialogData* const data = _FileMRU_Data(hwnd);
     if (!data || data->closed) { return false; }
     if (!data->ready) {
-        InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY);
+        _FileMRU_BeepRetry();
         return false;
     }
     unsigned long const generation = data->generation;
@@ -2432,7 +2438,7 @@ static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
     std::wstring path;
     DWORD const selected = _FileMRU_GetSelectedPath(hwndLV, path, &item);
     if (data->closed || data->generation != generation) {
-        if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+        if (!data->closed) { _FileMRU_BeepRetry(); }
         return false;
     }
     if (selected == ERROR_SUCCESS) {
@@ -2468,7 +2474,7 @@ static bool _FileMRU_HandleContextCmd(HWND hwnd, HWND hwndLV, UINT idCmd)
             std::wstring renamed;
             if (OpenFileDlg(hwnd, renamed, path.c_str()) && !renamed.empty()) {
                 if (data->closed || data->generation != generation) {
-                    if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+                    if (!data->closed) { _FileMRU_BeepRetry(); }
                     break;
                 }
                 data->output->swap(renamed);
@@ -2604,7 +2610,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
     FileMRUDialogData* const data = _FileMRU_Data(hwnd);
     if (!data || data->closed) { return; }
     if (!data->ready) {
-        InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY);
+        _FileMRU_BeepRetry();
         return;
     }
     unsigned long const generation = data->generation;
@@ -2613,7 +2619,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
     int item = -1;
     DWORD const error = _FileMRU_GetSelectedPath(hwndLV, path, &item);
     if (data->closed || data->generation != generation) {
-        if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+        if (!data->closed) { _FileMRU_BeepRetry(); }
         return;
     }
     if (error != ERROR_SUCCESS) {
@@ -2637,7 +2643,7 @@ static void _FileMRU_HandleSelection(HWND hwnd, HWND hwndLV, UINT command)
         LONG const answer = IsYesOkay(command) ? InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_ERR_MRUDLG)
                             : ((current == item) ? IDNO : IDYES);
         if (data->closed || data->generation != generation) {
-            if (!data->closed) { InfoBoxLastError(L"FileMRUDlg", ERROR_RETRY); }
+            if (!data->closed) { _FileMRU_BeepRetry(); }
             return;
         }
         if (IsYesOkay(answer)) { MRU_Delete(Globals.pFileMRU, item); }

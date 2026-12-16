@@ -100,17 +100,23 @@ static void CheckLock(bool write)
     openError = 0;
     lockError = ERROR_LOCK_VIOLATION;
     CHECK(acquire(iniPath, testOverlapped) == INVALID_HANDLE_VALUE);
-    CHECK(openCalls == 3 && lockCalls == 2 && closeCalls == 2 && reports == 2);
-    CHECK(reportedError == ERROR_LOCK_VIOLATION);
-    CHECK(wcscmp(reportedMessage, write
-          ? L"AcquireWriteFileLock(C:\\settings with spaces\\Notepad3.ini): NO EXCLUSIVE LOCK ACQUIRED!"
-          : L"AcquireReadFileLock(C:\\settings with spaces\\Notepad3.ini): NO READER LOCK ACQUIRED!") == 0);
+    // every failed write is shown, a failed read only once per session
+    CHECK(openCalls == 3 && lockCalls == 2 && closeCalls == 2 && reports == (write ? 2 : 1));
+    if (write) {
+        CHECK(reportedError == ERROR_LOCK_VIOLATION);
+        CHECK(wcscmp(reportedMessage, L"AcquireWriteFileLock(C:\\settings with spaces\\Notepad3.ini): NO EXCLUSIVE LOCK ACQUIRED!") == 0);
+    }
 }
 
 int main()
 {
     CheckLock(false);
     CheckLock(true);
+    // later read failures of the session go to the debugger output only
+    openCalls = lockCalls = closeCalls = reports = 0;
+    expectWrite = false;
+    lockError = ERROR_LOCK_VIOLATION;
+    CHECK(AcquireReadFileLock(iniPath, testOverlapped) == INVALID_HANDLE_VALUE && reports == 0);
     if (failures) return 1;
     std::puts("INI file lock tests passed.");
     return 0;

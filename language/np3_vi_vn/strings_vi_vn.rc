@@ -193,6 +193,8 @@ BEGIN
                             "Tệp cấu hình chỉ đọc. Có muốn bỏ qua cài đặt và ghi đè không?"
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+    IDS_MUI_RELAUNCH_UNCONFIRMED
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Không tìm thấy tệp cấu hình hiện tại\nĐể giữ các thay đổi kiểu, hãy lưu cài đặt ngay bây giờ (F7) hoặc quay lại cấu hình chủ đề (Ctrl+F12) để xuất kiểu"
 END

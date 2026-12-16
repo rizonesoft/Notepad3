@@ -23,7 +23,7 @@ static int beginCount, endCount, warningCount;
 static LONG BeginUndoActionSelection() { ++beginCount; return 0; }
 static void EndUndoActionSelection(LONG) { ++endCount; }
 static bool Sci_IsMultiOrRectangleSelection() { return multiSelection; }
-static void InfoBoxLng(unsigned, void*, int) { ++warningCount; }
+static void SelectionModeBeep() { ++warningCount; }
 static bool SciCall_IsSelectionEmpty() { return selectionStart == selectionEnd; }
 static void SciCall_SelectAll() { selectionStart = 0; selectionEnd = static_cast<DocPos>(document.size()); }
 static DocPos SciCall_GetCurrentPos() { return currentPos; }

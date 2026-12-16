@@ -272,6 +272,11 @@ inline void AttentionBeep(UINT uType)
         MessageBeep(uType & MB_ICONMASK);
     }
 }
+// A command that does not apply to a rectangular or multiple selection only beeps.
+inline void SelectionModeBeep()
+{
+    SimpleBeep();
+}
 
 inline void DialogEnableControl(HWND hdlg, int id, bool b)
 {
