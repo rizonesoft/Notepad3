@@ -24,18 +24,18 @@ Both administrators are volunteers acting in a personal capacity.
 <tr>
   <th>Name</th>
   <th>Role</th>
-<tr>
+</tr>
 </thead>
 <tbody>
 <tr>
-  <td>
+  <td markdown="block">
 
   Nicholas Wilson<br/>
   `nicholas@nicholaswilson.me.uk`<br/>
   Currently of Microsoft Research Cambridge, UK
 
   </td>
-  <td>
+  <td markdown="block">
 
   * General project administration & maintenance
   * Release management
@@ -44,14 +44,14 @@ Both administrators are volunteers acting in a personal capacity.
   </td>
 </tr>
 <tr>
-  <td>
+  <td markdown="block">
 
   Zoltán Herczeg<br/>
   `hzmester@freemail.hu`<br/>
   Currently of the University of Szeged, Hungary
 
   </td>
-  <td>
+  <td markdown="block">
 
   * Code maintenance
   * Ownership of `sljit` and PCRE2's JIT
@@ -77,26 +77,36 @@ All names listed alphabetically.
 
 ### Contributors to PCRE2
 
-This list includes names up until the PCRE2 10.48 release. New names will be
+This list includes names up until the PCRE2 10.50 release. New names will be
 added from the Git history on each release.
 
+    Femi Adeniran
     Ilia Alshanetsky
+    anon5376
     Bernard Assan
+    Yang Bai
     Scott Bell
     Carlo Marcelo Arenas Belón
     Edward Betts
+    Nikhil Bharti
     Jan-Willem Blokland
     Ross Burton
+    Shurong Cao
     Dmitry Cherniachenko
     Alexey Chupahin
     Jessica Clarke
     Alejandro Colomar
+    Marcus Comstedt
     Jeremie Courreges-Anglas
     Addison Crump
     Weixie Cui
+    Giuseppe D'Angelo
+    Akash Deshmukh
     Alex Dowad
+    Alexander Egorov
     Daniel Engberg
     Marco Feuerstein
+    fhgffy
     Daniel Richard G
     Isaac Oscar Gariano
     David Gaussmann
@@ -117,13 +127,18 @@ added from the Git history on each release.
     Srijan Keshri
     Yunho Kim
     Joshua Kinard
+    Justin King
     David Korczynski
     Uwe Korn
     Jonas Kvinge
     Kristian Larsson
+    Wei-Lun Li
     Lin Runze
     Kai Lu
+    mahailiang
     Behzod Mansurov
+    Vladimír Marek
+    Peter Marreck
     Brian McKenna
     B. Scott Michel
     Greg Minshall
@@ -133,19 +148,27 @@ added from the Git history on each release.
     Marc Mutz
     Kartik Naik
     NaN
+    Sagar Narayan
     Fabio Pagani
+    Manohar Paturi
+    Perennos
     Christian Persch
     Alex Reinking
     Joshua Rogers
     Tristan Ross
     William A Rowe Jr
     Rocco Ruscitti
+    saudademjj
+    Christian Schmitz
     David Seifert
     Yaakov Selkowitz
     Rich Siegel
     Karl Skomski
+    Jorg Adam Sowa
     Maciej Sroczyński
     Wolfgang Stöggl
+    Christian Svensson
+    Filippo Tedeschi
     Thomas Tempelmann
     Greg Thain
     Lucas Trzesniewski
@@ -159,7 +182,10 @@ added from the Git history on each release.
     Carl Weaver
     Chris Wilson
     Amin Yahyaabadi
+    Naoya Yamashita
     Joe Zhang
+    Albert ZHANG Tongjun
+    Dirk Zimmermann
 
 ### Contributors to PCRE1
 

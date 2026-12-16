@@ -42,9 +42,9 @@ POSSIBILITY OF SUCH DAMAGE.
 /* The current PCRE version information. */
 
 #define PCRE2_MAJOR           10
-#define PCRE2_MINOR           49
+#define PCRE2_MINOR           50
 #define PCRE2_PRERELEASE      
-#define PCRE2_DATE            2026-09-28
+#define PCRE2_DATE            2026-12-14
 
 /* When an application links to a PCRE2 DLL in Windows, the symbols that are
 imported have to be identified as such. When building PCRE2, the appropriate
@@ -439,6 +439,16 @@ released, the numbers must not be changed. */
 #define PCRE2_ERROR_DIFFSUBSOPTIONS   (-74)
 #define PCRE2_ERROR_BAD_BACKSLASH_K   (-75)
 #define PCRE2_ERROR_PARTIALSUBS       (-76)
+#define PCRE2_ERROR_BADOFFSETLIMITVALUE (-77)
+#define PCRE2_ERROR_FRESHMATCHDATA    (-78)
+
+
+/* The maximum error code that a match callout may return for
+application-defined errors. Match callout return values from here downwards
+are passed unchanged to the caller of the matching function (as are also
+PCRE2_ERROR_CALLOUT and PCRE2_ERROR_NOMATCH). */
+
+#define PCRE2_ERROR_CALLOUT_MAX (-1000)
 
 
 /* Request types for pcre2_pattern_info() */
@@ -653,6 +663,14 @@ PCRE2_EXP_DECL pcre2_compile_context *PCRE2_CALL_CONVENTION \
 PCRE2_EXP_DECL void PCRE2_CALL_CONVENTION \
   pcre2_compile_context_free(pcre2_compile_context *); \
 PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_bsr(pcre2_compile_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_max_pattern_length(pcre2_compile_context *, PCRE2_SIZE *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_newline(pcre2_compile_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_parens_nest_limit(pcre2_compile_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
   pcre2_set_bsr(pcre2_compile_context *, uint32_t); \
 PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
   pcre2_set_character_tables(pcre2_compile_context *, const uint8_t *); \
@@ -675,6 +693,14 @@ PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
   pcre2_set_optimize(pcre2_compile_context *, uint32_t);
 
 #define PCRE2_MATCH_CONTEXT_FUNCTIONS \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_depth_limit(pcre2_match_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_heap_limit(pcre2_match_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_match_limit(pcre2_match_context *, uint32_t *); \
+PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
+  pcre2_get_offset_limit(pcre2_match_context *, PCRE2_SIZE *); \
 PCRE2_EXP_DECL pcre2_match_context *PCRE2_CALL_CONVENTION \
   pcre2_match_context_copy(pcre2_match_context *); \
 PCRE2_EXP_DECL pcre2_match_context *PCRE2_CALL_CONVENTION \
@@ -771,6 +797,8 @@ PCRE2_EXP_DECL PCRE2_SIZE *PCRE2_CALL_CONVENTION \
   pcre2_get_ovector_pointer(pcre2_match_data *); \
 PCRE2_EXP_DECL PCRE2_SIZE PCRE2_CALL_CONVENTION \
   pcre2_get_startchar(pcre2_match_data *); \
+PCRE2_EXP_DECL PCRE2_SPTR PCRE2_CALL_CONVENTION \
+  pcre2_get_subject(pcre2_match_data *, PCRE2_SIZE *); \
 PCRE2_EXP_DECL int PCRE2_CALL_CONVENTION \
   pcre2_next_match(pcre2_match_data *, PCRE2_SIZE *, uint32_t *);
 
@@ -930,13 +958,22 @@ pcre2_compile are called by application code. */
 #define pcre2_general_context_copy            PCRE2_SUFFIX(pcre2_general_context_copy_)
 #define pcre2_general_context_create          PCRE2_SUFFIX(pcre2_general_context_create_)
 #define pcre2_general_context_free            PCRE2_SUFFIX(pcre2_general_context_free_)
+#define pcre2_get_bsr                         PCRE2_SUFFIX(pcre2_get_bsr_)
+#define pcre2_get_depth_limit                 PCRE2_SUFFIX(pcre2_get_depth_limit_)
 #define pcre2_get_error_message               PCRE2_SUFFIX(pcre2_get_error_message_)
+#define pcre2_get_heap_limit                  PCRE2_SUFFIX(pcre2_get_heap_limit_)
 #define pcre2_get_mark                        PCRE2_SUFFIX(pcre2_get_mark_)
 #define pcre2_get_match_data_heapframes_size  PCRE2_SUFFIX(pcre2_get_match_data_heapframes_size_)
 #define pcre2_get_match_data_size             PCRE2_SUFFIX(pcre2_get_match_data_size_)
+#define pcre2_get_match_limit                 PCRE2_SUFFIX(pcre2_get_match_limit_)
+#define pcre2_get_max_pattern_length          PCRE2_SUFFIX(pcre2_get_max_pattern_length_)
+#define pcre2_get_newline                     PCRE2_SUFFIX(pcre2_get_newline_)
+#define pcre2_get_offset_limit                PCRE2_SUFFIX(pcre2_get_offset_limit_)
 #define pcre2_get_ovector_pointer             PCRE2_SUFFIX(pcre2_get_ovector_pointer_)
 #define pcre2_get_ovector_count               PCRE2_SUFFIX(pcre2_get_ovector_count_)
+#define pcre2_get_parens_nest_limit           PCRE2_SUFFIX(pcre2_get_parens_nest_limit_)
 #define pcre2_get_startchar                   PCRE2_SUFFIX(pcre2_get_startchar_)
+#define pcre2_get_subject                     PCRE2_SUFFIX(pcre2_get_subject_)
 #define pcre2_jit_compile                     PCRE2_SUFFIX(pcre2_jit_compile_)
 #define pcre2_jit_match                       PCRE2_SUFFIX(pcre2_jit_match_)
 #define pcre2_jit_free_unused_memory          PCRE2_SUFFIX(pcre2_jit_free_unused_memory_)
