@@ -466,6 +466,14 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] MiniPath Open With / Quick View on a folder whose path has a blank: the target program gets the folder path.
 - [ ] Search in Files from a file in a drive root and in a folder with a blank: grepWin's search path is the folder (a root shows as `D:\.`), as before.
 
+## Toolbar variants and MiniPath message boxes
+
+- [ ] Notepad3 with a read-only INI (or `/f0`): View > Toolbar > select a custom bitmap that has `<name>Hot.bmp` and `<name>Disabled.bmp` beside it: hover and disabled buttons use the new variants; then a bitmap without variants: no old variant remains.
+- [ ] MiniPath in dark mode and in light mode: an error message (for example Go To a nonexistent directory, or File > Save Settings with a read-only INI): the box has the MiniPath title or the message title, the warning or error icon, the wrapped text, a dark title bar, background and button in dark mode; Enter and Esc close it.
+- [ ] MiniPath with an existing MiniPath window that has a dialog open, start a second MiniPath: the Yes/No question appears themed (dark in dark mode) before the language DLL is loaded; Yes opens another window, No and Esc do not.
+- [ ] MiniPath with a target window that is busy or has a dialog open, launch a file: the Yes/No question appears themed; No cancels the launch.
+- [ ] MiniPath with a language pack (for example German): the message box buttons and texts; switch the Windows theme while a box is open: the box follows.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

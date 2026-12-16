@@ -291,6 +291,18 @@ BEGIN
     PUSHBUTTON      "Annuler",IDCANCEL,153,64,50,14
 END
 
+IDD_MSGBOX DIALOGEX 0, 0, 244, 64
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "MiniPath"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_MSGBOXICON,"Static",SS_ICON,7,7,21,20
+    LTEXT           "",IDC_MSGBOXTEXT,35,7,202,30,SS_NOPREFIX
+    DEFPUSHBUTTON   "OK",IDOK,187,43,50,14
+    PUSHBUTTON      "&Yes",IDYES,131,43,50,14
+    PUSHBUTTON      "&No",IDNO,187,43,50,14
+END
+
 
 /////////////////////////////////////////////////////////////////////////////
 //

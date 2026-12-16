@@ -44,6 +44,8 @@ bool NewDirDlg(HWND,std::wstring&);
 INT_PTR CALLBACK FindWinDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
 INT_PTR CALLBACK FindTargetDlgProc(HWND, UINT, WPARAM, LPARAM) noexcept;
 
+// A message box on the IDD_MSGBOX template that follows dark mode; type: MB_OK or MB_YESNO and an MB_ICON* value.
+int  ThemedMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR title, UINT type);
 int  ErrorMessage(int, UINT, ...);
 DWORD MsgBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
 

@@ -3505,13 +3505,15 @@ static void _UpdateToolbarBitmapVariant(LPCWSTR directory, LPCWSTR filename, std
         return;
     }
     if (IsExistingFile(data.dwFileAttributes)) {
-        if (_SetToolbarBitmapPath(target, candidate.c_str())) {
+        if (_SetToolbarBitmapPath(target, candidate.c_str()) && Globals.bCanSaveIniFile) {
             IniFileSetString(Paths.IniFile.c_str(), L"Toolbar Images", key, target.c_str());
         }
     }
     else {
         target.clear();
-        IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", key, false);
+        if (Globals.bCanSaveIniFile) {
+            IniFileDelete(Paths.IniFile.c_str(), L"Toolbar Images", key, false);
+        }
     }
 }
 
@@ -3543,13 +3545,12 @@ bool SelectExternalToolBar(HWND hwnd)
         IniFileSetString(Paths.IniFile.c_str(), L"Toolbar Images", L"BitmapDefault", g_tchToolbarBitmap.c_str());
     }
 
-    if (Globals.bCanSaveIniFile) {
-        LPCWSTR const name = Path_FindFileNamePath(filePath.c_str());
-        std::wstring const baseName(name, Path_FindExtensionPath(filePath.c_str()));
-        std::wstring const directory(Path_DirectoryViewText(filePath.c_str()));
-        _UpdateToolbarBitmapVariant(directory.c_str(), (baseName + L"Hot.bmp").c_str(), g_tchToolbarBitmapHot, L"BitmapHot");
-        _UpdateToolbarBitmapVariant(directory.c_str(), (baseName + L"Disabled.bmp").c_str(), g_tchToolbarBitmapDisabled, L"BitmapDisabled");
-    }
+    // the variants follow the choice for the session, also without a writable INI
+    LPCWSTR const name = Path_FindFileNamePath(filePath.c_str());
+    std::wstring const baseName(name, Path_FindExtensionPath(filePath.c_str()));
+    std::wstring const directory(Path_DirectoryViewText(filePath.c_str()));
+    _UpdateToolbarBitmapVariant(directory.c_str(), (baseName + L"Hot.bmp").c_str(), g_tchToolbarBitmapHot, L"BitmapHot");
+    _UpdateToolbarBitmapVariant(directory.c_str(), (baseName + L"Disabled.bmp").c_str(), g_tchToolbarBitmapDisabled, L"BitmapDisabled");
 
     Settings.ToolBarTheme = 2;
     return true;

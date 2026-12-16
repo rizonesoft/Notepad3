@@ -2817,6 +2817,168 @@ INT_PTR CALLBACK FindTargetDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lPar
 
 //=============================================================================
 //
+//  ThemedMessageBox()
+//
+struct MSGBOXPARAM {
+    LPCWSTR text;
+    LPCWSTR title;
+    UINT    type;
+};
+
+static bool _MsgBoxIsYesNo(UINT type)
+{
+    return (type & MB_TYPEMASK) == MB_YESNO;
+}
+
+static void _MsgBoxApplyDarkMode(HWND hwnd)
+{
+#ifdef D_NP3_WIN10_DARK_MODE
+    if (IsDarkModeSupported()) {
+        bool const darkModeEnabled = CheckDarkModeEnabled();
+        AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
+        RefreshTitleBarThemeColor(hwnd);
+        AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDYES, IDNO });
+    }
+#else
+    (void)hwnd;
+#endif
+}
+
+static INT_PTR CALLBACK _MsgBoxDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept
+{
+    switch (umsg) {
+    case WM_INITDIALOG: {
+        auto const* const box = reinterpret_cast<const MSGBOXPARAM*>(lParam);
+        SetWindowLongPtr(hwnd, DWLP_USER, static_cast<LONG_PTR>(box->type));
+        if (*box->title) {
+            SetWindowText(hwnd, box->title);
+        }
+
+        LPCWSTR iconId = IDI_INFORMATION;
+        switch (box->type & MB_ICONMASK) {
+        case MB_ICONQUESTION:
+            iconId = IDI_QUESTION;
+            break;
+        case MB_ICONEXCLAMATION:
+            iconId = IDI_WARNING;
+            break;
+        case MB_ICONERROR:
+            iconId = IDI_ERROR;
+            break;
+        default:
+            break;
+        }
+        HWND const hIcon = GetDlgItem(hwnd, IDC_MSGBOXICON);
+        RECT rcIcon;
+        GetClientRect(hIcon, &rcIcon);
+        HICON icon = nullptr;
+        if (SUCCEEDED(LoadIconWithScaleDown(nullptr, iconId, rcIcon.right, rcIcon.bottom, &icon))) {
+            SendMessage(hIcon, STM_SETICON, reinterpret_cast<WPARAM>(icon), 0);
+        }
+
+        // the text wraps at the template width; the dialog grows by the extra height
+        HWND const hText = GetDlgItem(hwnd, IDC_MSGBOXTEXT);
+        SetWindowText(hText, box->text);
+        RECT rcText;
+        GetWindowRect(hText, &rcText);
+        int const textWidth = rcText.right - rcText.left;
+        int const textHeight = rcText.bottom - rcText.top;
+        HDC const hdc = GetDC(hText);
+        HGDIOBJ const oldFont = SelectObject(hdc, reinterpret_cast<HFONT>(SendMessage(hText, WM_GETFONT, 0, 0)));
+        RECT rcCalc = { 0, 0, textWidth, 0 };
+        DrawText(hdc, box->text, -1, &rcCalc, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX | DT_EDITCONTROL);
+        SelectObject(hdc, oldFont);
+        ReleaseDC(hText, hdc);
+        int const dy = std::max<int>(0, rcCalc.bottom - textHeight);
+        SetWindowPos(hText, nullptr, 0, 0, textWidth, textHeight + dy, SWP_NOMOVE | SWP_NOZORDER);
+
+        bool const yesNo = _MsgBoxIsYesNo(box->type);
+        for (int const id : { IDOK, IDYES, IDNO }) {
+            HWND const hBtn = GetDlgItem(hwnd, id);
+            if ((id == IDOK) == yesNo) {
+                ShowWindow(hBtn, SW_HIDE);
+                EnableWindow(hBtn, FALSE);
+                continue;
+            }
+            RECT rc;
+            GetWindowRect(hBtn, &rc);
+            MapWindowPoints(HWND_DESKTOP, hwnd, reinterpret_cast<LPPOINT>(&rc), 2);
+            SetWindowPos(hBtn, nullptr, rc.left, rc.top + dy, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+        }
+        RECT rcDlg;
+        GetWindowRect(hwnd, &rcDlg);
+        SetWindowPos(hwnd, nullptr, 0, 0, rcDlg.right - rcDlg.left, rcDlg.bottom - rcDlg.top + dy, SWP_NOMOVE | SWP_NOZORDER);
+
+        _MsgBoxApplyDarkMode(hwnd);
+        CenterDlgInParent(hwnd);
+        MessageBeep(box->type & MB_ICONMASK);
+
+        int const defaultId = yesNo ? IDYES : IDOK;
+        SendMessage(hwnd, DM_SETDEFID, static_cast<WPARAM>(defaultId), 0);
+        SetFocus(GetDlgItem(hwnd, defaultId));
+        return FALSE;
+    }
+
+    case WM_DESTROY: {
+        auto const icon = reinterpret_cast<HICON>(SendDlgItemMessage(hwnd, IDC_MSGBOXICON, STM_GETICON, 0, 0));
+        if (icon) {
+            DestroyIcon(icon);
+        }
+        return FALSE;
+    }
+
+#ifdef D_NP3_WIN10_DARK_MODE
+    CASE_WM_CTLCOLOR_SET:
+        if (UseDarkMode()) {
+            return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam));
+        }
+        break;
+
+    case WM_SETTINGCHANGE:
+        if (IsDarkModeSupported() && IsColorSchemeChangeMessage(lParam)) {
+            SendMessage(hwnd, WM_THEMECHANGED, 0, 0);
+        }
+        break;
+
+    case WM_THEMECHANGED:
+        _MsgBoxApplyDarkMode(hwnd);
+        InvalidateRect(hwnd, nullptr, TRUE);
+        break;
+#endif
+
+    case WM_COMMAND:
+        switch (LOWORD(wParam)) {
+        case IDOK:
+        case IDYES:
+        case IDNO:
+            EndDialog(hwnd, LOWORD(wParam));
+            return TRUE;
+        case IDCANCEL: // Esc and the close box: No for a question, as the system box offers no cancel
+            EndDialog(hwnd, _MsgBoxIsYesNo(static_cast<UINT>(GetWindowLongPtr(hwnd, DWLP_USER))) ? IDNO : IDOK);
+            return TRUE;
+        default:
+            break;
+        }
+        break;
+
+    default:
+        break;
+    }
+    return FALSE;
+}
+
+int ThemedMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR title, UINT type)
+{
+    MSGBOXPARAM box = { text, title, type };
+    // the startup question comes before the language resources are loaded: use the built-in ones
+    HINSTANCE const resources = g_hLngResContainer ? g_hLngResContainer : g_hInstance;
+    return static_cast<int>(ThemedDialogBoxParam(resources, MAKEINTRESOURCE(IDD_MSGBOX), hwnd,
+                                                 _MsgBoxDlgProc, reinterpret_cast<LPARAM>(&box)));
+}
+
+
+//=============================================================================
+//
 //  ErrorMessage()
 //
 int ErrorMessage(int iLevel, UINT uIdMsg, ...) {
@@ -2849,9 +3011,7 @@ int ErrorMessage(int iLevel, UINT uIdMsg, ...) {
     HWND focus = GetFocus();
     HWND hwnd = focus ? focus : hwndMain;
 
-    // deprecated:
-    LANGID const langID = GetLangIdByLocaleName(g_UsedLngLocaleName);
-    return MessageBoxEx(hwnd, szText, szTitle, MB_SETFOREGROUND | iIcon, langID);
+    return ThemedMessageBox(hwnd, szText, szTitle, MB_OK | iIcon);
 }
 
 
@@ -2892,7 +3052,7 @@ DWORD MsgBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID)
         HWND focus = GetFocus();
         HWND hwnd = focus ? focus : hwndMain;
 
-        MessageBoxEx(hwnd, displayBuf.c_str(), L"MiniPath - ERROR", MB_ICONERROR, langID);
+        ThemedMessageBox(hwnd, displayBuf.c_str(), L"MiniPath - ERROR", MB_OK | MB_ICONERROR);
 
         LocalFree(lpMsgBuf); // LocalAlloc()
     }
