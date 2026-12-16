@@ -365,18 +365,19 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
       }
     }
     else {
-      // PCRE2 has no native backward search. Try each start position so
-      // overlapping matches and constructs such as \K respect the range.
+      // PCRE2 has no native backward search. Try each start position downward
+      // from the range end, so overlapping matches and constructs such as \K
+      // respect the range. PCRE2_ANCHORED at match time rules out the JIT path:
+      // stopping at the first match keeps the cost at the distance to it.
       pcre2_set_offset_limit(m_MatchContext, static_cast<PCRE2_SIZE>(rangeEnd));
 
-      std::vector<PCRE2_SIZE> savedOvec;
-      PCRE2_SIZE searchStart = static_cast<PCRE2_SIZE>(rangeBeg);
-      while (searchStart <= static_cast<PCRE2_SIZE>(rangeEnd)) {
-        int rc = pcre2_match(
+      Sci::Position searchStart = rangeEnd;
+      while (searchStart >= rangeBeg) {
+        int const rc = pcre2_match(
           m_CompiledPattern,
           docBegPtr,
           docLen,
-          searchStart,
+          static_cast<PCRE2_SIZE>(searchStart),
           matchOptions | PCRE2_ANCHORED,
           m_MatchData,
           m_MatchContext
@@ -384,28 +385,20 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
 
         if (rc < 0 && rc != PCRE2_ERROR_NOMATCH) throw RegexError();  // e.g. match/depth limit
         if (rc > 0) {
-          PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(m_MatchData);
+          // m_MatchData keeps this match's captures for SubstituteByPosition.
+          PCRE2_SIZE const* const ovector = pcre2_get_ovector_pointer(m_MatchData);
           Sci::Position const pos = SciPos(ovector[0]);
-          Sci::Position const savedPos = savedOvec.empty() ? SciPos(-1) : SciPos(savedOvec[0]);
-          if ((pos >= rangeBeg) && (pos <= rangeEnd) && (pos >= savedPos)) {
-            size_t const ovecSize = static_cast<size_t>(pcre2_get_ovector_count(m_MatchData)) * 2;
-            savedOvec.assign(ovector, ovector + ovecSize);
+          if ((pos >= rangeBeg) && (pos <= rangeEnd)) {
+            m_MatchPos = pos;
+            m_MatchLen = SciPos(ovector[1]) - pos;
+            break;
           }
         }
 
-        PCRE2_SIZE const nextSearchStart = static_cast<PCRE2_SIZE>(
-          doc->MovePositionOutsideChar(SciPos(searchStart + 1), 1, true));
-        if (nextSearchStart <= searchStart) break;
-        searchStart = nextSearchStart;
-      }
-
-      // Restore the last match's captures for SubstituteByPosition.
-      if (!savedOvec.empty()) {
-        memcpy(pcre2_get_ovector_pointer(m_MatchData),
-               savedOvec.data(),
-               savedOvec.size() * sizeof(PCRE2_SIZE));
-        m_MatchPos = SciPos(savedOvec[0]);
-        m_MatchLen = SciPos(savedOvec[1]) - m_MatchPos;
+        // the document start maps to itself, which ends the loop
+        Sci::Position const prevSearchStart = doc->MovePositionOutsideChar(searchStart - 1, -1, true);
+        if (prevSearchStart >= searchStart) break;
+        searchStart = prevSearchStart;
       }
     }
   }
