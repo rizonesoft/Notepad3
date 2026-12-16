@@ -194,8 +194,6 @@
 #define IDS_MUI_EXPORT_FAIL             14017
 #define IDS_MUI_REGEX_INVALID           14018
 #define IDS_MUI_DROP_NO_FILE            14019
-#define IDS_MUI_SELMULTI                14020
-#define IDS_MUI_SELRECTORMULTI          14021
 #define IDS_MUI_INIFILE_READONLY        14022
 #define IDS_MUI_DOCUMENT_VIEWONLY       14023
 #define IDS_MUI_ASK_CLEAR_UNDO          14024

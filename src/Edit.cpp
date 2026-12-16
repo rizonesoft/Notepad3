@@ -1601,7 +1601,7 @@ bool EditSaveFile(
     // (these are CPU-bound operations that don't need the file handle;
     //  doing them here minimizes the time the file is held open)
     // an auto-save leaves the document as it is
-    if (!(fSaveFlags & FSF_AutoSave)) {
+    if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
 
         // ensure consistent line endings
         if (Settings.FixLineEndings) {

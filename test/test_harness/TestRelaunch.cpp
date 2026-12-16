@@ -80,8 +80,11 @@ static int Encoding_GetCurrent() { return 0; }
 static int Encoding_GetNameW(int, LPWSTR output, size_t capacity) {
     return SUCCEEDED(StringCchCopyW(output, capacity, L"UTF-8")) ? 5 : 0;
 }
-static bool FileIO(bool, LPCWSTR path, EditFileIOStatus*, FileLoadFlags, FileSaveFlags, bool) {
+DEFINE_ENUM_FLAG_OPERATORS(FileSaveFlags)
+static FileSaveFlags snapshotFlags;
+static bool FileIO(bool, LPCWSTR path, EditFileIOStatus*, FileLoadFlags, FileSaveFlags flags, bool) {
     ++snapshotSaves;
+    snapshotFlags = flags;
     snapshotPath = path ? path : L"";
     if (!snapshotSaveSuccess) { Globals.dwLastError = ERROR_WRITE_FAULT; }
     return snapshotSaveSuccess;
@@ -209,6 +212,7 @@ int main() {
     EditFileIOStatus status{};
     CHECK(DoElevatedRelaunch(&status, true));
     CHECK(snapshotSaves == 1 && snapshotLaunches == 1 && saveDone == 1);
+    CHECK(snapshotFlags == (FSF_SaveCopy | FSF_AsIs)); // the snapshot is the document as it is
     CHECK(snapshotPath == L"C:\\Temp\\NP3A123.txt");
     CHECK(snapshotArgs == L"/QS /UTF-8 /pos 1,2,300,400,96,0 /g 3,5 /tmpfbuf=\"C:\\Temp\\NP3A123.txt\"  \"C:\\Work\\document.txt\"");
     CHECK(waits == 1 && waitTimeout == RELAUNCH_LOADED_TIMEOUT_MS && deletedFiles == 0 && deletedSnapshots == 0);

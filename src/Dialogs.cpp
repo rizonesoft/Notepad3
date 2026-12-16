@@ -5564,9 +5564,14 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     sei.hwnd = hwnd;
     sei.lpDirectory = Paths.WorkingDirectory.c_str();
     sei.nShow = SW_SHOWNORMAL;
-    if (!bExecInstaller) {
+    auto const openUpdateCheck = [&sei]() {
         sei.lpFile = VERSION_UPDATE_CHECK;
-        ShellExecuteExW(&sei);
+        if (!ShellExecuteExW(&sei)) {
+            InfoBoxLastError(L"DialogAdminExe", GetLastError());
+        }
+    };
+    if (!bExecInstaller) {
+        openUpdateCheck();
         return;
     }
     if (Settings2.AdministrationTool.empty()) { return; }
@@ -5597,8 +5602,7 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     }
     // the tool is missing or does not start
     if (IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.NoAdminTool, IDS_MUI_ERR_ADMINEXE))) {
-        sei.lpFile = VERSION_UPDATE_CHECK;
-        ShellExecuteExW(&sei);
+        openUpdateCheck();
     }
 }
 

@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "Táto operácia nemôže byť vykonaná s týmto výberom"
-    IDS_MUI_SELMULTI        "Táto operácia nemôže byť vykonaná s viacnásobným výberom"
-    IDS_MUI_SELRECTORMULTI  "Táto operácia nemôže byť vykonaná s obdĺžnikovým alebo viacnásobným výberom"
     IDS_MUI_BUFFERTOOSMALL  "Túto operáciu nie je možné vykonať (riadky sú príliš dlhé)"
     IDS_MUI_FIND_WRAPFW     "Bol dosiahnutý koniec dokumentu. Vyhľadávanie bude pokračovať od začiatku"
     IDS_MUI_FIND_WRAPRE     "Bol dosiahnutý začiatok dokumentu. Vyhľadávanie bude pokračovať od konca"

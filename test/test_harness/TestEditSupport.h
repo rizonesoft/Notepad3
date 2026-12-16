@@ -65,4 +65,3 @@ void EditUnescapeCChars(HWND hwnd);
 #define SciCall_MarkerNext TestMarkerNext
 DocLn TestMarkerNext(DocLn line, int mask);
 std::wstring EditGetBookmarkList(HWND hwnd);
-#define IDS_MUI_SELRECTORMULTI 1

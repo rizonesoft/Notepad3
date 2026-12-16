@@ -490,7 +490,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Slegs Een Keer per &Lêer",                        IDM_SET_SINGLEFILEINSTANCE
         MENUITEM "Lêerverandering-&Kennisgewing...\tAlt+F5",        IDM_SET_CHANGENOTIFY
-        MENUITEM "OutoStoor / Rugsteun-instellings...",                   IDM_SET_AUTOSAVE_BACKUP
+        ///MENUITEM "OutoStoor / Rugsteun-instellings...",                   IDM_SET_AUTOSAVE_BACKUP
         MENUITEM "&Berichtpiepklanke demp",                             IDM_SET_MUTE_MESSAGEBEEP
         MENUITEM "Omskep na &UNC-paaie",                    IDM_SET_RESOLVE_UNC_PATHS
         POPUP "&Esc Sleutel Funksie"

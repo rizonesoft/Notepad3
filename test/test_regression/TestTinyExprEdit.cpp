@@ -10,7 +10,6 @@
 
 #define COUNTOF(a) ARRAYSIZE(a)
 #define CONSTSTRGLEN(s) (sizeof(s) - 1)
-#define IDS_MUI_SELRECTORMULTI 1
 #define Encoding_SciCP CP_UTF8
 #define UndoTransActionBegin() { LONG token = 0; __try { token = BeginUndoActionSelection();
 #define EndUndoTransAction() } __finally { EndUndoActionSelection(token); } }

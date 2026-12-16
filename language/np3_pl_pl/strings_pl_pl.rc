@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "Ta operacja nie może zostać przeprowadzona w obrębie prostkątnego zaznaczenia"
-    IDS_MUI_SELMULTI        "Nie można wykonać tej operacji w obrębie multiwyboru"
-    IDS_MUI_SELRECTORMULTI  "Nie można wykonać tej operacji w obrębie prostokątnego multiwyboru"
     IDS_MUI_BUFFERTOOSMALL  "Ta operacja nie może zostać przeprowadzona (zbyt długie wiersze)"
     IDS_MUI_FIND_WRAPFW     "Dotarto do końca dokumentu, ponowne przeszukiwanie od początku"
     IDS_MUI_FIND_WRAPRE     "Dotarto do początku dokumentu, ponowne przeszukiwanie do końca"

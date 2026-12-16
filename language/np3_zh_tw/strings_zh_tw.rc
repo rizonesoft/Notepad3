@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "該操作不能在矩形選區上執行"
-    IDS_MUI_SELMULTI        "該操作不能在多個選區上執行"
-    IDS_MUI_SELRECTORMULTI  "該操作不能在矩形或多個選區上執行"
     IDS_MUI_BUFFERTOOSMALL  "該操作不能執行，因為有些行太長了"
     IDS_MUI_FIND_WRAPFW     "已到達檔案結尾，將從開頭開始重新尋找"
     IDS_MUI_FIND_WRAPRE     "已到達檔案開頭，將從結尾開始重新尋找"

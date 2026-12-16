@@ -2618,10 +2618,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_QUERYENDSESSION:
-        if (Settings.AutoSaveOptions & ASB_Shutdown) {
-            AutoSaveDoWork(FSF_ShutDown);
+        // The automatic save asks nothing; a document it leaves unsaved (untitled, read-only, failed write) is asked about.
+        if ((Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && FileSave(FSF_AutoSave | FSF_ShutDown)) {
+            return TRUE;
         }
-        else if (FileSave(FSF_Ask | FSF_ShutDown)) {
+        if (FileSave(FSF_Ask | FSF_ShutDown)) {
             return TRUE;
         }
         break;
@@ -9974,6 +9975,9 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                         success = LaunchNewInstance(Globals.hwndMain, wchParams, hyperlinkPath.c_str());
                     }
                 }
+                else {
+                    SimpleBeep(); // the link target does not exist
+                }
                 if (bReuseWindow && success && (lineNum >= 0)) {
                     lineNum = std::clamp<int>(lineNum - 1, 0, INT_MAX);
                     //~SciCall_GotoLine((DocLn)lineNum);
@@ -13408,7 +13412,8 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
             }
         }
         Globals.dwLastError = ERROR_SUCCESS;
-        if (!FileIO(false, snapshot.c_str(), pFioStatus, FLF_None, FSF_SaveCopy, true)) {
+        // the elevated instance's save applies the fixes; a cancelled relaunch leaves the document unchanged
+        if (!FileIO(false, snapshot.c_str(), pFioStatus, FLF_None, FSF_SaveCopy | FSF_AsIs, true)) {
             return Globals.dwLastError ? Globals.dwLastError : ERROR_WRITE_FAULT;
         }
         WCHAR encoding[80] = { L'\0' };

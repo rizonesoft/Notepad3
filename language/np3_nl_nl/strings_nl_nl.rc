@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "Deze bewerking kan niet worden uitgevoerd in een rechthoekige selectie"
-    IDS_MUI_SELMULTI        "Deze bewerking kan niet worden uitgevoerd in een meervoudige selectie"
-    IDS_MUI_SELRECTORMULTI  "Deze bewerking kan niet worden uitgevoerd in een rechthoekige of meervoudige selectie"
     IDS_MUI_BUFFERTOOSMALL  "Deze bewerking kan niet worden uitgevoerd (te lange regels)"
     IDS_MUI_FIND_WRAPFW     "Het einde van het document is bereikt, zoekopdracht voortzetten vanaf begin"
     IDS_MUI_FIND_WRAPRE     "Het begin van het document is bereikt, zoekopdracht voortzetten vanaf einde"

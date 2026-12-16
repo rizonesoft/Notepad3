@@ -126,6 +126,7 @@ static BOOL TestShellExecuteExW(SHELLEXECUTEINFOW* info) {
     launchedDirectory = info->lpDirectory ? info->lpDirectory : L"";
     launchedMask = info->fMask;
     info->hInstApp = reinterpret_cast<HINSTANCE>(static_cast<INT_PTR>(shellSuccess ? 33 : 0));
+    if (!shellSuccess) { SetLastError(ERROR_NO_ASSOCIATION); }
     return shellSuccess;
 }
 static BOOL TestEndDialog(HWND, INT_PTR) { ++closed; return TRUE; }
@@ -471,6 +472,13 @@ int main() {
     int const searchesBefore = adminSearchCalls;
     DialogAdminExe(nullptr, false);
     CHECK(launches == 3 && adminSearchCalls == searchesBefore);
+    // a failed update-check launch is reported
+    shellSuccess = false;
+    toolErrors = 0;
+    DialogAdminExe(nullptr, false);
+    CHECK(launches == 4 && toolErrors == 1 && toolError == ERROR_NO_ASSOCIATION);
+    shellSuccess = true;
+    launches = 3;
     Settings2.AdministrationTool.clear();
     DialogAdminExe(nullptr, true);
     CHECK(launches == 3);

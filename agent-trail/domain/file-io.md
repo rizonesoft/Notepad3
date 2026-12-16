@@ -17,6 +17,7 @@ Route persistent main-editor read-only changes through `UpdateDocumentReadOnlySt
 - If temp-file setup fails, saving falls back to writing the target directly. After a successful temp-file write, replacement tries `ReplaceFileW` for an existing target or a failed attribute query, then `MoveFileExW` with replace/write-through flags; a replacement failure makes the save fail.
 - On the direct-write path, `SetEndOfFile` on the `OPEN_ALWAYS` handle truncates the target: `EditSaveFile()` calls it only once the data to write is ready, or a failed conversion or allocation would empty the file.
 - `Globals.dwLastError` holds the Win32 error. In `FileSave()`, check `ERROR_ACCESS_DENIED` and `ERROR_PATH_NOT_FOUND` before the generic fallback.
+- An automatic save (`FSF_AutoSave`; periodic, suspend and shutdown bits of `Settings.AutoSaveOptions`) overwrites the document's own file: there is no recovery or backup copy. The backup bits (`ASB_Backup`, `ASB_OnAutoSave`, `ASB_SideBySide` in `src\TypeDefs.h`) are stored by `AutoSaveBackupSettingsDlg` and read nowhere else, and the dialog's menu entry (`IDM_SET_AUTOSAVE_BACKUP`) is commented out in every `language\np3_*\menu_*.rc`, so the options are set only in the INI.
 
 ## Open-dialog initial directory
 

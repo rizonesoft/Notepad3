@@ -497,6 +497,24 @@ Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`.
 - [ ] Replace with `$1` after a backward find: the group of that match is inserted.
 - [ ] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
 
+## Auto-save on shutdown: session-end answer
+
+Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry) and a linked build.
+
+- [ ] Modified named file, sign out of Windows: the file is saved, no question, the sign-out is not held up by Notepad3.
+- [ ] Unmodified document, sign out: no question, the sign-out is not held up.
+- [ ] Modified untitled document, sign out: the save question appears; Cancel keeps Notepad3 and the session.
+- [ ] Modified read-only file, sign out: one save warning, then the save question.
+- [ ] Afrikaans UI: the Settings menu shows no AutoSave / Backup entry.
+
+## Silent failures, snapshot as is, unused strings
+
+- [ ] Ctrl+Click a `file://` link (open-in-Notepad3 mode) to a missing file: a beep; with Mute Message Beep, nothing.
+- [ ] Help > Check for Updates with no handler for the update URL (or the launch blocked): an error box instead of nothing.
+- [ ] With the INI made read-only after start, toggle Reuse Window twice and pick another language: one error box naming the INI, the settings apply for the session.
+- [ ] Fix Line Endings and Fix Trailing Blanks on, mixed line endings and trailing spaces in a document, Relaunch as Administrator and cancel the UAC prompt: the document is unchanged (no line-ending or blank fixes); with the relaunch confirmed, the elevated window shows the document unfixed until it saves.
+- [ ] Terminate path of the fatal handler (fault-injection or debugger-forced `std::terminate`) with unsaved changes: the recovery question appears; Yes writes a copy to `%LOCALAPPDATA%\Rizonesoft\Notepad3\Recovery` and the closing message names it; Windows Error Reporting records the crash.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

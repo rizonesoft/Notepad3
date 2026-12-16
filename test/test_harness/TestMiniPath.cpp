@@ -486,12 +486,15 @@ static void TestIniSaveFailure()
     CHECK(ReadText(ini) == grown);
     CHECK(ResetIniFileCache());
 
+    int const boxes = messageBoxes;
     s_writeFailures = 1;
     CHECK(!IniFileSetString(ini.c_str(), L"S", L"k", L"changed"));
     CHECK(ReadText(ini) == grown);
+    CHECK(messageBoxes == boxes + 1);
     s_resizeFailures = 1;
     CHECK(!IniFileSetString(ini.c_str(), L"S", L"added", longValue.c_str()));
     CHECK(ReadText(ini) == grown);
+    CHECK(messageBoxes == boxes + 1); // later failed updates of the session go to the debugger output only
     CHECK(IniFileSetString(ini.c_str(), L"S", L"k", L"changed"));
     CHECK_STR(IniGet(ini, L"S", L"k"), L"changed");
     CHECK(s_writeFailures == 0 && s_resizeFailures == 0);

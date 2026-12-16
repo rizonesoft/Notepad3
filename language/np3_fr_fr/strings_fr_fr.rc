@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "Cette opération ne peut pas être effectuée dans une sélection rectangulaire"
-    IDS_MUI_SELMULTI        "Cette opération ne peut pas être effectuée dans une multi-sélection"
-    IDS_MUI_SELRECTORMULTI  "Cette opération ne peut pas être effectuée dans une sélection rectangulaire ou multiple"
     IDS_MUI_BUFFERTOOSMALL  "Cette opération ne peut pas être effectuée (lignes trop longues)"
     IDS_MUI_FIND_WRAPFW     "Fin du document atteinte, redémarrage de la recherche au début"
     IDS_MUI_FIND_WRAPRE     "Début du document atteint, redémarrage de la recherche depuis la fin"

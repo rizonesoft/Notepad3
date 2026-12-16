@@ -170,8 +170,6 @@ END
 STRINGTABLE
 BEGIN
     IDS_MUI_SELRECT         "Hierdie operasie kan nie binne 'n reghoekige seleksie uitgevoer word nie"
-    IDS_MUI_SELMULTI        "Hierdie bewerking kan nie binne 'n multiseleksie uitgevoer word nie"
-    IDS_MUI_SELRECTORMULTI  "Hierdie bewerking kan nie binne 'n reghoekige of multi-seleksie uitgevoer word nie"
     IDS_MUI_BUFFERTOOSMALL  "Hierdie operasie kan nie uitgevoer word nie (lyne te lank)"
     IDS_MUI_FIND_WRAPFW     "Het die einde van die dokument bereik en begin die soektog weer vanaf die begin"
     IDS_MUI_FIND_WRAPRE     "Het die begin van die dokument bereik en begin die soektog weer vanaf die einde"

@@ -45,13 +45,15 @@ static bool _IsEmpty(LPCSTR s) { return !s || !*s; }
 static bool _IsEmpty(LPCWSTR s) { return !s || !*s; }
 static bool _IsValidHandle(HANDLE h) { return h && (h != INVALID_HANDLE_VALUE); }
 
-// A failed read falls back to defaults: only the first in a session is shown, later ones go to the debugger output.
-// Every failed write is shown.
+// A failed read falls back to defaults, and a failed immediate update keeps the setting for the session:
+// only the first of each in a session is shown, later ones go to the debugger output.
+// Every failed write lock is shown.
 static bool s_bReadLockFailureShown = false;
+static bool s_bUpdateFailureShown = false;
 
-static void _ReportIniFileLockError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error, bool write)
+static void _ReportIniFileErrorOnce(bool& shown, LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error)
 {
-    if (!write && s_bReadLockFailureShown) {
+    if (shown) {
         std::wstring line(operation);
         line += L'(';
         line += path;
@@ -61,8 +63,17 @@ static void _ReportIniFileLockError(LPCWSTR operation, LPCWSTR path, LPCWSTR det
         OutputDebugStringW(line.c_str());
         return;
     }
-    s_bReadLockFailureShown = s_bReadLockFailureShown || !write;
+    shown = true;
     ReportIniFileError(operation, path, detail, error);
+}
+
+static void _ReportIniFileLockError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error, bool write)
+{
+    if (write) {
+        ReportIniFileError(operation, path, detail, error);
+    } else {
+        _ReportIniFileErrorOnce(s_bReadLockFailureShown, operation, path, detail, error);
+    }
 }
 
 static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool write)
@@ -541,8 +552,13 @@ static bool _UpdateIniFile(LPCWSTR iniPath, Change change)
     }
 
     bool const saved = SI_Success(Ini.LoadFile(hFile)) && change(Ini) && _SaveIniFile(Ini, hFile);
+    DWORD const error = GetLastError();
     ReleaseFileLock(hFile, ovrLpd);
 
+    if (!saved) {
+        _ReportIniFileErrorOnce(s_bUpdateFailureShown, L"UpdateIniFile", iniPath, L"SETTING NOT SAVED!",
+                                (error != ERROR_SUCCESS) ? error : ERROR_WRITE_FAULT);
+    }
     return saved;
 }
 // ============================================================================
