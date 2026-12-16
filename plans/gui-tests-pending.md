@@ -460,6 +460,12 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] Admin redirect whose target cannot be created (redirecting `Notepad3.ini` with `Notepad3.ini=<path in a read-only folder>`): File > New Window and Relaunch elevated open with the redirecting INI's settings, and an elevated instance writes its settings to the target. With the folder writable again, Save Settings Now (F7) creates the target and saves; with a target that already has settings it first asks, No leaves the target unchanged. After a Yes, the Themes menu's standard entry and a second instance use the target.
 - [ ] File > Explore Directory, Open Containing Folder for a selected path, and "Open folder" in the recent-files dialog: Explorer opens with the item selected; for a recent file that no longer exists the nearest existing folder opens.
 
+## Argument quoting: trailing backslash before a closing quote
+
+- [ ] MiniPath View > New Window while showing a share root with a blank (`\\srv\my share\`), a drive root and a folder with a blank: the new MiniPath window shows the same directory and uses the same INI.
+- [ ] MiniPath Open With / Quick View on a folder whose path has a blank: the target program gets the folder path.
+- [ ] Search in Files from a file in a drive root and in a folder with a blank: grepWin's search path is the folder (a root shows as `D:\.`), as before.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

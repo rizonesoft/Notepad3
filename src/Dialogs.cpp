@@ -5274,16 +5274,8 @@ static void _PrepareGrepWinArguments(bool portableApps, bool iniWritten, LPCWSTR
         }
         args += L'"';
     }
-    // A trailing backslash would escape the closing quote; a drive root keeps its meaning as "X:\.".
-    while (searchDir.ends_with(L'\\')) {
-        searchDir.remove_suffix(1);
-    }
-    args += L" /searchpath:\"";
-    args += searchDir;
-    if (searchDir.ends_with(L':')) {
-        args += L"\\.";
-    }
-    args += L'"';
+    args += L" /searchpath:";
+    Path_AppendQuotedSpaces(args, searchDir, true);
     result.swap(args);
 }
 

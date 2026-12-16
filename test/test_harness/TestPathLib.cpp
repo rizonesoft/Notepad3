@@ -325,7 +325,14 @@ int main()
         { L"\"already quoted", false, L"\"already quoted", L"already quoted" },
         { L"\"\x03a9\"", false, L"\"\x03a9\"", L"\x03a9" },
         { L"\x3000\"name\"\x3000", false, L"\x3000\"name\"\x3000", L"\x3000\"name\"\x3000" },
-        { L" \"\" spaced \"\" ", false, L"\" \"\" spaced \"\" \"", L"spaced" }
+        { L" \"\" spaced \"\" ", false, L"\" \"\" spaced \"\" \"", L"spaced" },
+        // a quoted trailing backslash would escape the closing quote; a root keeps its meaning
+        { L"\\\\srv\\my share\\", false, L"\"\\\\srv\\my share\"", L"\\\\srv\\my share" },
+        { L"C:\\my dir\\\\", false, L"\"C:\\my dir\"", L"C:\\my dir" },
+        { L"D:\\", true, L"\"D:\\.\"", L"D:\\." },
+        { L"\\", true, L"\"\\.\"", L"\\." },
+        { L"D:", true, L"\"D:\"", L"D:" },
+        { L"no\\space\\", false, L"no\\space\\", L"no\\space\\" }
     };
     for (const auto& c : quoteCases) {
         CHECK(QuoteText(c.input, c.force, c.quoted, c.unquoted));

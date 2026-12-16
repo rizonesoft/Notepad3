@@ -102,7 +102,8 @@ std::wstring_view Path_DirectoryViewText(LPCWSTR path);
 // The path's root; empty when the path has none.
 std::wstring_view Path_RootViewText(std::wstring_view path);
 // Quotes source when it contains a space or force is set, unless it starts with a quote; not command-line
-// escaping. Source must not refer to output; allocation can throw.
+// escaping. A quoted source loses its trailing backslashes, which would escape the closing quote
+// (a root becomes "X:\." or "\."). Source must not refer to output; allocation can throw.
 void Path_AppendQuotedSpaces(std::wstring& output, std::wstring_view source, bool force);
 // Path without its leading and trailing spaces and quotes.
 std::wstring_view Path_UnQuoteSpacesView(std::wstring_view path);
