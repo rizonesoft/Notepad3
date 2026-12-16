@@ -209,7 +209,8 @@ static size_t TestLanguageGet(LPCWSTR, LPCWSTR, LPCWSTR fallback, LPWSTR output,
     return copied;
 }
 static bool TestLanguageDelete(LPCWSTR, LPCWSTR, bool) { ++languageDeletes; return true; }
-static bool TestLanguageSet(LPCWSTR, LPCWSTR, LPCWSTR value) { ++languageWrites; writtenLanguage = value; return true; }
+static bool languageSetFails;
+static bool TestLanguageSet(LPCWSTR, LPCWSTR, LPCWSTR value) { ++languageWrites; writtenLanguage = value; return !languageSetFails; }
 static bool TestLanguageReset() { ++languageResets; return true; }
 static struct { LPCWSTR localename; } grepWinLangFileName[] = { { L"de-DE" } }, grepWinLangFileNamePortableApps[] = { { L"de-DE" } };
 #define IniSectionGetString TestLanguageGet
@@ -249,20 +250,11 @@ static bool TestGrepEditorModule(std::wstring& result) {
 static void TestGrepOptions(std::wstring& options) {
 #include "GrepWinOptions.inc"
 }
-static bool grepIniExists;
-static DWORD grepIniQueryError;
-static DWORD TestGrepIniAttributes(LPCWSTR, WIN32_FILE_ATTRIBUTE_DATA* data) {
-    *data = {};
-    if (grepIniQueryError) { return grepIniQueryError; }
-    data->dwFileAttributes = grepIniExists ? FILE_ATTRIBUTE_NORMAL : INVALID_FILE_ATTRIBUTES;
-    return ERROR_SUCCESS;
-}
-#define Path_QueryAttributesPath TestGrepIniAttributes
 static int TestGrepInfoBox(UINT, LPCWSTR, UINT) { return 0; }
 #define InfoBoxLng TestGrepInfoBox
 #define IDS_MUI_ERR_GREPWIN_PORTAPPS 4
 #define IDS_MUI_ERR_GREPWIN 5
-static void TestGrepLaunch() {
+static void TestGrepLaunch(bool iniWritten = false) {
     HWND hwnd = nullptr;
     bool bIsPortableApps = false;
     LPCWSTR searchPattern = L"pattern";
@@ -272,11 +264,10 @@ static void TestGrepLaunch() {
     static const std::wstring grepWinDir = L"C:\\grepWin";
 #include "GrepWinLaunch.inc"
 }
-#undef Path_QueryAttributesPath
 #undef InfoBoxLng
-static std::wstring TestGrepArguments(bool bIsPortableApps, bool iniExists, LPCWSTR searchPattern) {
+static std::wstring TestGrepArguments(bool bIsPortableApps, bool iniWritten, LPCWSTR searchPattern) {
     std::wstring result;
-    _PrepareGrepWinArguments(bIsPortableApps, iniExists, L"/custom", searchPattern,
+    _PrepareGrepWinArguments(bIsPortableApps, iniWritten, L"/custom", searchPattern,
         L"C:\\grepWin\\grepwin.ini", L"C:\\Search Folder", result);
     return result;
 }
@@ -355,7 +346,8 @@ static bool grepPortable;
 static void TestGrepIni(LPCWSTR executable) {
     std::wstring exe = executable;
     std::wstring grepWinDir(Path_DirectoryViewText(exe.c_str()));
-    grepExecutableChecks = 0;
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    attributes.dwFileAttributes = grepExecutableExists ? FILE_ATTRIBUTE_NORMAL : INVALID_FILE_ATTRIBUTES;
     grepIniPath.clear();
     grepPortable = false;
 #include "GrepWinIni.inc"
@@ -509,7 +501,7 @@ int main() {
     grepAppdataExists = false;
     TestGrepPrepare();
     CHECK(grepExecutable == L"C:\\missing\\grepWin.exe" && grepPreparedOptions == L"/custom");
-    // A failed query of either candidate is reported, not read as a missing executable.
+    // With neither candidate present, a failed query of either one is reported, not read as a missing executable.
     for (int failAt = 1; failAt <= 2; ++failAt) {
         toolErrors = 0;
         grepQueryFailAt = failAt;
@@ -538,11 +530,11 @@ int main() {
     CHECK(grepPortable && grepIniPath == L"C:\\Apps\\Data\\settings\\grepwin.ini");
     TestGrepIni(L"grepWin.exe");
     CHECK(!grepPortable && grepIniPath == L"grepWin.exe\\grepwin.ini");
-    toolErrors = 0;
-    grepQueryFailAt = 1;
+    // without the executable no INI path is prepared
+    grepExecutableExists = false;
     TestGrepIni(L"C:\\grepWin\\grepWin.exe");
-    CHECK(toolErrors == 1 && toolError == ERROR_ACCESS_DENIED && grepIniPath.empty());
-    grepQueryFailAt = 0;
+    CHECK(grepIniPath.empty());
+    grepExecutableExists = true;
     Paths.CurrentFile.clear();
     launches = browserWarnings = toolErrors = 0;
     std::wstring language = L"language.ini";
@@ -553,6 +545,9 @@ int main() {
     languageWrites = languageDeletes = 0;
     CHECK(TestGrepLanguage(true, false) == ERROR_SUCCESS);
     CHECK(languageWrites == 1 && writtenLanguage == L"C:\\grepWin\\de-DE" && languageDeletes == 0);
+    languageSetFails = true;
+    CHECK(TestGrepLanguage(true, false) == ERROR_WRITE_FAULT);
+    languageSetFails = false;
     languageSettingPresent = true;
     languageSetting = L"language.ini";
     languageWrites = languageDeletes = 0;
@@ -631,12 +626,11 @@ int main() {
     CHECK(launchedFile == L"C:\\grepWin\\grepWin.exe");
     CHECK(!launchedDirectoryNull && launchedDirectory == L"C:\\grepWin");
     CHECK(launchedArguments.find(L"/searchpath:\"C:\\Search Folder\"") != std::wstring::npos);
-    // A failed INI query is reported instead of launching with the arguments for a missing INI file.
-    launches = toolErrors = 0;
-    grepIniQueryError = ERROR_ACCESS_DENIED;
-    TestGrepLaunch();
-    CHECK(launches == 0 && toolErrors == 1 && toolError == ERROR_ACCESS_DENIED);
-    grepIniQueryError = 0;
+    // The INI names the pattern only when this call wrote it; otherwise the pattern is an argument.
+    CHECK(launchedArguments.find(L"/searchfor:\"pattern\"") != std::wstring::npos);
+    TestGrepLaunch(true);
+    CHECK(launchedArguments.find(L"/searchini:\"C:\\grepWin\\grepwin.ini\"") != std::wstring::npos);
+    CHECK(launchedArguments.find(L"/searchfor:") == std::wstring::npos);
     Paths.CurrentFile = L"D:\\current folder\\file.txt";
     launches = toolErrors = 0;
     TestGrepLaunch();
@@ -644,17 +638,25 @@ int main() {
     CHECK(launchedArguments.find(L"/searchpath:\"D:\\current folder\"") != std::wstring::npos);
     Paths.CurrentFile = L"D:\\file.txt";
     TestGrepLaunch();
-    CHECK(launchedArguments.find(L"/searchpath:\"D:\\\"") != std::wstring::npos);
+    // No search path ends in a backslash, which would escape the closing quote; a drive root is "X:\.".
+    CHECK(launchedArguments.find(L"/searchpath:\"D:\\.\"") != std::wstring::npos);
     {
         std::wstring const command = L"runner " + launchedArguments;
         int argc = 0;
         LPWSTR* argv = CommandLineToArgvW(command.c_str(), &argc);
         CHECK(argv && argc == 6);
         if (argv) {
-            if (argc == 6) { CHECK(std::wstring(argv[5]) == L"/searchpath:D:\""); }
+            if (argc == 6) { CHECK(std::wstring(argv[5]) == L"/searchpath:D:\\."); }
             LocalFree(argv);
         }
     }
+    Paths.CurrentFile.clear();
+    Paths.WorkingDirectory = L"C:\\dir\\";
+    TestGrepLaunch();
+    CHECK(launchedArguments.find(L"/searchpath:\"C:\\dir\"") != std::wstring::npos);
+    Paths.WorkingDirectory = L"\\\\server\\share\\";
+    TestGrepLaunch();
+    CHECK(launchedArguments.find(L"/searchpath:\"\\\\server\\share\"") != std::wstring::npos);
     Paths.CurrentFile = L"file.txt";
     TestGrepLaunch();
     CHECK(launchedArguments.find(L"/searchpath:\"file.txt\"") != std::wstring::npos);

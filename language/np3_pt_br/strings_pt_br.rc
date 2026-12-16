@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Erro gravando configurações no arquivo de configuração"
     IDS_MUI_INIFILE_READONLY
                             "Arquivo de configuração é somente leitura - ignore e sobreponha as configurações?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Nenhum arquivo de configuração anterior foi encontrado\nPara manter suas modificações de estilo, salve as configurações agora (F7) ou volte à configuração de esquema (Ctrl+F12) e exporte seus estilos"
 END

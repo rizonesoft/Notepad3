@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Kunde inte skriva inställningar till konfigurationsfil"
     IDS_MUI_INIFILE_READONLY
                             "Konfigurationsfilen är ej skrivbar - vill du ignorera och implementera inställningar?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Inga existerande konfigurationsfiler kunde hittas\nFör att spara dina stiländringar, spara nu (F7) eller gå tillbaka till schemakonfiguration (Ctrl+F12) och exportera din stilmall"
 END

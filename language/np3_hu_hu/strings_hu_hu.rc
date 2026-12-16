@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Hiba a beállítások fájlba írásakor"
     IDS_MUI_INIFILE_READONLY
                             "A beállításfájl csak olvasható - Kihagyás és beállítások felülbírálása?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Nincs létező beállításfájl\nAhhoz, hogy megtartsa a stílusbéli módosításokat, mentse a beállításokat most (F7) vagy menjen vissza a színkiemelés konfigurációjához (Ctrl+F12) és exportálja a stílusokat"
 END

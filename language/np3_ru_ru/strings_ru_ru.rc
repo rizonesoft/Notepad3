@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Ошибка записи настроек в конфигурационный файл"
     IDS_MUI_INIFILE_READONLY
                             "Конфигурационный файл только для чтения - игнорировать и перезаписать настройки?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Конфигурационный файл не найден\nДля сохранения изменений стилей сохраните настройки (F7) или вернитесь к настройке схем (Ctrl+F12) и экспортируйте их"
 END

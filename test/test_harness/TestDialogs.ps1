@@ -256,11 +256,11 @@ try {
     if (!$end.Success) { throw 'Missing grepWin language helper end' }
     Set-Content -LiteralPath (Join-Path $temp 'GrepWinLanguage.inc') -Encoding utf8 -Value $source.Substring($languageHelper, $body + $end.Index + 1 - $languageHelper)
     $start = $source.IndexOf('            LPCWSTR const defaultLanguage = (lngIdx < 0)', $grepStart, [StringComparison]::Ordinal)
-    $end = $source.IndexOf('            IniSectionSetInt(globalSection, L"darkmode"', $start, [StringComparison]::Ordinal)
+    $end = $source.IndexOf('            setInt(globalSection, L"darkmode"', $start, [StringComparison]::Ordinal)
     if ($start -lt 0 -or $end -lt 0) { throw 'Missing grepWin language caller' }
     Set-Content -LiteralPath (Join-Path $temp 'GrepWinLanguageCall.inc') -Encoding utf8 -Value $source.Substring($start, $end - $start)
     $moduleStart = $source.IndexOf("            // Notepad3 path (for grepWin's EditorCmd)", $grepStart, [StringComparison]::Ordinal)
-    $moduleEnd = $source.IndexOf('            IniSectionSetString(globalSection, L"editorcmd"', $moduleStart, [StringComparison]::Ordinal)
+    $moduleEnd = $source.IndexOf('            setString(globalSection, L"editorcmd"', $moduleStart, [StringComparison]::Ordinal)
     if ($moduleStart -lt 0 -or $moduleEnd -lt 0) { throw 'Missing grepWin editor module preparation' }
     Set-Content -LiteralPath (Join-Path $temp 'GrepWinEditorModule.inc') -Encoding utf8 -Value $source.Substring($moduleStart, $moduleEnd - $moduleStart)
     $grepFlags = [regex]::Match($source, '(?m)^\s*options \+= \(\(Settings\.EFR_Data\.fuFlags & SCFIND_MATCHCASE\)(?:.*\r?\n)+?\s*options \+= Settings\.EFR_Data\.bRegExprSearch.*$')

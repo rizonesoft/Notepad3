@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Errore nella scrittura del file impostazioni"
     IDS_MUI_INIFILE_READONLY
                             "Il file di configurazione è in sola lettura - Vuoi ignorare e sovrascrivere le impostazioni?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Non è stato trovato un file delle impostazioni\nPer conservare le modifiche agli stili, salva le impostazioni (F7) o ritorna alla configurazione degli schemi (Ctrl+F12) ed esporta gli stili"
 END

@@ -1,6 +1,6 @@
 /* config.h for PCRE2 - Notepad3/Scintilla integration (MSVC/Windows)
    Generated from config.h.generic for static compilation with MSVC.
-   PCRE2 10.47 */
+   PCRE2 10.50 */
 
 /* PCRE2 is compiled as a static library integrated into scintilla.lib */
 
@@ -69,11 +69,11 @@
 #define PACKAGE "pcre2"
 #define PACKAGE_BUGREPORT ""
 #define PACKAGE_NAME "PCRE2"
-#define PACKAGE_STRING "PCRE2 10.47"
+#define PACKAGE_STRING "PCRE2 10.50"
 #define PACKAGE_TARNAME "pcre2"
 #define PACKAGE_URL ""
-#define PACKAGE_VERSION "10.47"
-#define VERSION "10.47"
+#define PACKAGE_VERSION "10.50"
+#define VERSION "10.50"
 
 /* Static export (no DLL export decorations) */
 #define PCRE2_EXPORT

@@ -585,6 +585,12 @@ bool Style_InsertThemesMenu(HMENU hMenuBar)
 }
 
 
+void Style_UpdateStdThemeFile()
+{
+    Theme_Files[0].styleFilePath = Paths.IniFile;
+}
+
+
 static void _ReportExportFailure(LPCWSTR path)
 {
     InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_EXPORT_FAIL, Path_FindFileNamePath(path));

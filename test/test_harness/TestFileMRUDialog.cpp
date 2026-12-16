@@ -173,7 +173,10 @@ static HRESULT TestParse(LPCWSTR path, IBindCtx*, PIDLIST_ABSOLUTE* pidl, SFGAOF
     *pidl = parseSuccess ? reinterpret_cast<PIDLIST_ABSOLUTE>(1) : nullptr;
     return parseSuccess ? S_OK : E_FAIL;
 }
-static HRESULT TestSelect(PCIDLIST_ABSOLUTE, UINT, PCUITEMID_CHILD_ARRAY, DWORD) { ++selectCalls; return S_OK; }
+static HRESULT selectResult = S_OK;
+static int revealBeeps;
+static HRESULT TestSelect(PCIDLIST_ABSOLUTE, UINT, PCUITEMID_CHILD_ARRAY, DWORD) { ++selectCalls; return selectResult; }
+static void TestRevealBeep() { ++revealBeeps; }
 static void TestFree(PIDLIST_ABSOLUTE) { ++freeCalls; }
 static HINSTANCE TestShellExecute(HWND, LPCWSTR, LPCWSTR path, LPCWSTR, LPCWSTR, INT) {
     ++shellCalls; shellArgument = path; return reinterpret_cast<HINSTANCE>(33);
@@ -185,7 +188,9 @@ static HINSTANCE TestShellExecute(HWND, LPCWSTR, LPCWSTR path, LPCWSTR, LPCWSTR,
 #define SHOpenFolderAndSelectItems TestSelect
 #define ILFree TestFree
 #define ShellExecuteW TestShellExecute
+#define SimpleBeep TestRevealBeep
 #include "ShellActions.inc"
+#undef SimpleBeep
 #undef _ShellRevealInExplorer
 #undef ShellRevealInExplorer
 #undef _ShellOpenFolderInExplorer
@@ -274,6 +279,12 @@ int main()
     parseSuccess = false;
     CHECK(!RealShellReveal(shellInput.c_str(), &shellError) && shellError == ERROR_SUCCESS);
     parseSuccess = true;
+    // a failed selection is a failed reveal; the public form beeps for it and stays silent on success
+    selectResult = E_FAIL;
+    CHECK(!RealShellReveal(shellInput.c_str(), &shellError) && shellError == ERROR_SUCCESS && freeCalls == 2);
+    CHECK(!RealShellRevealPublic(shellInput.c_str()) && revealBeeps == 1);
+    selectResult = S_OK;
+    CHECK(RealShellRevealPublic(shellInput.c_str()) && revealBeeps == 1);
     CHECK(RealShellOpenFolder(nullptr, shellInput.c_str(), &shellError) && shellError == ERROR_SUCCESS);
     CHECK(shellCalls == 1 && shellArgument == L"changed");
     std::wstring longShellPath = L"\\\\?\\C:\\";

@@ -450,6 +450,16 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] In that session make the target creatable (or use "Save Settings Now" while it is not: the creation-failure box appears and the redirecting INI stays unchanged), then "Save Settings Now": the target is created with the settings, and the next start uses it.
 - [ ] Redirect to an existing or creatable target, and start without any INI then "Save Settings Now": both work as before.
 
+## Launch and Shell open points: relaunch arguments, Explorer selection, grepWin
+
+- [ ] Search in Files (grepWin) with the current file in a normal folder, in a drive root (`D:\file.txt`) and on a share root: grepWin opens with that folder as search path (a root shows as `D:\.`) and with the current pattern and options; it searches there.
+- [ ] Search in Files with `grepwin.ini` read-only: grepWin still opens with the current pattern (passed on the command line), not the pattern of the previous call.
+- [ ] Search in Files with grepWin only under `%APPDATA%\Rizonesoft\Notepad3\grepWin`, and with no grepWin at all: the first opens it, the second shows the grepWin warning.
+- [ ] Relaunch elevated (File menu, and saving to a protected folder) with an INI path or file name that contains ` /u `, ` -u ` or ` /f ` (for example `C:\Temp\a -u b\Notepad3.ini`, started with `/f "<that path>"`): the elevated instance uses the same INI and file, and no second elevation prompt appears.
+- [ ] Start with `/u` and a file: one elevation prompt, then the elevated window with the file.
+- [ ] Admin redirect whose target cannot be created (redirecting `Notepad3.ini` with `Notepad3.ini=<path in a read-only folder>`): File > New Window and Relaunch elevated open with the redirecting INI's settings, and an elevated instance writes its settings to the target. With the folder writable again, Save Settings Now (F7) creates the target and saves; with a target that already has settings it first asks, No leaves the target unchanged. After a Yes, the Themes menu's standard entry and a second instance use the target.
+- [ ] File > Explore Directory, Open Containing Folder for a selected path, and "Open folder" in the recent-files dialog: Explorer opens with the item selected; for a recent file that no longer exists the nearest existing folder opens.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

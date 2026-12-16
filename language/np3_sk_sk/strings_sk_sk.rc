@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Chyba pri zápise do konfiguračného súboru"
     IDS_MUI_INIFILE_READONLY
                             "Konfiguračný súbor je iba na čítanie - ignorovať a prepísať nastavenia?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Nebol nájdený žiadny existujúci konfiguračný súbor\nAk chcete zachovať svoje úpravy štýlov, uložte nastavenia teraz (F7), alebo sa vráťte do konfigurácie schémy (Ctrl+F12) a exportujte svoje štýly"
 END

@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Fout bij het schrijven van instellingen naar het configuratiebestand"
     IDS_MUI_INIFILE_READONLY
                             "Configuratiebestand is schrijfbeveiligd - negeren en instellingen overschrijven?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Geen bestaand configuratiebestand gevonden\nOm de stijlwijzigingen te behouden, sla je de instellingen nu op (F7) of ga je terug naar de schema-instellingen (Ctrl+F12) en exporteer je je stijlen"
 END

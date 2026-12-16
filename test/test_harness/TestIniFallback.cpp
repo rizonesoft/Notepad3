@@ -65,11 +65,12 @@ static size_t TestReadRedirect(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPWSTR output
     StringCchCopyW(output, count, value);
     return wcslen(output);
 }
+static DWORD createdSize; // the size CreateIniFile reports: 0 for a new or empty file
 static bool TestCreateIni(LPCWSTR path, DWORD* size)
 {
     ++creates;
     createdPath = path ? path : L"";
-    if (size) { *size = 0; }
+    if (size) { *size = createdSize; }
     return createSuccess;
 }
 static DWORD TestAttributes(LPCWSTR) { return exists ? FILE_ATTRIBUTE_NORMAL : INVALID_FILE_ATTRIBUTES; }
@@ -88,7 +89,11 @@ static DWORD TestQuery(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
 static bool TestSetAttributes(LPCWSTR, DWORD) { return true; }
 static bool TestAccess(LPCWSTR, DWORD) { return true; }
 static bool TestSave(bool) { ++saves; return true; }
-static LONG TestMessage(UINT, LPCWSTR, UINT, ...) { ++warnings; return IDYES; }
+static LONG messageAnswer = IDYES;
+static LONG TestMessage(UINT, LPCWSTR, UINT, ...) { ++warnings; return messageAnswer; }
+static int mutexInits, themeUpdates;
+void InitIniFileSaveMutex() { ++mutexInits; }
+static void Style_UpdateStdThemeFile() { ++themeUpdates; }
 static bool TestYes(LONG answer) { return LOWORD(answer) == IDYES; }
 static DWORD TestError(LPCWSTR, DWORD error) { ++errors; reportedError = error; return error; }
 static bool cached;
@@ -123,6 +128,7 @@ static bool TestSaveCache(LPCWSTR) { ++cacheSaves; return true; }
 #define IDS_MUI_INIFILE_READONLY 2
 #define IDS_MUI_SAVEDSETTINGS 3
 #define IDS_MUI_WRITEINI_FAIL 4
+#define IDS_MUI_INIFILE_OVERWRITE 5
 #define SAPPNAME "Notepad3"
 #include "IniFallback.inc"
 
@@ -205,9 +211,21 @@ int main()
     CmdSaveSettingsNow();
     CHECK(creates == 2 && saves == 0 && Paths.IniFile == L"C:\\admin.ini" && wcscmp(GetFallback(), redirectValue) == 0);
     createSuccess = true;
+    // A target that has content by then is overwritten only on a Yes; a No keeps the session load-only.
+    createdSize = 10;
+    messageAnswer = IDNO;
+    int const beforeOverwrite = warnings;
     CmdSaveSettingsNow();
-    CHECK(creates == 3 && saves == 1 && createdPath == redirectValue && !*GetFallback());
+    CHECK(creates == 3 && saves == 0 && warnings == beforeOverwrite + 1 && mutexInits == 0 && themeUpdates == 0);
+    CHECK(Paths.IniFile == L"C:\\admin.ini" && wcscmp(GetFallback(), redirectValue) == 0 && !Globals.bCanSaveIniFile);
+    createdSize = 0;
+    messageAnswer = IDYES;
+    CmdSaveSettingsNow();
+    CHECK(creates == 4 && saves == 1 && createdPath == redirectValue && !*GetFallback());
     CHECK(Paths.IniFile == redirectValue && Globals.bIniFileFromScratch && !_IsLoadOnlyIniFile(redirectValue));
+    // the switch moves the save mutex and the standard theme to the target; an empty target asks nothing
+    // (the one box after the question is the "settings saved" information)
+    CHECK(mutexInits == 1 && themeUpdates == 1 && warnings == beforeOverwrite + 2);
 
     // Without an INI the retained target is created the same way.
     Paths.IniFile.clear();
@@ -215,12 +233,12 @@ int main()
     CHECK(!_IsLoadOnlyIniFile(redirectValue));
     createSuccess = false;
     CmdSaveSettingsNow();
-    CHECK(creates == 4 && Paths.IniFile.empty() && wcscmp(GetFallback(), redirectValue) == 0);
+    CHECK(creates == 5 && Paths.IniFile.empty() && wcscmp(GetFallback(), redirectValue) == 0);
     createSuccess = true;
     Globals.bIniFileFromScratch = false;
     CmdSaveSettingsNow();
-    CHECK(creates == 5 && createdPath == redirectValue && !*GetFallback());
-    CHECK(Paths.IniFile == redirectValue && Globals.bIniFileFromScratch);
+    CHECK(creates == 6 && createdPath == redirectValue && !*GetFallback());
+    CHECK(Paths.IniFile == redirectValue && Globals.bIniFileFromScratch && mutexInits == 2 && themeUpdates == 2);
 
     admin = L"C:\\admin.ini";
     exists = true;

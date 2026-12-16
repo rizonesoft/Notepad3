@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Σφάλμα κατά την εγγραφή των ρυθμίσεων στο αρχείο διαμόρφωσης"
     IDS_MUI_INIFILE_READONLY
                             "Το αρχείο διαμόρφωσης είναι μόνο για ανάγνωση. Παράβλεψη και παράκαμψη των ρυθμίσεων;"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Δεν βρέθηκε υπάρχον αρχείο διαμόρφωσης\nΓια να διατηρήσετε τις τροποποιήσεις του στυλ σας, αποθηκεύστε τις ρυθμίσεις τώρα (F7) ή επιστρέψτε στη διαμόρφωση συνδυασμούς (Ctrl+F12) και εξαγάγετε τα στυλ σας"
 END

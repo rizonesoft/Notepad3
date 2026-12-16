@@ -52,6 +52,9 @@ static HMONITOR TestMonitorFromWindow(HWND, DWORD) { return nullptr; }
 #define GetForegroundWindow TestGetForegroundWindow
 #undef MonitorFromWindow
 #define MonitorFromWindow TestMonitorFromWindow
+static bool loadOnlyIni;
+static bool TestIsLoadOnlyIniFile() { return loadOnlyIni; }
+#define IsLoadOnlyIniFile TestIsLoadOnlyIniFile
 #include "RelaunchElevated.inc"
 
 static bool snapshotSaveSuccess = true;
@@ -130,12 +133,29 @@ int main() {
     commandLine = L"\"C:\\Program Files\\Notepad3.exe\" /u /n \"file.txt\"";
     shellSuccess = true;
     CHECK(RelaunchElevated(nullptr));
-    CHECK(launches == 1 && launchedArguments == L"/f \"C:\\Config\\settings.ini\" /n \"file.txt\" ");
+    CHECK(launches == 1 && launchedArguments == L"/f \"C:\\Config\\settings.ini\" /n \"file.txt\"");
+    // a load-only redirecting INI is not passed: the elevated instance follows the redirect itself
+    loadOnlyIni = true;
+    CHECK(RelaunchElevated(nullptr) && launchedArguments == L"/n \"file.txt\"");
+    loadOnlyIni = false;
     CHECK(!launchedFile.empty());
     CHECK(RelaunchElevated(L"/f \"C:\\other.ini\" -u /x"));
-    CHECK(launchedArguments == L"/f \"C:\\other.ini\" /x ");
+    CHECK(launchedArguments == L"/f \"C:\\other.ini\" /x");
+    // only an unquoted argument is the switch: quoted text keeps its /u, -u and /f
     CHECK(RelaunchElevated(L"/f \"C:\\folder /u name.ini\""));
-    CHECK(launchedArguments == L"/f \"C:\\folder name.ini\" ");
+    CHECK(launchedArguments == L"/f \"C:\\folder /u name.ini\"");
+    CHECK(RelaunchElevated(L"  -U   /n \"my -u /f file.txt\"  /U"));
+    CHECK(launchedArguments == L"/f \"C:\\Config\\settings.ini\" /n \"my -u /f file.txt\"");
+    CHECK(RelaunchElevated(L"/m \"a\\\" -u b\" -F x /update"));
+    CHECK(launchedArguments == L"/m \"a\\\" -u b\" -F x /update");
+    // an unquoted file name keeps its blanks
+    CHECK(RelaunchElevated(L"/u C:\\Temp\\my  file.txt"));
+    CHECK(launchedArguments == L"/f \"C:\\Config\\settings.ini\" C:\\Temp\\my  file.txt");
+    // every form of the INI-file option keeps the active INI from being inserted
+    CHECK(RelaunchElevated(L"/fx local.ini /x"));
+    CHECK(launchedArguments == L"/fx local.ini /x");
+    CHECK(RelaunchElevated(L"--F0 /x"));
+    CHECK(launchedArguments == L"--F0 /x");
     std::wstring const expectedExecutable = launchedFile;
     releaseModuleDuringShell = true;
     CHECK(RelaunchElevated(L"/f x"));
@@ -155,13 +175,15 @@ int main() {
     Paths.IniFile.clear();
     int const beforeEmpty = launches;
     CHECK(!RelaunchElevated(L"/u") && launches == beforeEmpty);
-    std::wstring const limitArguments(CMDLN_LENGTH_LIMIT - 1, L'x');
+    std::wstring const limitArguments(CMDLN_LENGTH_LIMIT, L'x');
     CHECK(RelaunchElevated(limitArguments.c_str()));
     CHECK(launchedArguments.size() == CMDLN_LENGTH_LIMIT);
-    std::wstring const tooLong(CMDLN_LENGTH_LIMIT, L'x');
+    // the inserted INI argument counts against the limit
+    Paths.IniFile = L"C:\\Config\\settings.ini";
     int const beforeTooLong = launches;
-    CHECK(!RelaunchElevated(tooLong.c_str()));
+    CHECK(!RelaunchElevated(limitArguments.c_str()));
     CHECK(GetLastError() == ERROR_INSUFFICIENT_BUFFER && launches == beforeTooLong);
+    Paths.IniFile.clear();
     s_bIsProcessElevated = true;
     int const previousLaunches = launches;
     CHECK(!RelaunchElevated(nullptr) && launches == previousLaunches);

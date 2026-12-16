@@ -48,6 +48,7 @@ bool   Style_ImportTheme(const int iThemeIdx);  // -1 => Factory Reset
 [[nodiscard]] bool   Style_ImportFromFile(LPCWSTR path);  // non-null; "" => no file
 bool   Style_SaveSettings(bool bForceSaveSettings);
 void   Style_SetThemeModified();
+void   Style_UpdateStdThemeFile(); // the standard theme is the active INI (Paths.IniFile)
 bool   Style_Export(HWND hwnd);
 void   Style_FileExtToIniSection(bool bForceAll);
 void   Style_CanonicalSectionToIniCache();

@@ -191,6 +191,8 @@ BEGIN
     IDS_MUI_WRITEINI_FAIL   "Ayarlar yapılandırma dosyasına kaydedilirken sorun çıktı"
     IDS_MUI_INIFILE_READONLY
                             "Yapılandırma dosyası salt okunur. Yok sayıp ayarları değiştirmek istiyor musunuz?"
+    IDS_MUI_INIFILE_OVERWRITE
+                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_SETTINGSNOTSAVED
                             "Var olan bir yapılandırma dosyası bulunamadı\nBiçem değişikliklerinizi korumak için şimdi ayarları kaydedin (F7) ya da şema yapılandırmasına geri dönüp (Ctrl+F12) biçemlerinizi dışa aktarın"
 END
