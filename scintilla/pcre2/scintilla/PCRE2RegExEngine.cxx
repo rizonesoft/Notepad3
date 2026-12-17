@@ -118,6 +118,8 @@ private:
 
   std::string convertReplExpr(const std::string & replStr);
 
+  void appendCapture(Document* doc, int groupNumber);
+
 private:
 
   std::string m_RegExprStrg;
@@ -185,23 +187,41 @@ constexpr int GetHexDigit(char ch)
 // ----------------------------------------------------------------------------
 
 
-static void replaceAll(std::string& source, const std::string& from, const std::string& to)
+// Whole-word search: an unescaped '.' outside a character class matches a word character only.
+static std::string DotToWordChar(const std::string& pattern)
 {
-  std::string newString;
-  newString.reserve(source.length() * 2);  // avoids a few memory allocations
-
-  std::string::size_type lastPos = 0;
-  std::string::size_type findPos;
-
-  while (std::string::npos != (findPos = source.find(from, lastPos))) {
-    newString.append(source, lastPos, findPos - lastPos);
-    newString += to;
-    lastPos = findPos + from.length();
+  std::string result;
+  result.reserve(pattern.length() + 16);
+  bool inClass = false;
+  for (size_t i = 0; i < pattern.length(); ++i) {
+    char const ch = pattern[i];
+    if (ch == '\\' && (i + 1) < pattern.length()) {
+      result.push_back(ch);
+      result.push_back(pattern[++i]);
+      continue;
+    }
+    if (inClass) {
+      inClass = (ch != ']');
+    }
+    else if (ch == '[') {
+      inClass = true;
+      result.push_back(ch);
+      // a leading ']' (after an optional '^') is a literal class member
+      if ((i + 1) < pattern.length() && pattern[i + 1] == '^') {
+        result.push_back(pattern[++i]);
+      }
+      if ((i + 1) < pattern.length() && pattern[i + 1] == ']') {
+        result.push_back(pattern[++i]);
+      }
+      continue;
+    }
+    else if (ch == '.') {
+      result.append(R"(\w)");
+      continue;
+    }
+    result.push_back(ch);
   }
-  // Care for the rest after last occurrence
-  newString += source.substr(lastPos);
-
-  source.swap(newString);
+  return result;
 }
 // ----------------------------------------------------------------------------
 
@@ -225,6 +245,20 @@ void PCRE2RegExEngine::clear()
   }
   m_MatchPos = -1;
   m_MatchLen = 0;
+}
+
+void PCRE2RegExEngine::appendCapture(Document* doc, int groupNumber)
+{
+  if (groupNumber < 0 || static_cast<uint32_t>(groupNumber) >= pcre2_get_ovector_count(m_MatchData)) {
+    return;
+  }
+  PCRE2_SIZE const* const ovector = pcre2_get_ovector_pointer(m_MatchData);
+  PCRE2_SIZE const beg = ovector[2 * groupNumber];
+  if (beg == PCRE2_UNSET) {
+    return;  // group did not participate in the match
+  }
+  auto const len = SciPos(ovector[2 * groupNumber + 1]) - SciPos(beg);
+  m_SubstBuffer.append(doc->RangePointer(SciPos(beg), len), static_cast<size_t>(len));
 }
 // ============================================================================
 
@@ -332,36 +366,48 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
     // correctly by PCRE2_MULTILINE.
     uint32_t matchOptions = PCRE2_NO_UTF_CHECK;
 
+    // A match must lie inside [rangeBeg, rangeEnd]: callers such as Replace All in Selection
+    // use the returned end unclamped. The offset limit stops the scan at the last allowed start.
+    pcre2_set_offset_limit(m_MatchContext, static_cast<PCRE2_SIZE>(rangeEnd));
+
     if (findForward) {
       // --- Forward search ---
-      // Clear any offset_limit a prior backward call left on the shared match context.
-      pcre2_set_offset_limit(m_MatchContext, PCRE2_UNSET);
+      Sci::Position searchStart = rangeBeg;
+      while (searchStart <= rangeEnd) {
+        int const rc = pcre2_match(
+          m_CompiledPattern,
+          docBegPtr,
+          docLen,
+          static_cast<PCRE2_SIZE>(searchStart),
+          matchOptions,
+          m_MatchData,
+          m_MatchContext
+        );
 
-      int rc = pcre2_match(
-        m_CompiledPattern,
-        docBegPtr,
-        docLen,
-        static_cast<PCRE2_SIZE>(rangeBeg),   // start offset
-        matchOptions,
-        m_MatchData,
-        m_MatchContext
-      );
-
-      if (rc > 0) {
-        PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(m_MatchData);
-        Sci::Position pos = SciPos(ovector[0]);
-        Sci::Position len = SciPos(ovector[1]) - pos;
-        if ((pos >= rangeBeg) && (pos <= rangeEnd)) {
-          m_MatchPos = pos;
-          m_MatchLen = len;
+        if (rc == PCRE2_ERROR_NOMATCH) {
+          break;
         }
-      }
-      else if (rc < 0 && rc != PCRE2_ERROR_NOMATCH) {
-        pcre2_get_error_message(rc, reinterpret_cast<PCRE2_UCHAR*>(m_ErrorInfo), sizeof(m_ErrorInfo));
-        OutputDebugStringA("PCRE2 match error: ");
-        OutputDebugStringA(m_ErrorInfo);
-        OutputDebugStringA("\n");
-        throw RegexError();   // e.g. match/depth limit: report, don't show "not found"
+        if (rc < 0) {
+          pcre2_get_error_message(rc, reinterpret_cast<PCRE2_UCHAR*>(m_ErrorInfo), sizeof(m_ErrorInfo));
+          OutputDebugStringA("PCRE2 match error: ");
+          OutputDebugStringA(m_ErrorInfo);
+          OutputDebugStringA("\n");
+          throw RegexError();   // e.g. match/depth limit: report, don't show "not found"
+        }
+
+        PCRE2_SIZE const* const ovector = pcre2_get_ovector_pointer(m_MatchData);
+        Sci::Position const pos = SciPos(ovector[0]);
+        Sci::Position const matchEnd = SciPos(ovector[1]);
+        if (matchEnd <= rangeEnd) {
+          m_MatchPos = pos;
+          m_MatchLen = matchEnd - pos;
+          break;
+        }
+
+        // The match runs past the range end: look for one starting at a later character.
+        Sci::Position const nextSearchStart = doc->MovePositionOutsideChar(pos + 1, 1, true);
+        if (nextSearchStart <= pos) break;
+        searchStart = nextSearchStart;
       }
     }
     else {
@@ -369,8 +415,6 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
       // from the range end, so overlapping matches and constructs such as \K
       // respect the range. PCRE2_ANCHORED at match time rules out the JIT path:
       // stopping at the first match keeps the cost at the distance to it.
-      pcre2_set_offset_limit(m_MatchContext, static_cast<PCRE2_SIZE>(rangeEnd));
-
       Sci::Position searchStart = rangeEnd;
       while (searchStart >= rangeBeg) {
         int const rc = pcre2_match(
@@ -388,9 +432,10 @@ Sci::Position PCRE2RegExEngine::FindText(Document* doc, Sci::Position minPos, Sc
           // m_MatchData keeps this match's captures for SubstituteByPosition.
           PCRE2_SIZE const* const ovector = pcre2_get_ovector_pointer(m_MatchData);
           Sci::Position const pos = SciPos(ovector[0]);
-          if ((pos >= rangeBeg) && (pos <= rangeEnd)) {
+          Sci::Position const matchEnd = SciPos(ovector[1]);
+          if ((pos >= rangeBeg) && (pos <= rangeEnd) && (matchEnd <= rangeEnd)) {
             m_MatchPos = pos;
-            m_MatchLen = SciPos(ovector[1]) - pos;
+            m_MatchLen = matchEnd - pos;
             break;
           }
         }
@@ -430,8 +475,7 @@ const char* PCRE2RegExEngine::SubstituteByPosition(Document* doc, const char* te
 
   m_SubstBuffer.clear();
 
-  PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(m_MatchData);
-  uint32_t ovecCount = pcre2_get_ovector_count(m_MatchData);
+  uint32_t const ovecCount = pcre2_get_ovector_count(m_MatchData);
 
   for (size_t j = 0; j < rawReplStrg.length(); ++j)
   {
@@ -444,14 +488,7 @@ const char* PCRE2RegExEngine::SubstituteByPosition(Document* doc, const char* te
 
         bool const digit2nd = ((rawReplStrg[j + 2] >= '0') && (rawReplStrg[j + 2] <= '9')) && (ovecCount > 10);
         int const grpNum = digit2nd ? (rawReplStrg[j + 1] - '0') * 10 + (rawReplStrg[j + 2] - '0') : (rawReplStrg[j + 1] - '0');
-        if (static_cast<uint32_t>(grpNum) < ovecCount)
-        {
-          if (ovector[2 * grpNum] != PCRE2_UNSET) {  // check for unset group (unsigned compare)
-            auto const rBeg = SciPos(ovector[2 * grpNum]);
-            auto const len = SciPos(ovector[2 * grpNum + 1]) - rBeg;
-            m_SubstBuffer.append(doc->RangePointer(rBeg, len), static_cast<size_t>(len));
-          }
-        }
+        appendCapture(doc, grpNum);
         bReplaced = true;
         j += digit2nd ? 2 : 1;
       }
@@ -460,28 +497,15 @@ const char* PCRE2RegExEngine::SubstituteByPosition(Document* doc, const char* te
         size_t k = ((rawReplStrg[j + 1] == '+') && (rawReplStrg[j + 2] == '{')) ? (j + 3) : ((rawReplStrg[j + 1] == '{') ? (j + 2) : 0);
         if (k > 0) {
           // named group replacement
-          size_t nameStart = k;
-          while (rawReplStrg[k] && IsCharAlphaNumericA(rawReplStrg[k])) { ++k; }
-          if (rawReplStrg[k] == '}')
+          size_t const nameStart = k;
+          while (k < rawReplStrg.length() && rawReplStrg[k] != '}') { ++k; }
+          if (k < rawReplStrg.length() && k > nameStart)
           {
-            // PCRE2 needs null-terminated name — extract to stack buffer
-            char nameBuf[128];
-            size_t nameLen = k - nameStart;
-            if (nameLen >= sizeof(nameBuf)) nameLen = sizeof(nameBuf) - 1;
-            memcpy(nameBuf, &rawReplStrg[nameStart], nameLen);
-            nameBuf[nameLen] = '\0';
-
+            // PCRE2 decides which names are valid (letters, digits, '_')
+            std::string const name(rawReplStrg, nameStart, k - nameStart);
             int const grpNum = pcre2_substring_number_from_name(
-              m_CompiledPattern, reinterpret_cast<PCRE2_SPTR>(nameBuf));
-
-            if ((grpNum >= 0) && (static_cast<uint32_t>(grpNum) < ovecCount))
-            {
-              if (ovector[2 * grpNum] != PCRE2_UNSET) {  // check for unset group (unsigned compare)
-                auto const rBeg = SciPos(ovector[2 * grpNum]);
-                auto const len = SciPos(ovector[2 * grpNum + 1]) - rBeg;
-                m_SubstBuffer.append(doc->RangePointer(rBeg, len), static_cast<size_t>(len));
-              }
-            }
+              m_CompiledPattern, reinterpret_cast<PCRE2_SPTR>(name.c_str()));
+            appendCapture(doc, grpNum);
             bReplaced = true;
             j = k;
           }
@@ -518,7 +542,7 @@ std::string PCRE2RegExEngine::translateRegExpr(const std::string & regExprStr, b
       transRegExpr.push_back('\\');
       transRegExpr.push_back('b');
     }
-    replaceAll(transRegExpr, ".", R"(\w)");
+    transRegExpr = DotToWordChar(transRegExpr);
   }
   else {
     transRegExpr.append(regExprStr);
@@ -603,7 +627,7 @@ std::string PCRE2RegExEngine::convertReplExpr(const std::string& replStr)
         convReplExpr.push_back('\a');
         break;
       case 'b':
-        convReplExpr.push_back('\x1B');
+        convReplExpr.push_back('\b');
         break;
       case 'f':
         convReplExpr.push_back('\f');
@@ -627,49 +651,26 @@ std::string PCRE2RegExEngine::convertReplExpr(const std::string& replStr)
       case 'x':
       case 'u':
         {
-          bool bShort = (ch == 'x');
-          char buf[8] = { '\0' };
-          char *pch = buf;
-          WCHAR val[2] = L"";
-          int hex;
-          val[0] = 0;
-          ++i;
-          hex = GetHexDigit(replStr[i]);
-          if (hex >= 0) {
-            ++i;
-            val[0] = static_cast<WCHAR>(hex);
-            hex = GetHexDigit(replStr[i]);
-            if (hex >= 0) {
-              ++i;
-              val[0] *= 16;
-              val[0] += static_cast<WCHAR>(hex);
-              if (!bShort) {
-                hex = GetHexDigit(replStr[i]);
-                if (hex >= 0) {
-                  ++i;
-                  val[0] *= 16;
-                  val[0] += static_cast<WCHAR>(hex);
-                  hex = GetHexDigit(replStr[i]);
-                  if (hex >= 0) {
-                    ++i;
-                    val[0] *= 16;
-                    val[0] += static_cast<WCHAR>(hex);
-                  }
-                }
-              }
-            }
-            if (val[0]) {
-              val[1] = 0;
-              WideCharToMultiByte(CP_UTF8, 0, val, -1, buf, ARRAYSIZE(buf), nullptr, nullptr);
-              convReplExpr.push_back(*pch++);
-              while (*pch)
-                convReplExpr.push_back(*pch++);
-            }
-            else
-              convReplExpr.push_back(ch); // unknown hex seq
+          // exactly 2 (\x) or 4 (\u) hex digits; i stays on the last consumed character
+          size_t const hexLength = (ch == 'x') ? 2 : 4;
+          WCHAR val = 0;
+          bool valid = (i + hexLength) < replStr.length();
+          for (size_t k = 0; valid && k < hexLength; ++k) {
+            int const hex = GetHexDigit(replStr[i + 1 + k]);
+            valid = (hex >= 0);
+            val = static_cast<WCHAR>((val * 16) + hex);
           }
-          else
+          char buf[8] = {};
+          int const convertedLength = (valid && val != 0)
+            ? WideCharToMultiByte(CP_UTF8, 0, &val, 1, buf, static_cast<int>(sizeof(buf)), nullptr, nullptr)
+            : 0;
+          if (convertedLength > 0) {
+            convReplExpr.append(buf, static_cast<size_t>(convertedLength));
+            i += hexLength;
+          }
+          else {
             convReplExpr.push_back(ch); // unknown hex seq
+          }
         }
         break;
 
@@ -704,10 +705,13 @@ public:
     , m_CompiledPattern(nullptr)
     , m_MatchData(nullptr)
     , m_CompileContext(nullptr)
+    , m_ContextInitializationFailed(false)
     , m_ErrorInfo()
   {
     m_CompileContext = pcre2_compile_context_create(nullptr);
-    pcre2_set_newline(m_CompileContext, PCRE2_NEWLINE_ANYCRLF);
+    if (!m_CompileContext || pcre2_set_newline(m_CompileContext, PCRE2_NEWLINE_ANYCRLF) != 0) {
+      m_ContextInitializationFailed = true;
+    }
   }
 
   ~SimplePCRE2Engine() noexcept
@@ -736,6 +740,7 @@ private:
   pcre2_code*         m_CompiledPattern;
   pcre2_match_data*   m_MatchData;
   pcre2_compile_context* m_CompileContext;
+  bool                   m_ContextInitializationFailed;
 
   char                m_ErrorInfo[256];
 
@@ -782,6 +787,9 @@ ptrdiff_t SimplePCRE2Engine::Find(const char* pattern, const char* document, con
   }
   if (!document || !*document) {
     return ptrdiff_t(-1);
+  }
+  if (m_ContextInitializationFailed) {
+    return ptrdiff_t(-666);
   }
 
   auto const patternLen = strlen(pattern);

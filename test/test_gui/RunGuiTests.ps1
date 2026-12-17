@@ -4,8 +4,11 @@ RunGuiTests.ps1 - runs the AutoHotkey GUI fixtures in test\test_gui against a bu
   -Tests a,b,sort-*   fixtures to run, in that order, wildcards allowed; '*' runs all.
                       Bare -Tests or none: test-selection.md decides (see README.md)
   -Binary path        Notepad3.exe under test (default bin\Release_x64_v145)
-  -Baseline           also run each fixture on _baseline_exe\Notepad3.exe and classify failures
-  -TimeoutSec n       per fixture and build (default 90)
+  -Case a,b*          cases of the one selected suite to run, wildcards allowed
+  -Baseline           rerun the failed fixtures (of a suite: its failed cases) on _baseline_exe\Notepad3.exe
+                      and classify their failures
+  -BaselineAll        run every fixture on the baseline too, which also finds IMPROVED checks
+  -TimeoutSec n       per fixture and build (default 90); a "; timeout: n" line in test.ahk overrides it
   -Ahk path           AutoHotkey v2 executable
 
 Each fixture runs in its own folder under test\test_tmp\gui\<timestamp>; see README.md for the output protocol.
@@ -17,7 +20,9 @@ Exit codes: 0 all passed, warned or need a manual look, 1 a fixture failed, 2 no
 param(
     [switch]$Tests,
     [string]$Binary,
+    [string]$Case,
     [switch]$Baseline,
+    [switch]$BaselineAll,
     [int]$TimeoutSec = 90,
     [string]$Ahk,
     [Parameter(ValueFromRemainingArguments, DontShow)][string[]]$RemainingArgs
@@ -45,6 +50,7 @@ if (!(Test-Path -LiteralPath $Binary)) { Stop-Setup "Binary $Binary not found." 
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $baselineDir = Join-Path $PSScriptRoot '_baseline_exe'
 $baselineExe = Join-Path $baselineDir 'Notepad3.exe'
+if ($BaselineAll) { $Baseline = [switch]$true }
 if ($Baseline -and !(Test-Path -LiteralPath $baselineExe)) { Stop-Setup "-Baseline needs $baselineExe." }
 
 # --- Fixture selection -------------------------------------------------------
@@ -111,6 +117,10 @@ if (!$selected) {
     Write-Host "Nothing selected: pass -Tests, or tick fixtures, 'all fixtures' or set a pattern in $selectionFile" -ForegroundColor Yellow
     exit 2
 }
+if ($Case) {
+    if (@($selected).Count -ne 1) { Stop-Setup "-Case needs exactly one selected suite, not $(@($selected).Count) fixtures." }
+    if (!(Select-String -LiteralPath (Join-Path $selected[0].FullName 'test.ahk') -Pattern 'RunSuite(' -SimpleMatch -Quiet)) { Stop-Setup "-Case: $($selected[0].Name) is no suite (no RunSuite)." }
+}
 
 # --- Run folder and banner ----------------------------------------------------
 $runRoot = Join-Path $PSScriptRoot ('..\test_tmp\gui\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -119,7 +129,7 @@ $runRoot = (Resolve-Path -LiteralPath $runRoot).Path
 
 Write-Host "GUI tests take keyboard focus and block the keyboard while each test runs; leave the mouse alone until they finish." -ForegroundColor Yellow
 Write-Host "Binary:   $Binary"
-if ($Baseline) { Write-Host "Baseline: $baselineExe" }
+if ($Baseline) { Write-Host "Baseline: $baselineExe$(if (!$BaselineAll) { ' (failed fixtures and cases only)' })" }
 Write-Host "Runs:     $runRoot`n"
 
 # --- Helpers: run folder, process cleanup, dialog detection, one fixture run ----
@@ -194,7 +204,8 @@ Add-Type -Namespace GuiTests -Name Win -MemberDefinition @'
 function Stop-ProcessTree([int]$id) { & cmd.exe /d /c "taskkill /T /F /PID $id >nul 2>&1" }
 
 # Runs one fixture against one exe in its own run dir; returns the output lines and the runner's problems.
-function Invoke-Fixture($test, [string]$exe, [string]$runDir) {
+# $cases: the case filter passed to a suite's test.ahk.
+function Invoke-Fixture($test, [string]$exe, [string]$runDir, [string]$cases = '') {
     [void](New-Item -ItemType Directory -Force -Path $runDir)
     Copy-Binary $exe $runDir
     Get-ChildItem -LiteralPath $test.FullName | Where-Object Name -notin 'test.ahk', 'setup.ps1', 'teardown.ps1' | Copy-Item -Destination $runDir -Recurse
@@ -210,7 +221,13 @@ function Invoke-Fixture($test, [string]$exe, [string]$runDir) {
     }
 
     $psi = [Diagnostics.ProcessStartInfo]::new($Ahk)
-    $psi.Arguments = ('/ErrorStdOut', (Join-Path $test.FullName 'test.ahk'), $runDir | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $script = Join-Path $test.FullName 'test.ahk'
+    $scriptArgs = @('/ErrorStdOut', $script, $runDir)
+    if ($cases) { $scriptArgs += $cases }
+    $psi.Arguments = ($scriptArgs | ForEach-Object { '"' + $_ + '"' }) -join ' '
+    $timeout = $TimeoutSec
+    $header = Select-String -LiteralPath $script -Pattern '^; timeout: (\d+)\s*$' | Select-Object -First 1
+    if ($header) { $timeout = [int]$header.Matches[0].Groups[1].Value }
     $psi.WorkingDirectory = $runDir
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true
@@ -225,7 +242,7 @@ function Invoke-Fixture($test, [string]$exe, [string]$runDir) {
         $proc = [Diagnostics.Process]::Start($psi)
         $stdout = $proc.StandardOutput.ReadToEndAsync()
         $stderr = $proc.StandardError.ReadToEndAsync()
-        $deadline = (Get-Date).AddSeconds($TimeoutSec)
+        $deadline = (Get-Date).AddSeconds($timeout)
         while (!$proc.WaitForExit(500)) {
             $ahkDialog = [GuiTests.Win]::DialogText($proc.Id)
             if ($ahkDialog -or (Get-Date) -gt $deadline) { break }
@@ -246,7 +263,7 @@ function Invoke-Fixture($test, [string]$exe, [string]$runDir) {
 
     $problems = @()
     if ($ahkDialog) { $problems += "AutoHotkey showed a dialog, script killed: $ahkDialog" }
-    elseif ($timedOut) { $problems += "timeout after $TimeoutSec s" }
+    elseif ($timedOut) { $problems += "timeout after $timeout s" }
     # exit code 1 means failed checks, which the FAIL lines report
     elseif ($proc.ExitCode -ne 0 -and !($proc.ExitCode -eq 1 -and ($lines -match '^FAIL '))) { $problems += "exit code $($proc.ExitCode)" }
     if (!($lines -match '^PASS ')) { $problems += 'no PASS line' }
@@ -284,9 +301,20 @@ function Test-BaselineException($exceptions, [string]$fixture, [string]$key) {
     $false
 }
 
+# Cases of a suite with FAIL lines: a FAIL belongs to the last CASE line before it.
+function Get-FailedCases($lines) {
+    $case = ''
+    $failed = [ordered]@{}
+    foreach ($line in $lines) {
+        if ($line -match '^CASE (.+)$') { $case = $Matches[1] }
+        elseif ($line -match '^FAIL ' -and $case) { $failed[$case] = $true }
+    }
+    @($failed.Keys)
+}
+
 # --- Main loop: run, classify and print each fixture ---------------------------
 $exceptions = if ($Baseline) { Get-BaselineExceptions } else { @() }
-$colors = @{ PASS = 'Green'; FAIL = 'Red'; WARN = 'Yellow'; MANUAL = 'Cyan'; INFO = 'Gray' }
+$colors = @{ PASS = 'Green'; FAIL = 'Red'; WARN = 'Yellow'; MANUAL = 'Cyan'; INFO = 'Gray'; CASE = 'White'; SKIP = 'Red' }
 $results = [Collections.Generic.List[object]]::new()
 
 foreach ($test in $selected) {
@@ -298,13 +326,22 @@ foreach ($test in $selected) {
     }
     Write-Host "=== $($test.Name)" -ForegroundColor White
     $timer = [Diagnostics.Stopwatch]::StartNew()
-    $current = Invoke-Fixture $test $Binary (Join-Path $runRoot $test.Name)
-    $base = if ($Baseline) { Invoke-Fixture $test $baselineExe (Join-Path $runRoot "$($test.Name).baseline") } else { $null }
+    $current = Invoke-Fixture $test $Binary (Join-Path $runRoot $test.Name) $Case
+    $failedCases = Get-FailedCases $current.Lines
+    $skippedCases = @($current.Lines | Where-Object { $_ -match '^SKIP (.+?):' } | ForEach-Object { $_ -replace '^SKIP (.+?):.*$', '$1' })
+    # Without -BaselineAll only a failed fixture runs on the baseline; of a suite only its failed cases,
+    # unless the runner found a problem (a timeout, say), which no case can be blamed for.
+    $base = $null
+    if ($BaselineAll) { $base = Invoke-Fixture $test $baselineExe (Join-Path $runRoot "$($test.Name).baseline") $Case }
+    elseif ($Baseline -and (@($current.Lines -match '^FAIL ').Count -or $current.Problems)) {
+        $filter = if ($failedCases -and !$current.Problems) { $failedCases -join ',' } else { $Case }
+        $base = Invoke-Fixture $test $baselineExe (Join-Path $runRoot "$($test.Name).baseline") $filter
+    }
     $baseChecks = if ($base) { Get-Checks $base.Lines } else { @{} }
 
     # Per FAIL line in baseline mode: REGRESSION (baseline passes), PRE-EXISTING (baseline fails too),
     # or FAIL (no baseline result, or listed in baseline.md as fixed in the current build).
-    $counts = @{ PASS = 0; FAIL = 0; WARN = 0; MANUAL = 0; REGRESSION = 0; 'PRE-EXISTING' = 0; IMPROVED = 0 }
+    $counts = @{ PASS = 0; FAIL = 0; WARN = 0; MANUAL = 0; SKIP = 0; REGRESSION = 0; 'PRE-EXISTING' = 0; IMPROVED = 0 }
     $seen = @{}
     foreach ($line in $current.Lines) {
         $kind = ($line -split ' ', 2)[0]
@@ -335,14 +372,20 @@ foreach ($test in $selected) {
     }
     foreach ($p in $current.Problems) { Write-Host "  FAIL runner: $p" -ForegroundColor Red }
     if ($base) { foreach ($p in $base.Problems) { Write-Host "  WARN baseline runner: $p" -ForegroundColor Yellow } }
+    $caseNote = @(
+        if ($failedCases) { "failed cases: $($failedCases -join ', ')" }
+        if ($skippedCases) { "skipped cases: $($skippedCases -join ', ')" }
+    ) -join '; '
+    if ($caseNote) { Write-Host "  $caseNote" -ForegroundColor Red }
 
+    # A skipped case lost its coverage: the fixture fails.
     $hardFails = $counts.FAIL - $counts['PRE-EXISTING']
-    $result = if ($hardFails -or $current.Problems) { 'FAIL' }
+    $result = if ($hardFails -or $counts.SKIP -or $current.Problems) { 'FAIL' }
               elseif ($counts['PRE-EXISTING'] -or $counts.IMPROVED -or $counts.WARN -or ($base -and $base.Problems)) { 'WARN' }
               elseif ($counts.MANUAL) { 'MANUAL' }
               else { 'PASS' }
     $results.Add([pscustomobject]@{ Test = $test.Name; Result = $result; Pass = $counts.PASS; Fail = $counts.FAIL; Warn = $counts.WARN; Manual = $counts.MANUAL
-                                    Regress = $counts.REGRESSION; Known = $counts['PRE-EXISTING']; Seconds = [int]$timer.Elapsed.TotalSeconds })
+                                    Regress = $counts.REGRESSION; Known = $counts['PRE-EXISTING']; Skip = $counts.SKIP; Cases = $caseNote; Seconds = [int]$timer.Elapsed.TotalSeconds })
 }
 
 # --- Summary and exit code ----------------------------------------------------
@@ -350,8 +393,10 @@ Write-Host "`n=== Summary"
 foreach ($r in $results) {
     $line = '{0,-34} {1,-6} pass {2,3}  fail {3,3}  warn {4,3}  manual {5,3}' -f $r.Test, $r.Result, $r.Pass, $r.Fail, $r.Warn, $r.Manual
     if ($Baseline) { $line += '  regression {0,3}  pre-existing {1,3}' -f $r.Regress, $r.Known }
+    if ($r.Skip) { $line += '  skip {0,3}' -f $r.Skip }
     $line += '  {0,4} s' -f $r.Seconds
     Write-Host $line -ForegroundColor @{ PASS = 'Green'; FAIL = 'Red'; WARN = 'Yellow'; MANUAL = 'Cyan' }[$r.Result]
+    if ($r.Cases) { Write-Host "    $($r.Cases)" -ForegroundColor Red }
 }
 $failed = @($results | Where-Object Result -eq 'FAIL')
 $warned = @($results | Where-Object Result -eq 'WARN')

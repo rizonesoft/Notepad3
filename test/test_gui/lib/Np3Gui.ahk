@@ -19,6 +19,7 @@ global Np3Pid := 0
 global Np3Hwnd := 0
 global Np3Pids := []
 global Np3Failures := 0
+global Np3Case := "" ; the running case of a suite (RunSuite)
 SetWorkingDir(RunDir)
 ; Notepad3 is per-monitor-v2 aware; the same awareness keeps window and mouse coordinates unscaled.
 DllCall("SetThreadDpiAwarenessContext", "Ptr", -4, "Ptr")
@@ -46,9 +47,12 @@ global WM_COMMAND := 0x0111, BM_SETCHECK := 0x00F1, BM_GETCHECK := 0x00F0, BM_CL
 global IDOK := 1, IDCANCEL := 2, IDYES := 6, IDNO := 7
 
 ; --- output ---------------------------------------------------------------------------------------
-; The first ": " ends the check name (RunGuiTests.ps1 and _baseline_exe\baseline.md match by name).
+; The first ": " ends the check name (RunGuiTests.ps1 and _baseline_exe\baseline.md match by name);
+; inside a suite the name starts with "<case> - ".
 Out(kind, check, detail := "") {
     check := StrReplace(check, ": ", " - ")
+    if (Np3Case != "")
+        check := Np3Case . " - " . check
     FileAppend(kind . " " . check . (detail != "" ? ": " . detail : "") . "`n", "*", "UTF-8-RAW")
 }
 Pass(check, detail := "") => Out("PASS", check, detail)
@@ -181,9 +185,123 @@ Np3OnExit(*) {
 }
 
 Np3OnError(err, mode) {
-    try Fail("exception", err.Message . (err.Extra != "" ? " (" . err.Extra . ")" : "") . " at line " . err.Line . " of " . err.File)
+    try Fail("exception", Np3ErrorText(err))
     ExitApp(2)
     return 1
+}
+Np3ErrorText(err) => err.Message . (err.Extra != "" ? " (" . err.Extra . ")" : "") . " at line " . err.Line . " of " . err.File
+
+; --- suites ----------------------------------------------------------------------------------------
+; A suite runs its cases in one Notepad3 instance: its test.ahk calls Np3Start, RunSuite and
+; Np3Finish. Every case starts from Np3Reset's state and restores the global settings it changes.
+
+; cases: [[name, func], ...]. A thrown error fails its case and the next case runs; when Np3Reset
+; fails, the remaining cases print SKIP lines. The script's second argument (comma-separated, *
+; wildcards) selects cases.
+RunSuite(cases) {
+    global Np3Case
+    patterns := (A_Args.Length >= 2 && A_Args[2] != "") ? StrSplit(A_Args[2], ",", " ") : []
+    previous := "", broken := "", selected := 0
+    for c in cases {
+        name := c[1]
+        if (patterns.Length && !Np3CaseSelected(name, patterns))
+            continue
+        selected += 1
+        if (broken = "") {
+            try Np3Reset()
+            catch as err {
+                Np3Case := previous ; the reset line belongs to the case that left the state behind
+                Fail("reset", Np3ErrorText(err))
+                Np3Case := ""
+                broken := previous != "" ? previous : "start"
+            }
+        }
+        if (broken != "") {
+            FileAppend("SKIP " . name . ": reset failed after " . broken . "`n", "*", "UTF-8-RAW")
+            continue
+        }
+        FileAppend("CASE " . name . "`n", "*", "UTF-8-RAW")
+        Np3Case := name
+        try c[2]()
+        catch as err
+            Fail("exception", Np3ErrorText(err))
+        Np3Case := ""
+        previous := name
+    }
+    if (patterns.Length && !selected)
+        Fail("case filter", "no case matches " . A_Args[2])
+}
+
+Np3CaseSelected(name, patterns) {
+    for p in patterns
+        if RegExMatch(name, "i)^\Q" . StrReplace(p, "*", "\E.*\Q") . "\E$")
+            return true
+    return false
+}
+
+; Closes the instance's dialogs and leaves a new, empty, unmodified document; throws when it cannot.
+Np3Reset() {
+    if (!Np3Pid || !ProcessExist(Np3Pid) || !WinExist("ahk_id " . Np3Hwnd))
+        throw Error("Notepad3 is not running")
+    Loop 3 {
+        dialogs := WinGetList("ahk_class #32770 ahk_pid " . Np3Pid)
+        if !dialogs.Length
+            break
+        for dlg in dialogs {
+            try PostMessage(WM_COMMAND, IDCANCEL, 0, , "ahk_id " . dlg)
+            if !WinWaitClose("ahk_id " . dlg, , 1)
+                try PostMessage(0x0010, 0, 0, , "ahk_id " . dlg) ; WM_CLOSE
+        }
+        Sleep(200)
+    }
+    left := WinGetList("ahk_class #32770 ahk_pid " . Np3Pid)
+    if left.Length
+        throw Error("a dialog stays open: " . WinGetTitle("ahk_id " . left[1]))
+    if !DllCall("IsWindowEnabled", "Ptr", Np3Hwnd)
+        throw Error("the main window is disabled")
+    ; File New opens a file name under the caret: the text goes first.
+    Sci(2171, 0)      ; SCI_SETREADONLY
+    Sci(2004)         ; SCI_CLEARALL
+    Sci(2014)         ; SCI_SETSAVEPOINT
+    Np3CmdSync(40000) ; IDM_FILE_NEW
+    Sci(2373, 0)      ; SCI_SETZOOM
+    Sci(2175)         ; SCI_EMPTYUNDOBUFFER
+    if (Sci(2006) || Sci(2159)) ; SCI_GETLENGTH, SCI_GETMODIFY
+        throw Error("File New left a non-empty or modified document")
+}
+
+; Loads a file (relative to the run dir) into the running instance as "Notepad3 /r <file>" would:
+; WM_COPYDATA with np3params (src\Notepad3.h). Edits of the current document are discarded.
+; encoding: a forced CPI_* id (Encoding.h), -1 for none. boxes: a message box may hold the load; the
+; function then returns false after 1.5 s and the caller closes the boxes.
+Np3OpenFile(file, encoding := -1, boxes := false) {
+    path := InStr(file, ":") ? file : RunDir . "\" . file
+    Sci(2014) ; SCI_SETSAVEPOINT: no save prompt
+    ; offsetof(np3params, wchData) is 48; the path is followed by four terminators (path, scheme
+    ; name, title excerpt, find pattern), and the size is at least sizeof(np3params), 52
+    size := Max(48 + (StrLen(path) + 4) * 2, 52)
+    params := Buffer(size, 0)
+    NumPut("Int", 1, params, 0)         ; flagFileSpecified
+    NumPut("Int", encoding, params, 32) ; flagSetEncoding
+    StrPut(path, params.Ptr + 48, "UTF-16")
+    cds := Buffer(3 * A_PtrSize, 0)     ; COPYDATASTRUCT
+    NumPut("UPtr", 0xFB10, cds, 0)      ; DATA_NOTEPAD3_PARAMS
+    NumPut("UInt", size, cds, A_PtrSize)
+    NumPut("Ptr", params.Ptr, cds, 2 * A_PtrSize)
+    try SendMessage(0x004A, 0, cds.Ptr, , "ahk_id " . Np3Hwnd, , , , boxes ? 1500 : 10000) ; WM_COPYDATA, loads before it returns
+    catch TimeoutError as err {
+        if boxes
+            return false
+        throw err
+    }
+    SplitPath(path, &name)
+    start := A_TickCount
+    while !InStr(WinGetTitle("ahk_id " . Np3Hwnd), name) {
+        if (A_TickCount - start > 3000)
+            throw Error("Notepad3 did not load " . path)
+        Sleep(50)
+    }
+    return true
 }
 
 ; --- real input ------------------------------------------------------------------------------------
@@ -226,7 +344,23 @@ Np3CmdSync(id) => SendMessage(WM_COMMAND, id, 0, , "ahk_id " . Np3Hwnd, , , , 10
 
 SciHwnd() => ControlGetHwnd("Scintilla1", "ahk_id " . Np3Hwnd)
 ; Integer-only Scintilla messages work across processes.
-Sci(msg, w := 0, l := 0) => SendMessage(msg, w, l, SciHwnd(), , , , , 10000)
+Sci(msg, w := 0, l := 0) => Np3Result(SendMessage(msg, w, l, SciHwnd(), , , , , 10000))
+
+; Whether the Notepad3 under test is a 32-bit (WOW64) process: its structures have the x86 layout.
+Np3Is32() {
+    static pid := 0, is32 := false
+    if (pid != Np3Pid) {
+        hProc := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", Np3Pid, "Ptr") ; PROCESS_QUERY_LIMITED_INFORMATION
+        wow := 0
+        if !hProc || !DllCall("IsWow64Process", "Ptr", hProc, "Int*", &wow)
+            throw Error("IsWow64Process failed for Notepad3 " . Np3Pid)
+        DllCall("CloseHandle", "Ptr", hProc)
+        pid := Np3Pid, is32 := wow != 0
+    }
+    return is32
+}
+; A 32-bit window's LRESULT reaches this 64-bit script zero-extended: -1 arrives as 4294967295.
+Np3Result(r) => Np3Is32() ? ((r & 0xFFFFFFFF) ^ 0x80000000) - 0x80000000 : r
 
 GetDocText() => SciGetText()
 

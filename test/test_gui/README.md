@@ -12,7 +12,7 @@ text both accept.
 pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1
 
 # Named fixtures, compared with the baseline build in _baseline_exe.
-pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests 'sort-*',find-statusbar -Baseline
+pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests 'suite-*',ci-smoke -Baseline
 ```
 
 Without fixture names (no `-Tests`, or a bare `-Tests`) the runner reads
@@ -27,8 +27,10 @@ otherwise the ticked fixtures run.
 |---|---|
 | `-Tests a,b,...` | Fixture folders to run in that order, wildcards allowed (`'*'` runs all); default from `test-selection.md`. |
 | `-Binary path` | Notepad3.exe to test; its `lng\`, `Themes\` and `np3encrypt.exe` are copied along. |
-| `-Baseline` | Also run each fixture on [`_baseline_exe\Notepad3.exe`](_baseline_exe/baseline.md) and classify failures (see [Results](#results)). |
-| `-TimeoutSec n` | Per test and build; default 90. |
+| `-Case a,b*` | Cases of the one selected [suite](#suites) to run, wildcards allowed. |
+| `-Baseline` | Rerun each failed fixture, of a suite its failed cases, on [`_baseline_exe\Notepad3.exe`](_baseline_exe/baseline.md) and classify the failures (see [Results](#results)). |
+| `-BaselineAll` | Run every fixture on the baseline too; only this finds `IMPROVED` checks. |
+| `-TimeoutSec n` | Per test and build; default 90. A `; timeout: n` line in `test.ahk` overrides it. |
 | `-Ahk path` | AutoHotkey v2 executable; default from `%ProgramFiles%\AutoHotkey`. |
 
 The tests take the focus. While a test runs, its script swallows physical key
@@ -50,9 +52,10 @@ run folder after its test is killed and fails the test.
 
 With `-Baseline` a failing check is a `REGRESSION` when the baseline passes it
 and `PRE-EXISTING` (yellow, the test rates WARN) when the baseline fails it too.
-A check only the baseline fails is `IMPROVED` until it is listed in
+With `-BaselineAll`, a check only the baseline fails is `IMPROVED` until it is listed in
 [`_baseline_exe\baseline.md`](_baseline_exe/baseline.md); listed checks must
-pass in the current build.
+pass in the current build. Run a fixture with new or changed checks once with
+`-BaselineAll`: `-Baseline` never reruns a passing fixture on the baseline.
 
 Logs stay in `test\test_tmp\gui\<timestamp>\<fixture>[.baseline]\output.log`
 next to the files the test produced. Exit codes: 0 all passed, warned or need a manual look, 1 a
@@ -76,6 +79,28 @@ One folder per check. The runner copies the binary and the folder's files
 to `Notepad3.ini.np3guitest-backup` during the test and restores it on exit or in
 its teardown. Every other fixture changes nothing outside its run folder.
 
+### Suites
+
+A suite runs related checks as cases in one Notepad3 instance, which saves the
+start of a fixture per case. Its `test.ahk` calls `Np3Start`, `RunSuite` with
+the cases and `Np3Finish`; each case is a function in `cases\<case>.ahk` and
+loads its documents from `files\<case>\` with `Np3OpenFile`. Check names start
+with `<case> - `, also in `baseline.md`.
+
+- Before each case `Np3Reset` closes the instance's dialogs and starts an empty
+  document. A case restores every global setting it changes (the UI language,
+  menu toggles); a check that needs a restart or its own INI stays a fixture.
+  Dialog options outlive their dialog too: the Find and Replace check boxes
+  open with the values the last search left, so a case that sets only some of
+  them first sets the rest to a fresh instance's values (`FindDefaults` in
+  `suite-find`). A settings dialog's OK stores every value it shows, not only
+  the changed ones: Tab Settings also writes the current document's tab width
+  and indent into the global settings, so a case changes or restores its
+  settings on an empty document after `Np3Reset`.
+- A thrown error fails its case (`<case> - exception`) and the next case runs.
+  When the reset fails, the remaining cases print `SKIP`, which fails the suite.
+- The runner lists the failed and skipped cases; rerun one with `-Case`.
+
 ### Index
 
 Automated checks in short; the `MANUAL` lines of a run list what to look at by
@@ -86,62 +111,54 @@ Known product failures are in [Known failures](#known-failures).
 |---|---|---|
 | `admin-tool` | `AdministrationTool.exe` in `[Settings2]`: a name on `PATH` and one in the program directory start without a website box; a name that exists nowhere offers the website. | – |
 | `autocomplete-order` | Complete Word lists case variants and non-letter words in upper-case byte order, no duplicates; typing keeps the list. | The selection while typing. |
-| `binary-extension-warnings` | A text file named `.iso` or `.pdb` gets no line-ending or indentation warning, `.txt` gets both; a space-indented `.obj` keeps Use Tabs off. | – |
-| `bookmarks-changehistory` | Bookmark toggle, next, previous, clear; change-history next and previous. | – |
+| `autosave-dialog-options` | Auto-Save and Backup Settings (no menu entry, opened by command): Backup on Auto-Save without Side-by-Side is kept after OK, saved as `AutoSaveOptions=24` and survives a restart. | – |
 | `ci-smoke` | CI smoke test: `Notepad3.ini` next to the exe redirects to a copy of `test\config\Notepad3_distrib.ini`, whose toolbar loads; title, About box, language menu filled once; with `SaveSettings=0` the INI is unchanged after exit. | – |
+| `cmdline-line-suffix` | `file.txt:99999999999` on the command line offers to create that file; Open at Caret keeps it a missing name (no window, no box), with and without Reuse Window; `file.txt:12:3` at caret opens line 12, column 3; on the command line it shows an error box. | The beep. |
 | `cmdline-scheme-flags` | `/h` selects Web Source Code and `/x` XML Document for the file on the command line. | – |
-| `codec-commands` | Base64 Decode with and without padding; URL Encode and Decode of 1000 blanks, 700 CJK and 5000 ASCII characters. | – |
 | `colordef-hotspot` | Ctrl+click on `#RRGGBB`/`#AARRGGBB` per `ColorDefHotspot` mode opens the color dialog with the color; OK keeps the text. | The hover tip. |
-| `column-wrap` | Column Wrap at 20 on the document and a selection. | – |
-| `comments-per-language` | Line and stream comments in C++, VB, Python, Batch, XML and HTML with PHP and JavaScript. | – |
 | `context-menus` | Text, margin, menu bar, status bar and keyboard context menus open at the click point or caret. | The real right-click route; tray icon. |
 | `csidl-relative-paths` | `%CSIDL:MYDOCUMENTS%` paths stay relative after a save. | Themes (no path key). |
-| `customize-schemes-clamp` | Alpha and stroke width beyond range are clamped; margin style edits apply. | How clamped values look. |
-| `customize-schemes-font` | Select Font for the global default, the lexer default and a style; foreground and background apply. | Rendering. |
 | `dark-mode-print-default` | Dark Mode toggles and survives a restart; Page Setup's color default follows it. | Look. |
 | `dark-mode-setting` | Auto, dark and light save to `WinThemeDarkMode` and survive a restart. | Look. |
 | `dialog-placement` | Encoding, Find/Replace and Customize Schemes stay in the work area from off-screen positions. | Second monitor. |
-| `edit-commands` | Go To beyond the end, Align, Pad with Spaces, Split Lines, line comments. | Brace highlighting. |
+| `encoding-save` | Change Encoding to ANSI and to Windows-1251 converts the text (missing characters become `?`) and saves the expected bytes; UTF-16 LE/BE BOM and Windows-1252 files round-trip after an edit with `AtomicFileSave` 0 and 1 and leave no temporary file. | – |
 | `encryption-iv-compat` | Files encrypted with the passphrase and with a master key by the baseline editor, the current editor and `np3encrypt.exe` decrypt in each of the others, by passphrase and by master key; a missing baseline or tool is a WARN. | – |
 | `error-msgbox-no-checkbox` | A save error box and the "Save changes?" prompt have no "don't show again" check box; the prompt keeps no gap where it would be. | – |
 | `favorites-names` | Add to Favorites with the prefilled, an edited and a non-ASCII name creates the `.lnk`. | Listing in the Favorites dialog. |
 | `file-change-dialog-modes` | Each of the five file-watching modes is preselected, saves its `FileWatchingMode` number and survives a restart. | – |
-| `file-watch-modes` | Message box, auto-reload and silent modes on quick external changes; no stale state after File > New. | – |
-| `file-watch-recreate` | Delete and re-create (atomic save) reloads. | – |
-| `find-box-patterns` | The find box keeps `*.txt` (wildcard) and `C:\\temp` (transform backslashes) over three reopens; Ctrl+F3 after a wildcard search finds the literal selection. | – |
-| `find-next-prev-close` | F3, Shift+F3, Ctrl+F3 in the dialog and editor; closing keeps selection and scroll; Replace wraps with one prompt. | Scrolling. |
-| `find-nonascii-selection` | A non-ASCII selection fills the find box in UTF-8 and ANSI documents; Replace All uses the typed text. | – |
-| `find-statusbar` | Status bar found, wrapped and not-found symbols in both directions; invalid regex box. | Find box coloring. |
-| `folding-commands` | Toggle All Folds, expand and fold at the caret, fold navigation keys. | Fold margin clicks. |
+SUITE_ROW
+SUITE_ROW
+SUITE_ROW
 | `forced-encoding-open` | `/e cp1251`, UTF-8 with signature and `.nfo` as OEM load in the expected encoding. | – |
 | `fullscreen-restore` | F11 on and off restores position, size, caption and menu; maximized stays maximized. | Second monitor. |
 | `ini-discovery` | INI next to the exe beats `%APPDATA%`; without any, Save Settings creates one next to the exe. | – |
 | `ini-old-version` | `SettingsVersion` below 5 loads zoom, long-line marker and file watching. | – |
 | `ini-readonly-save` | Save Settings on a read-only INI asks, saves and restores read-only. | – |
+| `ini-redirect-uncreatable` | A redirect to a name a folder occupies: one error box at start, the redirecting INI's settings apply, save commands except Save Settings Now disabled, Save Settings Now repeats the error, the INI unchanged after it and after exit. | – |
 | `ini-values-clamped` | Zoom, long-line limit, opacity, `FileCheckInterval`, `IMEInteraction` in and out of range. | – |
 | `ini-webtemplate-filters` | `WebTemplate1`, `FileDlgFilters` and `BitmapDefault` load. | Toolbar bitmap look. |
 | `lexer-encoding-list-language` | Select Scheme and encoding lists order linguistically in en-US and de-DE. | Non-Latin languages. |
-| `line-comments` | Add, remove, toggle on a selection; Ctrl+Q. | – |
 | `long-and-short-path` | A path over 260 characters and an 8.3 name open with the long name in the title. | – |
-| `mark-occurrences-large` | Mark Occurrences and Find Next on a 120 000-line file. | – |
-| `mark-occurrences-long-word` | Mark Occurrences of the current word: a 5000-letter word marks nothing and Notepad3 keeps running; a short word is marked. | – |
+SUITE_ROW
+SUITE_ROW
 | `menu-toolbar-states` | Checked and enabled states of Word Wrap, Pin on Top, zoom, Toggle View and the View submenus in menu and toolbar. | Look. |
-| `modelines-encoding` | Vim and Emacs modelines set tabs and wrap; large UTF-8 and ANSI files detect their encoding. | – |
+| `mru-bookmarks` | 150 bookmarks on lines 10000 and beyond (an 899-character list) are saved as `BMRK01` and return on the same lines when the file is opened again. | – |
+| `mru-long-path` | A path over 4100 characters is kept whole in Recent Files after a restart, in the INI and the Open Recent File dialog, and opens from there. | – |
 | `msgbox-system-error` | Locked and read-only save errors show the system text and the layout. | DPI change across monitors. |
 | `new-window-folder-line` | New Window with `file.txt:12` opens at line 12; with a folder, the Open dialog without a jump. | The dialog's start folder. |
 | `open-at-caret-kinds` | Open at caret on a file, a folder and a missing name, with and without Reuse Window. | The beep; `file:///` Ctrl+click. |
 | `open-at-caret-nonascii` | Open at caret, Alt+click and Ctrl+click on non-ASCII paths. | Link underline. |
 | `open-lnk` | A `.lnk` opens its target, from the command line and the Open dialog. | – |
 | `recent-favorites-icons` | Recent Files and Favorites with many entries close early without a crash; icons load. | Icon look. |
-| `replace-statusbar` | Replace dialog status line after a failed Replace, Replace All and Replace in Selection, each with its "No match found" box. | – |
-| `resizable-dialogs` | Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink. | Two-pane dialogs. |
-| `run-dialog` | `%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole. | Browse elsewhere. |
-| `settings-dialog-limits` | Long Lines Settings shows a 40-column list again; Tab Settings clamps width 0 to 1 and indent 5000 to 1024. | – |
-| `sort-lines-collation` | Umlauts, `ß`, case and numbers in standard, case-insensitive and logical sort per language. | – |
-| `sort-lines-invalid-utf8` | Invalid UTF-8 bytes stay as they are; no line lost. | – |
-| `sort-lines-options` | Selection, whole document, rectangular column sort with duplicate, unique and blank-line options. | – |
-| `theme-menu` | Each theme is selectable and the only checked one. | Menu look. |
-| `theme-readonly-switch` | Leaving a read-only theme: no box without a style change; with one, the export error names the file and the switch goes on. | – |
+SUITE_ROW
+SUITE_ROW
+SUITE_ROW
+| `style-parsers` | INI style values: whitespace and caret size, relative font sizes, extra line spacing, a style's font, weight, stretch, case and charset; `size:abc` falls back to whitespace 2 and caret 1. | Look on screen; font dialog; `[Styles]` keys on save. |
+| `suite-dialogs` | Cases: `customize-schemes-clamp` (Alpha and stroke width beyond range are clamped; margin style edits apply); `customize-schemes-font` (Select Font for the global default, the lexer default and a style; foreground and background apply); `resizable-dialogs` (Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink); `run-dialog` (`%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole); `settings-dialog-limits` (Long Lines Settings shows a 40-column list again; Tab Settings clamps width 0 to 1 and indent 5000 to 1024); `theme-menu` (Each theme is selectable and the only checked one); `theme-readonly-switch` (Leaving a read-only theme: no box without a style change; with one, the export error names the file and the switch goes on). | customize-schemes-clamp: How clamped values look; customize-schemes-font: Rendering; resizable-dialogs: Two-pane dialogs; run-dialog: Browse elsewhere; theme-menu: Menu look. |
+| `suite-editing` | Cases: `edit-commands` (Go To beyond the end, Align, Pad with Spaces, Split Lines, line comments); `column-wrap` (at 20 on the document and a selection); `line-comments` (add, remove, toggle on a selection; Ctrl+Q); `codec-commands` (Base64 Decode with and without padding; URL Encode and Decode of 1000 blanks, 700 CJK and 5000 ASCII characters); `sort-lines-options` (selection, whole document, rectangular column sort with duplicate, unique and blank-line options); `sort-lines-collation` (umlauts, `ß`, case and numbers in standard, case-insensitive and logical sort per language); `sort-lines-invalid-utf8` (invalid UTF-8 bytes stay; no line lost); `text-conversions` (Tabs to Spaces and Spaces to Tabs, Column Wrap without selection, Align left, right, center, justify: text, selection, Undo); `swap-autoclose` (Swap with forward, backward and empty selection; typed quote and brackets enclose a word and a 250-character selection); `bookmarks-changehistory` (bookmark toggle, next, previous, clear; change-history next and previous); `folding-commands` (Toggle All Folds, fold and expand at the caret, fold navigation keys); `comments-per-language` (line and stream comments in C++, VB, Python, Batch, XML and HTML with PHP and JavaScript). | Brace highlighting; fold margin clicks. |
+| `suite-file-watch` | Cases: `file-watch-modes` (Message box, auto-reload and silent modes on quick external changes; no stale state after File > New); `file-watch-recreate` (Delete and re-create (atomic save) reloads). | – |
+| `suite-find` | Cases: `find-box-patterns` (The find box keeps `*.txt` (wildcard) and `C:\\temp` (transform backslashes) over three reopens; Ctrl+F3 after a wildcard search finds the literal selection); `find-next-prev-close` (F3, Shift+F3, Ctrl+F3 in the dialog and editor; closing keeps selection and scroll; Replace wraps with one prompt); `find-nonascii-selection` (A non-ASCII selection fills the find box in UTF-8 and ANSI documents; Replace All uses the typed text); `find-statusbar` (Status bar found, wrapped and not-found symbols in both directions; invalid regex box); `mark-occurrences-large` (Mark Occurrences and Find Next on a 120 000-line file); `mark-occurrences-long-word` (Mark Occurrences of the current word: a 5000-letter word marks nothing and Notepad3 keeps running; a short word is marked); `regex-backward` (Regex Find Previous in reverse order, adjacent matches (also plain), zero-length `^`/`$` (also from position 0), `\K`, Replace with `$1` after a backward find, a 22 MB file under 5 s); `regex-replace` (Replace in Selection leaves a match crossing the selection end alone; `\xHH`, `\uHHHH` and `\b` next to `$1` keep the following character and give a backspace; `${a_b}`; whole word with `a\.b` and `a.b`); `replace-statusbar` (Replace dialog status line after a failed Replace, Replace All and Replace in Selection, each with its "No match found" box). | Scrolling; Find box coloring. |
+| `suite-load` | Cases: `binary-extension-warnings` (A text file named `.iso` or `.pdb` gets no line-ending or indentation warning, `.txt` gets both; a space-indented `.obj` keeps Use Tabs off); `encoding-load` (UTF-16 LE and BE with and without BOM, invalid UTF-8, a binary file and detected Windows-1251 load with the expected encoding (status bar) and text and no message box; a BOM-only file loads empty as UTF-16 LE BOM); `modeline-fill-column` (Emacs `fill-column`: 72 sets one edge line; an unquoted 129-character `7 7 7 ...` sets column 7 and keeps running; a quoted 130-character list sets its first 10 columns); `modelines-encoding` (Vim and Emacs modelines set tabs and wrap; large UTF-8 and ANSI files detect their encoding). | – |
 | `web-actions-envvar` | Web actions with `%ENVVAR%` and `${SEL}` or `%s` start the expanded target. | – |
 | `zoom-tooltip-limits` | The zoom calltip at both limits for each `ZoomTooltipPosition`; the zoom stays at the limit. | Readability; second monitor. |
 
@@ -185,6 +202,15 @@ Start from the closest fixture. The library's functions are documented in
   in `language\np3_en_us\dialogs_en_us.rc`) puts the "don't display again"
   check box between text and buttons; the other templates keep it in the
   button row.
+- **Helpers inside a suite case** share every variable that the case function
+  also assigns (AutoHotkey v2 nested functions); declare a helper's own
+  variable `local` when the names collide. A parameter or variable also hides
+  a helper of the same name, ignoring case (`caret` hides `Caret()`): the call
+  fails with "has no method named Call".
+- **A 32-bit Notepad3** (`-Binary` of an x86 build): a direct `SendMessage`
+  result arrives zero-extended, so `-1` reads as `4294967295` (`Sci()` corrects
+  it through `Np3Result`), and a structure written into Notepad3's memory needs
+  the x86 layout (`Np3Is32`).
 - **Syntax check without running:** `AutoHotkey64.exe /ErrorStdOut /Validate test.ahk`.
 - Mark what cannot be automated with `Manual` and give it an item in
   [`manual-checklist.md`](manual-checklist.md), environment limits with `Warn`,
