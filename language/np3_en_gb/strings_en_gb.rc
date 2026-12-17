@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Error loading ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Error saving ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "The path for ""%s"" no longer exists.\nRecreate the path and save the file?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Error '%s', cause:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "No file browser plugin was found\nThe MiniPath file browser plugin can be downloaded from https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "No file search plugin was found\nThe grepWin Portable file search plugin can be downloaded from https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "No file search plugin was found\nPlease install the latest version of grepWinPortable in PortableApps Platform."
+                            "No file search plugin was found\nPlease install the latest version of grepWinPortable in PortableApps Platform"
     IDS_MUI_ERR_MRUDLG      "No access to the selected file!\nWould you like to remove it from the list?"
     IDS_MUI_ERR_CREATELINK  "Error creating the Desktop link"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "No existing configuration file was found\nTo keep your style modifications, save settings now (F7) or go back to scheme configuration (Ctrl+F12) and export your styles"
 END

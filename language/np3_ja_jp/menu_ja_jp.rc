@@ -165,7 +165,7 @@ BEGIN
         MENUITEM "「元に戻す」の履歴を改行で区切る(&H)",                IDM_VIEW_SPLIT_UNDOTYPSEQ_LNBRK
         MENUITEM SEPARATOR
         MENUITEM "切り取り(&T)\tCtrl+X",                        IDM_EDIT_CUT
-        POPUP "コピー...(&C)"
+        POPUP "コピー(&C)..."
         BEGIN
             MENUITEM "コピー(&C)\tCtrl+C",                           IDM_EDIT_COPY
             MENUITEM "すべてコピー(&A)\tAlt+C",                       IDM_EDIT_COPYALL

@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Kon nie ""%s"" laai nie"
     IDS_MUI_ERR_SAVEFILE    "Kon nie ""%s"" stoor nie"
     IDS_MUI_ERR_PATHNOTFOUND "Die pad vir ""%s"" bestaan ​​nie meer nie.\nHerskep die pad en stoor die lêer?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "Die lêer is in UTF-32 gekodeer. Dit is na UTF-8 omgeskakel en sal as UTF-8 gestoor word."
+    IDS_MUI_WARN_UTF32_CONVERTED  "Die lêer is in UTF-32 gekodeer. Dit is na UTF-8 omgeskakel en sal as UTF-8 gestoor word"
     IDS_MUI_ERR_DLG_FORMAT  "Fout '%s', oorsaak:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Geen lêerblaaier plugin is gevind nie\nDie MiniPath-lêerblaaier plugin kan afgelaai word vanaf https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Geen lêer soek-inprop is gevind nie\nDie grepWin Portable lêersoek plugin kan afgelaai word vanaf https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Geen lêersoek-inprop is gevind nie\nInstalleer asseblief die nuutste weergawe van grepWinPortable in PortableApps Platform."
+                            "Geen lêersoek-inprop is gevind nie\nInstalleer asseblief die nuutste weergawe van grepWinPortable in PortableApps Platform"
     IDS_MUI_ERR_MRUDLG      "Geen toegang tot die gekose lêer nie!\nWil jy dit uit die lys verwyder?"
     IDS_MUI_ERR_CREATELINK  "Kon nie die Desktop skakel skep nie"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Die konfigurasielêer is leesalleen - ignoreer en ignoreer instellings?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "Die konfigurasielêer ""%s"" bevat reeds instellings. Vervang dit met die huidige instellings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "Die verhefde Notepad3 het nie bevestig dat die dokument gelaai is nie. Die dokument bly hier oop; sy kopie bly in ""%s"" behou"
     IDS_MUI_SETTINGSNOTSAVED
                             "Geen bestaande konfigurasielêer is gevind nie\nOm jou stylwysigings te hou, stoor instellings nou (F7) of gaan terug na skemakonfigurasie (Ctrl + F12) en voer jou styl uit"
 END
@@ -338,7 +338,7 @@ Opsies:\r\n\
 /t\tStel venster titel\r\n\
 /i\tBegin as tray ikoon\r\n\
 /o\tHou venster bo-op\r\n\
-/f\tSpesifiseer ini-lêer (/fx exe-relative, /f0 geen ini-lêer)\r\n\
+/f\tSpesifiseer ini-lêer (/fx exe-relatief, /f0 geen ini-lêer)\r\n\
 /u\tBegin met verhoogde voorregte\r\n\
 /v\tDruk lêer dadelik en stop\r\n\
 /vd\tDruk lêer (maak drukker dialoog oop)\r\n\

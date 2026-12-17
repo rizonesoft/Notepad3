@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    """%s"" 파일을 불러오는 동안 오류가 발생하였습니다"
     IDS_MUI_ERR_SAVEFILE    """%s"" 파일을 저장하는 동안 오류가 발생하였습니다"
     IDS_MUI_ERR_PATHNOTFOUND """%s""의 경로는 더 이상 존재하지 않습니다.\n경로를 다시 생성하고 파일을 저장하시겠습니까?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "파일은 UTF-32 인코딩입니다. UTF-8로 변환되었으며 UTF-8로 저장됩니다."
+    IDS_MUI_WARN_UTF32_CONVERTED  "파일은 UTF-32 인코딩입니다. UTF-8로 변환되었으며 UTF-8로 저장됩니다"
     IDS_MUI_ERR_DLG_FORMAT  "오류 '%s', 원인:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "파일 탐색 플러그인을 찾을 수 없습니다\nMiniPath 파일 탐색 플러그인은 https://rizonesoft.com에서 다운로드할 수 있습니다"
     IDS_MUI_ERR_GREPWIN     "파일 검색 플러그인을 찾을 수 없습니다\ngrepWin Portable 파일 검색 플러그인은 https://github.com/stefankueng/grepWin/releases 다운로드할 수 있습니다"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "파일 검색 플러그인을 찾을 수 없습니다\n최신 버전의 grepWinPortable을 PortableApps 플랫폼에 설치해 주세요."
+                            "파일 검색 플러그인을 찾을 수 없습니다\n최신 버전의 grepWinPortable을 PortableApps 플랫폼에 설치해 주세요"
     IDS_MUI_ERR_MRUDLG      "선택한 파일에 접근할 수 없습니다!\n목록에서 제거하시겠습니까?"
     IDS_MUI_ERR_CREATELINK  "바탕 화면 링크를 만드는 중에 오류가 발생하였습니다"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "기존 구성 파일을 찾을 수 없습니다\n스타일 수정 사항을 유지하려면 지금 설정을 저장 (F7)하거나 구성표 구성 (Ctrl+F12)으로 돌아가 스타일을 내보내세요"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "스타일 설정을 ""%s""으로 내보내는 중 오류가 발생하였습니다"
     IDS_MUI_REGEX_INVALID    "정규 표현식을 평가하는 동안 오류가 발생했습니다. 표현식이 잘못되었습니다!"
     IDS_MUI_DROP_NO_FILE     "검색된 유효한 파일 이름이 없습니다\n32비트 응용 프로그램에서 드롭하는 경우\nNotepad3의 도구 모음으로 끌어서 놓으세요"
-    IDS_MUI_DROP_CAP_EXCEEDED "설정된 제한 (%i)보다 더 많은 파일을 삭제했습니다. 필요한 경우 Settings2.MaxFileDropInstance를 증가시키세요."
+    IDS_MUI_DROP_CAP_EXCEEDED "설정된 제한 (%i)보다 더 많은 파일을 삭제했습니다. 필요한 경우 Settings2.MaxFileDropInstance를 증가시키세요"
     IDS_MUI_MRU_OPEN_FOLDER  "내용이 있는 폴더 열기(&F)"
     IDS_MUI_MRU_BROWSE_RENAMED "이름이 변경되었거나 이동된 파일 찾아보기(&B)..."
     IDS_MUI_MRU_COPY_FULLPATH "전체 경로 복사(&P)"

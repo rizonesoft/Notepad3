@@ -165,7 +165,7 @@ BEGIN
         MENUITEM "पंक्ति-विराम पर पूर्ववत लेनदेन विभाजित करें",     IDM_VIEW_SPLIT_UNDOTYPSEQ_LNBRK
         MENUITEM SEPARATOR
         MENUITEM "काटें (&T)\tCtrl+X",                   IDM_EDIT_CUT
-        POPUP "कॉपी... (&C)"
+        POPUP "कॉपी (&C)..."
         BEGIN
             MENUITEM "कॉपी (&C)\tCtrl+C",                  IDM_EDIT_COPY
             MENUITEM "सारा कॉपी करें (&A)\tAlt+C",            IDM_EDIT_COPYALL

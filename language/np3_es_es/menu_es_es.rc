@@ -587,12 +587,12 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Seleccionar todo",                           IDM_EDIT_SELECTALL
         MENUITEM SEPARATOR
-        POPUP "Convertir mayúsc.s/minúsc."
+        POPUP "Convertir mayúsc./minúsc."
         BEGIN
             MENUITEM "MAYÚSCULAS",               CMD_CTX_UPPERCASE
             MENUITEM "minúsculas",               CMD_CTX_LOWERCASE
             MENUITEM SEPARATOR
-            MENUITEM "Invertir mayús./minús.",   CMD_CTX_INVERTCASE
+            MENUITEM "Invertir mayúsc./minúsc.", CMD_CTX_INVERTCASE
             MENUITEM "Formato Título",           CMD_CTX_TITLECASE
             MENUITEM "Formato oración",          CMD_CTX_SENTENCECASE
         END

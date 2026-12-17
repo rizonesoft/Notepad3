@@ -372,7 +372,7 @@ BEGIN
         MENUITEM "&Hypertextové odkazy\tCtrl+Alt+W",        IDM_VIEW_HYPERLINKHOTSPOTS
         POPUP "&Farba definície odkazu"
         BEGIN
-            MENUITEM "&VYP.",                            IDM_VIEW_COLORDEFHOTSPOTS
+            MENUITEM "&VYP",                            IDM_VIEW_COLORDEFHOTSPOTS
             MENUITEM "&RGB+A",                           IDM_VIEW_COLOR_RGBA
             MENUITEM "&A+RGB",                           IDM_VIEW_COLOR_ARGB
             MENUITEM "&BGRA",                            IDM_VIEW_COLOR_BGRA
@@ -395,7 +395,7 @@ BEGIN
             MENUITEM "Rozlišovať malé a veľké písmo",       IDM_VIEW_MARKOCCUR_CASE
             POPUP "Zhoda len &celého slova"
             BEGIN
-                MENUITEM "&VYP.",                           IDM_VIEW_MARKOCCUR_WNONE
+                MENUITEM "&VYP",                           IDM_VIEW_MARKOCCUR_WNONE
                 MENUITEM "Zhoda &vybraného slova",         IDM_VIEW_MARKOCCUR_WORD
                 MENUITEM "Zhoda &aktuálneho slova",        IDM_VIEW_MARKOCCUR_CURRENT
             END
