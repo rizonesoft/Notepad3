@@ -132,7 +132,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (not run yet); by hand: Wrap on a selection.
 - [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (not run yet).
 - [ ] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (not run yet) (Change Encoding to ANSI and Windows-1251, saved bytes).
-- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by `encoding-load` (not run yet); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
+- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (not run yet); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
 
 ## Last unchecked `AllocMem` results (migration-plan open point)
@@ -243,7 +243,7 @@ No code changed; each check confirms a cause read from the code (then in the con
 
 ## Load chain: document swap before the load is prepared (GUI-test failures open point)
 
-Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,modelines-encoding,suite-editing,forced-encoding-open,ci-smoke -Baseline` (`mark occurrences …`, `vim modeline …` and `emacs file variables …` pass, the baseline's failures there are listed in `baseline.md`). By hand, default settings:
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,suite-load,suite-editing,forced-encoding-open,ci-smoke -Baseline` (`mark occurrences …`, `vim modeline …` and `emacs file variables …` pass, the baseline's failures there are listed in `baseline.md`). By hand, default settings:
 
 - [ ] Open a file over 4 MB (accept the warning), then a small file with a modeline (`vim: ts=3 sw=3 et`): Settings > Tab Settings (`Ctrl+T`) shows 3/3/spaces; Mark Occurrences, brace matching and the status bar follow the caret.
 - [ ] In that small file: Ctrl+Left/Right stops at the same word boundaries as before the large file (also with Settings > Alternate Word Separators on); the EOL mode in the status bar matches the file; typing shows change-history marks in the margin; Undo works.
@@ -252,7 +252,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 ## Windows-1252 fixture: euro sign in the large ANSI file (GUI-test failures open point)
 
-- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests modelines-encoding -Baseline`: `large Windows-1252 file - detected encoding` and `text decoded` pass on both builds (on a system with ANSI code page 1252); `large UTF-8 file without signature - detected encoding` still passes.
+- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-load -Case modelines-encoding -Baseline`: `large Windows-1252 file - detected encoding` and `text decoded` pass on both builds (on a system with ANSI code page 1252); `large UTF-8 file without signature - detected encoding` still passes.
 
 ## File-watch pair: silent indicator and save prompt (GUI-test failures open point)
 
@@ -313,7 +313,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by the `suite-editing` case `codec-commands` (passed as a fixture).
 2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
-3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by `modeline-fill-column` (not run yet): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
+3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by the `suite-load` case `modeline-fill-column` (not run yet): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
 4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
 ## Final review, layer 2: configuration and INI
 
@@ -366,11 +366,11 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears. Automated by `theme-readonly-switch` (passes): no box for the unchanged read-only theme, the export error for a changed one; the rest by hand.
 2. With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
-3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them. Automated by `binary-extension-warnings` (passes).
+3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them. Automated by the `suite-load` case `binary-extension-warnings` (passed as a fixture).
 4. With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.
 5. Dark mode, Customize Schemes: select a style without `fore:`: the foreground colour button shows no colour inlay; a style with `fore:` shows it.
 6. Read-only `Notepad3.ini` with a theme whose file is read-only: Save Settings Now, agree to override: the write error appears, and the INI is read-only again afterwards.
-7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off. Automated by `binary-extension-warnings` (passes).
+7. `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off. Automated by the `suite-load` case `binary-extension-warnings` (passed as a fixture).
 8. Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
 ## Final review, layer 7: startup, window lifecycle and Shell
 
@@ -527,7 +527,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 Written from the code; none has run. Linked Release x64 build:
 
-- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,suite-find,suite-editing,encoding-load,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,modeline-fill-column,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-load` and `encoding-save` assume ANSI code page 1252 for some checks (WARN otherwise).
+- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,suite-find,suite-editing,suite-load,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-load` and `encoding-save` assume ANSI code page 1252 for some checks (WARN otherwise).
 - [ ] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\`.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)

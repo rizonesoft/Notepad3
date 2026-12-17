@@ -38,8 +38,8 @@ every section below count alike.
 - suite-find | mark-occurrences-large - mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
 - menu-toolbar-states | toggle view on - toolbar | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - menu-toolbar-states | toggle view - toolbar disabled without mark occurrences | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
-- modelines-encoding | vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
-- modelines-encoding | emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them
+- suite-load | modelines-encoding - vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
+- suite-load | modelines-encoding - emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them
 - run-dialog | env - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | command with %ENVVAR% runs | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - run-dialog | long - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
@@ -54,8 +54,8 @@ every section below count alike.
 - zoom-tooltip-limits | mode 1 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
 - zoom-tooltip-limits | mode 2 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
 - zoom-tooltip-limits | mode 3 at 1000 % - calltip* | the baseline leaves the calltip at Scintilla's text anchor beyond the editor when the margins are wider than the client
-- binary-extension-warnings | mixed.iso - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
-- binary-extension-warnings | mixed.pdb - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
+- suite-load | binary-extension-warnings - mixed.iso - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
+- suite-load | binary-extension-warnings - mixed.pdb - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
 - cmdline-scheme-flags | /h - lexer | the baseline ignores the /h and /x scheme flags
 - cmdline-scheme-flags | /x - lexer | the baseline ignores the /h and /x scheme flags
 - suite-find | find-box-patterns - wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen

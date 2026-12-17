@@ -272,8 +272,9 @@ Np3Reset() {
 
 ; Loads a file (relative to the run dir) into the running instance as "Notepad3 /r <file>" would:
 ; WM_COPYDATA with np3params (src\Notepad3.h). Edits of the current document are discarded.
-; encoding: a forced CPI_* id (Encoding.h), -1 for none.
-Np3OpenFile(file, encoding := -1) {
+; encoding: a forced CPI_* id (Encoding.h), -1 for none. boxes: a message box may hold the load; the
+; function then returns false after 1.5 s and the caller closes the boxes.
+Np3OpenFile(file, encoding := -1, boxes := false) {
     path := InStr(file, ":") ? file : RunDir . "\" . file
     Sci(2014) ; SCI_SETSAVEPOINT: no save prompt
     ; offsetof(np3params, wchData) is 48; the path is followed by four terminators (path, scheme
@@ -287,7 +288,12 @@ Np3OpenFile(file, encoding := -1) {
     NumPut("UPtr", 0xFB10, cds, 0)      ; DATA_NOTEPAD3_PARAMS
     NumPut("UInt", size, cds, A_PtrSize)
     NumPut("Ptr", params.Ptr, cds, 2 * A_PtrSize)
-    SendMessage(0x004A, 0, cds.Ptr, , "ahk_id " . Np3Hwnd, , , , 10000) ; WM_COPYDATA, loads before it returns
+    try SendMessage(0x004A, 0, cds.Ptr, , "ahk_id " . Np3Hwnd, , , , boxes ? 1500 : 10000) ; WM_COPYDATA, loads before it returns
+    catch TimeoutError as err {
+        if boxes
+            return false
+        throw err
+    }
     SplitPath(path, &name)
     start := A_TickCount
     while !InStr(WinGetTitle("ahk_id " . Np3Hwnd), name) {
@@ -295,6 +301,7 @@ Np3OpenFile(file, encoding := -1) {
             throw Error("Notepad3 did not load " . path)
         Sleep(50)
     }
+    return true
 }
 
 ; --- real input ------------------------------------------------------------------------------------
