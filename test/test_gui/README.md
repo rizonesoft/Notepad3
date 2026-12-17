@@ -92,7 +92,10 @@ with `<case> - `, also in `baseline.md`.
   Dialog options outlive their dialog too: the Find and Replace check boxes
   open with the values the last search left, so a case that sets only some of
   them first sets the rest to a fresh instance's values (`FindDefaults` in
-  `suite-find`).
+  `suite-find`). A settings dialog's OK stores every value it shows, not only
+  the changed ones: Tab Settings also writes the current document's tab width
+  and indent into the global settings, so a case changes or restores its
+  settings on an empty document after `Np3Reset`.
 - A thrown error fails its case (`<case> - exception`) and the next case runs.
   When the reset fails, the remaining cases print `SKIP`, which fails the suite.
 - The runner lists the failed and skipped cases; rerun one with `-Case`.
