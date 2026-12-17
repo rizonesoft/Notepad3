@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Памылка чытання «%s»"
     IDS_MUI_ERR_SAVEFILE    "Памылка захоўвання «%s»"
     IDS_MUI_ERR_PATHNOTFOUND "Шлях да «%s» больш не існуе.\nАднавіць шлях і захаваць файл?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Памылка '%s', прычына:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Не знойдзены плагін аглядніка файлаў\nПлагін MiniPath можна спампаваць з сайта https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Не знойдзены плагін для пошука ў файлах\nПлагін grepWin Portable можна спампаваць з сайта https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Плагін пошуку файлаў не знойдзены\nКалі ласка, усталюйце апошнюю версію grepWinPortable у платформе PortableApps."
+                            "Плагін пошуку файлаў не знойдзены\nКалі ласка, усталюйце апошнюю версію grepWinPortable у платформе PortableApps"
     IDS_MUI_ERR_MRUDLG      "Няма доступа да выбранага файла!\nХочаце выдаліць яго са спіску?"
     IDS_MUI_ERR_CREATELINK  "Памылка стварэння цэтліка на Працоўным стале"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Файл наладаў не знойдзены\nКаб захаваць змяненні стыляў, захавайце налады (F7) альбо вярніцеся да наладаў схемаў (Ctrl+F12) і эспартуйце іх"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Памылка экспарту наладаў стыляў «%s»"
     IDS_MUI_REGEX_INVALID    "Памылка апрацоўкі рэгулярнага выразу. Выраз несапраўдны!"
     IDS_MUI_DROP_NO_FILE     "Не выйшла атрымаць імя файла\nКалі перацягваеце з 32-бітнай праграмы,\nперацягніце на паліцу прыладаў Notepad3"
-    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed."
+    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed"
     IDS_MUI_MRU_OPEN_FOLDER  "Open Containing &Folder"
     IDS_MUI_MRU_BROWSE_RENAMED "&Browse for Renamed or Moved File..."
     IDS_MUI_MRU_COPY_FULLPATH "Copy Full &Path"

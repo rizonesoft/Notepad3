@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Đã xảy ra lỗi khi mở tệp ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Đã xảy ra lỗi khi lưu tệp ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Đường dẫn cho ""%s"" không còn tồn tại.\nTạo lại đường dẫn và lưu tệp?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Lỗi '%s', Nguyên nhân:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Không thể tìm thấy plugin trình duyệt tệp\nPlugin MiniPath có thể tải xuống từ https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Không thể tìm thấy plugin tìm kiếm tệp\nPlugin grepWin Portable có thể tải xuống từ https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Không tìm thấy plugin tìm kiếm tệp\nVui lòng cài đặt phiên bản mới nhất của grepWinPortable trên nền tảng PortableApps."
+                            "Không tìm thấy plugin tìm kiếm tệp\nVui lòng cài đặt phiên bản mới nhất của grepWinPortable trên nền tảng PortableApps"
     IDS_MUI_ERR_MRUDLG      "Không thể truy cập tệp đã chọn!\nCó muốn xóa khỏi danh sách không?"
     IDS_MUI_ERR_CREATELINK  "Đã xảy ra lỗi khi tạo liên kết trên màn hình chính"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Không tìm thấy tệp cấu hình hiện tại\nĐể giữ các thay đổi kiểu, hãy lưu cài đặt ngay bây giờ (F7) hoặc quay lại cấu hình chủ đề (Ctrl+F12) để xuất kiểu"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Đã xảy ra lỗi khi xuất cài đặt kiểu sang ""%s"""
     IDS_MUI_REGEX_INVALID    "Đã xảy ra lỗi khi đánh giá biểu thức chính quy. Biểu thức không hợp lệ!"
     IDS_MUI_DROP_NO_FILE     "Không tìm thấy tên tệp hợp lệ\nNếu kéo từ ứng dụng 32-bit\nHãy kéo và thả vào thanh công cụ Notepad3"
-    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed."
+    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed"
     IDS_MUI_MRU_OPEN_FOLDER  "Open Containing &Folder"
     IDS_MUI_MRU_BROWSE_RENAMED "&Browse for Renamed or Moved File..."
     IDS_MUI_MRU_COPY_FULLPATH "Copy Full &Path"

@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Hiba ""%s"" betöltésekor"
     IDS_MUI_ERR_SAVEFILE    "Hiba ""%s"" mentésekor"
     IDS_MUI_ERR_PATHNOTFOUND "Az útvonal ehhez: ""%s"" már nem létezik.\nLétrehozzam újra az útvonalat és mentsem a fájlt?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "A fájl UTF-32 kódolású. Az UTF-8-ra lett konvertálva és UTF-8-ként lesz elmentve."
+    IDS_MUI_WARN_UTF32_CONVERTED  "A fájl UTF-32 kódolású. Az UTF-8-ra lett konvertálva és UTF-8-ként lesz elmentve"
     IDS_MUI_ERR_DLG_FORMAT  "Hiba '%s', oka:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Fájlböngésző plugin nem található\nA MiniPath fájlböngésző plugin letölthető a https://rizonesoft.com címről"
     IDS_MUI_ERR_GREPWIN     "Fájlkereső plugin nem található\nA grepWin Portable fájlkereső plugin letölthető a https://github.com/stefankueng/grepWin/releases címről"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Fájlkereső plugin nem található\nKérem telepítse a grepWinPortable legújabb verzióját a PortableApps platformról."
+                            "Fájlkereső plugin nem található\nKérem telepítse a grepWinPortable legújabb verzióját a PortableApps platformról"
     IDS_MUI_ERR_MRUDLG      "A kijelölt fájlhoz nincs hozzáférésünk!\nEl szeretné távolítani a listából?"
     IDS_MUI_ERR_CREATELINK  "Hiba az asztali parancsikon létrehozásakor"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Nincs létező beállításfájl\nAhhoz, hogy megtartsa a stílusbéli módosításokat, mentse a beállításokat most (F7) vagy menjen vissza a színkiemelés konfigurációjához (Ctrl+F12) és exportálja a stílusokat"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL       "Hiba a színkiemelések beállításainak exportálásakor ide ""%s"""
     IDS_MUI_REGEX_INVALID     "Hiba a reguláris kifejezés feldolgozásakor. A kifejezés érvénytelen!"
     IDS_MUI_DROP_NO_FILE      "Nem sikerült érvényes fájlnevet kapni\nHa egy 32 bites alkalmazásból lett átdobva,\nkérem, ejtse újra a Notepad3 eszköztárra"
-    IDS_MUI_DROP_CAP_EXCEEDED "Több fájlt ejtett az alkalmazásra, mint amennyi a konfigurált limit (%i). Növelje a Settings2.MaxFileDropInstances értékét, ha szükséges."
+    IDS_MUI_DROP_CAP_EXCEEDED "Több fájlt ejtett az alkalmazásra, mint amennyi a konfigurált limit (%i). Növelje a Settings2.MaxFileDropInstances értékét, ha szükséges"
     IDS_MUI_MRU_OPEN_FOLDER   "&Tartalmazó mappa megnyitása"
     IDS_MUI_MRU_BROWSE_RENAMED "&Átnevezett vagy mozgatott fájlok böngészése..."
     IDS_MUI_MRU_COPY_FULLPATH "Teljes &útvonal másolása"

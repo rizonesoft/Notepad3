@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Σφάλμα φόρτωσης του ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Σφάλμα αποθήκευσης του ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Η διαδρομή για το ""%s"" δεν υπάρχει πλέον.\nΔημιουργήστε ξανά τη διαδρομή και αποθηκεύστε το αρχείο;"
-    IDS_MUI_WARN_UTF32_CONVERTED  "Το αρχείο είναι κωδικοποιημένο σε UTF-32. Μετατράπηκε και θα αποθηκευτεί ως UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "Το αρχείο είναι κωδικοποιημένο σε UTF-32. Μετατράπηκε και θα αποθηκευτεί ως UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Σφάλμα '%s'. Αιτία:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Δεν βρέθηκε το πρόσθετο περιήγησης αρχείων\nΜπορείτε να κάνετε λήψη του πρόσθετου περιήγησης αρχείων MiniPath από https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Δεν βρέθηκε το πρόσθετο αναζήτησης αρχείων\nΜπορείτε να κάνετε λήψη του πρόσθετου αναζήτησης αρχείων grepWin Portable από https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Δεν βρέθηκε πρόσθετο αναζήτησης αρχείων\nΕγκαταστήστε την τελευταία έκδοση του grepWinPortable στην πλατφόρμα PortableApps."
+                            "Δεν βρέθηκε πρόσθετο αναζήτησης αρχείων\nΕγκαταστήστε την τελευταία έκδοση του grepWinPortable στην πλατφόρμα PortableApps"
     IDS_MUI_ERR_MRUDLG      "Δεν υπάρχει πρόσβαση στο επιλεγμένο αρχείο!\nΘέλετε να το καταργήσετε από τη λίστα;"
     IDS_MUI_ERR_CREATELINK  "Σφάλμα κατά τη δημιουργία συνδέσμου στην επιφάνεια εργασίας"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Δεν βρέθηκε υπάρχον αρχείο διαμόρφωσης\nΓια να διατηρήσετε τις τροποποιήσεις του στυλ σας, αποθηκεύστε τις ρυθμίσεις τώρα (F7) ή επιστρέψτε στη διαμόρφωση συνδυασμούς (Ctrl+F12) και εξαγάγετε τα στυλ σας"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Σφάλμα κατά την εξαγωγή των ρυθμίσεων στυλ στο ""%s"""
     IDS_MUI_REGEX_INVALID    "Σφάλμα κατά την αξιολόγηση της κανονικής έκφρασης. Η έκφραση δεν είναι έγκυρη!"
     IDS_MUI_DROP_NO_FILE     "Δεν ανακτήθηκε έγκυρο όνομα αρχείου\nΕάν χρησιμοποιείται μια εφαρμογή 32-bit,\nκάντε μεταφορά κι απόθεση στη γραμμή εργαλείων του Notepad3"
-    IDS_MUI_DROP_CAP_EXCEEDED "Απορρίφθηκαν περισσότερα αρχεία από το όριο (%i) των ρυθμίσεων. Αύξηστε το Settings2.MaxFileDropInstances αν απαιτείται."
+    IDS_MUI_DROP_CAP_EXCEEDED "Απορρίφθηκαν περισσότερα αρχεία από το όριο (%i) των ρυθμίσεων. Αύξηστε το Settings2.MaxFileDropInstances αν απαιτείται"
     IDS_MUI_MRU_OPEN_FOLDER  "Άνοιγμα του &Φακέλου που το Περιέχει"
     IDS_MUI_MRU_BROWSE_RENAMED "&Εύρεση μετακινημένου αρχείου..."
     IDS_MUI_MRU_COPY_FULLPATH "Αντιγραφή Πλήρους &Διαδρομής"

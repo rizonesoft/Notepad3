@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Fel vid inläsning av ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Fel vid sparande av ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Sökvägen till ""%s"" finns inte längre.\nVill du återskapa sökvägen och spara filen?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "Filen är kodad i UTF-32. Den har konverterats till UTF-8 och kommer att sparas som UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "Filen är kodad i UTF-32. Den har konverterats till UTF-8 och kommer att sparas som UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Fel '%s', orsak:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Inget plugin för filbläddring hittades\nMinipath filbläddrare kan laddas ner från https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Inget sökplugin hittades\ngrepWin Portable filsökningsplugin kan hämtas från https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Inget insticksprogram för filsökning hittades\nInstallera den senaste versionen av grepWinPortable i PortableApps Platform."
+                            "Inget insticksprogram för filsökning hittades\nInstallera den senaste versionen av grepWinPortable i PortableApps Platform"
     IDS_MUI_ERR_MRUDLG      "Tillgång saknas för vald fil!\nVill du ta bort den från listan?"
     IDS_MUI_ERR_CREATELINK  "Fel vi skapande av skrivbordslänk"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Inga existerande konfigurationsfiler kunde hittas\nFör att spara dina stiländringar, spara nu (F7) eller gå tillbaka till schemakonfiguration (Ctrl+F12) och exportera din stilmall"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Fel vid exportering av stilinställningar ""%s"""
     IDS_MUI_REGEX_INVALID    "Fel vid utvärdering av reguljärt uttryck. Uttrycket är ogiltigt!"
     IDS_MUI_DROP_NO_FILE     "Inget giltigt filnamn hämtades\nOm du drar och släpper filer från ett 32-bitarsprogram,\nsläpp dem på Notepad3s verktygsfält"
-    IDS_MUI_DROP_CAP_EXCEEDED "Fler filer än den konfigurerade gränsen (%i) har släppts. Öka Settings2.MaxFileDropInstances om det behövs."
+    IDS_MUI_DROP_CAP_EXCEEDED "Fler filer än den konfigurerade gränsen (%i) har släppts. Öka Settings2.MaxFileDropInstances om det behövs"
     IDS_MUI_MRU_OPEN_FOLDER  "Öppna filens &mapp"
     IDS_MUI_MRU_BROWSE_RENAMED "&Bläddra efter omdöpt eller flyttad fil..."
     IDS_MUI_MRU_COPY_FULLPATH "Kopiera fullständig &sökväg"

@@ -58,16 +58,16 @@ BEGIN
     POPUP "&Fichier"
     BEGIN
         MENUITEM "&Nouveau\tCtrl+N",                                                IDM_FILE_NEW
-        MENUITEM "&Ouvrir…\tCtrl+O",                                              IDM_FILE_OPEN
+        MENUITEM "&Ouvrir...\tCtrl+O",                                              IDM_FILE_OPEN
         MENUITEM "&Sauvegarder\tCtrl+S",                                            IDM_FILE_SAVE
-        MENUITEM "Sauvegarder &sous…\tF6",                                        IDM_FILE_SAVEAS
-        MENUITEM "Sauvegarder une &copie…\tCtrl+F6",                              IDM_FILE_SAVECOPY
+        MENUITEM "Sauvegarder &sous...\tF6",                                        IDM_FILE_SAVEAS
+        MENUITEM "Sauvegarder une &copie...\tCtrl+F6",                              IDM_FILE_SAVECOPY
         MENUITEM "Sauvegarder avec l'horodatage original du fichier \tCtrl+Alt+F6", IDM_FILE_PRESERVE_FILEMODTIME
         MENUITEM SEPARATOR
         MENUITEM "&Attribut en lecture seule",              IDM_FILE_READONLY
         MENUITEM "&Verrouiller le fichier (lecture-partage)",         IDM_FILE_LOCK_SHARE_READ
         MENUITEM SEPARATOR
-        MENUITEM "Définir le mot de p&asse de cryptage…",           IDM_SETPASS
+        MENUITEM "Définir le mot de p&asse de cryptage...",           IDM_SETPASS
         MENUITEM SEPARATOR
         POPUP "Copie vers le presse-papiers"
         BEGIN
@@ -77,7 +77,7 @@ BEGIN
         END
         POPUP "E&xécuter l'action"
         BEGIN
-            MENUITEM "Rec&hercher dans les fichiers…\tCtrl+Maj+F",   IDM_GREP_WIN_SEARCH
+            MENUITEM "Rec&hercher dans les fichiers...\tCtrl+Maj+F",   IDM_GREP_WIN_SEARCH
             MENUITEM SEPARATOR
             MENUITEM "&Nouvelle fenêtre\tAlt+N",                    IDM_FILE_NEWWINDOW
             MENUITEM "&Dupliquer l'instance\tAlt+Maj+N",            IDM_FILE_NEWWINDOW2
@@ -85,8 +85,8 @@ BEGIN
             MENUITEM "&Relancer avec des droits élevés",            IDM_FILE_LAUNCH_ELEVATED
             MENUITEM SEPARATOR      
             MENUITEM "Exécuter le document\tCtrl+L",                IDM_FILE_LAUNCH
-            MENUITEM "&Ouvrir avec…\tAlt+L",                        IDM_FILE_OPENWITH
-            MENUITEM "Co&mmande…\tCtrl+R",                          IDM_FILE_RUN
+            MENUITEM "&Ouvrir avec...\tAlt+L",                        IDM_FILE_OPENWITH
+            MENUITEM "Co&mmande...\tCtrl+R",                          IDM_FILE_RUN
             MENUITEM SEPARATOR      
             MENUITEM "Modèle Web &1\tCtrl+Maj+1",                        CMD_WEBACTION1
             MENUITEM "Modèle Web &2\tCtrl+Maj+2",                        CMD_WEBACTION2
@@ -113,7 +113,7 @@ BEGIN
                 MENUITEM "Forcer l'analyse U&CHARDET",               CMD_RELOADFORCEDETECTION
                 MENUITEM "&Ignorer les balises d'encodage \tAlt+F8", CMD_RELOADNOENCODETAGS
                 MENUITEM SEPARATOR
-                MENUITEM "&Plus d'encodages…\tF8",                 IDM_ENCODING_RECODE
+                MENUITEM "&Plus d'encodages...\tF8",                 IDM_ENCODING_RECODE
             END
             POPUP "&Définir le document comme"
             BEGIN
@@ -123,10 +123,10 @@ BEGIN
                 MENUITEM "UTF-&8\tMaj+F8",                           IDM_ENCODING_UTF8
                 MENUITEM "UTF-8 avec &Signature",                    IDM_ENCODING_UTF8SIGN
                 MENUITEM SEPARATOR
-                MENUITEM "&Plus d'encodages…\tF9",                 IDM_ENCODING_SELECT
+                MENUITEM "&Plus d'encodages...\tF9",                 IDM_ENCODING_SELECT
             END
             MENUITEM SEPARATOR
-            MENUITEM "Définir les valeurs par défaut de l'encodage…",   IDM_ENCODING_SETDEFAULT
+            MENUITEM "Définir les valeurs par défaut de l'encodage...",   IDM_ENCODING_SETDEFAULT
         END
         POPUP "&Fins de lignes"
         BEGIN
@@ -134,25 +134,25 @@ BEGIN
             MENUITEM "&Mac (CR)",                           IDM_LINEENDINGS_CR
             MENUITEM "&Unix (LF)",                          IDM_LINEENDINGS_LF
             MENUITEM SEPARATOR
-            MENUITEM "Par &défaut…",                      IDM_LINEENDINGS_SETDEFAULT
+            MENUITEM "Par &défaut...",                      IDM_LINEENDINGS_SETDEFAULT
         END
         MENUITEM SEPARATOR
-        MENUITEM "Vérifier les retraits…",                CMD_CHECK_INDENTATION
+        MENUITEM "Vérifier les retraits...",                CMD_CHECK_INDENTATION
         MENUITEM SEPARATOR
-        MENUITEM "&Mise en page…",                        IDM_FILE_PAGESETUP
-        MENUITEM "Im&primer…\tCtrl+P",                    IDM_FILE_PRINT
+        MENUITEM "&Mise en page...",                        IDM_FILE_PAGESETUP
+        MENUITEM "Im&primer...\tCtrl+P",                    IDM_FILE_PRINT
         MENUITEM SEPARATOR
-        MENUITEM "Propr&iétés…",                          IDM_FILE_PROPERTIES
+        MENUITEM "Propr&iétés...",                          IDM_FILE_PROPERTIES
         MENUITEM "Créer un lien vers le bureau",          IDM_FILE_CREATELINK
         MENUITEM SEPARATOR
-        MENUITEM "Mini navigateur interne…\tCtrl+M",      IDM_FILE_BROWSE
+        MENUITEM "Mini navigateur interne...\tCtrl+M",      IDM_FILE_BROWSE
         POPUP "Fa&voris"
         BEGIN
-            MENUITEM "&Ouvrir les favoris…\tAlt+I",        IDM_FILE_OPENFAV
-            MENUITEM "&Ajouter le fichier actuel…\tAlt+K", IDM_FILE_ADDTOFAV
-            MENUITEM "&Gérer…\tAlt+F9",                    IDM_FILE_MANAGEFAV
+            MENUITEM "&Ouvrir les favoris...\tAlt+I",        IDM_FILE_OPENFAV
+            MENUITEM "&Ajouter le fichier actuel...\tAlt+K", IDM_FILE_ADDTOFAV
+            MENUITEM "&Gérer...\tAlt+F9",                    IDM_FILE_MANAGEFAV
         END
-        MENUITEM "Fichiers récents (&historique)…\tCtrl+Alt+H",     IDM_FILE_RECENT
+        MENUITEM "Fichiers récents (&historique)...\tCtrl+Alt+H",     IDM_FILE_RECENT
         MENUITEM SEPARATOR
         MENUITEM "&Quitter\tAlt+F4",                                IDM_FILE_EXIT
     END
@@ -209,11 +209,11 @@ BEGIN
             MENUITEM "Plac&er en retrait",                               IDM_EDIT_INDENT
             MENUITEM "Défaire le retrait",                               IDM_EDIT_UNINDENT
             MENUITEM SEPARATOR
-            MENUITEM "&Modifier les lignes…\tAlt+M",                  IDM_EDIT_MODIFYLINES
-            MENUITEM "Trier les li&gnes…\tAlt+O",                     IDM_EDIT_SORTLINES
-            MENUITEM "&Aligner les lignes…\tAlt+J",                   IDM_EDIT_ALIGN
+            MENUITEM "&Modifier les lignes...\tAlt+M",                  IDM_EDIT_MODIFYLINES
+            MENUITEM "Trier les li&gnes...\tAlt+O",                     IDM_EDIT_SORTLINES
+            MENUITEM "&Aligner les lignes...\tAlt+J",                   IDM_EDIT_ALIGN
             MENUITEM SEPARATOR
-            MENUITEM "Ajus&ter le saut de ligne…\tCtrl+Maj+W",         IDM_EDIT_COLUMNWRAP
+            MENUITEM "Ajus&ter le saut de ligne...\tCtrl+Maj+W",         IDM_EDIT_COLUMNWRAP
             MENUITEM "Scinde&r les lignes\tCtrl+I",                     IDM_EDIT_SPLITLINES
             MENUITEM "&Souder les lignes\tCtrl+J",                      IDM_EDIT_JOINLINES
             MENUITEM "&Fusionner les lignes\tCtrl+Alt+J",               IDM_EDIT_JOINLN_NOSP
@@ -268,7 +268,7 @@ BEGIN
                 MENUITEM SEPARATOR
                 MENUITEM "Apostrophe inversée\tCtrl+6",                 CMD_EMBRACE4
                 MENUITEM SEPARATOR
-                MENUITEM "&Avec…\tAlt+Q",                             IDM_EDIT_ENCLOSESELECTION
+                MENUITEM "&Avec...\tAlt+Q",                             IDM_EDIT_ENCLOSESELECTION
             END
             MENUITEM "&Dupliquer la sélection/ligne\tCtrl+D",           IDM_EDIT_DUPLINEORSELECTION
             MENUITEM SEPARATOR
@@ -295,7 +295,7 @@ BEGIN
             MENUITEM SEPARATOR
             MENUITEM "Encodage en Base&64",                             IDM_EDIT_BASE64ENCODE
             MENUITEM "Décodage de Base6&4",                          IDM_EDIT_BASE64DECODE
-            MENUITEM "Décodage de Base64 en…",                     IDM_EDIT_B64DECODESEL
+            MENUITEM "Décodage de Base64 en...",                     IDM_EDIT_B64DECODESEL
             MENUITEM SEPARATOR
             MENUITEM "Encodage en URL \tCtrl+Maj+E",                     IDM_EDIT_URLENCODE
             MENUITEM "D&écodage d'URL\tCtrl+Maj+R",                   IDM_EDIT_URLDECODE
@@ -315,7 +315,7 @@ BEGIN
         BEGIN
             MENUITEM "&Nouvelle ligne au-dessus\tCtrl+Entrée",          CMD_INSERTNEWLINE
             MENUITEM SEPARATOR
-            MENUITEM "Balise &HTML/XML…\tAlt+X",                      IDM_EDIT_INSERT_TAG
+            MENUITEM "Balise &HTML/XML...\tAlt+X",                      IDM_EDIT_INSERT_TAG
             MENUITEM SEPARATOR
             MENUITEM "Identifiant d'encodage\tCtrl+F8",                 IDM_EDIT_INSERT_ENCODING
             MENUITEM SEPARATOR
@@ -337,17 +337,17 @@ BEGIN
     END
     POPUP "&Rechercher"
     BEGIN
-        MENUITEM "Chercher…\tCtrl+F",                                 IDM_EDIT_FIND
+        MENUITEM "Chercher...\tCtrl+F",                                 IDM_EDIT_FIND
         MENUITEM "Sauve&garder le texte de recherche\tAlt+F3",          IDM_EDIT_SAVEFIND
         MENUITEM "Chercher le suivan&t\tF3",                            IDM_EDIT_FINDNEXT
         MENUITEM "Chercher le pré&cédent\tMaj+F3",                      IDM_EDIT_FINDPREV
         MENUITEM "Chercher le séle&ctionné suivant\tCtrl+F3",           CMD_FINDNEXTSEL
         MENUITEM "Chercher le sélec&tionné précédent\tCtrl+Maj+F3",     CMD_FINDPREVSEL
-        MENUITEM "Re&mplacer…\tCtrl+H",                               IDM_EDIT_REPLACE
+        MENUITEM "Re&mplacer...\tCtrl+H",                               IDM_EDIT_REPLACE
         MENUITEM "Remplacer le sui&vant\tF4",                           IDM_EDIT_REPLACENEXT
-        MENUITEM "&Aller à…\tCtrl+G",                                 IDM_EDIT_GOTOLINE
+        MENUITEM "&Aller à...\tCtrl+G",                                 IDM_EDIT_GOTOLINE
         MENUITEM SEPARATOR
-        MENUITEM "C&hercher dans les fichiers…\tCtrl+Maj+F",          IDM_GREP_WIN_SEARCH2
+        MENUITEM "C&hercher dans les fichiers...\tCtrl+Maj+F",          IDM_GREP_WIN_SEARCH2
     END
     POPUP "&Affichage"
     BEGIN
@@ -440,8 +440,8 @@ BEGIN
             MENUITEM "&Afficher la barre d'outils",         IDM_VIEW_TOOLBAR
             MENUITEM "Affic&her la barre d'état",           IDM_VIEW_STATUSBAR
             MENUITEM SEPARATOR
-            MENUITEM "&Charger le thème de la barre d'outils…",  IDM_VIEW_LOADTHEMETB
-            MENUITEM "Personnaliser la barre d'outils…",         IDM_VIEW_CUSTOMIZETB
+            MENUITEM "&Charger le thème de la barre d'outils...",  IDM_VIEW_LOADTHEMETB
+            MENUITEM "Personnaliser la barre d'outils...",         IDM_VIEW_CUSTOMIZETB
             MENUITEM "Commuter les barres d'outils",             IDM_VIEW_TOGGLETB
             MENUITEM "Ajuster la barre d'outils en DPI",         IDM_VIEW_DPISCALETB
         END
@@ -464,22 +464,22 @@ BEGIN
     END
     POPUP "Appa&rence"
     BEGIN
-        MENUITEM "&Personnaliser les thèmes…\tCtrl+F12",                 IDM_VIEW_SCHEMECONFIG
+        MENUITEM "&Personnaliser les thèmes...\tCtrl+F12",                 IDM_VIEW_SCHEMECONFIG
         MENUITEM SEPARATOR
-        MENUITEM "&Sélectionner les thèmes…\tF12",                       IDM_VIEW_SCHEME
+        MENUITEM "&Sélectionner les thèmes...\tF12",                       IDM_VIEW_SCHEME
         MENUITEM "&2ème base commune\tMaj+F12",                            IDM_VIEW_USE2NDDEFAULT
         MENUITEM SEPARATOR
-        MENUITEM "Police globale par &défaut…\tAlt+F12",                 IDM_VIEW_FONT
-        MENUITEM "Police par défaut du thème actuel…\tCtrl+Alt+F12",     IDM_VIEW_CURRENTSCHEME
+        MENUITEM "Police globale par &défaut...\tAlt+F12",                 IDM_VIEW_FONT
+        MENUITEM "Police par défaut du thème actuel...\tCtrl+Alt+F12",     IDM_VIEW_CURRENTSCHEME
         MENUITEM SEPARATOR
         MENUITEM "Mode sombre de Windows",                                 IDM_VIEW_WIN_DARK_MODE
     END
     POPUP "&Paramètres"
     BEGIN
         MENUITEM "Insérer des tabulations comme e&spaces",              IDM_SET_TABSASSPACES
-        MENUITEM "Paramètres de &tabulation…\tCtrl+T",                IDM_SET_TABSETTINGS
-        MENUITEM "&Paramètres de saut de ligne automatique…",         IDM_SET_WORDWRAPSETTINGS
-        MENUITEM "Paramètres de ligne l&ongue…",                      IDM_SET_LONGLINESETTINGS
+        MENUITEM "Paramètres de &tabulation...\tCtrl+T",                IDM_SET_TABSETTINGS
+        MENUITEM "&Paramètres de saut de ligne automatique...",         IDM_SET_WORDWRAPSETTINGS
+        MENUITEM "Paramètres de ligne l&ongue...",                      IDM_SET_LONGLINESETTINGS
         MENUITEM "Retrait automatique &du texte",                       IDM_SET_AUTOINDENTTEXT
         MENUITEM "Auto-fermeture des &guillemets",                      IDM_SET_AUTOCLOSEQUOTES
         MENUITEM "Auto-fermeture des parenthèses",                      IDM_SET_AUTOCLOSEBRACKETS
@@ -489,8 +489,8 @@ BEGIN
         MENUITEM "Sé&parateurs alternatifs de mot\tCtrl+Alt+A",         IDM_SET_ALTERNATE_WORD_SEPS
         MENUITEM SEPARATOR
         MENUITEM "Une seule instance par &fichier",                     IDM_SET_SINGLEFILEINSTANCE
-        MENUITEM "Notif&ication de modification de fichier…\tAlt+F5", IDM_SET_CHANGENOTIFY
-        ///MENUITEM "Auto-sauvegarder / Paramètres de sauvegarde…",    IDM_SET_AUTOSAVE_BACKUP
+        MENUITEM "Notif&ication de modification de fichier...\tAlt+F5", IDM_SET_CHANGENOTIFY
+        ///MENUITEM "Auto-sauvegarder / Paramètres de sauvegarde...",    IDM_SET_AUTOSAVE_BACKUP
         MENUITEM "Couper les &bips de messages",                        IDM_SET_MUTE_MESSAGEBEEP
         MENUITEM "Résoudre les chemins ""&UNC""",                    IDM_SET_RESOLVE_UNC_PATHS
         POPUP "Fonction de la touche ""&Echap"""
@@ -561,11 +561,11 @@ BEGIN
     BEGIN
         MENUITEM "D&ocumentation en ligne\tF1",               IDM_HELP_ONLINEDOCUMENTATION
         MENUITEM SEPARATOR
-        MENUITEM "Lancer l'ou&til d'administration…",       IDM_HELP_ADMINEXE
+        MENUITEM "Lancer l'ou&til d'administration...",       IDM_HELP_ADMINEXE
         MENUITEM "Consulter le site &web pour mettre à jour", IDM_HELP_UPDATEWEBSITE
         MENUITEM SEPARATOR
-        MENUITEM "Aide de la ligne de &commande…",          IDM_HELP_CMD
-        MENUITEM "&A propos…\tMaj+F1",                      IDM_HELP_ABOUT
+        MENUITEM "Aide de la ligne de &commande...",          IDM_HELP_CMD
+        MENUITEM "&A propos...\tMaj+F1",                      IDM_HELP_ABOUT
     END
 END
 
@@ -614,8 +614,8 @@ BEGIN
         MENUITEM "&Afficher la barre d'outils",             IDM_VIEW_TOOLBAR
         MENUITEM "Afficher la barre d'état",                IDM_VIEW_STATUSBAR
         MENUITEM SEPARATOR
-        MENUITEM "&Charger un thème d'outils…",           IDM_VIEW_LOADTHEMETB
-        MENUITEM "Personnaliser la barre d'outils…",      IDM_VIEW_CUSTOMIZETB
+        MENUITEM "&Charger un thème d'outils...",           IDM_VIEW_LOADTHEMETB
+        MENUITEM "Personnaliser la barre d'outils...",      IDM_VIEW_CUSTOMIZETB
         MENUITEM "Commu&ter les barres d'outils",           IDM_VIEW_TOGGLETB
         MENUITEM "Ajuster la barre d'outils en DPI",        IDM_VIEW_DPISCALETB
     END
