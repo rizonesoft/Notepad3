@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Arquivo de configuração é somente leitura - ignore e sobreponha as configurações?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "O arquivo de configuração ""%s"" já contém configurações. Substituir pelas configurações atuais?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "O Notepad3 elevado não confirmou o carregamento do documento. O documento fica aberto aqui; sua cópia permanece em ""%s""."
     IDS_MUI_SETTINGSNOTSAVED
                             "Nenhum arquivo de configuração anterior foi encontrado\nPara manter suas modificações de estilo, salve as configurações agora (F7) ou volte à configuração de esquema (Ctrl+F12) e exporte seus estilos"
 END
