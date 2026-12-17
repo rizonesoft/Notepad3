@@ -203,7 +203,9 @@ Start from the closest fixture. The library's functions are documented in
   button row.
 - **Helpers inside a suite case** share every variable that the case function
   also assigns (AutoHotkey v2 nested functions); declare a helper's own
-  variable `local` when the names collide.
+  variable `local` when the names collide. A parameter or variable also hides
+  a helper of the same name, ignoring case (`caret` hides `Caret()`): the call
+  fails with "has no method named Call".
 - **Syntax check without running:** `AutoHotkey64.exe /ErrorStdOut /Validate test.ahk`.
 - Mark what cannot be automated with `Manual` and give it an item in
   [`manual-checklist.md`](manual-checklist.md), environment limits with `Warn`,

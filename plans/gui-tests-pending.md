@@ -28,7 +28,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 ## Function-like macros, groups 1 and 2 (continuation item 6), and the item 3 constants
 
-- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by the `suite-file-watch` case `file-watch-modes`: the mode checks pass; its `close` check fails in the baseline too (a save prompt on exit).
+- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by the `suite-file-watch` case `file-watch-modes`: the mode checks pass; after the silent indicator, File New asks to save the changed file (an `INFO` line; the baseline asked the same on exit).
 - [x] Delete and re-create the open file (atomic save from another editor): the document reloads.
 - [ ] Color definitions in a document (`#RRGGBB`, `#AARRGGBB`) with each `ColorDefHotspot` mode (1 ARGB, 2 RGBA, 3 BGRA): the hover tip shows the right color, and Ctrl+click opens the color dialog with it. Automated by `colordef-hotspot` (passes); by hand: the hover tip.
 - [ ] Customize Schemes: colors with and without alpha (`fore:#80FF0000`), dark mode on and off: styles, current-line highlight, caret and whitespace colors render as before.
@@ -129,17 +129,17 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 ## Conversion range check and UTF-16 load buffer (continuation item 10)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
-- [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (not run yet); by hand: Wrap on a selection.
-- [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (not run yet).
+- [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (passes on Release x64); by hand: Wrap on a selection.
+- [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
 - [ ] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (not run yet) (Change Encoding to ANSI and Windows-1251, saved bytes).
-- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (not run yet); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
+- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
 
 ## Last unchecked `AllocMem` results (migration-plan open point)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
-- [ ] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (not run yet); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
-- [ ] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (not run yet).
+- [ ] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
+- [ ] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64).
 
 ## Sort Lines keeps invalid UTF-8 (migration-plan open point)
 
@@ -313,7 +313,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by the `suite-editing` case `codec-commands` (passed as a fixture).
 2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
-3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by the `suite-load` case `modeline-fill-column` (not run yet): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
+3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by the `suite-load` case `modeline-fill-column` (passes on Release x64): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
 4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
 ## Final review, layer 2: configuration and INI
 
@@ -488,7 +488,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## PCRE2 backward search (`423106b54`)
 
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward` (not run yet); run it on both builds.
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`. On Release x64 all pass except the overlap checks: after 3-4, Find Previous shows "No match found" twice; the backward search accepts only matches that end at the search start or before it (`matchEnd <= rangeEnd` in `PCRE2RegExEngine.cxx`), which rules out 2-3 but not 1-2. x86 is not run yet.
 
 - [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
 - [ ] Overlapping matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 2-3, then 1-2.

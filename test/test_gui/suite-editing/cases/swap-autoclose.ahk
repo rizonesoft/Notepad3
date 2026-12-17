@@ -35,13 +35,13 @@ Case_SwapAutoclose() {
 
     ; --- Auto-close (settings.ini AutoCloseQuotes=1, AutoCloseBrackets=1) ---
     ; WM_CHAR types into Scintilla independent of the focus; the caret ends behind the closing character.
-    TypeOver(check, text, selStart, selEnd, ch, expected, caret) {
+    TypeOver(check, text, selStart, selEnd, ch, expected, pos) {
         SetDocText(text)
         Sci(2160, selStart, selEnd)
         Sci(0x0102, Ord(ch)) ; WM_CHAR
         Sleep(100)
         Expect(check . ": text", GetDocText(), expected)
-        Expect(check . ": caret", Anchor() . "," . Caret(), caret . "," . caret)
+        Expect(check . ": caret", Anchor() . "," . Caret(), pos . "," . pos)
     }
     short := "say word here`n"
     TypeOver("quote on a word", short, 4, 8, '"', 'say "word" here`n', 10)

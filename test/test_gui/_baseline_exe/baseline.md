@@ -31,6 +31,8 @@ every section below count alike.
 - dark-mode-print-default | restart dark - print color mode default | the baseline computes the print colour default before dark mode is probed
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
 - suite-file-watch | file-watch-modes - message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
+- suite-file-watch | file-watch-recreate - auto-reload - document reloads after delete and re-create | the baseline does not reload a file that is deleted and re-created in auto-reload mode and shows a box instead
+- suite-file-watch | file-watch-recreate - auto-reload - no dialog | follows from the missed reload
 - suite-find | find-statusbar - next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - previous wraps to the end - status* | the baseline lets every mark-occurrences pass set the find state to not found
@@ -64,8 +66,8 @@ every section below count alike.
 - suite-dialogs | settings-dialog-limits - long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
 - suite-dialogs | settings-dialog-limits - tab settings* | the baseline stores the tab width and the indentation size unclamped
 - suite-editing | codec-commands - base64 decode QUJDQ (no padding) | the baseline drops the last byte of unpadded input
-- suite-editing | codec-commands - url encode 1000 spaces | the baseline encodes into a fixed buffer and ends without a result
-- suite-editing | codec-commands - url decode 1000 spaces | follows from the failed encode
+- suite-editing | codec-commands - url encode* | the baseline encodes into a fixed buffer and ends without a result
+- suite-editing | codec-commands - url decode* | follows from the failed encode
 - suite-editing | sort-lines-invalid-utf8 - saved bytes | the baseline replaces invalid UTF-8 bytes by U+FFFD when it sorts
 
 ## Features the baseline lacks

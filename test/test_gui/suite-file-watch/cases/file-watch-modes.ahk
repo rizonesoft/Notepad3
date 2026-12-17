@@ -96,4 +96,11 @@ Case_FileWatchModes() {
     ExpectTrue("silent indicator: title shows the changed indicator", flagged, WinGetTitle("ahk_id " . Np3Hwnd))
     Expect("silent indicator: document unchanged", GetDocText(), before)
     ExpectTrue("silent indicator: no dialog", !AnyDialog())
+
+    ; The silently changed file counts as unsaved: File New asks to save it, which would block Np3Reset.
+    Np3Cmd(40000) ; IDM_FILE_NEW
+    if (box := WaitDlg("Notepad3", 3)) {
+        Info("silent indicator: File New asks to save the changed file", StrReplace(WinGetText("ahk_id " . box), "`r`n", " | "))
+        DlgEnd(box, IDNO)
+    }
 }
