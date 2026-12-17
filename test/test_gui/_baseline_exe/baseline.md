@@ -37,6 +37,7 @@ every section below count alike.
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
 - suite-file-watch | file-watch-modes - message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
 - suite-file-watch | file-watch-recreate - auto-reload - document reloads after delete and re-create | the baseline does not reload a file that is deleted and re-created in auto-reload mode and shows a box instead
+- suite-file-watch | file-watch-modes - silent indicator - File New asks nothing | the baseline asks to save an unmodified buffer after a silently kept file change; Yes overwrites the external change
 - suite-file-watch | file-watch-recreate - auto-reload - no dialog | follows from the missed reload
 - suite-find | find-statusbar - next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
@@ -51,6 +52,7 @@ every section below count alike.
 - mru-long-path | restart - OK opens the entry | follows from the cut path
 - mru-long-path | restart - title shows the file name | follows from the cut path
 - mru-long-path | restart - text loaded | follows from the cut path
+- suite-load | encoding-load - BOM-only file - no message box | the baseline shows "Error converting this Unicode file" for an empty UTF-16 file with a BOM
 - suite-load | modelines-encoding - vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-load | modelines-encoding - emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-dialogs | run-dialog - env - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
