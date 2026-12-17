@@ -41,6 +41,11 @@ every section below count alike.
 - suite-find | mark-occurrences-large - mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
 - menu-toolbar-states | toggle view on - toolbar | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - menu-toolbar-states | toggle view - toolbar disabled without mark occurrences | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
+- mru-long-path | exit - Recent Files entry 01 holds the whole path | the baseline cuts a Recent Files path at 4,098 characters
+- mru-long-path | restart - dialog entry holds the whole path | follows from the cut path
+- mru-long-path | restart - OK opens the entry | follows from the cut path
+- mru-long-path | restart - title shows the file name | follows from the cut path
+- mru-long-path | restart - text loaded | follows from the cut path
 - suite-load | modelines-encoding - vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-load | modelines-encoding - emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-dialogs | run-dialog - env - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing

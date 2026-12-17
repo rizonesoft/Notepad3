@@ -14,21 +14,22 @@ WaitTitle(part) {
 }
 EndsWith(text, tail) => StrLen(text) >= StrLen(tail) && SubStr(text, -StrLen(tail)) == tail
 
-; Text of a list-view item through memory in Notepad3's process (LVM_GETITEMTEXTW; LVITEMW 64-bit layout:
-; pszText at 24, cchTextMax at 32, 88 bytes).
+; Text of a list-view item through memory in Notepad3's process (LVM_GETITEMTEXTW; LVITEMW: pszText at 24,
+; cchTextMax at 32, 88 bytes on x64; at 20 and 24, 60 bytes on x86).
 ListViewText(lv, item, cch) {
+    x86 := Np3Is32(), size := x86 ? 60 : 88
     hProc := DllCall("OpenProcess", "UInt", 0x0438, "Int", 0, "UInt", Np3Pid, "Ptr")
     if !hProc
         throw Error("OpenProcess failed")
-    remote := DllCall("VirtualAllocEx", "Ptr", hProc, "Ptr", 0, "UPtr", 88 + cch * 2, "UInt", 0x3000, "UInt", 0x04, "Ptr")
+    remote := DllCall("VirtualAllocEx", "Ptr", hProc, "Ptr", 0, "UPtr", size + cch * 2, "UInt", 0x3000, "UInt", 0x04, "Ptr")
     try {
-        lvi := Buffer(88, 0)
-        NumPut("Ptr", remote + 88, lvi, 24)
-        NumPut("Int", cch, lvi, 32)
-        DllCall("WriteProcessMemory", "Ptr", hProc, "Ptr", remote, "Ptr", lvi, "UPtr", 88, "Ptr", 0)
+        lvi := Buffer(size, 0)
+        NumPut(x86 ? "UInt" : "Ptr", remote + size, lvi, x86 ? 20 : 24)
+        NumPut("Int", cch, lvi, x86 ? 24 : 32)
+        DllCall("WriteProcessMemory", "Ptr", hProc, "Ptr", remote, "Ptr", lvi, "UPtr", size, "Ptr", 0)
         len := SendMessage(0x1073, item, remote, lv, , , , , 5000) ; LVM_GETITEMTEXTW
         text := Buffer(cch * 2, 0)
-        DllCall("ReadProcessMemory", "Ptr", hProc, "Ptr", remote + 88, "Ptr", text, "UPtr", cch * 2, "Ptr", 0)
+        DllCall("ReadProcessMemory", "Ptr", hProc, "Ptr", remote + size, "Ptr", text, "UPtr", cch * 2, "Ptr", 0)
     } finally {
         DllCall("VirtualFreeEx", "Ptr", hProc, "Ptr", remote, "UPtr", 0, "UInt", 0x8000)
         DllCall("CloseHandle", "Ptr", hProc)

@@ -131,7 +131,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Linked build of Notepad3, Win32 and x64.
 - [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (passes on Release x64); by hand: Wrap on a selection.
 - [x] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
-- [ ] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (not run yet) (Change Encoding to ANSI and Windows-1251, saved bytes).
+- [x] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (passes on Release x64 and x86) (Change Encoding to ANSI and Windows-1251, saved bytes).
 - [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
 
@@ -329,7 +329,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 2. Edit a file, lock it in another program, choose File > Revert: the load error appears and the document stays modified (asterisk in the title); closing asks to save.
 3. Open a read-only-share file, deny write access, edit and save, answer No to elevation: the save error appears; change the file externally: the change is still reported.
 4. Tail mode (Chasing Document Tail) on a log that a writer briefly locks: after the load error, the next write of the log reloads again.
-5. Save a UTF-16 and a Windows-1252 file with atomic save off (`AtomicFileSave=0` in `[Settings2]`): content and encoding round-trip. Automated by `encoding-save` (not run yet), also with `AtomicFileSave=1`.
+5. Save a UTF-16 and a Windows-1252 file with atomic save off (`AtomicFileSave=0` in `[Settings2]`): content and encoding round-trip. Automated by `encoding-save` (passes on Release x64 and x86), also with `AtomicFileSave=1`.
 6. Out of memory (only with a fault-injection build): a load that clears the document leaves an untitled document and shows the out-of-memory message.
 
 ## Final review, layer 3 follow-up: atomic save
@@ -349,7 +349,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 6. File > Open and Save As: filters, default extension and the initial directory behave as before.
 7. With a custom toolbar bitmap that has Hot and Disabled variants, choose View > Load Toolbar Bitmap and cancel: after a restart the toolbar still shows the hot and disabled variants.
 8. About: click a link; Copy Version Info shows the main window position as (left, top) and the rendering technology by name for each mode.
-9. Auto-Save settings: check "backup on auto-save" without "side by side", OK, reopen: the checkbox states are kept. Automated by `autosave-dialog-options` (not run yet); the dialog has no menu entry in any language (commented out in `language\np3_en_us\menu_en_us.rc`), the fixture opens it by command.
+9. Auto-Save settings: check "backup on auto-save" without "side by side", OK, reopen: the checkbox states are kept. Automated by `autosave-dialog-options` (passes on Release x64 and x86); the dialog has no menu entry in any language (commented out in `language\np3_en_us\menu_en_us.rc`), the fixture opens it by command.
 
 ## Final review, layer 5: find, regex and URLs
 
@@ -388,7 +388,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 ## Final review, layer 9, batch A: cross-cutting fixes and failure reports
 
 - [x] Run `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests encryption-iv-compat` with `_baseline_exe\Notepad3.exe` present and `np3encrypt.exe` next to the tested `Notepad3.exe`: no WARN, all checks pass.
-- [ ] Open a file with a path longer than 4,100 characters, close Notepad3, start it again: the path is in Recent Files whole and opens. Automated by `mru-long-path` (not run yet).
+- [x] Open a file with a path longer than 4,100 characters, close Notepad3, start it again: the path is in Recent Files whole and opens. Automated by `mru-long-path` (passes on Release x64 and x86).
 - [ ] `[Settings2] UndoTransactionTimeout=-1`: typing undoes in the usual steps, not as one 24-hour transaction.
 - [ ] Open a file above `FileLoadWarningMB`, accept the warning, and make the read fail (lock the file exclusively from another process after the warning box appears): the load error box appears. Declining the warning shows no second box.
 - [ ] A theme switch (dark and light) with the About, Encoding, Find/Replace, Customize Schemes, Sort Lines and Column Wrap dialogs open: all buttons follow the theme.
@@ -413,20 +413,20 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## Final review, layer 9, batch C2: style parsers
 
-- [ ] Standard scheme, Whitespace `size:3` and Caret `size:4`: dots and caret have that size; `size:abc` in both: whitespace dots of size 2 and a one-pixel caret, not invisible. Automated by `style-parsers` (not run yet); by hand: the look (`manual-checklist.md` A23).
-- [ ] Default Text `size:+2`, a lexer default `size:-1`, Extra Line Spacing `size:2`: font sizes and line spacing follow; `font:Consolas; bold; condensed; case:U; charset:238` on a style applies weight, stretch, upper case and the charset; Customize Schemes > Font shows the same values. Automated by `style-parsers` (not run yet) (Extra Line Spacing with `size:3`, since 2 is the default); by hand: the font dialog (A24).
+- [ ] Standard scheme, Whitespace `size:3` and Caret `size:4`: dots and caret have that size; `size:abc` in both: whitespace dots of size 2 and a one-pixel caret, not invisible. Automated by `style-parsers` (passes on Release x64 and x86); by hand: the look (`manual-checklist.md` A23).
+- [ ] Default Text `size:+2`, a lexer default `size:-1`, Extra Line Spacing `size:2`: font sizes and line spacing follow; `font:Consolas; bold; condensed; case:U; charset:238` on a style applies weight, stretch, upper case and the charset; Customize Schemes > Font shows the same values. Automated by `style-parsers` (passes on Release x64 and x86) (Extra Line Spacing with `size:3`, since 2 is the default); by hand: the font dialog (A24).
 - [ ] Change Auto Select and Use 2nd Default Style, resize the Select Scheme dialog, save settings: the `[Styles]` keys appear; reset them to the defaults and save: the keys are removed. By hand (`manual-checklist.md` A25).
 
 ## Final review, layer 9, batch C3: moderate idioms
 
 - [ ] Status bar with the default sections and with a custom `VisibleSections`/`SectionWidthSpecs` (fixed, proportional, dynamic widths): sections, order, prefixes/postfixes from the language file and clicks on EOL mode, encoding and lexer sections work; resizing redistributes the proportional sections.
-- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` still jumps to line 12, column 3. Automated by `cmdline-line-suffix` (not run yet). The code differs from this item: the command line never splits a `:line:col` suffix (`file.txt:12:3` there also offers to create the file), and Open at Caret drops the column (`_ResolveSelectionForOpen` passes no column, `src\Notepad3.cpp`); the fixture checks line 12 and records the column. Decide whether that is intended.
+- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` still jumps to line 12, column 3. Automated by `cmdline-line-suffix` (passes on Release x64 and x86; the column is 0). The code differs from this item: the command line never splits a `:line:col` suffix (`file.txt:12:3` there also offers to create the file), and Open at Caret drops the column (`_ResolveSelectionForOpen` passes no column, `src\Notepad3.cpp`); the fixture checks line 12 and records the column. Decide whether that is intended.
 - [ ] MiniPath `/p 10,20` (partial) leaves the saved position; `/p 10,20,600,400` places the window.
 - [ ] `[Settings2] FileWatchingMethod=0/1/2` and `ZoomTooltipPosition=0..3` behave as before; out-of-range values fall back to 0.
 
 ## Final review, layer 9, batch C4: text conversions
 
-- [ ] Set more than 100 bookmarks on high line numbers (over 512 characters as a list), close and reopen the file from the MRU: every bookmark returns, none on a wrong line. Automated by `mru-bookmarks` (not run yet) (reopened from the command line, which restores them through the same `FileLoad` path).
+- [ ] Set more than 100 bookmarks on high line numbers (over 512 characters as a list), close and reopen the file from the MRU: every bookmark returns, none on a wrong line. Automated by `mru-bookmarks` (passes on Release x64 and x86) (reopened from the command line, which restores them through the same `FileLoad` path).
 - [ ] Find/Replace with "use selection", Find Next from the MRU find history, and Ctrl+F3 on a selection: the pattern and its MRU entry are the selected text.
 - [ ] MiniPath: Go To with a quoted path, `/path` command in Go To, drop a folder, start with a path argument and with the favorites directory: each displays the folder.
 - [ ] Drop a file from `%TEMP%` and from `%LOCALAPPDATA%\Microsoft\Windows\INetCache`: a snapshot copy opens; a file from another folder opens directly.
@@ -446,8 +446,8 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] Change settings, exit, restart (Notepad3 and MiniPath): the settings, the recent files and the find/replace history are kept; the INI has a BOM and no leftover bytes at its end after a save that makes it shorter (remove recent files, save).
 - [ ] Two Notepad3 instances, change a setting in each, close both: both changes are in the INI.
 - [ ] Toggle "Reuse Window", save a default window position, tick "don't show again" in a message box: each is written to the INI directly.
-- [ ] Redirect to a target that cannot be created (for example `Notepad3.ini=Z:\missing-drive\Notepad3.ini` in `[Notepad3]`): the error box appears once at start, the settings of the redirecting INI apply, the save commands other than "Save Settings Now" are disabled, and the redirecting INI is unchanged after exit (compare its content). Automated by `ini-redirect-uncreatable` (not run yet) (a folder occupies the target name; a missing parent folder blocked by a file fails without a box).
-- [ ] In that session make the target creatable (or use "Save Settings Now" while it is not: the creation-failure box appears and the redirecting INI stays unchanged; automated by `ini-redirect-uncreatable`, not run yet), then "Save Settings Now": the target is created with the settings, and the next start uses it.
+- [x] Redirect to a target that cannot be created (for example `Notepad3.ini=Z:\missing-drive\Notepad3.ini` in `[Notepad3]`): the error box appears once at start, the settings of the redirecting INI apply, the save commands other than "Save Settings Now" are disabled, and the redirecting INI is unchanged after exit (compare its content). Automated by `ini-redirect-uncreatable` (passes on Release x64 and x86) (a folder occupies the target name; a missing parent folder blocked by a file fails without a box).
+- [ ] In that session make the target creatable (or use "Save Settings Now" while it is not: the creation-failure box appears and the redirecting INI stays unchanged; automated by `ini-redirect-uncreatable`, passes on Release x64 and x86), then "Save Settings Now": the target is created with the settings, and the next start uses it.
 - [ ] Redirect to an existing or creatable target, and start without any INI then "Save Settings Now": both work as before.
 
 ## Launch and Shell open points: relaunch arguments, Explorer selection, grepWin
@@ -486,17 +486,6 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] Drop three files of which two cannot be read (for example locked temp copies from an archive): one error box naming the count, the readable file opens.
 - [ ] Rectangular or multiple selection, then a command that does not support it (URL Encode, Copy Line, Replace in selection): a beep, no box; with Mute Message Beep, nothing.
 
-## PCRE2 backward search (`423106b54`)
-
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; all pass on Release x64 and x86 since `EditFindPrev` starts at the selection start.
-
-- [x] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
-- [x] Adjacent matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 1-2; plain text `a` in `aaaa` selects 4, then 3, then 2.
-- [x] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
-- [x] A pattern with `\K` searched backward: the selection starts at the `\K` position.
-- [x] Replace with `$1` after a backward find: the group of that match is inserted.
-- [x] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
-
 ## Auto-save on shutdown: session-end answer
 
 Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry) and a linked build.
@@ -523,11 +512,11 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
 
-## Seven fixtures for pending checks (not run yet)
+## Seven fixtures for pending checks
 
-Written from the code; none has run (the batch's suite cases have, see their items). Linked Release x64 build:
+Written from the code; all seven pass on Release x64 and x86, the results are in their items. Linked Release x64 build:
 
-- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-save` assumes ANSI code page 1252 for some checks (WARN otherwise).
+- [x] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-save` assumes ANSI code page 1252 for some checks (WARN otherwise).
 - [ ] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\`.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)

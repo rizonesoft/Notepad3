@@ -20,13 +20,14 @@ RemoteSend(hwnd, msg, w, inBuf, outSize) {
     return [result, out]
 }
 
-; Image index of a list-view item (LVITEMW, 64-bit layout: mask at 0, iItem at 4, iImage at 36).
+; Image index of a list-view item (LVITEMW: mask at 0, iItem at 4, iImage at 36 of 88 bytes on x64, at 28 of 60 on x86).
 ListViewImage(lv, item) {
-    lvi := Buffer(88, 0)
+    x86 := Np3Is32(), size := x86 ? 60 : 88
+    lvi := Buffer(size, 0)
     NumPut("UInt", 0x2, lvi, 0) ; LVIF_IMAGE
     NumPut("Int", item, lvi, 4)
-    r := RemoteSend(lv, 0x104B, 0, lvi, 88) ; LVM_GETITEMW
-    return NumGet(r[2], 36, "Int")
+    r := RemoteSend(lv, 0x104B, 0, lvi, size) ; LVM_GETITEMW
+    return NumGet(r[2], x86 ? 28 : 36, "Int")
 }
 
 DistinctImages(lv) {
