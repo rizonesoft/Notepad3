@@ -142,6 +142,7 @@ Known product failures are in [Known failures](#known-failures).
 | `open-lnk` | A `.lnk` opens its target, from the command line and the Open dialog. | – |
 | `recent-favorites-icons` | Recent Files and Favorites with many entries close early without a crash; icons load. | Icon look. |
 | `regex-backward` | Regex Find Previous in reverse order, overlapping matches, zero-length `^`/`$` (also from position 0), `\K`, Replace with `$1` after a backward find, a 22 MB file under 5 s. | – |
+| `regex-replace` | Replace in Selection leaves a match crossing the selection end alone; `\xHH`, `\uHHHH` and `\b` next to `$1` keep the following character and give a backspace; `${a_b}`; whole word with `a\.b` and `a.b`. | – |
 | `replace-statusbar` | Replace dialog status line after a failed Replace, Replace All and Replace in Selection, each with its "No match found" box. | – |
 | `resizable-dialogs` | Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink. | Two-pane dialogs. |
 | `run-dialog` | `%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole. | Browse elsewhere. |
