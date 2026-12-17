@@ -130,7 +130,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 - [ ] Linked build of Notepad3, Win32 and x64.
 - [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (passes on Release x64); by hand: Wrap on a selection.
-- [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
+- [x] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
 - [ ] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (not run yet) (Change Encoding to ANSI and Windows-1251, saved bytes).
 - [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
@@ -138,8 +138,8 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 ## Last unchecked `AllocMem` results (migration-plan open point)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
-- [ ] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
-- [ ] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64).
+- [x] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
+- [x] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64).
 
 ## Sort Lines keeps invalid UTF-8 (migration-plan open point)
 
@@ -488,14 +488,14 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## PCRE2 backward search (`423106b54`)
 
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; all pass on Release x64 since `EditFindPrev` starts at the selection start; x86 is not run yet.
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; all pass on Release x64 and x86 since `EditFindPrev` starts at the selection start.
 
-- [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
-- [ ] Adjacent matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 1-2; plain text `a` in `aaaa` selects 4, then 3, then 2.
-- [ ] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
-- [ ] A pattern with `\K` searched backward: the selection starts at the `\K` position.
-- [ ] Replace with `$1` after a backward find: the group of that match is inserted.
-- [ ] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
+- [x] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
+- [x] Adjacent matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 1-2; plain text `a` in `aaaa` selects 4, then 3, then 2.
+- [x] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
+- [x] A pattern with `\K` searched backward: the selection starts at the `\K` position.
+- [x] Replace with `$1` after a backward find: the group of that match is inserted.
+- [x] Find Previous from the end of a large file (tens of MB): the match appears without a noticeable delay.
 
 ## Auto-save on shutdown: session-end answer
 
@@ -523,11 +523,11 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
 
-## Twelve fixtures for pending checks (not run yet)
+## Seven fixtures for pending checks (not run yet)
 
-Written from the code; none has run. Linked Release x64 build:
+Written from the code; none has run (the batch's suite cases have, see their items). Linked Release x64 build:
 
-- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,suite-find,suite-editing,suite-load,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-load` and `encoding-save` assume ANSI code page 1252 for some checks (WARN otherwise).
+- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-save` assumes ANSI code page 1252 for some checks (WARN otherwise).
 - [ ] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\`.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)

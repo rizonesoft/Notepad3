@@ -344,7 +344,23 @@ Np3CmdSync(id) => SendMessage(WM_COMMAND, id, 0, , "ahk_id " . Np3Hwnd, , , , 10
 
 SciHwnd() => ControlGetHwnd("Scintilla1", "ahk_id " . Np3Hwnd)
 ; Integer-only Scintilla messages work across processes.
-Sci(msg, w := 0, l := 0) => SendMessage(msg, w, l, SciHwnd(), , , , , 10000)
+Sci(msg, w := 0, l := 0) => Np3Result(SendMessage(msg, w, l, SciHwnd(), , , , , 10000))
+
+; Whether the Notepad3 under test is a 32-bit (WOW64) process: its structures have the x86 layout.
+Np3Is32() {
+    static pid := 0, is32 := false
+    if (pid != Np3Pid) {
+        hProc := DllCall("OpenProcess", "UInt", 0x1000, "Int", 0, "UInt", Np3Pid, "Ptr") ; PROCESS_QUERY_LIMITED_INFORMATION
+        wow := 0
+        if !hProc || !DllCall("IsWow64Process", "Ptr", hProc, "Int*", &wow)
+            throw Error("IsWow64Process failed for Notepad3 " . Np3Pid)
+        DllCall("CloseHandle", "Ptr", hProc)
+        pid := Np3Pid, is32 := wow != 0
+    }
+    return is32
+}
+; A 32-bit window's LRESULT reaches this 64-bit script zero-extended: -1 arrives as 4294967295.
+Np3Result(r) => Np3Is32() ? ((r & 0xFFFFFFFF) ^ 0x80000000) - 0x80000000 : r
 
 GetDocText() => SciGetText()
 

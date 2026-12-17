@@ -30,9 +30,9 @@ RunSuite([
     ["find-nonascii-selection", Case_FindNonasciiSelection],
     ["find-statusbar", Case_FindStatusbar],
     ["replace-statusbar", Case_ReplaceStatusbar],
-    ["regex-backward", Case_RegexBackward],
     ["regex-replace", Case_RegexReplace],
     ["mark-occurrences-large", Case_MarkOccurrencesLarge],
-    ["mark-occurrences-long-word", Case_MarkOccurrencesLongWord]
+    ["mark-occurrences-long-word", Case_MarkOccurrencesLongWord],
+    ["regex-backward", Case_RegexBackward] ; last: the baseline exe hangs in it, which ends its run
 ])
 Np3Finish()

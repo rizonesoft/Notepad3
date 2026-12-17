@@ -3,20 +3,21 @@
 Case_CustomizeSchemesClamp() {
     global TV_GETNEXTITEM := 0x110A, TV_SELECTITEM := 0x110B, TV_GETITEMW := 0x113E
 
-    ; Text of a tree-view item, through memory in Notepad3's process (x64 TVITEMW: 56 bytes).
+    ; Text of a tree-view item, through memory in Notepad3's process (TVITEMW: 56 bytes on x64, 40 on x86).
     TreeItemText(tv, hItem) {
+        x86 := Np3Is32(), size := x86 ? 40 : 56, ptr := x86 ? "UInt" : "Ptr"
         hProc := DllCall("OpenProcess", "UInt", 0x0438, "Int", 0, "UInt", Np3Pid, "Ptr")
-        remote := DllCall("VirtualAllocEx", "Ptr", hProc, "Ptr", 0, "UPtr", 56 + 1024, "UInt", 0x3000, "UInt", 0x04, "Ptr")
+        remote := DllCall("VirtualAllocEx", "Ptr", hProc, "Ptr", 0, "UPtr", size + 1024, "UInt", 0x3000, "UInt", 0x04, "Ptr")
         try {
-            item := Buffer(56, 0)
-            NumPut("UInt", 0x1, item, 0)           ; TVIF_TEXT
-            NumPut("Ptr", hItem, item, 8)
-            NumPut("Ptr", remote + 56, item, 24)   ; pszText
-            NumPut("Int", 512, item, 32)           ; cchTextMax
-            DllCall("WriteProcessMemory", "Ptr", hProc, "Ptr", remote, "Ptr", item, "UPtr", 56, "Ptr", 0)
+            item := Buffer(size, 0)
+            NumPut("UInt", 0x1, item, 0)                          ; TVIF_TEXT
+            NumPut(ptr, hItem, item, x86 ? 4 : 8)                 ; hItem
+            NumPut(ptr, remote + size, item, x86 ? 16 : 24)       ; pszText
+            NumPut("Int", 512, item, x86 ? 20 : 32)               ; cchTextMax
+            DllCall("WriteProcessMemory", "Ptr", hProc, "Ptr", remote, "Ptr", item, "UPtr", size, "Ptr", 0)
             SendMessage(TV_GETITEMW, 0, remote, tv)
             text := Buffer(1024, 0)
-            DllCall("ReadProcessMemory", "Ptr", hProc, "Ptr", remote + 56, "Ptr", text, "UPtr", 1024, "Ptr", 0)
+            DllCall("ReadProcessMemory", "Ptr", hProc, "Ptr", remote + size, "Ptr", text, "UPtr", 1024, "Ptr", 0)
         } finally {
             DllCall("VirtualFreeEx", "Ptr", hProc, "Ptr", remote, "UPtr", 0, "UInt", 0x8000)
             DllCall("CloseHandle", "Ptr", hProc)

@@ -206,6 +206,10 @@ Start from the closest fixture. The library's functions are documented in
   variable `local` when the names collide. A parameter or variable also hides
   a helper of the same name, ignoring case (`caret` hides `Caret()`): the call
   fails with "has no method named Call".
+- **A 32-bit Notepad3** (`-Binary` of an x86 build): a direct `SendMessage`
+  result arrives zero-extended, so `-1` reads as `4294967295` (`Sci()` corrects
+  it through `Np3Result`), and a structure written into Notepad3's memory needs
+  the x86 layout (`Np3Is32`).
 - **Syntax check without running:** `AutoHotkey64.exe /ErrorStdOut /Validate test.ahk`.
 - Mark what cannot be automated with `Manual` and give it an item in
   [`manual-checklist.md`](manual-checklist.md), environment limits with `Warn`,
