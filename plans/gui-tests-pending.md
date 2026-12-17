@@ -413,9 +413,9 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## Final review, layer 9, batch C2: style parsers
 
-- [ ] Standard scheme, Whitespace `size:3` and Caret `size:4`: dots and caret have that size; `size:abc` in both: whitespace dots of size 2 and a one-pixel caret, not invisible. Automated by `style-parsers` (passes on Release x64 and x86); by hand: the look (`manual-checklist.md` A23).
-- [ ] Default Text `size:+2`, a lexer default `size:-1`, Extra Line Spacing `size:2`: font sizes and line spacing follow; `font:Consolas; bold; condensed; case:U; charset:238` on a style applies weight, stretch, upper case and the charset; Customize Schemes > Font shows the same values. Automated by `style-parsers` (passes on Release x64 and x86) (Extra Line Spacing with `size:3`, since 2 is the default); by hand: the font dialog (A24).
-- [ ] Change Auto Select and Use 2nd Default Style, resize the Select Scheme dialog, save settings: the `[Styles]` keys appear; reset them to the defaults and save: the keys are removed. By hand (`manual-checklist.md` A25).
+- [ ] Standard scheme, Whitespace `size:3` and Caret `size:4`: dots and caret have that size; `size:abc` in both: whitespace dots of size 2 and a one-pixel caret, not invisible. Automated by `style-parsers` (passes on Release x64 and x86); by hand: the look (`manual-checklist.md` T15).
+- [ ] Default Text `size:+2`, a lexer default `size:-1`, Extra Line Spacing `size:2`: font sizes and line spacing follow; `font:Consolas; bold; condensed; case:U; charset:238` on a style applies weight, stretch, upper case and the charset; Customize Schemes > Font shows the same values. Automated by `style-parsers` (passes on Release x64 and x86) (Extra Line Spacing with `size:3`, since 2 is the default); by hand: the font dialog (T16).
+- [ ] Change Auto Select and Use 2nd Default Style, resize the Select Scheme dialog, save settings: the `[Styles]` keys appear; reset them to the defaults and save: the keys are removed. By hand (`manual-checklist.md` T17).
 
 ## Final review, layer 9, batch C3: moderate idioms
 
