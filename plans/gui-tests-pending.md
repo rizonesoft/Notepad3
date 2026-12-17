@@ -488,7 +488,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## PCRE2 backward search (`423106b54`)
 
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; on Release x64 all but the adjacent-match check passed before `EditFindPrev` started at the selection start. Rerun it on rebuilt x64 and x86 builds.
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; all pass on Release x64 since `EditFindPrev` starts at the selection start; x86 is not run yet.
 
 - [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
 - [ ] Adjacent matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 1-2; plain text `a` in `aaaa` selects 4, then 3, then 2.
