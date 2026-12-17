@@ -54,7 +54,8 @@ With `-Baseline` a failing check is a `REGRESSION` when the baseline passes it
 and `PRE-EXISTING` (yellow, the test rates WARN) when the baseline fails it too.
 With `-BaselineAll`, a check only the baseline fails is `IMPROVED` until it is listed in
 [`_baseline_exe\baseline.md`](_baseline_exe/baseline.md); listed checks must
-pass in the current build.
+pass in the current build. Run a fixture with new or changed checks once with
+`-BaselineAll`: `-Baseline` never reruns a passing fixture on the baseline.
 
 Logs stay in `test\test_tmp\gui\<timestamp>\<fixture>[.baseline]\output.log`
 next to the files the test produced. Exit codes: 0 all passed, warned or need a manual look, 1 a

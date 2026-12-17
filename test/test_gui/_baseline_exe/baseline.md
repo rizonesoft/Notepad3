@@ -23,6 +23,11 @@ every section below count alike.
 - autocomplete-order | order by upper-case bytes | the baseline lists AL_X first; one comparison rule per intent
 - autocomplete-order | no word twice | the baseline lists "alpha" twice; one comparison rule per intent
 - ci-smoke | exit with SaveSettings=0 leaves Notepad3_distrib.ini unchanged | the baseline rewrites SaveSettings and the styles on exit with saving off
+- cmdline-line-suffix | at caret file.txt:99999999999 - no window, no dialog | the baseline reads an 11-digit suffix at the caret as a line number and opens file.txt
+- cmdline-line-suffix | reuse, at caret file.txt:99999999999 - document unchanged | the baseline reads an 11-digit suffix at the caret as a line number and opens file.txt
+- cmdline-line-suffix | reuse, at caret file.txt:12:3 - caret on line 12 | follows from file.txt already loaded by the 11-digit suffix
+- cmdline-line-suffix | at caret file.txt:12:3 - caret in column 3 | the baseline drops the column of a `:line:col` suffix at the caret
+- cmdline-line-suffix | reuse, at caret file.txt:12:3 - caret in column 3 | the baseline drops the column of a `:line:col` suffix at the caret
 - colordef-hotspot | mode 1 - #80112233 opens the dialog with R,G,B | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
 - colordef-hotspot | mode 1 - OK without a change keeps the text | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
 - suite-dialogs | customize-schemes-clamp - mark occurrences - size 999 -> stroke 1000 | the baseline clamps the stroke width to 64000; Scintilla ignores widths above 1000

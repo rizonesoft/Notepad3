@@ -420,7 +420,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 ## Final review, layer 9, batch C3: moderate idioms
 
 - [ ] Status bar with the default sections and with a custom `VisibleSections`/`SectionWidthSpecs` (fixed, proportional, dynamic widths): sections, order, prefixes/postfixes from the language file and clicks on EOL mode, encoding and lexer sections work; resizing redistributes the proportional sections.
-- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` at the caret jumps to line 12, column 3 (also by a hyperlink); on the command line it shows an error box, as `/g 12,3` is the form there. Automated by `cmdline-line-suffix` (passed on Release x64 and x86 before the column; rerun on a rebuilt exe); by hand: the hyperlink.
+- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` at the caret jumps to line 12, column 3 (also by a hyperlink); on the command line it shows an error box, as `/g 12,3` is the form there. Automated by `cmdline-line-suffix` (passes on Release x64 and x86); by hand: the hyperlink.
 - [ ] MiniPath `/p 10,20` (partial) leaves the saved position; `/p 10,20,600,400` places the window.
 - [ ] `[Settings2] FileWatchingMethod=0/1/2` and `ZoomTooltipPosition=0..3` behave as before; out-of-range values fall back to 0.
 
