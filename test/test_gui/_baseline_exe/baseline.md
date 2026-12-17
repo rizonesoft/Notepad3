@@ -1,9 +1,10 @@
 # Baseline exceptions
 
-`RunGuiTests.ps1 -Baseline` runs each fixture on the current build and on the
-`Notepad3.exe` in this folder and compares the checks by name: a check that
-fails only in the current build is a regression, one that fails in both is
-pre-existing.
+`RunGuiTests.ps1 -Baseline` reruns each failed fixture (of a suite, its failed
+cases) on the `Notepad3.exe` in this folder and compares the checks by name: a
+check that fails only in the current build is a regression, one that fails in
+both is pre-existing. Only `-BaselineAll`, which runs every fixture on both
+builds, finds the passing `IMPROVED` checks that belong in this list.
 
 List a check here when the baseline build has a bug that the current build
 fixes. The baseline result of a listed check is ignored and the current build
@@ -30,11 +31,11 @@ every section below count alike.
 - dark-mode-print-default | restart dark - print color mode default | the baseline computes the print colour default before dark mode is probed
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
 - file-watch-modes | message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
-- find-statusbar | next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found
-- find-statusbar | next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
-- find-statusbar | previous wraps to the end - status* | the baseline lets every mark-occurrences pass set the find state to not found
-- find-statusbar | not found (wrap on) - status* | the baseline lets every mark-occurrences pass set the find state to not found
-- mark-occurrences-large | mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
+- suite-find | find-statusbar - next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found
+- suite-find | find-statusbar - next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
+- suite-find | find-statusbar - previous wraps to the end - status* | the baseline lets every mark-occurrences pass set the find state to not found
+- suite-find | find-statusbar - not found (wrap on) - status* | the baseline lets every mark-occurrences pass set the find state to not found
+- suite-find | mark-occurrences-large - mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
 - menu-toolbar-states | toggle view on - toolbar | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - menu-toolbar-states | toggle view - toolbar disabled without mark occurrences | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - modelines-encoding | vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
@@ -57,15 +58,15 @@ every section below count alike.
 - binary-extension-warnings | mixed.pdb - no warning | the baseline never matches its binary extension list and warns about line endings and indentation
 - cmdline-scheme-flags | /h - lexer | the baseline ignores the /h and /x scheme flags
 - cmdline-scheme-flags | /x - lexer | the baseline ignores the /h and /x scheme flags
-- codec-commands | base64 decode QUJDQ (no padding) | the baseline drops the last byte of unpadded input
-- codec-commands | url encode 1000 spaces | the baseline encodes into a fixed buffer and ends without a result
-- codec-commands | url decode 1000 spaces | follows from the failed encode
-- find-box-patterns | wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen
-- find-box-patterns | Ctrl+F3 after a wildcard search finds the literal selection | the baseline searches the selection as a wildcard pattern
-- replace-statusbar | replace without a match (wrap on) - status* | the baseline lets the dialog's reactivation after the box replace the find state
+- suite-find | find-box-patterns - wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen
+- suite-find | find-box-patterns - Ctrl+F3 after a wildcard search finds the literal selection | the baseline searches the selection as a wildcard pattern
+- suite-find | replace-statusbar - replace without a match (wrap on) - status* | the baseline lets the dialog's reactivation after the box replace the find state
 - settings-dialog-limits | long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
 - settings-dialog-limits | tab settings* | the baseline stores the tab width and the indentation size unclamped
-- sort-lines-invalid-utf8 | saved bytes | the baseline replaces invalid UTF-8 bytes by U+FFFD when it sorts
+- suite-editing | codec-commands - base64 decode QUJDQ (no padding) | the baseline drops the last byte of unpadded input
+- suite-editing | codec-commands - url encode 1000 spaces | the baseline encodes into a fixed buffer and ends without a result
+- suite-editing | codec-commands - url decode 1000 spaces | follows from the failed encode
+- suite-editing | sort-lines-invalid-utf8 - saved bytes | the baseline replaces invalid UTF-8 bytes by U+FFFD when it sorts
 
 ## Features the baseline lacks
 

@@ -7,7 +7,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Message boxes with a system error text (save to a read-only folder, file locked by another process): text, layout and the "don't show again" check box are as before; resize the window across monitors with different DPI while one is open. Automated by `msgbox-system-error` (passes); by hand: the resize across monitors.
 - [x] Start with an INI that sets `WebTemplate1`, `FileDlgFilters` and the toolbar bitmaps: the values load.
 - [x] Sort Lines on a selection, on the whole document (no selection) and on a rectangular selection with column sort, each with remove duplicates, unique-only and remove blank lines: results and the selection afterwards are as before.
-- [x] Sort Lines on a UTF-8 document with invalid bytes (paste part of a binary file): no line is cut or replaced by another; the invalid bytes stay as they are (`sort-lines-invalid-utf8`).
+- [x] Sort Lines on a UTF-8 document with invalid bytes (paste part of a binary file): no line is cut or replaced by another; the invalid bytes stay as they are (`suite-editing` case `sort-lines-invalid-utf8`).
 
 ## One comparison rule per intent (continuation item 17)
 
@@ -22,7 +22,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Zoom in and out to the limits: the zoom tooltip is positioned correctly. Automated by `zoom-tooltip-limits`: all pass but `mode 1 at 10 % - calltip at the upper right`, which fails in the baseline too.
 - [x] Customize Schemes: alpha and stroke-width values beyond their range are clamped; the margin style can be edited.
 - [x] A theme can be selected from the theme menu.
-- [ ] Edit commands: Go To Line beyond the end, Align, Pad with Spaces, Split Lines, Sort Lines, toggle line comments, brace highlighting. Automated by `edit-commands` and the `sort-lines-*` fixtures (pass); by hand: brace highlighting.
+- [ ] Edit commands: Go To Line beyond the end, Align, Pad with Spaces, Split Lines, Sort Lines, toggle line comments, brace highlighting. Automated by the `suite-editing` cases `edit-commands` and `sort-lines-*` (passed as fixtures); by hand: brace highlighting.
 - [x] Mark all occurrences, and Find Next on a large file.
 - [x] A file with Vim or Emacs modelines opens with its settings applied; encoding detection works on large files.
 
@@ -44,7 +44,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Resizable dialogs grow and shrink as before, including the ones that resize in one direction only and the two-pane ones. Automated by `resizable-dialogs` (passes); by hand: the two-pane dialogs.
 - [x] Full-screen mode on and off restores the window position.
 - [x] Customize Schemes: Select Font for the global default, the current lexer's default and a normal style; foreground and background colors apply.
-- [ ] Find/Replace: the status bar reports found, not found and wrapped in both directions; typing a search text that has no match, and an invalid regex, shows the matching indication in the dialog. Automated by `find-statusbar` (passes); by hand: the find box coloring.
+- [ ] Find/Replace: the status bar reports found, not found and wrapped in both directions; typing a search text that has no match, and an invalid regex, shows the matching indication in the dialog. Automated by the `suite-find` case `find-statusbar` (passed as a fixture); by hand: the find box coloring.
 
 ## Win32 buffer helpers (continuation item 1)
 
@@ -129,8 +129,8 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 ## Conversion range check and UTF-16 load buffer (continuation item 10)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
-- [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by `text-conversions` (not run yet); by hand: Wrap on a selection.
-- [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by `text-conversions` (not run yet).
+- [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (not run yet); by hand: Wrap on a selection.
+- [ ] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (not run yet).
 - [ ] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (not run yet) (Change Encoding to ANSI and Windows-1251, saved bytes).
 - [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by `encoding-load` (not run yet); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
@@ -138,14 +138,14 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 ## Last unchecked `AllocMem` results (migration-plan open point)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
-- [ ] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by `swap-autoclose` (not run yet); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
-- [ ] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by `swap-autoclose` (not run yet).
+- [ ] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (not run yet); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
+- [ ] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (not run yet).
 
 ## Sort Lines keeps invalid UTF-8 (migration-plan open point)
 
 - [ ] Linked build of Notepad3, Win32 and x64.
 - [ ] Sort lines ascending, descending, with column sort and logical order, on non-ASCII text: results as before; Undo restores the original order.
-- [x] A document holding invalid UTF-8 bytes (set through Scintilla by `sort-lines-invalid-utf8`): after sorting and Save, the bytes stay.
+- [x] A document holding invalid UTF-8 bytes (set through Scintilla by the `suite-editing` case `sort-lines-invalid-utf8`): after sorting and Save, the bytes stay.
 - [ ] Sort Lines with "remove duplicates", "unique only" and "merge duplicates", with blank-line removal, and on a rectangular selection: results as before.
 
 ## MiniPath long-path phase 3: directory list (continuation item 15)
@@ -243,7 +243,7 @@ No code changed; each check confirms a cause read from the code (then in the con
 
 ## Load chain: document swap before the load is prepared (GUI-test failures open point)
 
-Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests mark-occurrences-large,modelines-encoding,bookmarks-changehistory,forced-encoding-open,ci-smoke -Baseline` (`mark occurrences …`, `vim modeline …` and `emacs file variables …` pass, the baseline's failures there are listed in `baseline.md`). By hand, default settings:
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,modelines-encoding,suite-editing,forced-encoding-open,ci-smoke -Baseline` (`mark occurrences …`, `vim modeline …` and `emacs file variables …` pass, the baseline's failures there are listed in `baseline.md`). By hand, default settings:
 
 - [ ] Open a file over 4 MB (accept the warning), then a small file with a modeline (`vim: ts=3 sw=3 et`): Settings > Tab Settings (`Ctrl+T`) shows 3/3/spaces; Mark Occurrences, brace matching and the status bar follow the caret.
 - [ ] In that small file: Ctrl+Left/Right stops at the same word boundaries as before the large file (also with Settings > Alternate Word Separators on); the EOL mode in the status bar matches the file; typing shows change-history marks in the margin; Undo works.
@@ -265,7 +265,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 ## Confirmed causes plus one-liners: Find status, Select Font, Toggle View toolbar, stroke clamp (GUI-test failures open point)
 
-Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests find-statusbar,customize-schemes-font,customize-schemes-clamp,menu-toolbar-states -Baseline` (the checks listed in `baseline.md` for these fixtures pass). By hand:
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,customize-schemes-font,customize-schemes-clamp,menu-toolbar-states -Baseline` (the checks listed in `baseline.md` for these fixtures pass). By hand:
 
 - [ ] Find with Mark Occurrences on: Find Next, a wrap in both directions and a not-found search show their own status symbols; Find Next after a Replace All works.
 - [ ] Dark mode, Customize Schemes: pick a foreground, then a background, then Select Font with OK: the style's `fore:` value stays the picked one; the editor shows it contrasted once; the color dialog opens with the stored color. Light mode: unchanged.
@@ -311,7 +311,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 - [ ] Turn "Use bookmarks too" on, then off again: does the box stay after it is off?
 ## Final review, layer 1: foundations
 
-1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by `codec-commands` (passes).
+1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by the `suite-editing` case `codec-commands` (passed as a fixture).
 2. Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
 3. Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by `modeline-fill-column` (not run yet): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
 4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
@@ -353,10 +353,10 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 5: find, regex and URLs
 
-1. Select about 1000 spaces or 700 CJK characters and run URL Encode: the selection is encoded completely; a selection of 5000 ASCII characters too. URL Decode reverses both. Automated by `codec-commands` (passes) with the blanks between two letters: a selection of blanks only encodes to nothing, because `UrlEscape` drops blanks at both ends.
-2. With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked. Automated by `mark-occurrences-long-word` (passes).
-3. Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`. Automated by `find-box-patterns` (passes).
-4. Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found. Automated by `find-box-patterns` (passes).
+1. Select about 1000 spaces or 700 CJK characters and run URL Encode: the selection is encoded completely; a selection of 5000 ASCII characters too. URL Decode reverses both. Automated by the `suite-editing` case `codec-commands` (passed as a fixture) with the blanks between two letters: a selection of blanks only encodes to nothing, because `UrlEscape` drops blanks at both ends.
+2. With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked. Automated by the `suite-find` case `mark-occurrences-long-word` (passed as a fixture).
+3. Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
+4. Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
 5. Select a line of 10,000 characters and press Ctrl+F3: its next occurrence is found. Then open Find: note whether the find box freezes or stays usable (decides the programmatic-text-limit open point).
 6. Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
 7. Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
@@ -488,7 +488,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## PCRE2 backward search (`423106b54`)
 
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by `regex-backward` (not run yet); run it on both builds.
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward` (not run yet); run it on both builds.
 
 - [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
 - [ ] Overlapping matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 2-3, then 1-2.
@@ -527,7 +527,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 Written from the code; none has run. Linked Release x64 build:
 
-- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,regex-backward,text-conversions,swap-autoclose,encoding-load,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,modeline-fill-column,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-load` and `encoding-save` assume ANSI code page 1252 for some checks (WARN otherwise).
+- [ ] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,suite-find,suite-editing,encoding-load,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,modeline-fill-column,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-load` and `encoding-save` assume ANSI code page 1252 for some checks (WARN otherwise).
 - [ ] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\`.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)

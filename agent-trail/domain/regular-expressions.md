@@ -15,7 +15,7 @@ When to read: Search/replace, PCRE2, URL hotspots
 
 ## Find dialog
 
-- A message box shown during a find or replace step goes through `_FindInfoBox` (`src\FindReplace.cpp`), not `InfoBoxLng`: when the box closes, the find dialog is reactivated and its incremental search sets `Globals.FindReplaceMatchFoundState`, replacing the state of the step. The GUI fixture `find-statusbar` covers Find Next and Find Previous.
+- A message box shown during a find or replace step goes through `_FindInfoBox` (`src\FindReplace.cpp`), not `InfoBoxLng`: when the box closes, the find dialog is reactivated and its incremental search sets `Globals.FindReplaceMatchFoundState`, replacing the state of the step. The GUI suite `suite-find` (case `find-statusbar`) covers Find Next and Find Previous.
 
 ## URL hotspots
 

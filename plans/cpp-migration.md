@@ -116,7 +116,7 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 ### File load and editing
 
 - **BOM-only UTF-16 file shows a conversion error (from the `encoding-load` fixture, unconfirmed).** `_LoadFileText` (`src\Edit.cpp`, UTF-16 branch) converts zero characters after the BOM; `WideCharToMultiByteEx` returns 0, which the code reads as a failure and sets `bUnicodeErr`, so `_FileLoad` most likely shows "Error converting this Unicode file" for an empty UTF-16 file with a BOM. The behaviour predates the migration. Fix candidate: skip the conversion when `cchWideChar` is 0. The fixture records the box as `INFO`; its run confirms the cause.
-- **Swap with an empty selection does nothing (from the `swap-autoclose` fixture).** The `IDM_EDIT_SWAP` handler (`src\Notepad3.cpp`) requires a selection, while the menu item is enabled whenever pasting is possible; the pending check expected text and clipboard to swap. Decide: disable the command without a selection, swap at the caret (insert the clipboard, put nothing on it), or accept.
+- **Swap with an empty selection does nothing (from the `suite-editing` case `swap-autoclose`).** The `IDM_EDIT_SWAP` handler (`src\Notepad3.cpp`) requires a selection, while the menu item is enabled whenever pasting is possible; the pending check expected text and clipboard to swap. Decide: disable the command without a selection, swap at the caret (insert the clipboard, put nothing on it), or accept.
 
 ### Find, regex and URLs
 

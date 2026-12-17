@@ -14,7 +14,7 @@ to the UI, rendering, DPI handling, dialogs or menus.
    folders exist and their automated parts have passed:
 
    ```powershell
-   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,edit-commands,favorites-names,find-next-prev-close,find-statusbar,folding-commands,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,style-parsers,theme-menu,zoom-tooltip-limits
+   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,favorites-names,suite-find,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,style-parsers,suite-editing,theme-menu,zoom-tooltip-limits
    ```
 
    A fixture that fails its automated checks gets triaged first (see the
@@ -74,7 +74,7 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
     Hotspots (RGB+A, A+RGB, BGRA), hover over `#112233` and `#80112233`.
   - Expect: the box behind the text shows the color, with alpha for the
     8-digit form; the text stays readable on it.
-- [ ] **A3 Brace highlighting** (`edit-commands`)
+- [ ] **A3 Brace highlighting** (`suite-editing`, case `edit-commands`)
   - Checks: matching and unmatched braces are marked.
   - Do: open `code.cpp`; put the caret next to each of `( ) [ ] { }`, then
     next to an unmatched one.
@@ -85,18 +85,18 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
   - Do: File > Favorites > Open Favorites (Alt+I); open each entry.
   - Expect: the three links are listed by their names, including the
     non-ASCII one; each opens the file.
-- [ ] **A5 Find scrolls to far matches** (`find-next-prev-close`)
+- [ ] **A5 Find scrolls to far matches** (`suite-find`, case `find-next-prev-close`)
   - Checks: find keeps the match in view and does not jump on close.
   - Do: open `input.txt`, open Find (Ctrl+F) with `target` (three matches,
     screens apart), press F3 several times, close the dialog.
   - Expect: each match scrolls into view; closing leaves the view where it is.
-- [ ] **A6 Find box coloring** (`find-statusbar`)
+- [ ] **A6 Find box coloring** (`suite-find`, case `find-statusbar`)
   - Checks: the find box signals no match and invalid regex.
   - Do: open Find (Ctrl+F); type a text with no match; switch on regular
     expressions and type an invalid one (for example `a(`).
   - Expect: the find box shows the no-match coloring, then the error
     coloring.
-- [ ] **A7 Fold margin** (`folding-commands`)
+- [ ] **A7 Fold margin** (`suite-editing`, case `folding-commands`)
   - Checks: folding by mouse and its rendering.
   - Do: open `input.cpp`; click the fold markers in the margin to fold and
     unfold several blocks.
