@@ -28,7 +28,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 ## Function-like macros, groups 1 and 2 (continuation item 6), and the item 3 constants
 
-- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by `file-watch-modes`: the mode checks pass; its `close` check fails in the baseline too (a save prompt on exit).
+- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by the `suite-file-watch` case `file-watch-modes`: the mode checks pass; its `close` check fails in the baseline too (a save prompt on exit).
 - [x] Delete and re-create the open file (atomic save from another editor): the document reloads.
 - [ ] Color definitions in a document (`#RRGGBB`, `#AARRGGBB`) with each `ColorDefHotspot` mode (1 ARGB, 2 RGBA, 3 BGRA): the hover tip shows the right color, and Ctrl+click opens the color dialog with it. Automated by `colordef-hotspot` (passes); by hand: the hover tip.
 - [ ] Customize Schemes: colors with and without alpha (`fore:#80FF0000`), dark mode on and off: styles, current-line highlight, caret and whitespace colors render as before.

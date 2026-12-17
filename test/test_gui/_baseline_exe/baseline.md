@@ -30,7 +30,7 @@ every section below count alike.
 - suite-dialogs | customize-schemes-font - editor default foreground | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
 - dark-mode-print-default | restart dark - print color mode default | the baseline computes the print colour default before dark mode is probed
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
-- file-watch-modes | message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
+- suite-file-watch | file-watch-modes - message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
 - suite-find | find-statusbar - next 1 - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - previous wraps to the end - status* | the baseline lets every mark-occurrences pass set the find state to not found
