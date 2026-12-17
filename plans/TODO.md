@@ -73,7 +73,7 @@
   - Issue: [#5066](https://github.com/rizonesoft/Notepad3/issues/5066)
   - Issue: [#5080](https://github.com/rizonesoft/Notepad3/issues/5080)
   - Fixes crash on Windows Server 2022 (STATUS_STACK_BUFFER_OVERRUN in ntdll.dll)
-  - See [research/server2022-file-dialog-crash.md](research/server2022-file-dialog-crash.md)
+  - Research note `server2022-file-dialog-crash.md` was never committed; no copy is left
   - [ ] **Test on Windows Server 2022 and higer** - ⚠ Validation❗
 - [x] **(Q1) BUG: Cannot save settings without folder**
   - Issue: [#5075](https://github.com/rizonesoft/Notepad3/issues/5075)

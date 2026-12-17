@@ -81,7 +81,7 @@ Thumbs.db
 _upgrade_staging/
 
 # Research documents (local only)
-/todo/research/
+/plans/research/
 
 # ARM64 build intermediate directories
 **/ARM64/
