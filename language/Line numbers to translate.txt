@@ -3,7 +3,7 @@
 ==  This file is intended for the "Translators" to communicate to them the "Line Numbers" of        ==
 ==  the "Added or Modified" lines in "Resource" files ("filename_xx_yy.rc" and "grepWin.lang").     ==
 ==                                                                                                  ==
-==                                                                       Last update:  2026-11-16   ==
+==                                                                       Last update:  2026-12-17   ==
 ======================================================================================================
 
 January 2026: Line numbers to translate_2026-01 - No "Added or Modified" items in January 2026
@@ -17,7 +17,20 @@ August  2026: Line numbers to translate_2026-08 - https://workupload.com/file/en
 Septemb 2026: Line numbers to translate_2026-09 - https://workupload.com/file/YxK6m77XgyW (2026-09-24)
 October 2026: Line numbers to translate_2026-10 - https://workupload.com/file/T5bTfy82xrc (2026-10-22)
 Novemb. 2026: Line numbers to translate_2026-11 - https://workupload.com/file/WVcRJJMUMAz (2026-11-16)
-Decemb. 2026: Line numbers to translate_2026-12 -  (2026-12-xx)
+Decemb. 2026: Line numbers to translate_2026-12 - https://workupload.com/file/hXYBJtnfSKr (2026-12-17)
+
+January 2027: Line numbers to translate_2027-01 - No "Added or Modified" items in January 2027
+Februar 2027: Line numbers to translate_2027-02 - No "Added or Modified" items in February 2027
+March   2027: Line numbers to translate_2027-03 - No "Added or Modified" items in March 2027
+April   2027: Line numbers to translate_2027-04 - No "Added or Modified" items in April 2027
+May     2027: Line numbers to translate_2027-05 - No "Added or Modified" items in May 2027
+June    2027: Line numbers to translate_2027-06 - No "Added or Modified" items in June 2027
+July    2027: Line numbers to translate_2027-07 - No "Added or Modified" items in July 2027
+August  2027: Line numbers to translate_2027-08 - No "Added or Modified" items in August 2027
+Septemb 2027: Line numbers to translate_2027-09 - No "Added or Modified" items in September 2027
+October 2027: Line numbers to translate_2027-10 - No "Added or Modified" items in October 2027
+Novemb. 2027: Line numbers to translate_2027-11 - No "Added or Modified" items in November 2027
+Decemb. 2027: Line numbers to translate_2027-12 - No "Added or Modified" items in December 2027
 
 If you have any difficulties or questions, do not hesitate to contact me. 😃
 
