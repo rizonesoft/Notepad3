@@ -37,6 +37,7 @@ every section below count alike.
 - suite-find | find-statusbar - next wraps to the start - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - previous wraps to the end - status* | the baseline lets every mark-occurrences pass set the find state to not found
 - suite-find | find-statusbar - not found (wrap on) - status* | the baseline lets every mark-occurrences pass set the find state to not found
+- suite-find | regex-backward - plain adjacent* | the baseline starts Find Previous one character before the selection and skips a match ending at its start
 - suite-find | mark-occurrences-large - mark occurrences* | the baseline swaps in a new document inside the load's undo transaction, which leaves change notifications off; FileLoadWarningMB=0 does it on every load
 - menu-toolbar-states | toggle view on - toolbar | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - menu-toolbar-states | toggle view - toolbar disabled without mark occurrences | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off

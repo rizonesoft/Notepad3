@@ -488,10 +488,10 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## PCRE2 backward search (`423106b54`)
 
-Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`. On Release x64 all pass except the overlap checks: after 3-4, Find Previous shows "No match found" twice; the backward search accepts only matches that end at the search start or before it (`matchEnd <= rangeEnd` in `PCRE2RegExEngine.cxx`), which rules out 2-3 but not 1-2. x86 is not run yet.
+Needs a linked build (x64 and x86): no harness compiles `PCRE2RegExEngine.cxx`. The six checks are automated by the `suite-find` case `regex-backward`; on Release x64 all but the adjacent-match check passed before `EditFindPrev` started at the selection start. Rerun it on rebuilt x64 and x86 builds.
 
 - [ ] Regex Find Previous with a plain pattern from the document end: the matches are found in reverse order.
-- [ ] Overlapping matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 2-3, then 1-2.
+- [ ] Adjacent matches: pattern `aa` in `aaaa`, Find Previous from the end selects 3-4, then 1-2; plain text `a` in `aaaa` selects 4, then 3, then 2.
 - [ ] `$` from the document end and `^` at the document start: the zero-length matches are found, no hang.
 - [ ] A pattern with `\K` searched backward: the selection starts at the `\K` position.
 - [ ] Replace with `$1` after a backward find: the group of that match is inserted.

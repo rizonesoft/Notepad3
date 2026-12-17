@@ -121,7 +121,6 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 ### Find, regex and URLs
 
 - **Review programmatic find/replace text limits.** Dialog initialization and the selection/clipboard fallback can set combo text derived from directly supplied patterns, which have no new length limit; `CB_LIMITTEXT` does not constrain `WM_SETTEXT`. Characterize oversized values in a safe desktop session and reconcile dialog usability with direct-pattern compatibility before proposing a limit. A freeze through these particular paths has not been reproduced. Kept by decision after layer 5; the GUI check in the layer 5 section decides whether programmatic box text is cut to `FNDRPL_BUFFER`.
-- **Regex Find Previous misses overlapping matches (from the `suite-find` case `regex-backward`).** On Release x64, Find Previous for `aa` in `aaaa` from the end selects 3-4, then shows "No match found" twice; the case expects 2-3 and 1-2, the baseline selects 1-2 and then 3-4. The backward search (`scintilla\pcre2\scintilla\PCRE2RegExEngine.cxx`) accepts only a match that ends at or before the range end, which rules out 2-3 but not 1-2, so the code explains neither result: trace the range `EditFindPrev` (`src\FindReplace.cpp`) passes after a backward match, then decide whether a match may extend past the search start and fix the product or the case. x86 is not run yet.
 
 ### Startup
 

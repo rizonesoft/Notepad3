@@ -2115,7 +2115,8 @@ bool EditFindPrev(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bExtendSelection, boo
 
     EditSetCaretToSelectionStart(); // fluent switch between Next/Prev
     DocPos const curPos = SciCall_GetCurrentPos();
-    DocPos       start = (curPos > 0) ? (SciCall_IsSelectionEmpty() ? curPos : SciCall_PositionBefore(curPos)) : SciCall_PositionBefore(iDocEndPos);
+    // a match must lie inside the range: the selected match ends past start, a match ending at start is found
+    DocPos       start = (curPos > 0) ? curPos : iDocEndPos;
     DocPos       end = 0LL;
 
     Sci_CallTipCancelEx();

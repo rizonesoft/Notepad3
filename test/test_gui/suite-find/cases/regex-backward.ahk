@@ -1,5 +1,5 @@
 ; Regex Find Previous (PCRE2RegExEngine.cxx FindText, backward branch) through the Replace dialog: reverse
-; order, overlapping matches, zero-length ^ and $, \K, Replace with $1 after a backward find, a 22 MB file.
+; order, adjacent matches (also plain), zero-length ^ and $, \K, Replace with $1 after a backward find, a 22 MB file.
 Case_RegexBackward() {
     ; Mark Occurrences off while the case runs (a global setting, on in the suite)
     Np3CmdSync(41032) ; IDM_VIEW_MARKOCCUR_ONOFF: off
@@ -76,18 +76,24 @@ Case_RegexBackward() {
         FindPrev(dlg, "plain 2", "12-15")
         FindPrev(dlg, "plain 3", "4-7")
 
-        ; Overlapping matches: columns 3-4, 2-3, 1-2 (a match may extend past the search start).
+        ; Adjacent matches: a match lies inside the range, which ends at the selection start (FindReplace.cpp
+        ; EditFindPrev), so the match ending there is found and an overlapping one is not, as with Find Next.
         Prepare(dlg, "aaaa", "aa", 4)
-        FindPrev(dlg, "overlap columns 3-4", "2-4")
-        FindPrev(dlg, "overlap columns 2-3", "1-3")
-        FindPrev(dlg, "overlap columns 1-2", "0-2")
+        FindPrev(dlg, "adjacent columns 3-4", "2-4")
+        FindPrev(dlg, "adjacent columns 1-2", "0-2")
+        DlgSetCheck(dlg, 18009, false) ; plain text: Scintilla's search has the same range rule
+        Prepare(dlg, "aaaa", "a", 4)
+        FindPrev(dlg, "plain adjacent column 4", "3-4")
+        FindPrev(dlg, "plain adjacent column 3", "2-3")
+        FindPrev(dlg, "plain adjacent column 2", "1-2")
+        DlgSetCheck(dlg, 18009, true)
 
         ; Zero-length matches: the match at the caret is skipped (FindReplace.cpp _FindInTarget, bForceNext).
         Prepare(dlg, "ab`ncd", "$", 5)
         FindPrev(dlg, "dollar from the document end", "2-2")
         Prepare(dlg, "ab`ncd", "^", 3)
         FindPrev(dlg, "caret anchor reaches the document start", "0-0")
-        ; At position 0 Find Previous starts before the document end (FindReplace.cpp EditFindPrev).
+        ; At position 0 Find Previous starts at the document end (FindReplace.cpp EditFindPrev).
         Prepare(dlg, "ab`ncd", "^", 0)
         FindPrev(dlg, "caret anchor from position 0", "3-3")
 
