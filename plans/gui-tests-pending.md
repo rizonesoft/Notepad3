@@ -517,7 +517,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 Written from the code; all seven pass on Release x64 and x86, the results are in their items. Linked Release x64 build:
 
 - [x] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-save` assumes ANSI code page 1252 for some checks (WARN otherwise).
-- [ ] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\`.
+- [x] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\` (passes on Release x64).
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
