@@ -1,10 +1,12 @@
 # Source Layout and External Tools
 
-When to read: Main source layout, menu dispatch, or bundled external tools
+When to read: Main source layout, MiniPath, menu dispatch, or bundled external tools
 
 ## Project
 
 Notepad3 is a Windows-only Win32 C/C++ text editor built on Scintilla/Lexilla, distributed under BSD-3. It includes MiniPath (`Ctrl+M`) and integrates the pre-built portable grepWin tool (`Ctrl+Shift+F`). The solution is `Notepad3.sln`; builds use Visual Studio 2026 and toolset v145.
+
+MiniPath's own code is in `minipath\src` (its `Dlapi.cpp` keeps separate copies of Notepad3's `DirList_*`/`IL_*` functions); it compiles the shared `src\PathLib.cpp`, the INI layer `src\Config\IniFile.cpp` and `src\DarkMode`. Its tests are `test\test_harness\TestMiniPath.cpp` (the only native runner that compiles MiniPath code) and the AutoHotkey fixtures in `minipath\test\test_gui`; its long-path decisions are in `minipath\plans\minipath-longpath-migration.md`, the Shell-call traps in [Long paths](../domain/long-paths.md).
 
 ## Source map
 

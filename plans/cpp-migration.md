@@ -125,6 +125,7 @@ Grouped by domain. Characterize before changing behavior, and obtain approval fo
 ### Startup
 
 - **Deleted most-recent file at start (from the disruptive-error survey).** `AutoLoadMRUFile` with a deleted most-recent file asks to create it at every start; a GUI check of the current behavior comes before a change.
+- **Silent INI creation failure when the folder cannot be created (from the trail harvest).** `CreateIniFile` (`src\Config\Config.cpp`) returns false without `ReportIniFileError` when `Path_CreateDirectoryExPath` fails for the INI's folder (missing drive, a file in the way, access denied); only the later query and `CreateFileW` failures show "FAILED TO CREATE INITIAL INI FILE!". So a redirect to `Z:\missing-drive\Notepad3.ini` shows no box at start (the pending INI check expects one), and Save Settings Now shows only the generic `IDS_MUI_CREATEINI_FAIL` box. The `ini-redirect-uncreatable` fixture avoids that branch (a folder occupies the target name). Fix candidate: report the directory failure with the same text and the `HRESULT`'s Win32 code; the redirect already stops after one failure, so the box stays single.
 
 ### MiniPath
 

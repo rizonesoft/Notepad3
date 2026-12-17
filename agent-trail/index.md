@@ -50,7 +50,7 @@ See [Verification metadata pilot](playbooks/verification-metadata.md) for metada
 | Harvest session insights into the agent trail | [Trail harvest](playbooks/trail-harvest.md) |
 | Adding or reviewing agent-trail verification metadata | [Verification metadata pilot](playbooks/verification-metadata.md) |
 | Menus, commands, source layout, coding conventions, buffers | [Codebase and conventions](architecture/codebase-and-conventions.md) |
-| Main source layout, menu dispatch, or bundled external tools | [Source layout and external tools](architecture/source-layout.md) |
+| Main source layout, MiniPath, menu dispatch, or bundled external tools | [Source layout and external tools](architecture/source-layout.md) |
 | Scintilla message replacements, zoom call-tip positioning, or Scintilla upgrades | [Scintilla API usage](architecture/scintilla-api-usage.md) |
 | Build, MSBuild, CI, test scripts, Python scripting | [Windows build and test](build-and-test/windows-build-and-test.md) |
 | Selecting and running native regression runners | [Focused native tests](build-and-test/focused-native-tests.md) |
