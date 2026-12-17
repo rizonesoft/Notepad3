@@ -97,10 +97,10 @@ Case_FileWatchModes() {
     Expect("silent indicator: document unchanged", GetDocText(), before)
     ExpectTrue("silent indicator: no dialog", !AnyDialog())
 
-    ; The silently changed file counts as unsaved: File New asks to save it, which would block Np3Reset.
+    ; Only an explicit Save writes the kept buffer: File New asks nothing for an unmodified one.
     Np3Cmd(40000) ; IDM_FILE_NEW
-    if (box := WaitDlg("Notepad3", 3)) {
-        Info("silent indicator: File New asks to save the changed file", StrReplace(WinGetText("ahk_id " . box), "`r`n", " | "))
+    box := WaitDlg("Notepad3", 3)
+    ExpectTrue("silent indicator: File New asks nothing", !box, box ? StrReplace(WinGetText("ahk_id " . box), "`r`n", " | ") : "")
+    if box
         DlgEnd(box, IDNO)
-    }
 }

@@ -28,7 +28,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 
 ## Function-like macros, groups 1 and 2 (continuation item 6), and the item 3 constants
 
-- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by the `suite-file-watch` case `file-watch-modes`: the mode checks pass; after the silent indicator, File New asks to save the changed file (an `INFO` line; the baseline asked the same on exit).
+- [ ] Change the open file outside Notepad3 in each file-watching mode (message box, auto-reload, silent indicator), several times in quick succession: one prompt or reload per change, and no stuck state afterwards. Automated by the `suite-file-watch` case `file-watch-modes`: the mode checks pass; after the silent indicator, File New asks nothing (rerun on a rebuilt exe).
 - [x] Delete and re-create the open file (atomic save from another editor): the document reloads.
 - [ ] Color definitions in a document (`#RRGGBB`, `#AARRGGBB`) with each `ColorDefHotspot` mode (1 ARGB, 2 RGBA, 3 BGRA): the hover tip shows the right color, and Ctrl+click opens the color dialog with it. Automated by `colordef-hotspot` (passes); by hand: the hover tip.
 - [ ] Customize Schemes: colors with and without alpha (`fore:#80FF0000`), dark mode on and off: styles, current-line highlight, caret and whitespace colors render as before.
@@ -132,7 +132,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [ ] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (passes on Release x64); by hand: Wrap on a selection.
 - [x] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
 - [x] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (passes on Release x64 and x86) (Change Encoding to ANSI and Windows-1251, saved bytes).
-- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); per the code a BOM-only UTF-16 file shows the "Error converting this Unicode file" box (`_LoadFileText`, zero characters convert to 0); the fixture only records it.
+- [ ] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); the BOM-only file loads without a box (rerun on a rebuilt exe).
 - [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
 
 ## Last unchecked `AllocMem` results (migration-plan open point)
@@ -259,7 +259,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests file-watch-*,file-change-dialog-modes -Baseline` (`silent indicator - title shows the changed indicator` and `message box - switched to a new document` pass). By hand, change the open file in another editor:
 
 - [ ] Message-box mode: one prompt per change; Cancel turns on the indicator (`[@]` in the title, Save enabled) and keeps it until Save, Reload or File > New; File > New after a reloaded change asks nothing.
-- [ ] Silent-indicator mode (`FileWatchingMode` in the INI): the indicator appears within the check interval and stays; File > New asks to save; Save clears it.
+- [ ] Silent-indicator mode (`FileWatchingMode` in the INI): the indicator appears within the check interval and stays; File > New asks nothing; Save writes the buffer and clears it.
 - [ ] Auto-reload and Monitoring Log (View > View Mode > Monitoring Log): every change reloads, no prompt, no indicator left after the reload.
 - [ ] Delete the open file, then restore it: the deletion prompt appears once; a rename-over save (atomic save by another editor) reloads instead.
 

@@ -922,6 +922,12 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
   - `_ResolveSelectionForOpen` (`src\Notepad3.cpp`) returns the column that `SplitFilePathLineColNum` parses; Open File from Selection, File New and New Window with a selection, and the hyperlink handler's new window jump to line and column (`EditJumpTo` in this window, `/g line,col` for a new one). `_JumpColumn` converts the 1-based suffix column to the `ZeroBasedColumnIndex` convention of both.
   - The command line keeps splitting no suffix (user decision): `/g line,col` is the explicit form and `name:stream` is a valid NTFS name; `file.txt:12:3` fails with an error box (ID 123).
   - Tests: `cmdline-line-suffix` checks column 3 at the caret (with and without Reuse Window) and the command-line error box; the GUI run needs a linked build.
+- **Hyperlink jump with Reuse Window, no save prompt for a kept file change, BOM-only UTF-16 load, Themes deployment (user-approved).**
+  - The hyperlink handler (`src\Notepad3.cpp`) jumps to the line and column of a `:line:col` suffix with Reuse Window on too (`EditJumpTo` after the load); only its new-window branch passed `/g`.
+  - `FileSave` counts a kept file change (silent-indicator mode, `IsKeptFileChange`) as unsaved only without `FSF_Ask`: an explicit Save, the toolbar button and Shift+Esc still write the buffer, while File New, Open and Exit ask nothing for an unmodified one, as a Yes overwrote the external change (user decision, revising the silent-mode part of the file-watch pair).
+  - `_LoadFileText` (`src\Edit.cpp`, UTF-16 branch) skips the ANSI retry and `bUnicodeErr` when nothing follows the BOM, so an empty UTF-16 file with a BOM loads without the "Error converting this Unicode file" box.
+  - `src\Notepad3.vcxproj`: the `DeployThemes` target (after `Build`, every configuration and platform) copies `Build\Themes\*.ini` into `$(OutDir)Themes` and keeps a theme already there, which Notepad3 saves into.
+  - Tests: `encoding-load` checks no box for the BOM-only file, `file-watch-modes` that File New asks nothing after the silent indicator. Release Win32/x64 `ClCompile` of both files passes; `DeployThemes` alone copies the three themes for Win32 and x64 and keeps an existing one. The GUI runs need a linked build.
 ## Completed conversion and integration stages
 
 These are the original stage instructions retained for context; inventory, characterization, and final validation still continue for remaining work in the active plan.

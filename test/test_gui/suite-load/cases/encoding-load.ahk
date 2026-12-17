@@ -72,7 +72,7 @@ Case_EncodingLoad() {
 
     ; An empty UTF-16 conversion fails (WideCharToMultiByte with no input) and sets bUnicodeErr in _LoadFileText.
     StartOn("bom-only.txt")
-    Info("BOM-only file: message boxes", CloseDialogs())
+    Expect("BOM-only file: no message box", CloseDialogs(), "")
     Expect("BOM-only file: encoding", EncodingLabel(), "Unicode (UTF-16) LE BOM")
     Expect("BOM-only file: empty document", Sci(2006), 0) ; SCI_GETLENGTH
 

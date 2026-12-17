@@ -9975,6 +9975,9 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                 if (IsExistingFile(attributes)) {
                     if (bReuseWindow) {
                         success = FileLoad(hyperlinkPath.c_str(), fLoadFlags, 0, 0);
+                        if (success && lineNum > 0) {
+                            EditJumpTo(lineNum, _JumpColumn(colNum));
+                        }
                     } else {
                         WCHAR wchParams[64];
                         StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i,%i", Flags.bSingleFileInstance ? L"/ns" : L"/n", lineNum, _JumpColumn(colNum));
@@ -13614,7 +13617,9 @@ bool FileSave(FileSaveFlags fSaveFlags)
         }
     }
 
-    bool const bSaveNeeded = (IsSaveNeeded() || IsKeptFileChange() || (Settings.FixTrailingBlanks && EditHasTrailingBlanks())) && !bIsEmptyNewFile;
+    // a kept file change is written by an explicit save only: a prompt would offer to overwrite the external change with an unmodified buffer
+    bool const bKeptChange = IsKeptFileChange() && !(fSaveFlags & FSF_Ask);
+    bool const bSaveNeeded = (IsSaveNeeded() || bKeptChange || (Settings.FixTrailingBlanks && EditHasTrailingBlanks())) && !bIsEmptyNewFile;
 
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveAlways) && !bSaveNeeded) {
         _MRU_UpdateSession();

@@ -1288,4 +1288,11 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <!-- Deploys the themes next to the exe; a theme already there is kept, Notepad3 saves its changes into it. -->
+  <Target Name="DeployThemes" AfterTargets="Build">
+    <ItemGroup>
+      <ThemeFile Include="$(ProjectDir)..\Build\Themes\*.ini" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ThemeFile)" DestinationFolder="$(OutDir)Themes" Condition="!Exists('$(OutDir)Themes\%(ThemeFile.Filename)%(ThemeFile.Extension)')" />
+  </Target>
 </Project>

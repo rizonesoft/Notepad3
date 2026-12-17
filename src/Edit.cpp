@@ -1445,7 +1445,7 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
 
             ptrdiff_t convCnt = WideCharToMultiByteEx(Encoding_SciCP, 0, lpwStr, cchWideChar, lpDataUTF8.get(), SizeOfMem(lpDataUTF8.get()), nullptr, nullptr);
 
-            if (convCnt == 0) {
+            if ((convCnt == 0) && (cchWideChar > 0)) {
                 convCnt = WideCharToMultiByteEx(CP_ACP, 0, lpwStr, cchWideChar, lpDataUTF8.get(), SizeOfMem(lpDataUTF8.get()), nullptr, nullptr);
                 status->bUnicodeErr = true;
             }
