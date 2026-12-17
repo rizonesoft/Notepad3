@@ -41,7 +41,7 @@ Manual checks for C++ migration batches that the test runners do not cover. Tick
 - [x] Dark mode setting (auto, dark, light) switches, saves and survives a restart (`WinThemeDarkMode` in the INI keeps its number).
 - [x] Folding: Toggle All Folds, Expand All, fold/expand at the caret, and the fold navigation keys (next/previous fold point, fold and expand the current one).
 - [x] Line comments: add, remove and toggle on a selection.
-- [ ] Resizable dialogs grow and shrink as before, including the ones that resize in one direction only and the two-pane ones. Automated by `resizable-dialogs` (passes); by hand: the two-pane dialogs.
+- [ ] Resizable dialogs grow and shrink as before, including the ones that resize in one direction only and the two-pane ones. Automated by the `suite-dialogs` case `resizable-dialogs` (passed as a fixture); by hand: the two-pane dialogs.
 - [x] Full-screen mode on and off restores the window position.
 - [x] Customize Schemes: Select Font for the global default, the current lexer's default and a normal style; foreground and background colors apply.
 - [ ] Find/Replace: the status bar reports found, not found and wrapped in both directions; typing a search text that has no match, and an invalid regex, shows the matching indication in the dialog. Automated by the `suite-find` case `find-statusbar` (passed as a fixture); by hand: the find box coloring.
@@ -265,7 +265,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 ## Confirmed causes plus one-liners: Find status, Select Font, Toggle View toolbar, stroke clamp (GUI-test failures open point)
 
-Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,customize-schemes-font,customize-schemes-clamp,menu-toolbar-states -Baseline` (the checks listed in `baseline.md` for these fixtures pass). By hand:
+Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests suite-find,suite-dialogs,menu-toolbar-states -Baseline` (the checks listed in `baseline.md` for these fixtures pass). By hand:
 
 - [ ] Find with Mark Occurrences on: Find Next, a wrap in both directions and a not-found search show their own status symbols; Find Next after a Replace All works.
 - [ ] Dark mode, Customize Schemes: pick a foreground, then a background, then Select Font with OK: the style's `fore:` value stays the picked one; the editor shows it contrasted once; the color dialog opens with the stored color. Light mode: unchanged.
@@ -343,8 +343,8 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 1. Edit an existing file, Save As into a write-protected folder (for example `C:\Program Files`): the save error names the chosen path, no elevation is offered, and the original file is unchanged on disk. Save Copy into that folder: the same.
 2. Edit a file in a write-protected folder and save (Ctrl+S): elevation is still offered, and accepting saves the file.
-3. Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list. Automated by `settings-dialog-limits` (passes).
-4. Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024. Automated by `settings-dialog-limits` (passes).
+3. Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list. Automated by the `suite-dialogs` case `settings-dialog-limits` (passed as a fixture).
+4. Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024. Automated by the `suite-dialogs` case `settings-dialog-limits` (passed as a fixture).
 5. Open With and Favorites: open each, resize, choose another directory with the folder button, open an entry by double-click, cancel once; each keeps its own size and directory after a restart, also in dark mode.
 6. File > Open and Save As: filters, default extension and the initial directory behave as before.
 7. With a custom toolbar bitmap that has Hot and Disabled variants, choose View > Load Toolbar Bitmap and cancel: after a restart the toolbar still shows the hot and disabled variants.
@@ -364,7 +364,7 @@ No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad
 
 ## Final review, layer 6: styles and lexers
 
-1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears. Automated by `theme-readonly-switch` (passes): no box for the unchanged read-only theme, the export error for a changed one; the rest by hand.
+1. Customize Schemes with a theme selected (not Standard Config), change a style, make the theme's `.ini` read-only, then pick another theme: an export error naming the file appears and the other theme is applied. Switch back to the read-only theme and away again without changing anything, then toggle dark mode: no box appears and the file's timestamp is unchanged. With a customized Standard Config, Factory Reset (or toggle dark mode) and switch to a theme: `Notepad3.ini` receives the reset styles. Open a colour picker, add a custom colour, Cancel, switch themes: the custom colour survives in the theme file. With Save Settings Now while that theme is active: the write error appears. Automated by the `suite-dialogs` case `theme-readonly-switch` (passed as a fixture): no box for the unchanged read-only theme, the export error for a changed one; the rest by hand.
 2. With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
 3. Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them. Automated by the `suite-load` case `binary-extension-warnings` (passed as a fixture).
 4. With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.

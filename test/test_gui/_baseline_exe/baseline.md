@@ -25,9 +25,9 @@ every section below count alike.
 - ci-smoke | exit with SaveSettings=0 leaves Notepad3_distrib.ini unchanged | the baseline rewrites SaveSettings and the styles on exit with saving off
 - colordef-hotspot | mode 1 - #80112233 opens the dialog with R,G,B | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
 - colordef-hotspot | mode 1 - OK without a change keeps the text | the baseline reads #AARRGGBB as a COLORREF with red and blue swapped and writes the swapped colour back
-- customize-schemes-clamp | mark occurrences - size 999 -> stroke 1000 | the baseline clamps the stroke width to 64000; Scintilla ignores widths above 1000
-- customize-schemes-font | lexer default - colors in the style | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
-- customize-schemes-font | editor default foreground | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
+- suite-dialogs | customize-schemes-clamp - mark occurrences - size 999 -> stroke 1000 | the baseline clamps the stroke width to 64000; Scintilla ignores widths above 1000
+- suite-dialogs | customize-schemes-font - lexer default - colors in the style | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
+- suite-dialogs | customize-schemes-font - editor default foreground | the baseline writes the dark-mode contrasted foreground back into the style on a background pick
 - dark-mode-print-default | restart dark - print color mode default | the baseline computes the print colour default before dark mode is probed
 - error-msgbox-no-checkbox | box layout - no gap where the check box would be | the baseline leaves two blank lines above the buttons of a Yes/No/Cancel box with a hidden check box
 - file-watch-modes | message box - switched to a new document | the baseline counts a detected change that is still to be posted as unsaved and asks to save an unmodified buffer on File > New
@@ -40,10 +40,10 @@ every section below count alike.
 - menu-toolbar-states | toggle view - toolbar disabled without mark occurrences | the baseline does not refresh the toolbar after Toggle View or Mark Occurrences on/off
 - suite-load | modelines-encoding - vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-load | modelines-encoding - emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them
-- run-dialog | env - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
-- run-dialog | command with %ENVVAR% runs | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
-- run-dialog | long - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
-- run-dialog | command of 440 characters is read whole | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- suite-dialogs | run-dialog - env - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- suite-dialogs | run-dialog - command with %ENVVAR% runs | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- suite-dialogs | run-dialog - long - dialog closes after the launch | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
+- suite-dialogs | run-dialog - command of 440 characters is read whole | the baseline keeps the closing quote of a quoted command in the file name and launches nothing
 - web-actions-envvar | web action 3 runs the expanded percent template | the baseline formats a %s template with printf before expanding it, so %NP3_GUI_DIR% is an invalid conversion and an error box appears
 - web-actions-envvar | no error box | the baseline formats a %s template with printf before expanding it, so %NP3_GUI_DIR% is an invalid conversion and an error box appears
 - zoom-tooltip-limits | mode 0 - zoom level stays* | the baseline steps the Scintilla zoom one level past the 10 % and 1000 % limits
@@ -61,8 +61,8 @@ every section below count alike.
 - suite-find | find-box-patterns - wildcard *.txt - box after three reopens | the baseline shows the escaped pattern again and escapes it once more on each reopen
 - suite-find | find-box-patterns - Ctrl+F3 after a wildcard search finds the literal selection | the baseline searches the selection as a wildcard pattern
 - suite-find | replace-statusbar - replace without a match (wrap on) - status* | the baseline lets the dialog's reactivation after the box replace the find state
-- settings-dialog-limits | long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
-- settings-dialog-limits | tab settings* | the baseline stores the tab width and the indentation size unclamped
+- suite-dialogs | settings-dialog-limits - long lines - 40 columns shown again | the baseline reads at most 127 characters of a column list
+- suite-dialogs | settings-dialog-limits - tab settings* | the baseline stores the tab width and the indentation size unclamped
 - suite-editing | codec-commands - base64 decode QUJDQ (no padding) | the baseline drops the last byte of unpadded input
 - suite-editing | codec-commands - url encode 1000 spaces | the baseline encodes into a fixed buffer and ends without a result
 - suite-editing | codec-commands - url decode 1000 spaces | follows from the failed encode

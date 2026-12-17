@@ -14,7 +14,7 @@ to the UI, rendering, DPI handling, dialogs or menus.
    folders exist and their automated parts have passed:
 
    ```powershell
-   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,favorites-names,suite-find,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,style-parsers,suite-editing,theme-menu,zoom-tooltip-limits
+   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,suite-dialogs,dark-mode-print-default,dark-mode-setting,dialog-placement,favorites-names,suite-find,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,style-parsers,suite-editing,zoom-tooltip-limits
    ```
 
    A fixture that fails its automated checks gets triaged first (see the
@@ -133,14 +133,14 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
   - Do: open File > Recent (Ctrl+Alt+H), then File > Favorites > Open
     Favorites (Alt+I); scroll through each.
   - Expect: each entry shows its file-type icon.
-- [ ] **A14 Resizable dialogs** (`resizable-dialogs`)
+- [ ] **A14 Resizable dialogs** (`suite-dialogs`, case `resizable-dialogs`)
   - Checks: the layout of dialogs at all sizes.
   - Do: open Encoding (F9), Recent Files, Favorites, Add to Favorites and
     Open With (Alt+L); drag each grip to the smallest and a large size.
   - Expect: no control overlaps or is clipped; Add to Favorites resizes in
     width only. No dialog uses the two-list mode (`ResizeDlg_InitY2`); when
     one does, both lists share the extra height.
-- [ ] **A15 Run dialog Browse** (`run-dialog`)
+- [ ] **A15 Run dialog Browse** (`suite-dialogs`, case `run-dialog`)
   - Checks: Browse starts in the command's folder and keeps the arguments.
   - Do: File > Launch > Command (Ctrl+R); enter a command in another folder
     with arguments (for example `C:\Windows\System32\cmd.exe /k echo x`);
@@ -160,7 +160,7 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
     toolbar.
   - Expect: check and radio marks sit on the active entries; unavailable
     entries and buttons are greyed.
-- [ ] **A18 Theme menu** (`theme-menu`)
+- [ ] **A18 Theme menu** (`suite-dialogs`, case `theme-menu`)
   - Checks: the theme menu and the theme's colors.
   - Do: open Appearance > Scheme Collection; select each theme.
   - Expect: the entries show the theme names; the radio mark sits on the
@@ -170,7 +170,7 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
   - Do: open `input.txt`; zoom in (Ctrl++) to the upper limit, then out
     (Ctrl+-) to the lower limit.
   - Expect: the calltip reads `Zoom: 1000%`, then `Zoom: 10%`, fully readable.
-- [ ] **A20 Clamped scheme values on screen** (`customize-schemes-clamp`)
+- [ ] **A20 Clamped scheme values on screen** (`suite-dialogs`, case `customize-schemes-clamp`)
   - Checks: alpha values beyond the range still render sensibly.
   - Do: in Customize Schemes (Ctrl+F12), set "Mark Occurrences (Indicator)"
     to `fore:#00FF00; alpha:300; indic_plain` and "Caret (Color, Size 1-20)"
@@ -217,7 +217,7 @@ items say.
     setting for auto); open a dialog (Find, Customize Schemes) in each mode.
   - Expect: title bar, menus, toolbar, status bar, editor and dialogs use the
     matching colors; nothing stays in the other mode.
-- [ ] **B2 Fonts and colors render** (`customize-schemes-font`)
+- [ ] **B2 Fonts and colors render** (`suite-dialogs`, case `customize-schemes-font`)
   - Checks: Select Font changes reach the preview and the editor.
   - Do: open `input.cpp`; in Customize Schemes pick a different font and
     colors for the global default, the C++ default and one style; repeat with
