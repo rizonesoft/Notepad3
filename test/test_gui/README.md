@@ -112,7 +112,7 @@ Known product failures are in [Known failures](#known-failures).
 | `autocomplete-order` | Complete Word lists case variants and non-letter words in upper-case byte order, no duplicates; typing keeps the list. | The selection while typing. |
 | `autosave-dialog-options` | Auto-Save and Backup Settings (no menu entry, opened by command): Backup on Auto-Save without Side-by-Side is kept after OK, saved as `AutoSaveOptions=24` and survives a restart. | – |
 | `ci-smoke` | CI smoke test: `Notepad3.ini` next to the exe redirects to a copy of `test\config\Notepad3_distrib.ini`, whose toolbar loads; title, About box, language menu filled once; with `SaveSettings=0` the INI is unchanged after exit. | – |
-| `cmdline-line-suffix` | `file.txt:99999999999` on the command line offers to create that file; Open at Caret keeps it a missing name (no window, no box), with and without Reuse Window; `file.txt:12:3` at caret opens line 12. | The beep; the column of `:12:3` and the command-line `:12:3` route (recorded only). |
+| `cmdline-line-suffix` | `file.txt:99999999999` on the command line offers to create that file; Open at Caret keeps it a missing name (no window, no box), with and without Reuse Window; `file.txt:12:3` at caret opens line 12, column 3; on the command line it shows an error box. | The beep. |
 | `cmdline-scheme-flags` | `/h` selects Web Source Code and `/x` XML Document for the file on the command line. | – |
 | `colordef-hotspot` | Ctrl+click on `#RRGGBB`/`#AARRGGBB` per `ColorDefHotspot` mode opens the color dialog with the color; OK keeps the text. | The hover tip. |
 | `context-menus` | Text, margin, menu bar, status bar and keyboard context menus open at the click point or caret. | The real right-click route; tray icon. |

@@ -918,6 +918,10 @@ Stage 6 batches in recorded order. Limitations still open are tracked in the [op
 - **Find Previous starts at the selection start (user-approved).**
   - `EditFindPrev` (`src\FindReplace.cpp`) started one character before a non-empty selection and one before the document end from position 0, an offset for the former regex engine, which accepted a match that started in the range. Scintilla's plain search and, since `00d7f902c`, PCRE2 accept only a match inside the range, so the offset dropped a match ending at the search start: Find Previous for `a` in `aaaa` skipped every other match, `aa` after 3-4 found nothing (the `suite-find` case `regex-backward`), and from position 0 a match at the document end was missed. It starts at the selection start and at the document end, the mirror of `EditFindNext`. Overlapping matches are found in neither direction.
   - Tests: the `regex-backward` case expects 3-4, 1-2 for `aa` and checks plain `a` in `aaaa` (4, 3, 2). `TestFindReplace` (x86, x64), the Debug symbol check, the Release compile and the idioms check pass; the GUI run needs a linked build.
+- **Open at Caret uses the column of a `:line:col` suffix (user-approved).**
+  - `_ResolveSelectionForOpen` (`src\Notepad3.cpp`) returns the column that `SplitFilePathLineColNum` parses; Open File from Selection, File New and New Window with a selection, and the hyperlink handler's new window jump to line and column (`EditJumpTo` in this window, `/g line,col` for a new one). `_JumpColumn` converts the 1-based suffix column to the `ZeroBasedColumnIndex` convention of both.
+  - The command line keeps splitting no suffix (user decision): `/g line,col` is the explicit form and `name:stream` is a valid NTFS name; `file.txt:12:3` fails with an error box (ID 123).
+  - Tests: `cmdline-line-suffix` checks column 3 at the caret (with and without Reuse Window) and the command-line error box; the GUI run needs a linked build.
 ## Completed conversion and integration stages
 
 These are the original stage instructions retained for context; inventory, characterization, and final validation still continue for remaining work in the active plan.

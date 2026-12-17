@@ -420,7 +420,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 ## Final review, layer 9, batch C3: moderate idioms
 
 - [ ] Status bar with the default sections and with a custom `VisibleSections`/`SectionWidthSpecs` (fixed, proportional, dynamic widths): sections, order, prefixes/postfixes from the language file and clicks on EOL mode, encoding and lexer sections work; resizing redistributes the proportional sections.
-- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` still jumps to line 12, column 3. Automated by `cmdline-line-suffix` (passes on Release x64 and x86; the column is 0). The code differs from this item: the command line never splits a `:line:col` suffix (`file.txt:12:3` there also offers to create the file), and Open at Caret drops the column (`_ResolveSelectionForOpen` passes no column, `src\Notepad3.cpp`); the fixture checks line 12 and records the column. Decide whether that is intended.
+- [ ] Open `file.txt:99999999999` from the command line and via Open at Caret: it is treated as the file name `file.txt:99999999999`, not as a line; `file.txt:12:3` at the caret jumps to line 12, column 3 (also by a hyperlink); on the command line it shows an error box, as `/g 12,3` is the form there. Automated by `cmdline-line-suffix` (passed on Release x64 and x86 before the column; rerun on a rebuilt exe); by hand: the hyperlink.
 - [ ] MiniPath `/p 10,20` (partial) leaves the saved position; `/p 10,20,600,400` places the window.
 - [ ] `[Settings2] FileWatchingMethod=0/1/2` and `ZoomTooltipPosition=0..3` behave as before; out-of-range values fall back to 0.
 
@@ -511,13 +511,6 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
-
-## Seven fixtures for pending checks
-
-Written from the code; all seven pass on Release x64 and x86, the results are in their items. Linked Release x64 build:
-
-- [x] `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests style-parsers,encoding-save,cmdline-line-suffix,ini-redirect-uncreatable,mru-bookmarks,mru-long-path,autosave-dialog-options -Baseline`: report every FAIL, WARN and AutoHotkey error. A failure on both builds is usually an expected value of the fixture; a script error is the fixture's. `encoding-save` assumes ANSI code page 1252 for some checks (WARN otherwise).
-- [x] Same with `powershell` (5.1) for `mru-long-path`: its `setup.ps1` creates the 4,100-character path through `\\?\` (passes on Release x64).
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

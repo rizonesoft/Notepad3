@@ -458,7 +458,8 @@ struct TOPMOST_WND_T {
     HWND    hwnd;
 };
 static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept;
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, bool* isDir);
+static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir);
+static int _JumpColumn(int colNum) noexcept;
 
 // ----------------------------------------------------------------------------
 
@@ -6171,9 +6172,10 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
 
     case IDM_FILE_NEW: {
         int  lineNum = -1;
+        int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &isDir);
+        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         FileLoadFlags fLoadFlags = FLF_New;
         fLoadFlags |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : FLF_None;
@@ -6182,7 +6184,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         if (hasSelection && !isDir) {
             FileLoadFlags const fLoad = fLoadFlags & ~FLF_New;
             if (FileLoad(selected.c_str(), fLoad, 0, 0) && lineNum > 0) {
-                SciCall_PostMsg(SCI_GOTOLINE, static_cast<WPARAM>(std::clamp<int>(lineNum - 1, 0, INT_MAX)), 0);
+                EditJumpTo(lineNum, _JumpColumn(colNum));
             }
         }
         else if (hasSelection && isDir) {
@@ -6302,9 +6304,10 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
 
     case IDM_FILE_NEWWINDOW: {
         int  lineNum = -1;
+        int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &isDir);
+        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         SaveAllSettings(false);
 
@@ -6312,7 +6315,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
             WCHAR wchParams[64];
             LPCWSTR const baseFlag = Flags.bSingleFileInstance ? L"/ns" : L"/n";
             if (!isDir && lineNum > 0) {
-                StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i", baseFlag, lineNum);
+                StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i,%i", baseFlag, lineNum, _JumpColumn(colNum));
             }
             else {
                 StringCchCopy(wchParams, COUNTOF(wchParams), baseFlag);
@@ -6954,25 +6957,36 @@ static bool _HandleEditBasicCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM
 //     extract token at selection/caret -> strip line/col suffix -> resolve.
 //  Returns true with the path of an existing file or directory, false when
 //  no token or no resolvable path was found.
-//  *lineNum / *isDir are output-only; either may be NULL.
+//  *lineNum / *colNum / *isDir are output-only; any may be NULL.
 //
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, bool* isDir)
+static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir)
 {
     if (lineNum) {
         *lineNum = -1;
+    }
+    if (colNum) {
+        *colNum = -1;
     }
     std::wstring token;
     if (!ExtractSelectionOrTokenAtCaret(token) || token.empty()) {
         return false;
     }
 
-    SplitFilePathLineColNum(token.data(), lineNum, nullptr);
+    SplitFilePathLineColNum(token.data(), lineNum, colNum);
 
     SelectionPathKind const kind = ResolveSelectionToPath(token.c_str(), path);
     if (isDir) {
         *isDir = (kind == SelectionPathKind::Directory);
     }
     return kind != SelectionPathKind::None;
+}
+
+
+// The column of a path suffix (SplitFilePathLineColNum) is 1-based, -1 when absent;
+// EditJumpTo and the /g option count columns as the ZeroBasedColumnIndex setting says.
+static int _JumpColumn(int colNum) noexcept
+{
+    return (colNum > 0) ? (Globals.bZeroBasedColumnIndex ? colNum - 1 : colNum) : 0;
 }
 
 
@@ -6989,7 +7003,7 @@ static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, bool* isD
 void EditOpenContainingFolderFromSelection()
 {
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, nullptr, nullptr)) {
+    if (!_ResolveSelectionForOpen(path, nullptr, nullptr, nullptr)) {
         MessageBeep(MB_ICONHAND);
         return;
     }
@@ -7011,9 +7025,10 @@ void EditOpenFileFromSelection(HWND hwnd)
     UNREFERENCED_PARAMETER(hwnd);
 
     int  lineNum = -1;
+    int  colNum = -1;
     bool isDir = false;
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, &lineNum, &isDir)) {
+    if (!_ResolveSelectionForOpen(path, &lineNum, &colNum, &isDir)) {
         MessageBeep(MB_ICONHAND);
         return;
     }
@@ -7028,14 +7043,13 @@ void EditOpenFileFromSelection(HWND hwnd)
         if (bReuseWindow) {
             success = FileLoad(path.c_str(), fLoadFlags, 0, 0);
             if (success && lineNum > 0) {
-                int const ln = std::clamp<int>(lineNum - 1, 0, INT_MAX);
-                SciCall_PostMsg(SCI_GOTOLINE, static_cast<WPARAM>(ln), 0);
+                EditJumpTo(lineNum, _JumpColumn(colNum));
             }
         }
         else {
             WCHAR wchParams[64];
-            StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i",
-                            Flags.bSingleFileInstance ? L"/ns" : L"/n", std::clamp<int>(lineNum, 0, INT_MAX));
+            StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i,%i",
+                            Flags.bSingleFileInstance ? L"/ns" : L"/n", std::clamp<int>(lineNum, 0, INT_MAX), _JumpColumn(colNum));
             success = LaunchNewInstance(Globals.hwndMain, wchParams, path.c_str());
         }
     }
@@ -9899,9 +9913,10 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
             DWORD dCch = COUNTOF(szUnEscW);
 
             int lineNum = -1;
+            int colNum = -1;
             // Use Col-aware splitter so (N), :N:M, ,N suffixes are all stripped
             // — bare-path indicators include these forms.
-            SplitFilePathLineColNum(szTextW, &lineNum, nullptr);
+            SplitFilePathLineColNum(szTextW, &lineNum, &colNum);
             lineNum = std::clamp<int>(lineNum, 0, INT_MAX);
 
             // A bare Windows path that didn't go through PathCreateFromUrlW.
@@ -9962,7 +9977,7 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                         success = FileLoad(hyperlinkPath.c_str(), fLoadFlags, 0, 0);
                     } else {
                         WCHAR wchParams[64];
-                        StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i", Flags.bSingleFileInstance ? L"/ns" : L"/n", lineNum);
+                        StringCchPrintf(wchParams, COUNTOF(wchParams), L"%s /g %i,%i", Flags.bSingleFileInstance ? L"/ns" : L"/n", lineNum, _JumpColumn(colNum));
                         success = LaunchNewInstance(Globals.hwndMain, wchParams, hyperlinkPath.c_str());
                     }
                 }

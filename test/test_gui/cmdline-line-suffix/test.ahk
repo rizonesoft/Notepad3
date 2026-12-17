@@ -1,6 +1,7 @@
 ; Line suffixes on paths: Open file at caret strips ":line:col" and ":line" (SplitFilePathLineColNum in
-; src\Helpers.cpp), but a line number of more than 9 digits keeps "file.txt:99999999999" a file name,
-; which does not exist; the command line splits no suffix, so Notepad3 offers to create that file.
+; src\Helpers.cpp) and jumps to that line and column, but a line number of more than 9 digits keeps
+; "file.txt:99999999999" a file name, which does not exist; the command line splits no suffix, so
+; Notepad3 offers to create that file.
 ; Child instances find the run dir's Notepad3.ini, as they start without /f.
 #Include %A_ScriptDir%\..\lib\Np3Gui.ahk
 
@@ -101,16 +102,17 @@ if dlg {
     Fail("command line file.txt:99999999999: offers to create that file", "no prompt")
 CloseStarted()
 
-; The command line splits no ":line:col" either (ParseCommandLine): record what happens.
+; The command line splits no ":line:col" either (ParseCommandLine): "/g line,col" is the explicit form, and
+; "name:stream" is a valid NTFS name; "file.txt:12:3" is not one, so loading it fails with an error box.
 dlg := StartWithDialog('"file.txt:12:3"', 5)
 if dlg {
-    Info("command line file.txt:12:3", "prompt: " . BoxText(dlg))
+    text := BoxText(dlg)
+    ExpectTrue("command line file.txt:12:3: error box names that file", InStr(text, "file.txt:12:3"), "text: " . text)
     DlgEnd(dlg, IDNO)
     Np3Hwnd := Np3WaitMain(Np3Pid)
 } else {
     Np3Hwnd := Np3WaitMain(Np3Pid)
-    if Np3Hwnd
-        Info("command line file.txt:12:3", "no prompt; title: " . Title() . "; caret line " . CaretLine() . ", column " . CaretColumn())
+    Fail("command line file.txt:12:3: error box names that file", Np3Hwnd ? "no box; title: " . Title() : "no box, no main window")
 }
 CloseStarted()
 
@@ -133,7 +135,7 @@ if child {
         ExpectTrue("at caret file.txt:12:3: new window opens file.txt", WaitTitle("file.txt"), "title: " . Title())
         Sleep(300)
         Expect("at caret file.txt:12:3: caret on line 12", CaretLine(), 12)
-        Info("at caret file.txt:12:3: caret column", CaretColumn())
+        Expect("at caret file.txt:12:3: caret in column 3", CaretColumn() + 1, 3)
         Np3Close()
     } else {
         Fail("at caret file.txt:12:3: new window opens file.txt", "the new Notepad3 shows no main window")
@@ -157,9 +159,9 @@ ExpectNothingOpens("reuse, at caret file.txt:99999999999", mainPid)
 CaretInLine(1, 3)
 OpenAtCaret()
 ExpectTrue("reuse, at caret file.txt:12:3: loads file.txt in this window", WaitTitle("file.txt"), "title: " . Title())
-Sleep(300) ; the jump is posted (SCI_GOTOLINE)
+Sleep(300)
 Expect("reuse, at caret file.txt:12:3: caret on line 12", CaretLine(), 12)
-Info("reuse, at caret file.txt:12:3: caret column", CaretColumn())
+Expect("reuse, at caret file.txt:12:3: caret in column 3", CaretColumn() + 1, 3)
 ExpectTrue("reuse, at caret file.txt:12:3: no new window", !WaitNewNp3(1000))
 
 Np3Finish()
