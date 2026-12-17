@@ -14,7 +14,7 @@ to the UI, rendering, DPI handling, dialogs or menus.
    folders exist and their automated parts have passed:
 
    ```powershell
-   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,edit-commands,favorites-names,find-next-prev-close,find-statusbar,folding-commands,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,theme-menu,zoom-tooltip-limits
+   pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests autocomplete-order,colordef-hotspot,context-menus,csidl-relative-paths,customize-schemes-clamp,customize-schemes-font,dark-mode-print-default,dark-mode-setting,dialog-placement,edit-commands,favorites-names,find-next-prev-close,find-statusbar,folding-commands,fullscreen-restore,ini-webtemplate-filters,lexer-encoding-list-language,menu-toolbar-states,msgbox-system-error,new-window-folder-line,open-at-caret-kinds,open-at-caret-nonascii,recent-favorites-icons,resizable-dialogs,run-dialog,style-parsers,theme-menu,zoom-tooltip-limits
    ```
 
    A fixture that fails its automated checks gets triaged first (see the
@@ -188,6 +188,23 @@ Setup: one monitor at 100 % scaling, Windows in light mode.
   - Checks: F11 redraws cleanly.
   - Do: press F11 several times.
   - Expect: no flicker, no leftover frame; the window returns to its place.
+- [ ] **A23 Style sizes on screen** (`style-parsers`)
+  - Checks: parsed whitespace and caret sizes are visible.
+  - Do: start with `settings.ini`, open `code.cpp`, show whitespace
+    (View > Show Whitespace); repeat with `settings-abc.ini`.
+  - Expect: dots of size 3 and a 4-pixel caret; with `settings-abc.ini` dots
+    of size 2 and a 1-pixel caret, both visible.
+- [ ] **A24 Font dialog of a parsed style** (`style-parsers`)
+  - Checks: the font dialog reads the parsed style values.
+  - Do: Customize Schemes (Ctrl+F12), C/C++ Source Code, Keyword; Select Font.
+  - Expect: Consolas, bold, condensed and the charset 238 (Central European)
+    script.
+- [ ] **A25 `[Styles]` keys on save** (`style-parsers`)
+  - Checks: only non-default Select Scheme settings are written.
+  - Do: in Select Scheme (F12) change Auto Select and Use 2nd Default Style,
+    resize the dialog, Save Settings Now (F7); set both back, save again.
+  - Expect: the `[Styles]` keys appear after the first save and are removed
+    after the second.
 
 ## Flow B: dark and light mode
 

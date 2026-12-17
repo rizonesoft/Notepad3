@@ -1,0 +1,2 @@
+-*- fill-column: 72 -*-
+short text below the file variables line

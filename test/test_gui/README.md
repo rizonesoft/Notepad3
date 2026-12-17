@@ -86,9 +86,11 @@ Known product failures are in [Known failures](#known-failures).
 |---|---|---|
 | `admin-tool` | `AdministrationTool.exe` in `[Settings2]`: a name on `PATH` and one in the program directory start without a website box; a name that exists nowhere offers the website. | – |
 | `autocomplete-order` | Complete Word lists case variants and non-letter words in upper-case byte order, no duplicates; typing keeps the list. | The selection while typing. |
+| `autosave-dialog-options` | Auto-Save and Backup Settings (no menu entry, opened by command): Backup on Auto-Save without Side-by-Side is kept after OK, saved as `AutoSaveOptions=24` and survives a restart. | – |
 | `binary-extension-warnings` | A text file named `.iso` or `.pdb` gets no line-ending or indentation warning, `.txt` gets both; a space-indented `.obj` keeps Use Tabs off. | – |
 | `bookmarks-changehistory` | Bookmark toggle, next, previous, clear; change-history next and previous. | – |
 | `ci-smoke` | CI smoke test: `Notepad3.ini` next to the exe redirects to a copy of `test\config\Notepad3_distrib.ini`, whose toolbar loads; title, About box, language menu filled once; with `SaveSettings=0` the INI is unchanged after exit. | – |
+| `cmdline-line-suffix` | `file.txt:99999999999` on the command line offers to create that file; Open at Caret keeps it a missing name (no window, no box), with and without Reuse Window; `file.txt:12:3` at caret opens line 12. | The beep; the column of `:12:3` and the command-line `:12:3` route (recorded only). |
 | `cmdline-scheme-flags` | `/h` selects Web Source Code and `/x` XML Document for the file on the command line. | – |
 | `codec-commands` | Base64 Decode with and without padding; URL Encode and Decode of 1000 blanks, 700 CJK and 5000 ASCII characters. | – |
 | `colordef-hotspot` | Ctrl+click on `#RRGGBB`/`#AARRGGBB` per `ColorDefHotspot` mode opens the color dialog with the color; OK keeps the text. | The hover tip. |
@@ -102,6 +104,8 @@ Known product failures are in [Known failures](#known-failures).
 | `dark-mode-setting` | Auto, dark and light save to `WinThemeDarkMode` and survive a restart. | Look. |
 | `dialog-placement` | Encoding, Find/Replace and Customize Schemes stay in the work area from off-screen positions. | Second monitor. |
 | `edit-commands` | Go To beyond the end, Align, Pad with Spaces, Split Lines, line comments. | Brace highlighting. |
+| `encoding-load` | UTF-16 LE and BE with and without BOM, invalid UTF-8, a binary file and detected Windows-1251 load with the expected encoding (status bar) and text and no message box; a BOM-only file loads empty as UTF-16 LE BOM. | – |
+| `encoding-save` | Change Encoding to ANSI and to Windows-1251 converts the text (missing characters become `?`) and saves the expected bytes; UTF-16 LE/BE BOM and Windows-1252 files round-trip after an edit with `AtomicFileSave` 0 and 1 and leave no temporary file. | – |
 | `encryption-iv-compat` | Files encrypted with the passphrase and with a master key by the baseline editor, the current editor and `np3encrypt.exe` decrypt in each of the others, by passphrase and by master key; a missing baseline or tool is a WARN. | – |
 | `error-msgbox-no-checkbox` | A save error box and the "Save changes?" prompt have no "don't show again" check box; the prompt keeps no gap where it would be. | – |
 | `favorites-names` | Add to Favorites with the prefilled, an edited and a non-ASCII name creates the `.lnk`. | Listing in the Favorites dialog. |
@@ -118,6 +122,7 @@ Known product failures are in [Known failures](#known-failures).
 | `ini-discovery` | INI next to the exe beats `%APPDATA%`; without any, Save Settings creates one next to the exe. | – |
 | `ini-old-version` | `SettingsVersion` below 5 loads zoom, long-line marker and file watching. | – |
 | `ini-readonly-save` | Save Settings on a read-only INI asks, saves and restores read-only. | – |
+| `ini-redirect-uncreatable` | A redirect to a name a folder occupies: one error box at start, the redirecting INI's settings apply, save commands except Save Settings Now disabled, Save Settings Now repeats the error, the INI unchanged after it and after exit. | – |
 | `ini-values-clamped` | Zoom, long-line limit, opacity, `FileCheckInterval`, `IMEInteraction` in and out of range. | – |
 | `ini-webtemplate-filters` | `WebTemplate1`, `FileDlgFilters` and `BitmapDefault` load. | Toolbar bitmap look. |
 | `lexer-encoding-list-language` | Select Scheme and encoding lists order linguistically in en-US and de-DE. | Non-Latin languages. |
@@ -126,13 +131,17 @@ Known product failures are in [Known failures](#known-failures).
 | `mark-occurrences-large` | Mark Occurrences and Find Next on a 120 000-line file. | – |
 | `mark-occurrences-long-word` | Mark Occurrences of the current word: a 5000-letter word marks nothing and Notepad3 keeps running; a short word is marked. | – |
 | `menu-toolbar-states` | Checked and enabled states of Word Wrap, Pin on Top, zoom, Toggle View and the View submenus in menu and toolbar. | Look. |
+| `modeline-fill-column` | Emacs `fill-column`: 72 sets one edge line; an unquoted 129-character `7 7 7 ...` sets column 7 and keeps running; a quoted 130-character list sets its first 10 columns. | – |
 | `modelines-encoding` | Vim and Emacs modelines set tabs and wrap; large UTF-8 and ANSI files detect their encoding. | – |
+| `mru-bookmarks` | 150 bookmarks on lines 10000 and beyond (an 899-character list) are saved as `BMRK01` and return on the same lines when the file is opened again. | – |
+| `mru-long-path` | A path over 4100 characters is kept whole in Recent Files after a restart, in the INI and the Open Recent File dialog, and opens from there. | – |
 | `msgbox-system-error` | Locked and read-only save errors show the system text and the layout. | DPI change across monitors. |
 | `new-window-folder-line` | New Window with `file.txt:12` opens at line 12; with a folder, the Open dialog without a jump. | The dialog's start folder. |
 | `open-at-caret-kinds` | Open at caret on a file, a folder and a missing name, with and without Reuse Window. | The beep; `file:///` Ctrl+click. |
 | `open-at-caret-nonascii` | Open at caret, Alt+click and Ctrl+click on non-ASCII paths. | Link underline. |
 | `open-lnk` | A `.lnk` opens its target, from the command line and the Open dialog. | – |
 | `recent-favorites-icons` | Recent Files and Favorites with many entries close early without a crash; icons load. | Icon look. |
+| `regex-backward` | Regex Find Previous in reverse order, overlapping matches, zero-length `^`/`$` (also from position 0), `\K`, Replace with `$1` after a backward find, a 22 MB file under 5 s. | – |
 | `replace-statusbar` | Replace dialog status line after a failed Replace, Replace All and Replace in Selection, each with its "No match found" box. | – |
 | `resizable-dialogs` | Encoding, Recent Files, Favorites, Add to Favorites and Open With grow and shrink. | Two-pane dialogs. |
 | `run-dialog` | `%ENVVAR%` command runs; Browse starts at the expanded path; a long command arrives whole. | Browse elsewhere. |
@@ -140,6 +149,9 @@ Known product failures are in [Known failures](#known-failures).
 | `sort-lines-collation` | Umlauts, `ß`, case and numbers in standard, case-insensitive and logical sort per language. | – |
 | `sort-lines-invalid-utf8` | Invalid UTF-8 bytes stay as they are; no line lost. | – |
 | `sort-lines-options` | Selection, whole document, rectangular column sort with duplicate, unique and blank-line options. | – |
+| `style-parsers` | INI style values: whitespace and caret size, relative font sizes, extra line spacing, a style's font, weight, stretch, case and charset; `size:abc` falls back to whitespace 2 and caret 1. | Look on screen; font dialog; `[Styles]` keys on save. |
+| `swap-autoclose` | Swap with forward, backward and empty selection: text, selection, clipboard, Undo; typed quote and brackets enclose a word and a 250-character selection. | – |
+| `text-conversions` | Tabs to Spaces and Spaces to Tabs (all and indentation only), Column Wrap without selection, Align left, right, center, justify: text, selection, Undo. | – |
 | `theme-menu` | Each theme is selectable and the only checked one. | Menu look. |
 | `theme-readonly-switch` | Leaving a read-only theme: no box without a style change; with one, the export error names the file and the switch goes on. | – |
 | `web-actions-envvar` | Web actions with `%ENVVAR%` and `${SEL}` or `%s` start the expanded target. | – |
