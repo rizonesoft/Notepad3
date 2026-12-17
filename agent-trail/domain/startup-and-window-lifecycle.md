@@ -20,7 +20,3 @@ The runtime toggle is `IDM_EDIT_TOGGLE_PASTEBOARD`; `/B` enables Pasteboard Mode
 - The handoff to `DialogNewWindow` passes `-n` (`-ns` when `SingleFileInstance` is set), so a taskbar new-window request bypasses `ReuseWindow`.
 - Every AppUserModel property set through the window property store must be cleared in `ClearWindowAppUserModelID()` during `WM_DESTROY`.
 - An elevated instance appends `U` to its window class name (`wWinMain` in `src\Notepad3.cpp`), so `ActivatePrevInst` and `FindOtherInstance` see only windows at the same elevation. The child of an elevated relaunch skips them: handing its file to another elevated window would leave the `/tmpfbuf=` snapshot unloaded while the original window closes.
-
-## Startup with a directory argument
-
-- A directory passed as the startup path opens the file dialog rooted in that directory (`_OpenFileInDirectory()` in `Notepad3.cpp`).

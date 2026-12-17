@@ -1,6 +1,6 @@
 # First-party source guidance
 
-Before changing unfamiliar C/C++ behavior, read [Codebase and conventions](../agent-trail/architecture/codebase-and-conventions.md) for wrapper, buffer-lifetime, undo, and dialog-result constraints. Read only the relevant topic below; these links are not eager imports.
+Before changing unfamiliar C/C++ behavior, read [Codebase and conventions](../agent-trail/architecture/codebase-and-conventions.md) for wrapper, undo, and dialog-result constraints, and [Buffers, ownership and boundaries](../agent-trail/architecture/buffers-and-boundaries.md) for buffer-lifetime constraints. Read only the relevant topic below; these links are not eager imports.
 
 | Area | Guidance |
 |---|---|

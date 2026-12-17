@@ -13,7 +13,6 @@ The typed core returns evaluation value, 1-based error and logical classificatio
 | `evaluate(expr, classify)` | Parse + evaluate. NaN on error; error is `0` or the **1-based** position, clamped to the input length. Classification can be disabled. |
 | `Expression::compile` / `evaluate` | Bound variables are `{name, const double*}`; pointers must outlive the compiled expression. Compilation fails for a bad expression, null name/address, or duplicate name. |
 | `is_logical(expr)` | Lexical check (depth 0 operators, `true`/`false`, `AND`/`OR`/`NOT`/`IS*` calls); never evaluates. |
-| `supports_64bit` | `false` for the default `double` te_type. |
 
 ## Invariants in `np3tinyexpr.cpp`
 

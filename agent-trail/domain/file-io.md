@@ -2,10 +2,6 @@
 
 When to read: `Edit.cpp` load/save, atomic save, file watching, Open/MRU dialogs
 
-## Load and save path
-
-`FileSave()` / `FileLoad()` in `Notepad3.cpp` call `FileIO()`, which dispatches to `EditSaveFile()` / `EditLoadFile()` in `Edit.cpp`.
-
 ## Scintilla read-only state
 
 Route persistent main-editor read-only changes through `UpdateDocumentReadOnlyState()` in `Notepad3.cpp`, including buffer preparation in `_PrepareDocBuffer()` (`Edit.cpp`). Directly setting Scintilla's read-only flag there can drop another active cause, such as file-attribute or saved View-only mode. Temporary programmatic unlocks must restore the prior read-only state.

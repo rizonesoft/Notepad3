@@ -6,7 +6,6 @@ Each language has an `EDITLEXER` definition in `src\StyleLexers\styleLex<name>.c
 
 ## Implementation touchpoints
 
-- **C++ conversion:** `EDITLEXER` ends in `Styles[]`, initialized by each lexer definition; preserve its layout, sentinel and linkage when converting. Verify the proposed representation with the actual C++ compiler before bulk conversion ([definition](../../src/StyleLexers/EditLexer.h#L35-L45), [example](../../src/StyleLexers/styleLexCPP.cpp#L46-L72)).
 - **Scintilla properties:** if a lexer exposes properties (for example, `lexer.foo.allow.X`), add its `case SCLEX_FOO:` to the property dispatch in `src\StyleLexers\EditLexer.cpp` and call `SciCall_SetProperty(...)`. Otherwise constructor defaults silently remain in effect.
 - **Shared lexer IDs:** `SCLEX_CPP` is used for C, C#, Java, JS, and RC; `SCLEX_D` for D and Go; `SCLEX_PYTHON` for Python and Awk. Changes to a shared lexer or its property dispatch can affect every language wired to that ID.
 - **HTML/XML style dispatch:** `Style_FillRelatedStyles` expands default rows to related embedded-language styles. XML CDATA also applies to PHP, JavaScript, VB and Python styles; its Python and ASP-Python styles are dispatched twice by the shared and XML-only branches. Preserve or explicitly review that order, and characterize the calls, not only the style rows ([source](../../src/Styles.cpp#L2273-L2353), [stubbed test](../../test/test_regression/TestLexerLayout.cpp#L145-L156)).
