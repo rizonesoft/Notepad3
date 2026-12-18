@@ -666,7 +666,7 @@ int FormatLngStringW(LPWSTR lpOutput, int nOutput, UINT uIdFormat, ...)
 //
 int FormatLngStringA(LPSTR lpOutput, int nOutput, UINT uIdFormat, ...)
 {
-    CHAR* const pBuffer = static_cast<CHAR*>(AllocMem(sizeof(CHAR) * nOutput, HEAP_ZERO_MEMORY));
+    auto* const pBuffer = static_cast<CHAR*>(AllocMem(sizeof(CHAR) * nOutput, HEAP_ZERO_MEMORY));
     if (pBuffer) {
         if (LoadLngStringA(uIdFormat, pBuffer, nOutput)) {
             va_list args = nullptr;

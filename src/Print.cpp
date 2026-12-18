@@ -294,7 +294,7 @@ bool EditPrint(HWND hwnd,LPCWSTR pszDocTitle,LPCWSTR pszPageFormat)
     //SendMessage(hwnd, SCI_SETPRINTWRAPMODE, SC_WRAP_WORD, 0); // default: SC_WRAP_WORD
 
     // Set print magnification (convert NP3 percent to Scintilla additive points)
-    int const printZoomLevel = static_cast<int>((static_cast<__int64>(NP3_ZOOM_BASE_FONT_SIZE) * (Settings.PrintZoom - 100) + 5000) / 10000);
+    auto const printZoomLevel = static_cast<int>((static_cast<__int64>(NP3_ZOOM_BASE_FONT_SIZE) * (Settings.PrintZoom - 100) + 5000) / 10000);
     SciCall_SetPrintMagnification(printZoomLevel);
 
     DocPos const lengthDocMax = SciCall_GetTextLength();

@@ -763,7 +763,7 @@ static int _ComparePathTextOrdinal(LPCWSTR first, int firstLength, LPCWSTR secon
 // The first count characters match under the ordinal case rule of _ComparePathTextOrdinal.
 static bool _PathTextEqualOrdinal(LPCWSTR first, LPCWSTR second, size_t count)
 {
-    int const length = static_cast<int>(count);
+    auto const length = static_cast<int>(count);
     return CompareStringOrdinal(first, length, second, length, TRUE) == CSTR_EQUAL;
 }
 

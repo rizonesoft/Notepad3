@@ -513,7 +513,7 @@ static bool _MayBeStateful7Bit(const char* text, size_t len)
     if (memchr(text, 0x1B, len)) {
         return true;
     }
-    for (const char* p = static_cast<const char*>(memchr(text, '~', len)); p; ) {
+    for (const auto* p = static_cast<const char*>(memchr(text, '~', len)); p; ) {
         size_t const rest = len - static_cast<size_t>(p - text);
         if ((rest > 1) && (p[1] == '{')) {
             return true;
@@ -1201,7 +1201,7 @@ static char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcb
         return pos;
     };
 
-    char* const buf = static_cast<char*>(AllocMem(HEAD + MID + TAIL + 1, HEAP_ZERO_MEMORY));
+    auto* const buf = static_cast<char*>(AllocMem(HEAD + MID + TAIL + 1, HEAP_ZERO_MEMORY));
     if (!buf) {
         return nullptr;
     }

@@ -190,7 +190,7 @@ DocumentStyledText GetDocumentStyledText(uint8_t (&styleMap)[STYLE_MAX + 1],
         }
     }
 
-    const UINT cpEdit = static_cast<UINT>(SciCall_GetCodePage());
+    const auto cpEdit = static_cast<UINT>(SciCall_GetCodePage());
     return { std::move(styleList), styleCount, cpEdit };
 }
 

@@ -111,7 +111,7 @@ static LRESULT CALLBACK ListIconSubclass(HWND hwnd, UINT msg, WPARAM wParam, LPA
 
 ListIconTask* ListIconTask_Create(HWND list, bool noFadeHidden, ListIconLookup lookup, ListIconFree release)
 {
-    int const count = ListView_GetItemCount(list);
+    auto const count = ListView_GetItemCount(list);
     if (count <= 0) { return nullptr; }
     auto* const task = new (std::nothrow) ListIconTask{};
     if (!task) { return nullptr; }

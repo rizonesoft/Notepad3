@@ -717,7 +717,7 @@ static RegExResult_t _FindHasMatch(HWND hwnd, const LPEDITFINDREPLACE lpefr, Doc
     DocPos start = iStartPos;
     DocPos end = iTextEnd;
 
-    int const sFlags = static_cast<int>(lpefr->fuFlags);
+    auto const sFlags = static_cast<int>(lpefr->fuFlags);
     std::wstring const find = _EditGetFindStrg(hwnd, lpefr, false);
     LPCWSTR const wchFind = find.c_str();
     DocPos const iPos = _FindInTarget(wchFind, sFlags, &start, &end, false, FR_UPD_MODES::FRMOD_IGNORE);
@@ -833,7 +833,7 @@ static void _AddPatternToComboMRU(HWND hwnd, int nIDDlgItem, LPCWSTR pszItem)
 {
     if (StrIsEmpty(pszItem)) { return; }
     HWND const hwndCtl = GetDlgItem(hwnd, nIDDlgItem);
-    int const  idx     = static_cast<int>(SendMessage(hwndCtl, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(pszItem)));
+    auto const idx = static_cast<int>(SendMessage(hwndCtl, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(pszItem)));
     if (idx != CB_ERR) {
         SendMessage(hwndCtl, CB_DELETESTRING, static_cast<WPARAM>(idx), 0);
     }
@@ -1242,8 +1242,8 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         if (!s_pEfrData) {
             return false;
         }
-        HWND hCheck = reinterpret_cast<HWND>(lParam);
-        HDC hDC = reinterpret_cast<HDC>(wParam);
+        auto hCheck = reinterpret_cast<HWND>(lParam);
+        auto hDC = reinterpret_cast<HDC>(wParam);
 
         HWND hComboBox = GetDlgItem(hwnd, IDC_FINDTEXT);
         COMBOBOXINFO ci = { sizeof(COMBOBOXINFO) };
@@ -1359,7 +1359,7 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 
             //~case CBN_SELCHANGE:
             case CBN_CLOSEUP: {
-                int const cursel = static_cast<int>(SendDlgItemMessage(hwnd, LOWORD(wParam), CB_GETCURSEL, 0, 0));
+                auto const cursel = static_cast<int>(SendDlgItemMessage(hwnd, LOWORD(wParam), CB_GETCURSEL, 0, 0));
                 if (cursel >= 0) {
                     SendDlgItemMessage(hwnd, LOWORD(wParam), CB_SETCURSEL, static_cast<WPARAM>(cursel), 0);
                 }
@@ -2005,7 +2005,7 @@ bool EditFindNext(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bExtendSelectio
     if (StrIsEmpty(wchFind)) {
         return false;
     }
-    int const sFlags = static_cast<int>(lpefr->fuFlags);
+    auto const sFlags = static_cast<int>(lpefr->fuFlags);
     bool const bIsRegExpr = (sFlags & SCFIND_REGEXP);
 
     DocPos const iDocEndPos = Sci_GetDocEndPosition();
@@ -2108,7 +2108,7 @@ bool EditFindPrev(HWND hwnd, LPEDITFINDREPLACE lpefr, bool bExtendSelection, boo
     if (StrIsEmpty(wchFind)) {
         return false;
     }
-    int const sFlags = static_cast<int>(lpefr->fuFlags);
+    auto const sFlags = static_cast<int>(lpefr->fuFlags);
     bool const bIsRegExpr = (sFlags & SCFIND_REGEXP);
 
     DocPos const iDocEndPos = Sci_GetDocEndPosition();
@@ -2316,7 +2316,7 @@ bool EditReplace(HWND hwnd, LPEDITFINDREPLACE lpefr)
         return false; // recoding of clipboard canceled
     }
 
-    int const    sFlags = static_cast<int>(lpefr->fuFlags);
+    auto const sFlags = static_cast<int>(lpefr->fuFlags);
     DocPos const iPos = _FindInTarget(wchFind, sFlags, &start, &end, false, FR_UPD_MODES::FRMOD_NORM);
 
     // w/o selection, replacement string is put into current position
@@ -2378,7 +2378,7 @@ static DocPosU EditReplaceAllInRange(HWND hwnd, LPEDITFINDREPLACE lpefr, DocPos 
         return 0;
     }
 
-    int const sFlags = static_cast<int>(lpefr->fuFlags);
+    auto const sFlags = static_cast<int>(lpefr->fuFlags);
     bool const bIsRegExpr = (sFlags & SCFIND_REGEXP);
     bool const bRegexStartOfLine = bIsRegExpr && (wchFind[0] == L'^');
 

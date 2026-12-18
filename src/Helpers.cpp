@@ -2044,7 +2044,7 @@ size_t ReadVectorFromString(LPCWSTR wchStrg, int iVector[], size_t iCount, int i
         p = StrStr(wchTmpBuff, L"  ");  // next
     }
     // separate values
-    int const len = static_cast<int>(StringCchLenW(wchTmpBuff, MIDSZ_BUFFER));
+    auto const len = static_cast<int>(StringCchLenW(wchTmpBuff, MIDSZ_BUFFER));
     for (int i = 0; i < len; ++i) {
         if (wchTmpBuff[i] == L' ') {
             wchTmpBuff[i] = L'\0';
@@ -2084,7 +2084,7 @@ size_t NormalizeColumnVector(LPSTR chStrg_in, LPWSTR wchStrg_out, size_t iCount)
     }
     StrTrim(wchStrg_out, L"\"'");
 
-    int* const intVector = static_cast<int*>(AllocMem(iCount * sizeof(int), HEAP_ZERO_MEMORY));
+    auto* const intVector = static_cast<int*>(AllocMem(iCount * sizeof(int), HEAP_ZERO_MEMORY));
     if (intVector) {
         size_t const cnt = ReadVectorFromString(wchStrg_out, intVector, iCount, 0, LONG_LINES_MARKER_LIMIT, 0, true);
         WCHAR col[32];

@@ -39,7 +39,7 @@ Top rule: vendored third-party code is outside the migration; the [plan's scope]
 
 No migration work is left in code: the continuation plan's items, MiniPath's phases, the GUI-test failures, the [final step](cpp-migration-done.md#final-step-overall-code-review-simplification-and-cross-cutting-audit) and the survey follow-ups are done in code ([record](cpp-migration-done.md#continuation-plan-modernization-after-the-migration)). The remaining [open points](cpp-migration.md#open-points) wait for GUI results or are accepted, except the requested, unscheduled ones: the Catch2 `test\test_unit` port that replaces `test\test_harness` and `test\test_regression` runner by runner ("Unit tests"), MiniPath's QuickLook quick view and its shared directory-list code. Next is the [close-out](#close-out); propose the Catch2 port as a candidate when the user asks what is next in code.
 
-The remaining Visual Assist findings in `workspace\_inbox` are accepted nits: `modernize-use-auto` on short type names and `ListView_*` macros below clang-tidy's `MinTypeNameLength`, `readability-redundant-string-cstr` where `.c_str()` cuts at the first NUL on purpose, and `misc-include-cleaner` on headers that later headers or SDK umbrella headers need.
+`modernize-use-auto` on casts is applied below clang-tidy's `MinTypeNameLength` too (`ListView_*` macros included), but `src\.clang-tidy` does not enforce that. The remaining Visual Assist findings in `workspace\_inbox` are accepted nits: `readability-redundant-string-cstr` where `.c_str()` cuts at the first NUL on purpose, and `misc-include-cleaner` on headers that later headers or SDK umbrella headers need.
 
 ## Close-out
 
