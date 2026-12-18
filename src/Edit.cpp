@@ -5719,6 +5719,14 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
 
 // ----------------------------------------------------------------------------
 
+// A white-space only line is what "Remove blank lines" drops; the other lines keep their indentation and trailing blanks.
+static bool _IsBlankSortLine(const char* const pszLine)
+{
+    return pszLine[strspn(pszLine, "\t\v \r\n")] == '\0';
+}
+
+// ----------------------------------------------------------------------------
+
 void EditSortLines(HWND hwnd, int iSortFlags)
 {
     UndoTransActionBegin();
@@ -5793,12 +5801,8 @@ void EditSortLines(HWND hwnd, int iSortFlags)
 
         SciCall_GetLine_Safe(iLn, pmsz);
 
-        if (iSortFlags & SORT_REMWSPACELN) {
-            StrTrimUTF8(pmsz, "\t\v \r\n"); // try clean line
-            if (StrIsEmpty(pmsz)) {
-                // blank (white-space only) - remove
-                continue;
-            }
+        if ((iSortFlags & SORT_REMWSPACELN) && _IsBlankSortLine(pmsz)) {
+            continue; // blank (white-space only) - remove
         }
         StrTrimUTF8(pmsz, "\r\n"); // ignore line-breaks
 
