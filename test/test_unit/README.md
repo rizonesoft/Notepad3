@@ -7,7 +7,7 @@ They replace the runners of [`test_harness`](../test_harness/README.md) and
 `CMakeLists.txt` builds four executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`
 suite fakes; `pathlib_tests`, whose `PathLib.cpp` calls Win32 and shell fakes and
-keeps its caches out of the other suites; and `minipath_tests`, because MiniPath
+keeps its caches out of the other suites, with the `config` suite that runs `Config.cpp` on it; and `minipath_tests`, because MiniPath
 defines functions of the same names as Notepad3. A suite is a folder; its test cases carry the folder name as their first
 tag (`[helpers][selection]`), and only a child process a test starts is hidden (`[.]`).
 Product sources build in object libraries, one per forced include (the seam that
@@ -48,6 +48,7 @@ test\test_tmp\unit\x64-debug\notepad3_tests.exe --list-tags
 ```
 
 An executable of an asan preset loads the AddressSanitizer runtime
-(`clang_rt.asan_dynamic-*.dll`, in the folder of `cl.exe`) from `PATH`, which the
-Developer Command Prompt sets; without it, the executable exits with code 53 and
-prints nothing.
+(`clang_rt.asan_dynamic-*.dll`, in the folder of the toolset that built the preset,
+`CMAKE_LINKER` in its `CMakeCache.txt`) from `PATH`, which the Developer Command
+Prompt sets; without it, the executable exits with code 53 and prints nothing, and
+another installed toolset's copy fails with 0xC0000139.

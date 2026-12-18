@@ -107,13 +107,16 @@ target_link_libraries(encoding_detection_tests PRIVATE np3_detection np3_helpers
 np3_test_executable(encoding_detection_tests LIBRARIES shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32)
 
 # pathlib_tests: PathLib.cpp with its Win32 and shell calls faked; its caches and fake modes stay out of the other suites.
+# Config.cpp's path settings and INI lookup run on it.
 add_library(np3_pathlib OBJECT ${root}/src/PathLib.cpp)
 np3_options(np3_pathlib /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/pathlib/PathLibFaults.h)
-file(GLOB pathlib_sources CONFIGURE_DEPENDS pathlib/*.cpp)
+add_library(np3_config OBJECT ${root}/src/Config/Config.cpp)
+np3_options(np3_config /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/config/ConfigFaults.h)
+file(GLOB pathlib_sources CONFIGURE_DEPENDS fakes/*.cpp pathlib/*.cpp config/*.cpp)
 add_executable(pathlib_tests ${pathlib_sources})
-np3_options(pathlib_tests /EHsc DEFINES NOMINMAX)
-target_link_libraries(pathlib_tests PRIVATE np3_pathlib)
-np3_test_executable(pathlib_tests LIBRARIES shell32 shlwapi ole32 uuid user32 pathcch)
+np3_options(pathlib_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes DEFINES NOMINMAX)
+target_link_libraries(pathlib_tests PRIVATE np3_pathlib np3_config)
+np3_test_executable(pathlib_tests LIBRARIES shell32 shlwapi ole32 uuid user32 advapi32 pathcch)
 
 # minipath_tests: MiniPath is a program of its own with functions of the same names as Notepad3's.
 # PathLib.cpp and IniFile.cpp define NOMINMAX without a value, MiniPath's sources as 1.

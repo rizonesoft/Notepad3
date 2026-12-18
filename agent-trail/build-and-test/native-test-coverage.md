@@ -13,7 +13,7 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | Open directory | Real PathLib and file-system behaviour and environment expansion: paths and MRU are in-memory stubs |
 | Resampler | The dialog, and allocation failures other than the horizontal buffers |
 | Lexer layout, EditLexer, Styles | Scintilla calls are stubbed |
-| PathLib | Real INI round trips, shell-link and folder-dialog UI: Shell and INI are mocked |
+| PathLib | Real INI round trips, shell-link and folder-dialog UI: Shell and INI are mocked, and `Config.cpp` creates and queries files only in a temporary directory |
 | Helpers | Explorer integration of the AppID logic |
 | Dlapi | Live dialogs and destruction during reentry; `-Windowless` also skips the hidden-window and icon-thread checks |
 | FindReplace | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs, and the dialog programs fake the dialog's controls |
