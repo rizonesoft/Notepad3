@@ -4,16 +4,21 @@ C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
 They replace the runners of [`test_harness`](../test_harness/README.md) and
 [`test_regression`](../test_regression/README.md) one by one. CI does not run them.
 
-`CMakeLists.txt` builds three executables: `notepad3_tests` with the Notepad3 suites;
+`CMakeLists.txt` builds four executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`
-suite fakes; and `minipath_tests`, because MiniPath defines functions of the same
-names as Notepad3. A suite is a folder; its test cases carry the folder name as their first
+suite fakes; `pathlib_tests`, whose `PathLib.cpp` calls Win32 and shell fakes and
+keeps its caches out of the other suites; and `minipath_tests`, because MiniPath
+defines functions of the same names as Notepad3. A suite is a folder; its test cases carry the folder name as their first
 tag (`[helpers][selection]`), and only a child process a test starts is hidden (`[.]`).
 Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:
 the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, which
 call the handler a suite installs. Before each test case a listener clears these
 handlers and sets the C locale; a test case sets every other fake it relies on.
+`pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
+Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
+per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`
+needs `NOMINMAX`, or the `min`/`max` macros break Catch2 (C2589).
 
 `CMakePresets.json` has a preset per architecture and configuration, also with
 AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored

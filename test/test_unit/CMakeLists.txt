@@ -101,6 +101,15 @@ np3_options(encoding_detection_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(encoding_detection_tests PRIVATE np3_detection np3_helpers np3_shared)
 np3_test_executable(encoding_detection_tests LIBRARIES shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32)
 
+# pathlib_tests: PathLib.cpp with its Win32 and shell calls faked; its caches and fake modes stay out of the other suites.
+add_library(np3_pathlib OBJECT ${root}/src/PathLib.cpp)
+np3_options(np3_pathlib /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/pathlib/PathLibFaults.h)
+file(GLOB pathlib_sources CONFIGURE_DEPENDS pathlib/*.cpp)
+add_executable(pathlib_tests ${pathlib_sources})
+np3_options(pathlib_tests /EHsc DEFINES NOMINMAX)
+target_link_libraries(pathlib_tests PRIVATE np3_pathlib)
+np3_test_executable(pathlib_tests LIBRARIES shell32 shlwapi ole32 uuid user32 pathcch)
+
 # minipath_tests: MiniPath is a program of its own with functions of the same names as Notepad3's.
 # PathLib.cpp and IniFile.cpp define NOMINMAX without a value, MiniPath's sources as 1.
 set(minipath_options
