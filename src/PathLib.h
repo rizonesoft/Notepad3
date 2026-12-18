@@ -15,6 +15,7 @@
 #pragma once
 
 // PathLib.h and PathLib.cpp include no Notepad3 header: MiniPath compiles them as well.
+#include "TargetVersion.h"
 #include <windows.h>
 #include <shtypes.h>
 

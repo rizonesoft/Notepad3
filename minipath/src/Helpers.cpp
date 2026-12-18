@@ -32,7 +32,6 @@
 #include <commctrl.h>
 #include <uxtheme.h>
 #include <strsafe.h>
-#include <pathcch.h>
 #pragma comment(lib, "pathcch.lib")
 #include <algorithm>
 #include <exception>

@@ -13,6 +13,7 @@
 *                                                                             *
 *                                                                             *
 *******************************************************************************/
+#include "TargetVersion.h"
 #include "Helpers.h"
 
 #include <windowsx.h>
@@ -1071,7 +1072,7 @@ static DWORD CALLBACK _LoadRtfCallback(
 ) noexcept
 {
     auto* pstr = reinterpret_cast<LPSTR*>(dwCookie);
-    LONG const len = static_cast<LONG>(StringCchLenA(*pstr,0));
+    auto const len = static_cast<LONG>(StringCchLenA(*pstr,0));
 
     if (len < cb) {
         *pcb = len;
@@ -1588,6 +1589,7 @@ CASE_WM_CTLCOLOR_SET:
                 std::wstring args(capacity, L'\0');
                 ExtractFirstArgument(command.c_str(), command.data(), args.data(), static_cast<int>(capacity));
                 command.resize(wcslen(command.c_str()));
+                args.resize(wcslen(args.c_str()));
                 std::wstring filter(EXTENSIONS_FILTER_BUFFER, L'\0');
                 int const filterLength = GetLngString(IDS_MUI_FILTER_EXE, filter.data(), static_cast<int>(filter.size()));
                 if (!filterLength || filterLength >= static_cast<int>(filter.size()) - 1) {
@@ -1604,9 +1606,9 @@ CASE_WM_CTLCOLOR_SET:
                     std::wstring result = L"\"";
                     result += command;
                     result += L"\"";
-                    if (args[0]) {
+                    if (!args.empty()) {
                         result += L" ";
-                        result += args.c_str(); // c_str() cuts at the terminator; the buffer is padded
+                        result += args;
                     }
                     if (result.size() > CMDLN_LENGTH_LIMIT) {
                         return ERROR_INSUFFICIENT_BUFFER;
@@ -2344,7 +2346,7 @@ static DWORD _FileMRU_ReadEntry(int index, std::wstring& text)
 // Gets the absolute path of the selected MRU list entry; output is unchanged on failure.
 static DWORD _FileMRU_GetSelectedPath(HWND hwndLV, std::wstring& output, int* selected)
 {
-    int const item = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
+    auto const item = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
     if (item < 0) { return ERROR_NOT_FOUND; }
     std::wstring buffer(PATHLONG_MAX_CCH + 2, L'\0');
     LV_ITEM lvi = {};
@@ -2369,7 +2371,7 @@ static void _FileMRU_ContextMenu(HWND hwnd, HWND hwndLV, LPARAM lParam)
     POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
 
     if (lParam == static_cast<LPARAM>(-1)) { // keyboard invoked (Shift+F10 / menu key)
-        int const item = ListView_GetNextItem(hwndLV, -1, LVNI_SELECTED);
+        auto const item = ListView_GetNextItem(hwndLV, -1, LVNI_SELECTED);
         RECT rc = {};
         if ((item < 0) || !ListView_GetItemRect(hwndLV, item, &rc, LVIR_LABEL)) {
             return;
@@ -2381,7 +2383,7 @@ static void _FileMRU_ContextMenu(HWND hwnd, HWND hwndLV, LPARAM lParam)
         LVHITTESTINFO lvhti = {};
         lvhti.pt = pt;
         ScreenToClient(hwndLV, &lvhti.pt);
-        int const item = ListView_HitTest(hwndLV, &lvhti);
+        auto const item = ListView_HitTest(hwndLV, &lvhti);
         if (item < 0) {
             return;
         }
@@ -2525,7 +2527,7 @@ static void _FileMRU_UpdateView(HWND hwnd, HWND hwndLV)
     unsigned long const generation = ++data->generation;
     data->ready = false;
     ListIconTask_Cancel(hwndLV);
-    BOOL const cleared = ListView_DeleteAllItems(hwndLV);
+    auto const cleared = ListView_DeleteAllItems(hwndLV);
     if (data->closed || data->generation != generation) { return; }
     if (!cleared) {
         DialogEnableControl(hwnd, IDOK, false);
@@ -2555,7 +2557,7 @@ static void _FileMRU_UpdateView(HWND hwnd, HWND hwndLV)
             lvi.iItem = i;
             lvi.iImage = shfi.iIcon;
             lvi.pszText = entries[i].data();
-            int const inserted = ListView_InsertItem(hwndLV, &lvi);
+            auto const inserted = ListView_InsertItem(hwndLV, &lvi);
             if (data->closed || data->generation != generation) { return; }
             if (inserted != i) {
                 error = ERROR_GEN_FAILURE;
@@ -2861,14 +2863,14 @@ CASE_WM_CTLCOLOR_SET:
 
                 case LVN_ITEMCHANGED:
                 case LVN_DELETEITEM: {
-                    UINT const cnt = ListView_GetSelectedCount(hwndLV);
+                    auto const cnt = ListView_GetSelectedCount(hwndLV);
                     DialogEnableControl(hwnd, IDOK, (cnt > 0));
                     // can't discard current file (its myself)
                     int cur = 0;
                     if (!MRU_FindPath(Globals.pFileMRU, Paths.CurrentFile.c_str(), &cur)) {
                         cur = -1;
                     }
-                    int const item = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
+                    auto const item = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
                     DialogEnableControl(hwnd, IDC_REMOVE, (cnt > 0) && (cur != item));
                 }
                 break;
@@ -3241,7 +3243,7 @@ CASE_WM_CTLCOLOR_SET:
             BOOL fTranslated = FALSE;
             UINT const iNewNumber = GetDlgItemInt(hwnd, IDC_COLUMNWRAP, &fTranslated, FALSE);
             if (fTranslated) {
-                UINT* piNumber = reinterpret_cast<UINT*>(GetWindowLongPtr(hwnd, DWLP_USER));
+                auto* piNumber = reinterpret_cast<UINT*>(GetWindowLongPtr(hwnd, DWLP_USER));
                 *piNumber = iNewNumber;
 
                 EndDialog(hwnd, IDOK);
@@ -3377,12 +3379,12 @@ CASE_WM_CTLCOLOR_SET:
         switch (LOWORD(wParam)) {
 
         case IDOK: {
-            int iSel = static_cast<int>(SendDlgItemMessage(hwnd, 100, CB_GETCURSEL, 0, 0));
+            auto iSel = static_cast<int>(SendDlgItemMessage(hwnd, 100, CB_GETCURSEL, 0, 0));
             Settings.WordWrapIndent = iSel;
 
             Settings.ShowWordWrapSymbols = false;
             iSel = static_cast<int>(SendDlgItemMessage(hwnd, 101, CB_GETCURSEL, 0, 0));
-            int const iSel2 = static_cast<int>(SendDlgItemMessage(hwnd, 102, CB_GETCURSEL, 0, 0));
+            auto const iSel2 = static_cast<int>(SendDlgItemMessage(hwnd, 102, CB_GETCURSEL, 0, 0));
             if (iSel > 0 || iSel2 > 0) {
                 Settings.ShowWordWrapSymbols = true;
                 Settings.WordWrapSymbols = iSel + iSel2 * 10;
@@ -4097,7 +4099,7 @@ CASE_WM_CTLCOLOR_SET:
 
             case LVN_ITEMCHANGED:
             case LVN_DELETEITEM: {
-                int const i = ListView_GetNextItem(hwndLV,-1,LVNI_ALL | LVNI_SELECTED);
+                auto const i = ListView_GetNextItem(hwndLV,-1,LVNI_ALL | LVNI_SELECTED);
                 DialogEnableControl(hwnd,IDOK,i != -1);
             }
             break;
@@ -4255,7 +4257,7 @@ CASE_WM_CTLCOLOR_SET:
     case WM_COMMAND:
         switch(LOWORD(wParam)) {
         case IDOK: {
-            int* piOption = reinterpret_cast<int*>(GetWindowLongPtr(hwnd, DWLP_USER));
+            auto* piOption = reinterpret_cast<int*>(GetWindowLongPtr(hwnd, DWLP_USER));
             *piOption = static_cast<int>(SendDlgItemMessage(hwnd,IDC_EOLMODELIST,CB_GETCURSEL,0,0));
             Settings.WarnInconsistEOLs = IsButtonChecked(hwnd,IDC_WARN_INCONSISTENT_EOLS);
             Settings.FixLineEndings = IsButtonChecked(hwnd,IDC_CONSISTENT_EOLS);
@@ -4374,7 +4376,7 @@ CASE_WM_CTLCOLOR_SET:
         case IDOK:
         case IDCANCEL: {
             auto* status = reinterpret_cast<EditFileIOStatus*>(GetWindowLongPtr(hwnd, DWLP_USER));
-            const int iEOLMode = static_cast<int>(SendDlgItemMessage(hwnd, IDC_EOLMODELIST, CB_GETCURSEL, 0, 0));
+            const auto iEOLMode = static_cast<int>(SendDlgItemMessage(hwnd, IDC_EOLMODELIST, CB_GETCURSEL, 0, 0));
             status->iEOLMode = iEOLMode;
             Settings.WarnInconsistEOLs = IsButtonChecked(hwnd, IDC_WARN_INCONSISTENT_EOLS);
             EndDialog(hwnd, LOWORD(wParam));
@@ -5196,7 +5198,7 @@ void DialogFileBrowse(HWND hwnd)
         if (exe.empty()) { exe.assign(Constants.FileBrowserMiniPath); }
         if (Path_IsRelativePath(exe.c_str())) {
             std::wstring browser(Paths.ModuleDirectory);
-            Path_AppendText(browser, exe.c_str());
+            Path_AppendText(browser, exe);
             if (IsExistingFile(Path_GetFileAttributesPath(browser.c_str()))) { exe.swap(browser); }
         }
         if (!Paths.CurrentFile.empty()) {
@@ -5532,7 +5534,7 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
 
         // search directory
         std::wstring_view const searchDir = !Paths.CurrentFile.empty()
-            ? Path_DirectoryViewText(Paths.CurrentFile.c_str()) : std::wstring_view(Paths.WorkingDirectory.c_str()); // c_str() cuts at an embedded NUL
+            ? Path_DirectoryViewText(Paths.CurrentFile.c_str()) : std::wstring_view(Paths.WorkingDirectory).substr(0, Paths.WorkingDirectory.find(L'\0'));
         std::wstring params;
         _PrepareGrepWinArguments(bIsPortableApps, iniWritten, options.c_str(),
             searchPattern, grepWinIniPath.c_str(), searchDir, params);
@@ -5584,7 +5586,7 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     bool found = (error == ERROR_SUCCESS);
     if (error != ERROR_SUCCESS && error != ERROR_INSUFFICIENT_BUFFER) {
         if (Path_GetAppDirectoryText(exe) && !exe.empty()) {
-            Path_AppendText(exe, tool.c_str());
+            Path_AppendText(exe, tool);
             found = IsExistingFile(Path_GetFileAttributesPath(exe.c_str()));
             error = ERROR_SUCCESS;
         }
@@ -5826,7 +5828,7 @@ void SetWindowTransparentMode(HWND hwnd, bool bTransparentMode, int iOpacityLeve
     const DWORD exStyle = GetWindowExStyle(hwnd);
     if (bTransparentMode) {
         SetWindowExStyle(hwnd, exStyle | WS_EX_LAYERED);
-        BYTE const bAlpha = static_cast<BYTE>(MulDiv(iOpacityLevel, 255, 100));
+        auto const bAlpha = static_cast<BYTE>(MulDiv(iOpacityLevel, 255, 100));
         SetLayeredWindowAttributes(hwnd, 0, bAlpha, LWA_ALPHA);
     } else {
         SetWindowExStyle(hwnd, exStyle & ~WS_EX_LAYERED);
@@ -6514,7 +6516,7 @@ int Toolbar_SetButtons(HANDLE hwnd, int cmdBase, LPCWSTR lpszButtons, LPCTBBUTTO
         MoveMemory(static_cast<WCHAR*>(p), static_cast<WCHAR*>(p) + 1, (StringCchLenW(p,0) + 1) * sizeof(WCHAR));
         p = StrStr(tchButtons, L"  ");  // next
     }
-    int const c = static_cast<int>(SendMessage(static_cast<HWND>(hwnd), TB_BUTTONCOUNT, 0, 0));
+    auto const c = static_cast<int>(SendMessage(static_cast<HWND>(hwnd), TB_BUTTONCOUNT, 0, 0));
     for (int i = 0; i < c; i++) {
         SendMessage(static_cast<HWND>(hwnd), TB_DELETEBUTTON, 0, 0);
     }
@@ -6744,7 +6746,7 @@ DLGTEMPLATE* LoadThemedDialogTemplate(LPCTSTR lpDialogTemplateID, HINSTANCE hIns
     size_t const cbOld = (bHasFont ? cbFontAttr + 2 * (StringCchLenW(reinterpret_cast<WCHAR*>(pb + cbFontAttr), 0) + 1) : 0);
 
     BYTE const* const pOldControls = reinterpret_cast<BYTE*>((reinterpret_cast<DWORD_PTR>(pb) + cbOld + 3) & ~static_cast<DWORD_PTR>(3));
-    BYTE* const pNewControls = reinterpret_cast<BYTE*>((reinterpret_cast<DWORD_PTR>(pb) + cbNew + 3) & ~static_cast<DWORD_PTR>(3));
+    auto* const pNewControls = reinterpret_cast<BYTE*>((reinterpret_cast<DWORD_PTR>(pb) + cbNew + 3) & ~static_cast<DWORD_PTR>(3));
 
     WORD const nCtrl = (bDialogEx ? (reinterpret_cast<DLGTEMPLATEEX*>(pTemplate))->cDlgItems : pTemplate->cdit);
 

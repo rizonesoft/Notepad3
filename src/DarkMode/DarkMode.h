@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../TargetVersion.h"
 #include <Windows.h>
 #include <initializer_list>
 

@@ -14,6 +14,7 @@
 *                                                                             *
 *******************************************************************************/
 
+#include "TargetVersion.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 
 #include <algorithm>
@@ -1582,7 +1583,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
     if (hRes) {
         HGLOBAL const hMem = LoadResource(hInstance, hRes);
         if (hMem) {
-            const char* const resText = static_cast<const char*>(LockResource(hMem));
+            const auto* const resText = static_cast<const char*>(LockResource(hMem));
             DWORD const       size = SizeofResource(hInstance, hRes);
             Globals.pStdDarkModeIniStyles = static_cast<char*>(AllocMem((static_cast<size_t>(size) + 1), 0));
             if (Globals.pStdDarkModeIniStyles) {
@@ -1957,7 +1958,7 @@ static BOOL CALLBACK _EnumWndProc(HWND hwnd, LPARAM lParam) noexcept
                     reinterpret_cast<LPARAM>(wchReuseLock), SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &dwResult) == 0) {
                 return TRUE; // skip unresponsive instance
             }
-            UINT const iReuseLock = static_cast<UINT>(wcstoul(wchReuseLock, nullptr, 10));
+            auto const iReuseLock = static_cast<UINT>(wcstoul(wchReuseLock, nullptr, 10));
             if ((GetTicks_ms() - iReuseLock) >= REUSEWINDOWLOCKTIMEOUT) {
 
                 *reinterpret_cast<HWND*>(lParam) = hwnd;
@@ -3317,7 +3318,7 @@ static bool _EvalTinyExpr(bool qmark)
     }
     if (chBefore == '=') { // got "=?" or ENTER : evaluate expression trigger
 
-        int const lineLen = static_cast<int>(SciCall_LineLength(SciCall_LineFromPosition(posSelStart)));
+        auto const lineLen = static_cast<int>(SciCall_LineLength(SciCall_LineFromPosition(posSelStart)));
         std::string line(static_cast<size_t>(lineLen) + 1, '\0');
         std::wstring lineW(static_cast<size_t>(lineLen) + 1, L'\0');
         char * const lineBuf = line.data();
@@ -3647,7 +3648,7 @@ static HIMAGELIST _CreateScaledToolbarImageList(HWND hWnd, HBITMAP hBmp)
     BITMAP bmp = {};
     GetObject(hBmp, sizeof(BITMAP), &bmp);
 
-    int const numOfToolBitmaps = static_cast<int>(bmp.bmWidth / bmp.bmHeight);
+    auto const numOfToolBitmaps = static_cast<int>(bmp.bmWidth / bmp.bmHeight);
 
     int const mod = bmp.bmWidth % numOfToolBitmaps;
     int const cx = (bmp.bmWidth - mod) / numOfToolBitmaps;
@@ -4194,7 +4195,7 @@ LRESULT MsgDrawItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
     if (LOWORD(wParam) == IDC_STATUSBAR) { // Statusbar SB_SETTEXT caused parent's WM_DRAWITEM message
         const auto* const pDIS = reinterpret_cast<const DRAWITEMSTRUCT* const>(lParam);
 
-        int const partId = static_cast<int>(pDIS->itemID);
+        auto const partId = static_cast<int>(pDIS->itemID);
         if (partId == -1) {
             return FALSE;
         }
@@ -4411,7 +4412,7 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
             continue;
         }
         std::wstring file(directory);
-        Path_AppendText(file, name.c_str());
+        Path_AppendText(file, name);
         // Never delete our own currently-loaded snapshot.
         if (Path_StrgComparePathText(file.c_str(), Paths.CurrentFile.c_str(), Paths.ModuleDirectory.c_str(), true, Settings.ResolveToUNCPaths) != 0) {
             (void)Path_DeleteFilePath(file.c_str()); // best effort: the next sweep tries again
@@ -5256,7 +5257,7 @@ static DWORD _AppendEncodedWebTemplateSelection(std::wstring& result, std::wstri
     if (part.size() > INT_MAX) {
         return ERROR_INSUFFICIENT_BUFFER;
     }
-    int const length = static_cast<int>(part.size());
+    auto const length = static_cast<int>(part.size());
     int const utf8Length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, part.data(), length, nullptr, 0, nullptr, nullptr);
     if (!utf8Length) {
         DWORD const utf8Error = GetLastError();
@@ -5362,7 +5363,7 @@ static bool _PrepareSelectionWebTemplate(LPCWSTR webTemplate, std::wstring& targ
             InfoBoxLastError(L"WebTemplate", ERROR_INSUFFICIENT_BUFFER);
             return false;
         }
-        int const length = static_cast<int>(part.size());
+        auto const length = static_cast<int>(part.size());
         int const wideLength = MultiByteToWideChar(Encoding_SciCP, 0, part.data(), length, nullptr, 0);
         if (!wideLength) {
             InfoBoxLastError(L"WebTemplate", GetLastError());
@@ -9822,7 +9823,7 @@ void HandleDWellStartEnd(const DocPos position, const UINT uid)
 //
 //  _IsLikelyBarePath()
 //
-//  Pure prefix-shape check mirroring HYPLNK_REGEX_FILEREF's three arms:
+//  Pure prefix-shape check mirroring s_pFileRefRegEx's three arms (Edit.cpp):
 //  drive letter, UNC `\\…`, or relative `.\` / `..\` (forward slashes too).
 //  Does NOT verify the path exists or follows the full token grammar — used
 //  only to decide hyperlink-click routing.
@@ -9920,7 +9921,7 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
             lineNum = std::clamp<int>(lineNum, 0, INT_MAX);
 
             // A bare Windows path that didn't go through PathCreateFromUrlW.
-            // Detected by the file-ref indicator regex (HYPLNK_REGEX_FILEREF).
+            // Detected by the file-ref indicator regex (s_pFileRefRegEx in Edit.cpp).
             bool const isFileScheme = UrlIsFileUrl(szTextW);
             bool const isBarePath = !isFileScheme && _IsLikelyBarePath(szTextW);
 
@@ -10228,7 +10229,7 @@ static void _HandleAutoIndent(int const charAdded)
             {
                 DocLn const  iPrevLine       = iCurLine - 1;
                 DocPos const iPrevLineLength = SciCall_LineLength(iPrevLine);
-                char * const pLineBuf        = static_cast<char*>(AllocMem(iPrevLineLength + 1, HEAP_ZERO_MEMORY));
+                auto* const  pLineBuf        = static_cast<char*>(AllocMem(iPrevLineLength + 1, HEAP_ZERO_MEMORY));
                 if (pLineBuf) {
                     SciCall_GetLine_Safe(iPrevLine, pLineBuf);
                     for (char* pPos = pLineBuf; *pPos; pPos++) {
@@ -11014,7 +11015,7 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
         break;
 
         case TBN_RESET: {
-            int const count = static_cast<int>(SendMessage(Globals.hwndToolbar, TB_BUTTONCOUNT, 0, 0));
+            auto const count = static_cast<int>(SendMessage(Globals.hwndToolbar, TB_BUTTONCOUNT, 0, 0));
             for (int i = 0; i < count; i++) {
                 SendMessage(Globals.hwndToolbar, TB_DELETEBUTTON, 0, 0);
             }
@@ -12027,7 +12028,7 @@ constexpr int _tmpBufCnt = 128;
     char tmpRectSelN[_tmpBufCnt] = { '\0' };
 
     DocPosU const selCount = SciCall_GetSelections();
-    int const calcBufSize = static_cast<int>(_tmpBufCnt * selCount + 1);
+    auto const calcBufSize = static_cast<int>(_tmpBufCnt * selCount + 1);
     std::string calc(static_cast<size_t>(calcBufSize), '\0');
     std::wstring calcW(static_cast<size_t>(calcBufSize), L'\0');
     char * const calcBuffer = calc.data();
@@ -12089,7 +12090,7 @@ constexpr int _tmpBufCnt = 128;
         return numberSum;
     }
 
-    char const defchar = static_cast<char>(0x24);
+    auto const defchar = static_cast<char>(0x24);
     MultiByteToWideChar(Encoding_SciCP, 0, calcBuffer, -1, calcW.data(), calcBufSize);
     WideCharToMultiByte(1252, (WC_COMPOSITECHECK | WC_DISCARDNS), calcW.c_str(), -1, calcBuffer, calcBufSize, &defchar, nullptr);
     StrDelChrA(calcBuffer, chr_currency);
@@ -12277,7 +12278,7 @@ static void  _UpdateStatusbarDelayed(bool bForceRedraw)
         static int const len = sizeof(UINT64) / sizeof(WCHAR);
 
         DocPos const iPosAfter = SciCall_PositionAfter(iPos);
-        int const    chrLen = static_cast<int>(iPosAfter - iPos);
+        auto const chrLen = static_cast<int>(iPosAfter - iPos);
 
         char chChrs[8] = { '\0' };
         struct Sci_TextRangeFull tr = { { iPos, iPosAfter }, chChrs };
@@ -12405,7 +12406,7 @@ static void  _UpdateStatusbarDelayed(bool bForceRedraw)
                     StrDelChrA(chSeBuf, "\r\n");
                     StrTrimUTF8(chSeBuf, "= ?");
 
-                    char const defchar = static_cast<char>(0x24);
+                    auto const defchar = static_cast<char>(0x24);
                     MultiByteToWideChar(Encoding_SciCP, 0, chSeBuf, -1, wchSelBuf, LARGE_BUFFER);
                     WideCharToMultiByte(1252, (WC_COMPOSITECHECK | WC_DISCARDNS), wchSelBuf, -1, chSeBuf, LARGE_BUFFER, &defchar, nullptr);
                     StrDelChrA(chSeBuf, chr_currency);

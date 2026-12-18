@@ -26,7 +26,7 @@
  */
 
 #include <assert.h>
-#include <stdlib.h>
+#include <stdlib.h> // IWYU pragma: keep (_lrotl and _lrotr in SWAP)
 
 #include "rijndael-alg-fst.h"
 

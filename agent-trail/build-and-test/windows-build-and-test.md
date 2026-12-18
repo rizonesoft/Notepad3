@@ -66,7 +66,6 @@ Activate, run Python and deactivate in the same shell call; activation does not 
 
 Supported platforms: Win32 (x86), x64, x64_AVX2, and ARM64. ARM 32-bit is not supported; `Release|ARM` maps to Win32.
 
-- For the Notepad3 application, solution `Debug|ARM64` maps to `Debug|Win32` and has no `Build.0` entry; a successful solution build in that configuration does not establish a Debug ARM64 application build ([mapping](../../Notepad3.sln#L384-L389)).
 - Both ARM64 and x64 define `_WIN64`; use `_M_ARM64` or `NP3_BUILD_ARM64` in `TypeDefs.h` to distinguish them.
 - ARM64 build settings include `CETCompat=false` (CET is x86/x64 only), `TargetMachine=MachineARM64`, and `_WIN64`. Related scripts: `Build\scripts\FixARM64{CETCompat,CrossCompile,OutDir}.ps1`.
-- An ARM64 `ClCompile` needs the v145 ARM64 build tools; without them MSBuild stops with `MSB8020: The build tools for v145 ... cannot be found` before compiling, and CI's ARM64 leg is the only ARM64 check.
+- An ARM64 build needs the Visual Studio component "MSVC v145 ARM64/ARM64EC build tools" (`MSBuild\Microsoft\VC\v180\Platforms\ARM64\PlatformToolsets\v145` and `bin\Hostx64\arm64`); without it every project stops with `MSB8020: The build tools for v145 ... cannot be found` (the DarkMode stubs with `MSB4086` on `$(PlatformToolsetVersion)`), and CI's ARM64 leg is the only ARM64 check.

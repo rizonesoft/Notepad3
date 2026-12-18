@@ -19,6 +19,7 @@
 #ifndef _NP3_EDIT_RTF_H_
 #define _NP3_EDIT_RTF_H_
 
+#include "TargetVersion.h"
 #include <windows.h>
 
 

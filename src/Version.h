@@ -16,6 +16,11 @@
 #ifndef NOTEPAD3_VERSION_H
 #define NOTEPAD3_VERSION_H
 
+#ifndef RC_INVOKED
+#include "TargetVersion.h"
+#include <windows.h>
+#endif
+
 #define __CC(p,s) p ## s
 #define _V(s)  __CC(v,s)
 #define _W(s)  __CC(L,s)

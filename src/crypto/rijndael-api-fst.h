@@ -41,6 +41,8 @@
 #ifndef __RIJNDAEL_API_FST_H
 #define __RIJNDAEL_API_FST_H
 
+#include "../TargetVersion.h"
+#include <windows.h>
 
 #include "rijndael-alg-fst.h"
 

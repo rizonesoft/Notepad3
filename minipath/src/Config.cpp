@@ -17,7 +17,6 @@
 #include <strsafe.h>
 #include <shlobj.h>
 #include <Shlwapi.h>
-#include <pathcch.h>
 #include <algorithm>
 
 // ----------------------------------------------------------------------------

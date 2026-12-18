@@ -8,7 +8,8 @@
     are excluded by the configs. A second pass runs the byte-wise memory checks with --system-headers,
     which ZeroMemory and CopyMemory need as SDK macros. Exit 1 on any finding or compile error.
 .PARAMETER Fix
-    Apply clang-tidy's fixes. Review them: modernize-use-using can drop const qualifiers.
+    Apply clang-tidy's fixes. Review them: modernize-use-using can drop const qualifiers, and
+    misc-include-cleaner removes includes whose use it cannot see; link afterwards.
 .PARAMETER Path
     Check these .cpp files with the src project's flags instead of the first-party sources.
 #>

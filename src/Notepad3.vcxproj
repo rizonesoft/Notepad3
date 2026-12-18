@@ -1195,6 +1195,7 @@
     <ClInclude Include="StyleLexers\StyleLexers.h" />
     <ClInclude Include="Styles.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="TargetVersion.h" />
     <ClInclude Include="TypeDefs.h" />
     <ClInclude Include="Version.h" />
     <ClInclude Include="VersionEx.h" />

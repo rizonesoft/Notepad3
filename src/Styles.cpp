@@ -14,6 +14,7 @@
 *                                                                             *
 *                                                                             *
 *******************************************************************************/
+#include "TargetVersion.h"
 #include "Helpers.h"
 
 #include <cassert>
@@ -28,9 +29,9 @@
 #include <string>
 #include <vector>
 
-#include "ILexer.h"
+#include "ILexer.h" // IWYU pragma: keep (Lexilla.h needs it first)
 #include "Lexilla.h"
-#include "lexers_x/SciXLexer.h"
+#include "SciLexer.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 
 
@@ -510,7 +511,7 @@ static void _FillThemesMenuTable()
         StringCchCopy(Theme_Files[iTheme].szName, COUNTOF(Theme_Files[iTheme].szName), wchFileName);
 
         std::wstring path(themesDir);
-        Path_AppendText(path, file.c_str());
+        Path_AppendText(path, file);
         Theme_Files[iTheme].styleFilePath.swap(path);
         Theme_Files[iTheme].rid = (iTheme + IDM_THEMES_STD_CFG);
         if (StrEqualsOrdinalI(Theme_Files[iTheme].szName, Settings.CurrentThemeName)) {
@@ -604,7 +605,7 @@ static void _ReportExportFailure(LPCWSTR path)
 // 
 bool Style_DynamicThemesMenuCmd(int cmd)
 {
-    int const iThemeIdx = ClampAnyBounds<int>(cmd - IDM_THEMES_STD_CFG, -1, ThemeItems_CountOf() - 1);  // consecutive IDs, -1 for factory reset
+    auto const iThemeIdx = ClampAnyBounds<int>(cmd - IDM_THEMES_STD_CFG, -1, ThemeItems_CountOf() - 1);  // consecutive IDs, -1 for factory reset
 
     if (iThemeIdx == static_cast<int>(Globals.uCurrentThemeIndex)) {
         return true;
@@ -2835,7 +2836,7 @@ PEDITLEXER  Style_SniffShebang(char* pchText)
             break;
         }
     }
-    int const nameLen = static_cast<int>(bnEnd - bn);
+    auto const nameLen = static_cast<int>(bnEnd - bn);
     if (nameLen <= 0) {
         return nullptr;
     }
@@ -2914,7 +2915,7 @@ PEDITLEXER Style_MatchLexer(LPCWSTR lpszMatch, bool bCheckNames)
     }
 
     if (bCheckNames) {
-        int const cch = static_cast<int>(StringCchLenW(wchNorm, 0));
+        auto const cch = static_cast<int>(StringCchLenW(wchNorm, 0));
         if (cch >= 2) {
             for (auto const pLex : g_pLexArray) {
                 if (StrStartsWithOrdinalI(pLex->pszName, wchNorm)) {
@@ -4659,7 +4660,7 @@ void Style_SetStyles(HWND hwnd, const int iStyle, LPCWSTR lpszStyle, const float
     }
     else {
         float const fWidth = Style_StrGetSizeFloatEx(lpszStyle, 1.0f).value_or(1.0f);
-        int const width = ClampAnyBounds<int>(f2int(fWidth), 0, f2int(fBaseFontSize));
+        auto const width = ClampAnyBounds<int>(f2int(fWidth), 0, f2int(fBaseFontSize));
         SciCall_SetMarginLeft(width);  // dead margin
     }
 
@@ -5422,8 +5423,8 @@ CASE_WM_CTLCOLOR_SET:
         HTREEITEM htiTarget = nullptr;
         TVHITTESTINFO tvht = {};
         if (fDragging && bIsStyleSelected) {
-            LONG const xCur = static_cast<LONG>(static_cast<short>(LOWORD(lParam)));
-            LONG const yCur = static_cast<LONG>(static_cast<short>(HIWORD(lParam)));
+            auto const xCur = static_cast<LONG>(static_cast<short>(LOWORD(lParam)));
+            auto const yCur = static_cast<LONG>(static_cast<short>(HIWORD(lParam)));
 
             //ImageList_DragMove(xCur,yCur);
             //ImageList_DragShowNolock(false);
@@ -5795,7 +5796,7 @@ INT_PTR CALLBACK Style_SelectLexerDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPAR
         ListView_SetColumnWidth(hwndLV,0,LVSCW_AUTOSIZE_USEHEADER);
 
         // Select current lexer
-        int const lvItems = ListView_GetItemCount(hwndLV);
+        auto const lvItems = ListView_GetItemCount(hwndLV);
         for (int i = 0; i < lvItems; i++) {
             PEDITLEXER const pLexer = _GetListViewLexer(hwndLV, i);
             if (pLexer && (pLexer->resID == (*pSelectedLexer)->resID)) {
@@ -5882,7 +5883,7 @@ CASE_WM_CTLCOLOR_SET:
 
             case LVN_ITEMCHANGED:
             case LVN_DELETEITEM: {
-                int const i = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
+                auto const i = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
                 PEDITLEXER const pSelected = _GetListViewLexer(hwndLV, i);
                 CheckDlgButton(hwnd, IDC_DEFAULTSCHEME,
                                SetBtn(pSelected && (pSelected == pDefaultLexer)));
@@ -5900,7 +5901,7 @@ CASE_WM_CTLCOLOR_SET:
         switch (LOWORD(wParam)) {
         case IDC_DEFAULTSCHEME:
             if (IsButtonChecked(hwnd, IDC_DEFAULTSCHEME)) {
-                int const iSelected = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
+                auto const iSelected = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
                 PEDITLEXER const pSelected = _GetListViewLexer(hwndLV, iSelected);
                 pDefaultLexer = pSelected ? pSelected : &lexStandard;
             } else {
@@ -5910,7 +5911,7 @@ CASE_WM_CTLCOLOR_SET:
 
 
         case IDOK: {
-            int const iSelected = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
+            auto const iSelected = ListView_GetNextItem(hwndLV, -1, LVNI_ALL | LVNI_SELECTED);
             PEDITLEXER const pSelected = _GetListViewLexer(hwndLV, iSelected);
             if (pSelected) {
                 *pSelectedLexer = pSelected;

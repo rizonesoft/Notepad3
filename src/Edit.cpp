@@ -14,6 +14,7 @@
 *                                                                             *
 *******************************************************************************/
 
+#include "TargetVersion.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 #include <algorithm>
 #include <random>
@@ -24,13 +25,11 @@
 #include "Helpers.h"
 
 #include <shlwapi.h>
-#include <commctrl.h>
 #include <commdlg.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <climits>
-#include <shellapi.h>
 #include <ctime>
 #include <cmath>
 #include <cerrno>
@@ -42,7 +41,7 @@
 #include "FindReplace.h"
 #include "MuiLanguage.h"
 #include "Notepad3.h"
-#include "Config/Config.h"
+#include "PathLib.h"
 #include "DarkMode/DarkMode.h"
 
 #include "SciCall.h"
@@ -73,7 +72,7 @@ static char AutoCompleteFillUpChars[64] = { '\0' };
 static bool s_ACFillUpCharsHaveNewLn = false;
 
 // Default Codepage and Character Set
-#define W_AUTOC_WORD_ANSI1252 L"#$%&@0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyzÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ"
+static constexpr wchar_t W_AUTOC_WORD_ANSI1252[] = L"#$%&@0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyzÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ";
 static char AutoCompleteWordCharSet[ANSI_CHAR_BUFFER] = { L'\0' };
 
 
@@ -116,14 +115,13 @@ static LPCWSTR const s_pUnicodeRegEx = L"(\\\\[uU|xX]([0-9a-fA-F]){4}|\\\\[xX]([
 // Leading lookbehind prevents accidental matches inside identifiers (e.g. a
 // stray `xC:\foo:42` wouldn't start at the `C`). Body chars exclude the
 // token-boundary set [\s'`"<>|*,;].
-#define HYPLNK_REGEX_FILEREF "(?<![A-Za-z0-9_])"\
-                             "(?:[A-Za-z]:[\\\\/]|\\\\\\\\[^\\s\\\\/]+\\\\[^\\s\\\\/]+\\\\|\\.{1,2}[\\\\/])"\
-                             "[^\\s'`\"<>|*,;]+"\
-                             "(?::\\d+(?::\\d+)?|\\(\\d+\\))"
+static constexpr wchar_t s_pFileRefRegEx[] = L"(?<![A-Za-z0-9_])"
+                                              L"(?:[A-Za-z]:[\\\\/]|\\\\\\\\[^\\s\\\\/]+\\\\[^\\s\\\\/]+\\\\|\\.{1,2}[\\\\/])"
+                                              L"[^\\s'`\"<>|*,;]+"
+                                              L"(?::\\d+(?::\\d+)?|\\(\\d+\\))";
 
 static LPCSTR const s_pUrlRegExA = HYPLNK_REGEX_FULL;
 static LPCWSTR const s_pUrlRegEx = _W(HYPLNK_REGEX_FULL);
-static LPCWSTR const s_pFileRefRegEx = _W(HYPLNK_REGEX_FILEREF);
 
 // ----------------------------------------------------------------------------
 
@@ -535,7 +533,7 @@ size_t EditGetSelectedText(LPWSTR pwchBuffer, size_t wchCount)
     }
     size_t const selLen = SciCall_GetSelText(nullptr);
     if (0 < selLen) {
-        char* const pszText = static_cast<char*>(AllocMem((selLen + 1), HEAP_ZERO_MEMORY));
+        auto* const pszText = static_cast<char*>(AllocMem((selLen + 1), HEAP_ZERO_MEMORY));
         if (pszText) {
             SciCall_GetSelText(pszText);
             auto const count = static_cast<size_t>(MultiByteToWideChar(Encoding_SciCP, 0, pszText, -1, pwchBuffer, static_cast<int>(wchCount)));
@@ -559,14 +557,14 @@ size_t EditGetSelectedText(LPWSTR pwchBuffer, size_t wchCount)
 char* EditGetClipboardText(HWND hwnd, bool bCheckEncoding, int* pLineCount, int* pLenLastLn)
 {
     if (!IsClipboardFormatAvailable(CF_UNICODETEXT) || !OpenClipboard(GetParent(hwnd))) {
-        char* const pEmpty = static_cast<char*>(AllocMem(1, HEAP_ZERO_MEMORY));
+        auto* const pEmpty = static_cast<char*>(AllocMem(1, HEAP_ZERO_MEMORY));
         return pEmpty;
     }
 
     // get clipboard
     HANDLE hmem = GetClipboardData(CF_UNICODETEXT);
     auto* pwch = static_cast<WCHAR*>(GlobalLock(hmem));
-    int const wlen = static_cast<int>(StringCchLenW(pwch,0));
+    auto const wlen = static_cast<int>(StringCchLenW(pwch,0));
 
     if (bCheckEncoding && EditIsRecodingNeeded(pwch,wlen)) {
         const DocPos iPos = SciCall_GetCurrentPos();
@@ -610,7 +608,7 @@ char* EditGetClipboardText(HWND hwnd, bool bCheckEncoding, int* pLineCount, int*
     int lenLastLine = 0;
 
     if (SciCall_GetPasteConvertEndings()) {
-        char* ptmp = static_cast<char*>(AllocMem((mlen+1)*2, HEAP_ZERO_MEMORY));
+        auto* ptmp = static_cast<char*>(AllocMem((mlen+1)*2, HEAP_ZERO_MEMORY));
         if (ptmp) {
             char  const*s = pmch;
             char *d = ptmp;
@@ -637,7 +635,7 @@ char* EditGetClipboardText(HWND hwnd, bool bCheckEncoding, int* pLineCount, int*
                 }
             }
             *d = '\0';
-            int const mlen2 = static_cast<int>(d - ptmp);
+            auto const mlen2 = static_cast<int>(d - ptmp);
 
             FreeMem(pmch);
             pmch = static_cast<char*>(AllocMem(static_cast<size_t>(mlen2) + 1LL, HEAP_ZERO_MEMORY));
@@ -1145,32 +1143,31 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
     // SCI_SETIDLESTYLING(int idleStyling)
 
     bool const bLargerThan2GB = okay && ((liFileSize.HighPart > 0) || (liFileSize.LowPart >= static_cast<DWORD>(INT32_MAX))); // 'int'
-    if (!okay || bLargerThan2GB) {
-        if (!okay) {
-            Globals.dwLastError = GetLastError();
-            CloseHandle(hFile);
-            return bReadSuccess;
-        } else {
+    if (!okay) {
+        Globals.dwLastError = GetLastError();
+        CloseHandle(hFile);
+        return bReadSuccess;
+    }
+    if (bLargerThan2GB) {
 #ifdef _WIN64
-            // can only handle ASCII/UTF-8 of this size
-            Encoding_Forced(CPI_UTF8);
-            // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
-            // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
-            bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
+        // can only handle ASCII/UTF-8 of this size
+        Encoding_Forced(CPI_UTF8);
+        // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
+        // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
+        bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
 #else
-            bool const bFileTooBig = true; // _WIN32: file size < 2GB only
+        bool const bFileTooBig = true; // _WIN32: file size < 2GB only
 #endif
-            if (bFileTooBig) {
-                // refuse to handle files of that size
-                WCHAR sizeStr[64] = { L'\0' };
-                StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-                InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
-                CloseHandle(hFile);
-                Encoding_Forced(CPI_NONE);
-                Flags.bHugeFileLoadState = true;
-                status->bSizeReported = true;
-                return bReadSuccess;
-            }
+        if (bFileTooBig) {
+            // refuse to handle files of that size
+            WCHAR sizeStr[64] = { L'\0' };
+            StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
+            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
+            CloseHandle(hFile);
+            Encoding_Forced(CPI_NONE);
+            Flags.bHugeFileLoadState = true;
+            status->bSizeReported = true;
+            return bReadSuccess;
         }
     }
 
@@ -1238,9 +1235,8 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         if (!bReadSuccess) {
             Encoding_Forced(CPI_NONE);
             return bReadSuccess;
-        } else {
-            status->bEncryptedRaw =  true;
         }
+        status->bEncryptedRaw = true;
     }
     if (!bReadSuccess) {
         Encoding_Forced(CPI_NONE);
@@ -1744,7 +1740,7 @@ bool EditSaveFile(
             }
 
             if (IsEncryptionRequired() && (cbData < (static_cast<DocPos>(INT32_MAX) - 1 - bomoffset))) {
-                char* const lpData = static_cast<char*>(AllocMem(cbData + 1 + bomoffset, HEAP_ZERO_MEMORY)); //fix: +bom
+                auto* const lpData = static_cast<char*>(AllocMem(cbData + 1 + bomoffset, HEAP_ZERO_MEMORY)); //fix: +bom
                 if (lpData) {
                     if (bom) {
                         CopyMemory(lpData, bom, bomoffset);
@@ -1846,7 +1842,7 @@ bool EditSaveFile(
 
         else {
             if (IsEncryptionRequired()) {
-                char* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
+                auto* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
                 if (lpData) {
                     SciCall_GetText(cbData, lpData);
                     SetEndOfFile(hOut);
@@ -1942,7 +1938,7 @@ void EditInvertCase(HWND hwnd)
             continue;
         }
 
-        char* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
+        auto* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
         auto pszTextW = static_cast<LPWSTR>(AllocMem((selByteLen + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY));
         if (pszText && pszTextW) {
             StringCchCopyNA(pszText, selByteLen + 1, SciCall_GetRangePointer(selStart, selByteLen), selByteLen);
@@ -2017,7 +2013,7 @@ void EditTitleCase(HWND hwnd)
             continue;
         }
 
-        char* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
+        auto* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
         auto pszTextW = static_cast<LPWSTR>(AllocMem((selByteLen + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY));
         if (pszText && pszTextW) {
             StringCchCopyNA(pszText, selByteLen + 1, SciCall_GetRangePointer(selStart, selByteLen), selByteLen);
@@ -2092,7 +2088,7 @@ void EditSentenceCase(HWND hwnd)
             continue;
         }
 
-        char* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
+        auto* pszText = static_cast<char*>(AllocMem(selByteLen + 1, HEAP_ZERO_MEMORY));
         auto pszTextW = static_cast<LPWSTR>(AllocMem((selByteLen + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY));
         if (pszText && pszTextW) {
             StringCchCopyNA(pszText, selByteLen + 1, SciCall_GetRangePointer(selStart, selByteLen), selByteLen);
@@ -2165,7 +2161,7 @@ void EditURLEncode(const bool isPathConvert)
     DocPos const iSelLen = SciCall_GetSelText(nullptr);
     bool const bStraightSel = (SciCall_GetAnchor() <= SciCall_GetCurrentPos());
 
-    const char* const pszText = reinterpret_cast<const char*>(SciCall_GetRangePointer(iSelStart, iSelLen));
+    const auto* const pszText = reinterpret_cast<const char*>(SciCall_GetRangePointer(iSelStart, iSelLen));
 
     // A failed conversion leaves the selection unchanged.
     std::wstring textW;
@@ -2817,7 +2813,7 @@ static bool _ModifyBin(const char *s, bool bInc, char *out, size_t outSz)
     }
     n = _BumpUInt(n, bInc);
 
-    int const iOrigBits = static_cast<int>(p - pBits);
+    auto const iOrigBits = static_cast<int>(p - pBits);
     int iMinBits = 1;
     for (unsigned int tmp = n; tmp > 1u; tmp >>= 1) {
         ++iMinBits;
@@ -3502,9 +3498,9 @@ void EditCopyMultiSelection(HWND hwnd)
 //
 //  EditModifyLines()
 //
-#define EXPR_BEG  "${"
-#define EXPR_BEG0 "${0"
-#define EXPR_END  "}"
+static constexpr char EXPR_BEG[]  = "${";
+static constexpr char EXPR_BEG0[] = "${0";
+static constexpr char EXPR_END[]  = "}";
 
 // Keep C++ expression owners outside the function containing the SEH undo guard.
 static void _EditModifyLinesImpl(const PENCLOSESELDATA pEnclData, DocPos iResetPos,
@@ -3547,8 +3543,8 @@ static void _EditModifyLinesImpl(const PENCLOSESELDATA pEnclData, DocPos iResetP
 
     char  mszTinyExprPre[ENCLDATA_SIZE] = { '\0' };
     char  mszTinyExprPost[ENCLDATA_SIZE] = { '\0' };
-    const char* const teErrMsgPreFmt = EXPR_BEG "%s%s<???>" EXPR_END;  // TE_INT_FMT
-    const char* const teErrMsgPostFmt = EXPR_BEG "%s%s<???>" EXPR_END; // TE_INT_FMT
+    const char* const teErrMsgPreFmt = "${%s%s<???>}";  // TE_INT_FMT
+    const char* const teErrMsgPostFmt = "${%s%s<???>}"; // TE_INT_FMT
     char mszTEMsgPre[ENCLDATA_SIZE + 32] = { '\0' };
     char mszTEMsgPost[ENCLDATA_SIZE + 32] = { '\0' };
 
@@ -4599,7 +4595,7 @@ void EditStripFirstCharacter(HWND hwnd)
         const DocPos vSpcCaretMainPos = SciCall_GetRectangularSelectionCaretVirtualSpace();
 
         DocPos      const iMaxLineLen = Sci_GetRangeMaxLineLength(iLineStart, iLineEnd);
-        char* const lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
+        auto* const lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
         DocPos      remCount = 0;
         if (lineBuffer) {
             DocPosU const selCount = SciCall_GetSelections();
@@ -4677,7 +4673,7 @@ void EditStripLastCharacter(HWND hwnd, bool bIgnoreSelection, bool bTrailingBlan
             const DocPos vSpcCaretMainPos = SciCall_GetRectangularSelectionCaretVirtualSpace();
 
             DocPos const iMaxLineLen = Sci_GetRangeMaxLineLength(iLineStart, iLineEnd);
-            char* const lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
+            auto* const lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
             DocPos remCount = 0;
             if (lineBuffer) {
                 const DocPosU selCount = SciCall_GetSelections();
@@ -4809,7 +4805,7 @@ void EditCompressBlanks()
         UndoTransActionBegin();
 
         DocPos const iMaxLineLen = Sci_GetRangeMaxLineLength(iLineStart, iLineEnd);
-        char* lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
+        auto* lineBuffer = static_cast<char*>(AllocMem(iMaxLineLen + 1, HEAP_ZERO_MEMORY));
         DocPos remCount = 0;
         if (lineBuffer) {
             const DocPosU selCount = SciCall_GetSelections();
@@ -4883,7 +4879,7 @@ void EditCompressBlanks()
             bIsLineStart = (iSelStartPos == SciCall_PositionFromLine(iLineStart));
             bIsLineEnd = (iSelEndPos == SciCall_GetLineEndPosition(iLineEnd));
         }
-        char* const pszOut = static_cast<char*>(AllocMem((cch + 1), HEAP_ZERO_MEMORY));
+        auto* const pszOut = static_cast<char*>(AllocMem((cch + 1), HEAP_ZERO_MEMORY));
 
         if (pszIn && pszOut) {
             bool bModified = false;
@@ -5163,7 +5159,7 @@ void EditFocusMarkedLinesCmd(HWND hwnd, bool bCopy, bool bDelete)
         }
 
         if (copyBufSize > 0) {
-            char* const pchBuffer = static_cast<char*>(AllocMem(copyBufSize + 1, HEAP_ZERO_MEMORY));
+            auto* const pchBuffer = static_cast<char*>(AllocMem(copyBufSize + 1, HEAP_ZERO_MEMORY));
             if (pchBuffer) {
                 // --- collect marked lines ---
                 line = 0;
@@ -5568,14 +5564,14 @@ using FNSTRLOGCMP = int (*)(const wchar_t*, const wchar_t*);
 
 // ----------------------------------------------------------------------------
 
-int CmpStd(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpStd(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      StrCompareLinguistic(s1->pwszSortEntry, s2->pwszSortEntry, SORT_STRINGSORT);
     return (cmp) ? cmp : StrCompareLinguistic(s1->pwszLine, s2->pwszLine, SORT_STRINGSORT);
 }
 
 
-int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      StrCompareLinguistic(s1->pwszSortEntry, s2->pwszSortEntry, SORT_STRINGSORT | NORM_IGNORECASE);
     return (cmp) ? cmp : StrCompareLinguistic(s1->pwszLine, s2->pwszLine, SORT_STRINGSORT | NORM_IGNORECASE);
@@ -5583,7 +5579,7 @@ int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
 
 // ----------------------------------------------------------------------------
 
-int CmpLexicographical(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpLexicographical(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      wcscmp_s(s1->pwszSortEntry, s2->pwszSortEntry);
     return (cmp) ? cmp : wcscmp_s(s1->pwszLine, s2->pwszLine);
@@ -5610,7 +5606,7 @@ static int _CmpLinguisticI(const wchar_t* s1, const wchar_t* s2)
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
+static int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
 {
     bool const hasLine1 = line1 && StrIsNotEmpty(line1->pwszLine);
     bool const hasLine2 = line2 && StrIsNotEmpty(line2->pwszLine);
@@ -5674,7 +5670,7 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
 
     bool bLastDup = false;
     for (DocLn i = 0; i < iLineCount; ++i) {
-        if (pLines[i].pwszLine && ((iSortFlags & SORT_SHUFFLE) || StrIsNotEmpty(pLines[i].pwszLine))) {
+        if (pLines[i].pwszLine && pLines[i].pszLine && ((iSortFlags & SORT_SHUFFLE) || StrIsNotEmpty(pLines[i].pwszLine))) {
             bool bDropLine = false;
             if (!(iSortFlags & SORT_SHUFFLE)) {
                 if (iSortFlags & SORT_UNITEDUP || iSortFlags & SORT_REMDUP || iSortFlags & SORT_UNIQUNIQ) {
@@ -5700,16 +5696,17 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
     }
 
     // Handle empty (no whitespace or other char) lines (always at the end)
-    if (!(iSortFlags & SORT_REMDUP) || (iZeroLenLineCount == 0)) {
-        StrTrimUTF8(pmszResult, "\r\n"); // trim end only
+    if ((pResEnd != pmszResult) && (!(iSortFlags & SORT_REMDUP) || (iZeroLenLineCount == 0))) {
+        // the last line's EOL only: a shuffled empty line can be the last line
+        size_t const cchEOL = strlen(mszEOL);
+        pResEnd -= cchEOL;
+        cchResLeft += cchEOL;
+        *pResEnd = '\0';
     }
     if (((iSortFlags & SORT_REMDUP) && (iZeroLenLineCount > 1)) || (iSortFlags & SORT_UNITEDUP)) {
         iZeroLenLineCount = 1; // removes duplicate empty lines
     }
     if (!(iSortFlags & SORT_REMZEROLEN)) {
-        // trimming above shortened the result: continue at its new end
-        pResEnd = pmszResult + StringCchLenA(pmszResult, lenRes);
-        cchResLeft = lenRes - static_cast<size_t>(pResEnd - pmszResult);
         for (DocLn i = 0; i < iZeroLenLineCount; ++i) {
             StringCchCopyExA(pResEnd, cchResLeft, mszEOL, &pResEnd, &cchResLeft, 0);
         }
@@ -5729,6 +5726,13 @@ static bool _IsBlankSortLine(const char* const pszLine)
 
 void EditSortLines(HWND hwnd, int iSortFlags)
 {
+    UNREFERENCED_PARAMETER(hwnd);
+
+    if (iSortFlags & SORT_SHUFFLE) {
+        // the dialog disables these options for a shuffle and still reports their check state
+        iSortFlags &= ~(SORT_UNITEDUP | SORT_REMDUP | SORT_UNIQUNIQ | SORT_REMZEROLEN | SORT_REMWSPACELN);
+    }
+
     UndoTransActionBegin();
 
     DocPos const iResetPos = SciCall_GetCurrentPos();
@@ -5782,19 +5786,12 @@ void EditSortLines(HWND hwnd, int iSortFlags)
 
     int const iTabWidth = SciCall_GetTabWidth();
 
-    if (bIsMultiSel) {
-        EditPadWithSpaces(hwnd, !(iSortFlags & SORT_SHUFFLE));
-        // changed rectangular selection
-        iCurPos = SciCall_GetRectangularSelectionCaret();
-        iAnchorPos = SciCall_GetRectangularSelectionAnchor();
-        iCurPosVS = SciCall_GetRectangularSelectionCaretVirtualSpace();
-        iAnchorPosVS = SciCall_GetRectangularSelectionAnchorVirtualSpace();
-    }
-
     DocPos      const iMaxLineLen = Sci_GetRangeMaxLineLength(iLineStart, iLineEnd);
     std::string lineBuffer(static_cast<size_t>(iMaxLineLen) + 1, '\0');
     char* const pmsz = lineBuffer.data();
 
+    // a shuffle moves an empty line like any other; a sort collects them at the end
+    int const cchwMin = (iSortFlags & SORT_SHUFFLE) ? 1 : 2;
     DocLn iZeroLenLineCount = 0;
     bool bLinesCopied = true;
     for (DocLn i = 0, iLn = iLineStart; iLn <= iLineEnd; ++iLn, ++i) {
@@ -5807,7 +5804,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         StrTrimUTF8(pmsz, "\r\n"); // ignore line-breaks
 
         int const cchw = MultiByteToWideChar(Encoding_SciCP, 0, pmsz, -1, nullptr, 0);
-        if (cchw > 1) {
+        if (cchw >= cchwMin) {
             DocLn tabs = iTabWidth;
             ptrdiff_t const lnLen = (sizeof(WCHAR) * cchw);
             pLines[i].pwszLine = static_cast<wchar_t*>(AllocMem(lnLen, HEAP_ZERO_MEMORY));
@@ -5848,7 +5845,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
     }
     std::string().swap(lineBuffer); // a line long: free it before the document-sized result
 
-    // a failed line copy or result allocation skips the sort and is reported; a rectangular selection stays padded
+    // a failed line copy or result allocation skips the sort and is reported
     char* pmszResult = nullptr;
     if (bLinesCopied) {
         _SortLines(pLines, iLineCount, iSortFlags);
@@ -5887,6 +5884,13 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         SciCall_SetSel(iResetPos, iResetPos);
     }
     else if (bIsMultiSel) {
+        // the sorted lines differ in length: restore the rectangle by line and column, beyond a line end as virtual space
+        DocPos const iAnchorColVS = iAnchorCol + iAnchorPosVS;
+        DocPos const iCurColVS = iCurCol + iCurPosVS;
+        iAnchorPos = SciCall_FindColumn(iRcAnchorLine, iAnchorColVS);
+        iCurPos = SciCall_FindColumn(iRcCurLine, iCurColVS);
+        iAnchorPosVS = (iAnchorPos == SciCall_GetLineEndPosition(iRcAnchorLine)) ? (iAnchorColVS - SciCall_GetColumn(iAnchorPos)) : 0;
+        iCurPosVS = (iCurPos == SciCall_GetLineEndPosition(iRcCurLine)) ? (iCurColVS - SciCall_GetColumn(iCurPos)) : 0;
         EditSetSelectionEx(iAnchorPos, iCurPos, iAnchorPosVS, iCurPosVS);
     } else {
         EditSetSelectionEx(iAnchorPos, iCurPos, -1, -1);
@@ -6084,7 +6088,7 @@ void EditGetExcerpt(HWND hwnd, LPWSTR lpszExcerpt, DWORD cchExcerpt)
 void EditClearAllBookMarks(HWND hwnd)
 {
     UNREFERENCED_PARAMETER(hwnd);
-    int const bitmask = OCCURRENCE_MARKER_BITMASK();
+    constexpr int bitmask = OCCURRENCE_MARKER_BITMASK();
     DocLn const line = SciCall_MarkerNext(0, bitmask);
     if (line >= 0) {
         // 1st press: clear all occurrences marker
@@ -6589,8 +6593,8 @@ static bool _HighlightIfBrace(const HWND hwnd, const DocPos iPos)
     if (StrChrA(NP3_BRACES_TO_MATCH, c)) {
         DocPos const iBrace2 = SciCall_BraceMatch(iPos);
         if (iBrace2 != static_cast<DocPos>(-1)) {
-            int const col1 = static_cast<int>(SciCall_GetColumn(iPos));
-            int const col2 = static_cast<int>(SciCall_GetColumn(iBrace2));
+            auto const col1 = static_cast<int>(SciCall_GetColumn(iPos));
+            auto const col2 = static_cast<int>(SciCall_GetColumn(iBrace2));
             SciCall_BraceHighLight(iPos, iBrace2);
             SciCall_SetHighLightGuide(std::min<int>(col1, col2));
         } else {
@@ -6886,7 +6890,7 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 
     CASE_WM_CTLCOLOR_SET: {
             DWORD const dwId = GetWindowLong(reinterpret_cast<HWND>(lParam), GWL_ID);
-            HDC const hdc = reinterpret_cast<HDC>(wParam);
+            auto const hdc = reinterpret_cast<HDC>(wParam);
             INT_PTR const hbrReturn = SetDarkModeCtlColors(hdc, UseDarkMode());
             if (dwId >= IDC_MODLNS_DOCLN_CANONIC && dwId <= IDC_MODLNS_TINYEXPR_ALL) {
                 SetBkMode(hdc, TRANSPARENT);
@@ -7681,7 +7685,7 @@ std::wstring EditGetBookmarkList(HWND hwnd)
     UNREFERENCED_PARAMETER(hwnd);
     std::wstring bookMarks;
     WCHAR tchLine[32];
-    int const bitmask = BOOKMARK_BITMASK();
+    constexpr int bitmask = BOOKMARK_BITMASK();
     DocLn iLine = 0;
     do {
         iLine = SciCall_MarkerNext(iLine, bitmask);
@@ -7919,9 +7923,9 @@ void EditBookmarkPrevious(HWND hwnd, DocLn iLine)
 void EditBookmarkToggle(HWND hwnd, const DocLn ln, const int modifiers)
 {
     UNREFERENCED_PARAMETER(hwnd);
-    int const all = ALL_MARKERS_BITMASK();
+    constexpr int all = ALL_MARKERS_BITMASK();
     int const bitmask = SciCall_MarkerGet(ln) & all;
-    bool const bookmark = static_cast<bool>(bitmask & BOOKMARK_BITMASK());
+    auto const bookmark = static_cast<bool>(bitmask & BOOKMARK_BITMASK());
     if (bookmark) {
         SciCall_MarkerDelete(ln, MARKER_NP3_BOOKMARK); // unset
     }
@@ -7951,7 +7955,7 @@ void EditBookmarkToggle(HWND hwnd, const DocLn ln, const int modifiers)
 #define FOLD_CHILDREN SCMOD_CTRL
 #define FOLD_SIBLINGS SCMOD_SHIFT
 
-inline bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
+static bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
 {
     bool const fExpanded = SciCall_GetFoldExpanded(ln);
     if ((action == FOLD_ACTION::SNIFF) || ((action == FOLD_ACTION::FOLD) && fExpanded) || ((action == FOLD_ACTION::EXPAND) && !fExpanded)) {
@@ -7962,7 +7966,7 @@ inline bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
 }
 
 
-void EditFoldPerformAction(DocLn ln, int mode, FOLD_ACTION action)
+static void EditFoldPerformAction(DocLn ln, int mode, FOLD_ACTION action)
 {
     if (action == FOLD_ACTION::SNIFF) {
         action = SciCall_GetFoldExpanded(ln) ? FOLD_ACTION::FOLD : FOLD_ACTION::EXPAND;

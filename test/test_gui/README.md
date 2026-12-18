@@ -207,6 +207,9 @@ Start from the closest fixture. The library's functions are documented in
   variable `local` when the names collide. A parameter or variable also hides
   a helper of the same name, ignoring case (`caret` hides `Caret()`): the call
   fails with "has no method named Call".
+- **`Sort()`** takes a trailing delimiter as the last item's end, not as an
+  empty item: to compare the line sets of texts that can end in an empty line,
+  append a delimiter to both (`sort-lines-options`).
 - **A 32-bit Notepad3** (`-Binary` of an x86 build): a direct `SendMessage`
   result arrives zero-extended, so `-1` reads as `4294967295` (`Sci()` corrects
   it through `Np3Result`), and a structure written into Notepad3's memory needs

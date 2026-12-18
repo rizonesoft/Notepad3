@@ -17,9 +17,9 @@
 *******************************************************************************/
 
 
+#include "TargetVersion.h"
 #include "Helpers.h"
 
-#include <shellapi.h>
 #include <commctrl.h>
 #include <cstdlib>
 #include <cassert>

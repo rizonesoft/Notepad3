@@ -24,18 +24,7 @@
 #define DBG_NEW new
 #endif
 
-#include <sdkddkver.h>
-#if !defined(WINVER)
-#define WINVER _WIN32_WINNT_WIN10
-#endif
-#if !defined(_WIN32_WINNT)
-#define _WIN32_WINNT _WIN32_WINNT_WIN10
-#endif
-#if !defined(NTDDI_VERSION)
-#define NTDDI_VERSION NTDDI_WIN10_RS5
-#endif
-#define VC_EXTRALEAN 1
-#define WIN32_LEAN_AND_MEAN 1
+#include "TargetVersion.h"
 #define NOMINMAX 1
 #include <windows.h>
 
@@ -294,7 +283,7 @@ bool EditPrint(HWND hwnd,LPCWSTR pszDocTitle,LPCWSTR pszPageFormat)
     //SendMessage(hwnd, SCI_SETPRINTWRAPMODE, SC_WRAP_WORD, 0); // default: SC_WRAP_WORD
 
     // Set print magnification (convert NP3 percent to Scintilla additive points)
-    int const printZoomLevel = static_cast<int>((static_cast<__int64>(NP3_ZOOM_BASE_FONT_SIZE) * (Settings.PrintZoom - 100) + 5000) / 10000);
+    auto const printZoomLevel = static_cast<int>((static_cast<__int64>(NP3_ZOOM_BASE_FONT_SIZE) * (Settings.PrintZoom - 100) + 5000) / 10000);
     SciCall_SetPrintMagnification(printZoomLevel);
 
     DocPos const lengthDocMax = SciCall_GetTextLength();

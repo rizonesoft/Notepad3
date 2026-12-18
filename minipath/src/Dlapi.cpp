@@ -23,9 +23,7 @@
 #include <shlobj.h>
 #include <shlwapi.h>
 #include <strsafe.h>
-#include <pathcch.h>
 #include <exception>
-#include "..\..\src\DarkMode\DarkMode.h"
 #include "..\..\src\PathLib.h"
 #include "helpers.h"
 #include "dlapi.h"

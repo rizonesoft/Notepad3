@@ -117,21 +117,10 @@
 // 
 // ============================================================================
 
-#include <sdkddkver.h>
-#ifndef _WIN32_WINNT
-#define _WIN32_WINNT _WIN32_WINNT_WIN10
-#endif
-#ifndef WINVER
-#define WINVER _WIN32_WINNT_WIN10
-#endif
-#ifndef NTDDI_VERSION
-#define NTDDI_VERSION NTDDI_WIN10_RS5
-#endif
+#include "TargetVersion.h"
 
 
 #define NOMINMAX
-#define VC_EXTRALEAN 1
-#define WIN32_LEAN_AND_MEAN 1
 #include <windows.h>
 #include <cassert>
 #include <cwchar>
@@ -145,7 +134,6 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <shellapi.h>
-#include <shlwapi.h>
 #include <algorithm>
 #include <filesystem>
 #include <memory>
@@ -763,7 +751,7 @@ static int _ComparePathTextOrdinal(LPCWSTR first, int firstLength, LPCWSTR secon
 // The first count characters match under the ordinal case rule of _ComparePathTextOrdinal.
 static bool _PathTextEqualOrdinal(LPCWSTR first, LPCWSTR second, size_t count)
 {
-    int const length = static_cast<int>(count);
+    auto const length = static_cast<int>(count);
     return CompareStringOrdinal(first, length, second, length, TRUE) == CSTR_EQUAL;
 }
 
@@ -1792,7 +1780,7 @@ static DWORD _PathCanonicalizeExText(std::wstring& path, LPCWSTR base)
 
     if (!baseText.empty() && Path_IsRelativePath(candidate.c_str())) {
         std::wstring combined(baseText);
-        _PathAppendText(combined, candidate.c_str());
+        _PathAppendText(combined, candidate);
         candidate.swap(combined);
     }
     else {
@@ -1831,7 +1819,7 @@ void Path_NormalizeText(std::wstring& path, LPCWSTR base, bool realPath, bool se
             std::wstring buffer(PATHLONG_MAX_CCH, L'\0');
             DWORD const length = SearchPathW(nullptr, search.c_str(), nullptr, PATHLONG_MAX_CCH, buffer.data(), nullptr);
             if (length > 0 && length < buffer.size()) {
-                candidate.assign(buffer.c_str()); // c_str() cuts at the terminator; the buffer is padded
+                candidate.assign(buffer.data(), length);
                 found = true;
             }
             else if (length >= buffer.size()) {
@@ -2087,7 +2075,7 @@ DWORD Path_RelativeToAppText(std::wstring& path, bool bSrcIsFile, bool bUnexpand
             if (result.error != ERROR_SUCCESS) { return result.error; }
             if (result.relative) {
                 std::wstring tokenized(entry.token);
-                _PathAppendText(tokenized, relative.c_str());
+                _PathAppendText(tokenized, relative);
                 candidate.swap(tokenized);
                 converted = true;
                 break;
@@ -2148,7 +2136,7 @@ DWORD Path_AbsoluteFromAppText(std::wstring& path, bool bExpandEnv)
             _LogPathFailure(L"Absolute path: base preparation failed\n");
             return ERROR_PATH_NOT_FOUND;
         }
-        _PathAppendText(base, candidate.c_str());
+        _PathAppendText(base, candidate);
         candidate.swap(base);
     }
     else {
