@@ -510,7 +510,7 @@ static void _FillThemesMenuTable()
         StringCchCopy(Theme_Files[iTheme].szName, COUNTOF(Theme_Files[iTheme].szName), wchFileName);
 
         std::wstring path(themesDir);
-        Path_AppendText(path, file.c_str());
+        Path_AppendText(path, file);
         Theme_Files[iTheme].styleFilePath.swap(path);
         Theme_Files[iTheme].rid = (iTheme + IDM_THEMES_STD_CFG);
         if (StrEqualsOrdinalI(Theme_Files[iTheme].szName, Settings.CurrentThemeName)) {

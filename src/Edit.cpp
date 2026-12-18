@@ -1144,32 +1144,31 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
     // SCI_SETIDLESTYLING(int idleStyling)
 
     bool const bLargerThan2GB = okay && ((liFileSize.HighPart > 0) || (liFileSize.LowPart >= static_cast<DWORD>(INT32_MAX))); // 'int'
-    if (!okay || bLargerThan2GB) {
-        if (!okay) {
-            Globals.dwLastError = GetLastError();
-            CloseHandle(hFile);
-            return bReadSuccess;
-        } else {
+    if (!okay) {
+        Globals.dwLastError = GetLastError();
+        CloseHandle(hFile);
+        return bReadSuccess;
+    }
+    if (bLargerThan2GB) {
 #ifdef _WIN64
-            // can only handle ASCII/UTF-8 of this size
-            Encoding_Forced(CPI_UTF8);
-            // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
-            // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
-            bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
+        // can only handle ASCII/UTF-8 of this size
+        Encoding_Forced(CPI_UTF8);
+        // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
+        // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
+        bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
 #else
-            bool const bFileTooBig = true; // _WIN32: file size < 2GB only
+        bool const bFileTooBig = true; // _WIN32: file size < 2GB only
 #endif
-            if (bFileTooBig) {
-                // refuse to handle files of that size
-                WCHAR sizeStr[64] = { L'\0' };
-                StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-                InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
-                CloseHandle(hFile);
-                Encoding_Forced(CPI_NONE);
-                Flags.bHugeFileLoadState = true;
-                status->bSizeReported = true;
-                return bReadSuccess;
-            }
+        if (bFileTooBig) {
+            // refuse to handle files of that size
+            WCHAR sizeStr[64] = { L'\0' };
+            StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
+            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
+            CloseHandle(hFile);
+            Encoding_Forced(CPI_NONE);
+            Flags.bHugeFileLoadState = true;
+            status->bSizeReported = true;
+            return bReadSuccess;
         }
     }
 
@@ -1237,9 +1236,8 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         if (!bReadSuccess) {
             Encoding_Forced(CPI_NONE);
             return bReadSuccess;
-        } else {
-            status->bEncryptedRaw =  true;
         }
+        status->bEncryptedRaw = true;
     }
     if (!bReadSuccess) {
         Encoding_Forced(CPI_NONE);

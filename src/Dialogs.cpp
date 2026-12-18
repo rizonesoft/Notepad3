@@ -1588,6 +1588,7 @@ CASE_WM_CTLCOLOR_SET:
                 std::wstring args(capacity, L'\0');
                 ExtractFirstArgument(command.c_str(), command.data(), args.data(), static_cast<int>(capacity));
                 command.resize(wcslen(command.c_str()));
+                args.resize(wcslen(args.c_str()));
                 std::wstring filter(EXTENSIONS_FILTER_BUFFER, L'\0');
                 int const filterLength = GetLngString(IDS_MUI_FILTER_EXE, filter.data(), static_cast<int>(filter.size()));
                 if (!filterLength || filterLength >= static_cast<int>(filter.size()) - 1) {
@@ -1604,9 +1605,9 @@ CASE_WM_CTLCOLOR_SET:
                     std::wstring result = L"\"";
                     result += command;
                     result += L"\"";
-                    if (args[0]) {
+                    if (!args.empty()) {
                         result += L" ";
-                        result += args.c_str(); // c_str() cuts at the terminator; the buffer is padded
+                        result += args;
                     }
                     if (result.size() > CMDLN_LENGTH_LIMIT) {
                         return ERROR_INSUFFICIENT_BUFFER;
@@ -5196,7 +5197,7 @@ void DialogFileBrowse(HWND hwnd)
         if (exe.empty()) { exe.assign(Constants.FileBrowserMiniPath); }
         if (Path_IsRelativePath(exe.c_str())) {
             std::wstring browser(Paths.ModuleDirectory);
-            Path_AppendText(browser, exe.c_str());
+            Path_AppendText(browser, exe);
             if (IsExistingFile(Path_GetFileAttributesPath(browser.c_str()))) { exe.swap(browser); }
         }
         if (!Paths.CurrentFile.empty()) {
@@ -5532,7 +5533,7 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
 
         // search directory
         std::wstring_view const searchDir = !Paths.CurrentFile.empty()
-            ? Path_DirectoryViewText(Paths.CurrentFile.c_str()) : std::wstring_view(Paths.WorkingDirectory.c_str()); // c_str() cuts at an embedded NUL
+            ? Path_DirectoryViewText(Paths.CurrentFile.c_str()) : std::wstring_view(Paths.WorkingDirectory).substr(0, Paths.WorkingDirectory.find(L'\0'));
         std::wstring params;
         _PrepareGrepWinArguments(bIsPortableApps, iniWritten, options.c_str(),
             searchPattern, grepWinIniPath.c_str(), searchDir, params);
@@ -5584,7 +5585,7 @@ void DialogAdminExe(HWND hwnd, bool bExecInstaller)
     bool found = (error == ERROR_SUCCESS);
     if (error != ERROR_SUCCESS && error != ERROR_INSUFFICIENT_BUFFER) {
         if (Path_GetAppDirectoryText(exe) && !exe.empty()) {
-            Path_AppendText(exe, tool.c_str());
+            Path_AppendText(exe, tool);
             found = IsExistingFile(Path_GetFileAttributesPath(exe.c_str()));
             error = ERROR_SUCCESS;
         }

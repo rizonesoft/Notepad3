@@ -520,11 +520,12 @@ static std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, b
         if (Settings.SearchByClipboardIfEmpty) {
             EditGetClipboardW(buffer.data(), buffer.size());
         }
-        if (buffer[0] == L'\0') {
+        buffer.resize(wcslen(buffer.c_str()));
+        if (buffer.empty()) {
             buffer = MRU_Enum(Globals.pMRUfind, 0);
             if (buffer.size() > static_cast<size_t>(FNDRPL_BUFFER)) { buffer.resize(FNDRPL_BUFFER); }
         }
-        find.assign(buffer.c_str()); // c_str() cuts at the terminator; the buffer is padded
+        find.swap(buffer);
     }
     if (find.empty()) {
         if (failed) {

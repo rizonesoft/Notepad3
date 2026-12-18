@@ -4411,7 +4411,7 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
             continue;
         }
         std::wstring file(directory);
-        Path_AppendText(file, name.c_str());
+        Path_AppendText(file, name);
         // Never delete our own currently-loaded snapshot.
         if (Path_StrgComparePathText(file.c_str(), Paths.CurrentFile.c_str(), Paths.ModuleDirectory.c_str(), true, Settings.ResolveToUNCPaths) != 0) {
             (void)Path_DeleteFilePath(file.c_str()); // best effort: the next sweep tries again
