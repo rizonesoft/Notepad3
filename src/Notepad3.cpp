@@ -9822,7 +9822,7 @@ void HandleDWellStartEnd(const DocPos position, const UINT uid)
 //
 //  _IsLikelyBarePath()
 //
-//  Pure prefix-shape check mirroring HYPLNK_REGEX_FILEREF's three arms:
+//  Pure prefix-shape check mirroring s_pFileRefRegEx's three arms (Edit.cpp):
 //  drive letter, UNC `\\…`, or relative `.\` / `..\` (forward slashes too).
 //  Does NOT verify the path exists or follows the full token grammar — used
 //  only to decide hyperlink-click routing.
@@ -9920,7 +9920,7 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
             lineNum = std::clamp<int>(lineNum, 0, INT_MAX);
 
             // A bare Windows path that didn't go through PathCreateFromUrlW.
-            // Detected by the file-ref indicator regex (HYPLNK_REGEX_FILEREF).
+            // Detected by the file-ref indicator regex (s_pFileRefRegEx in Edit.cpp).
             bool const isFileScheme = UrlIsFileUrl(szTextW);
             bool const isBarePath = !isFileScheme && _IsLikelyBarePath(szTextW);
 

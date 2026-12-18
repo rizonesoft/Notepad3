@@ -73,7 +73,7 @@ static char AutoCompleteFillUpChars[64] = { '\0' };
 static bool s_ACFillUpCharsHaveNewLn = false;
 
 // Default Codepage and Character Set
-#define W_AUTOC_WORD_ANSI1252 L"#$%&@0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyzÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ"
+static constexpr wchar_t W_AUTOC_WORD_ANSI1252[] = L"#$%&@0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyzÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿ";
 static char AutoCompleteWordCharSet[ANSI_CHAR_BUFFER] = { L'\0' };
 
 
@@ -116,14 +116,13 @@ static LPCWSTR const s_pUnicodeRegEx = L"(\\\\[uU|xX]([0-9a-fA-F]){4}|\\\\[xX]([
 // Leading lookbehind prevents accidental matches inside identifiers (e.g. a
 // stray `xC:\foo:42` wouldn't start at the `C`). Body chars exclude the
 // token-boundary set [\s'`"<>|*,;].
-#define HYPLNK_REGEX_FILEREF "(?<![A-Za-z0-9_])"\
-                             "(?:[A-Za-z]:[\\\\/]|\\\\\\\\[^\\s\\\\/]+\\\\[^\\s\\\\/]+\\\\|\\.{1,2}[\\\\/])"\
-                             "[^\\s'`\"<>|*,;]+"\
-                             "(?::\\d+(?::\\d+)?|\\(\\d+\\))"
+static constexpr wchar_t s_pFileRefRegEx[] = L"(?<![A-Za-z0-9_])"
+                                              L"(?:[A-Za-z]:[\\\\/]|\\\\\\\\[^\\s\\\\/]+\\\\[^\\s\\\\/]+\\\\|\\.{1,2}[\\\\/])"
+                                              L"[^\\s'`\"<>|*,;]+"
+                                              L"(?::\\d+(?::\\d+)?|\\(\\d+\\))";
 
 static LPCSTR const s_pUrlRegExA = HYPLNK_REGEX_FULL;
 static LPCWSTR const s_pUrlRegEx = _W(HYPLNK_REGEX_FULL);
-static LPCWSTR const s_pFileRefRegEx = _W(HYPLNK_REGEX_FILEREF);
 
 // ----------------------------------------------------------------------------
 
@@ -3502,9 +3501,9 @@ void EditCopyMultiSelection(HWND hwnd)
 //
 //  EditModifyLines()
 //
-#define EXPR_BEG  "${"
-#define EXPR_BEG0 "${0"
-#define EXPR_END  "}"
+static constexpr char EXPR_BEG[]  = "${";
+static constexpr char EXPR_BEG0[] = "${0";
+static constexpr char EXPR_END[]  = "}";
 
 // Keep C++ expression owners outside the function containing the SEH undo guard.
 static void _EditModifyLinesImpl(const PENCLOSESELDATA pEnclData, DocPos iResetPos,
@@ -3547,8 +3546,8 @@ static void _EditModifyLinesImpl(const PENCLOSESELDATA pEnclData, DocPos iResetP
 
     char  mszTinyExprPre[ENCLDATA_SIZE] = { '\0' };
     char  mszTinyExprPost[ENCLDATA_SIZE] = { '\0' };
-    const char* const teErrMsgPreFmt = EXPR_BEG "%s%s<???>" EXPR_END;  // TE_INT_FMT
-    const char* const teErrMsgPostFmt = EXPR_BEG "%s%s<???>" EXPR_END; // TE_INT_FMT
+    const char* const teErrMsgPreFmt = "${%s%s<???>}";  // TE_INT_FMT
+    const char* const teErrMsgPostFmt = "${%s%s<???>}"; // TE_INT_FMT
     char mszTEMsgPre[ENCLDATA_SIZE + 32] = { '\0' };
     char mszTEMsgPost[ENCLDATA_SIZE + 32] = { '\0' };
 
@@ -5568,14 +5567,14 @@ using FNSTRLOGCMP = int (*)(const wchar_t*, const wchar_t*);
 
 // ----------------------------------------------------------------------------
 
-int CmpStd(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpStd(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      StrCompareLinguistic(s1->pwszSortEntry, s2->pwszSortEntry, SORT_STRINGSORT);
     return (cmp) ? cmp : StrCompareLinguistic(s1->pwszLine, s2->pwszLine, SORT_STRINGSORT);
 }
 
 
-int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      StrCompareLinguistic(s1->pwszSortEntry, s2->pwszSortEntry, SORT_STRINGSORT | NORM_IGNORECASE);
     return (cmp) ? cmp : StrCompareLinguistic(s1->pwszLine, s2->pwszLine, SORT_STRINGSORT | NORM_IGNORECASE);
@@ -5583,7 +5582,7 @@ int CmpStdI(const SORTLINE* s1, const SORTLINE* s2)
 
 // ----------------------------------------------------------------------------
 
-int CmpLexicographical(const SORTLINE* s1, const SORTLINE* s2)
+static int CmpLexicographical(const SORTLINE* s1, const SORTLINE* s2)
 {
     int const cmp =      wcscmp_s(s1->pwszSortEntry, s2->pwszSortEntry);
     return (cmp) ? cmp : wcscmp_s(s1->pwszLine, s2->pwszLine);
@@ -5610,7 +5609,7 @@ static int _CmpLinguisticI(const wchar_t* s1, const wchar_t* s2)
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
+static int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
 {
     bool const hasLine1 = line1 && StrIsNotEmpty(line1->pwszLine);
     bool const hasLine2 = line2 && StrIsNotEmpty(line2->pwszLine);
@@ -5674,7 +5673,7 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
 
     bool bLastDup = false;
     for (DocLn i = 0; i < iLineCount; ++i) {
-        if (pLines[i].pwszLine && ((iSortFlags & SORT_SHUFFLE) || StrIsNotEmpty(pLines[i].pwszLine))) {
+        if (pLines[i].pwszLine && pLines[i].pszLine && ((iSortFlags & SORT_SHUFFLE) || StrIsNotEmpty(pLines[i].pwszLine))) {
             bool bDropLine = false;
             if (!(iSortFlags & SORT_SHUFFLE)) {
                 if (iSortFlags & SORT_UNITEDUP || iSortFlags & SORT_REMDUP || iSortFlags & SORT_UNIQUNIQ) {
@@ -6080,7 +6079,7 @@ void EditGetExcerpt(HWND hwnd, LPWSTR lpszExcerpt, DWORD cchExcerpt)
 void EditClearAllBookMarks(HWND hwnd)
 {
     UNREFERENCED_PARAMETER(hwnd);
-    int const bitmask = OCCURRENCE_MARKER_BITMASK();
+    constexpr int bitmask = OCCURRENCE_MARKER_BITMASK();
     DocLn const line = SciCall_MarkerNext(0, bitmask);
     if (line >= 0) {
         // 1st press: clear all occurrences marker
@@ -7677,7 +7676,7 @@ std::wstring EditGetBookmarkList(HWND hwnd)
     UNREFERENCED_PARAMETER(hwnd);
     std::wstring bookMarks;
     WCHAR tchLine[32];
-    int const bitmask = BOOKMARK_BITMASK();
+    constexpr int bitmask = BOOKMARK_BITMASK();
     DocLn iLine = 0;
     do {
         iLine = SciCall_MarkerNext(iLine, bitmask);
@@ -7915,7 +7914,7 @@ void EditBookmarkPrevious(HWND hwnd, DocLn iLine)
 void EditBookmarkToggle(HWND hwnd, const DocLn ln, const int modifiers)
 {
     UNREFERENCED_PARAMETER(hwnd);
-    int const all = ALL_MARKERS_BITMASK();
+    constexpr int all = ALL_MARKERS_BITMASK();
     int const bitmask = SciCall_MarkerGet(ln) & all;
     bool const bookmark = static_cast<bool>(bitmask & BOOKMARK_BITMASK());
     if (bookmark) {
@@ -7947,7 +7946,7 @@ void EditBookmarkToggle(HWND hwnd, const DocLn ln, const int modifiers)
 #define FOLD_CHILDREN SCMOD_CTRL
 #define FOLD_SIBLINGS SCMOD_SHIFT
 
-inline bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
+static bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
 {
     bool const fExpanded = SciCall_GetFoldExpanded(ln);
     if ((action == FOLD_ACTION::SNIFF) || ((action == FOLD_ACTION::FOLD) && fExpanded) || ((action == FOLD_ACTION::EXPAND) && !fExpanded)) {
@@ -7958,7 +7957,7 @@ inline bool _FoldToggleNode(const DocLn ln, const FOLD_ACTION action)
 }
 
 
-void EditFoldPerformAction(DocLn ln, int mode, FOLD_ACTION action)
+static void EditFoldPerformAction(DocLn ln, int mode, FOLD_ACTION action)
 {
     if (action == FOLD_ACTION::SNIFF) {
         action = SciCall_GetFoldExpanded(ln) ? FOLD_ACTION::FOLD : FOLD_ACTION::EXPAND;

@@ -23,7 +23,7 @@ try {
     if ($LASTEXITCODE -ne 42) { throw "TinyExpr out-of-memory check failed (exit $LASTEXITCODE)" }
 
     $edit = Get-Content -LiteralPath (Join-Path $root 'src\Edit.cpp') -Raw
-    $start = $edit.IndexOf('#define EXPR_BEG  "${"')
+    $start = $edit.IndexOf('static constexpr char EXPR_BEG[]  = "${";')
     $end = $edit.IndexOf('//  EditIndentBlock()', $start)
     if ($start -lt 0 -or $end -lt 0) { throw 'Missing EditModifyLines source' }
     $section = $edit.Substring($start, $end - $start)
