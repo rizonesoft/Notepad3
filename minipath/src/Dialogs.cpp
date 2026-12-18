@@ -28,7 +28,6 @@
 #include <commdlg.h>
 #include <shobjidl.h>
 #include <strsafe.h>
-#include <pathcch.h>
 #include <algorithm>
 #include "minipath.h"
 #include "dlapi.h"

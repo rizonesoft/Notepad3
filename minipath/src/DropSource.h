@@ -17,6 +17,8 @@
 #ifndef METAPATH_DROPSOURCE_H_
 #define METAPATH_DROPSOURCE_H_
 
+#include <ole2.h>
+
 class CDropSource : public IDropSource
 {
 public:
