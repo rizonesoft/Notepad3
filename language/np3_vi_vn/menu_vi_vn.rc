@@ -165,7 +165,7 @@ BEGIN
         MENUITEM "Xử lý Undo khi phân chia tại dòng(&X)",      IDM_VIEW_SPLIT_UNDOTYPSEQ_LNBRK
         MENUITEM SEPARATOR
         MENUITEM "Cắt(&T)\tCtrl+X",                       IDM_EDIT_CUT
-        POPUP "Sao chép...(&C)"
+        POPUP "Sao chép(&C)..."
         BEGIN
             MENUITEM "Sao chép(&C)\tCtrl+C",                  IDM_EDIT_COPY
             MENUITEM "Sao chép tất cả(&L)\tAlt+C",            IDM_EDIT_COPYALL

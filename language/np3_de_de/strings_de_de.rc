@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Fehler beim Laden ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Fehler beim Speichern ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Der Dateipfad ""%s"" existiert nicht mehr.\nPfad neu anlegen und Datei speichern?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "Die Datei ist UTF-32-kodiert. Sie wurde in UTF-8 umgewandelt und wird als UTF-8 gespeichert."
+    IDS_MUI_WARN_UTF32_CONVERTED  "Die Datei ist UTF-32-kodiert. Sie wurde in UTF-8 umgewandelt und wird als UTF-8 gespeichert"
     IDS_MUI_ERR_DLG_FORMAT  "Fehler '%s', weil:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Es wurde kein Datei-Browser Plugin gefunden\nDas MiniPath Datei-Browser Plugin kann hier herunter geladen werden: https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Es wurde kein Datei-Inhaltsuche Tool gefunden\nDas grepWin Portable Datei-Inhaltsuche Tool kann hier herunter geladen werden: https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Es wurde kein Datei-Inhaltsuche Tool gefunden\nBitte die neueste Version von grepWinPortable in der PortableApps Platform installieren."
+                            "Es wurde kein Datei-Inhaltsuche Tool gefunden\nBitte die neueste Version von grepWinPortable in der PortableApps Platform installieren"
     IDS_MUI_ERR_MRUDLG      "Keine Zugriff auf die selektierte Datei!\nSoll dieser Eintrag aus der Liste entfernt werden?"
     IDS_MUI_ERR_CREATELINK  "Fehler beim Erzeugen der Desktop Verknüpfung"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Es wurde keine Konfigurationsdatei gefunden\nUm die Veränderungen der Stilanpassungen zu behalten, sollten die Einstellungen gespeichert werden (F7) oder über die Schematakonfiguration (Ctrl+F12) exportiert werden"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL     "Fehler beim Export der Stil Einstellungen nach ""%s"""
     IDS_MUI_REGEX_INVALID   "Fehler bei der Evaluierung des regulären Ausdrucks (RegEx), der Ausruck ist ungültig!"
     IDS_MUI_DROP_NO_FILE    "Es wurde kein gültiger Dateiname erkannt. Falls aus einer 32-bit Applikation gedropped wurde, dann versuche die Datei auf die Werkzeugleiste zu ziehen"
-    IDS_MUI_DROP_CAP_EXCEEDED "Es wurden mehr Dateien abgelegt als zulässig (%i). Erhöhe bei Bedarf Settings2.MaxFileDropInstances."
+    IDS_MUI_DROP_CAP_EXCEEDED "Es wurden mehr Dateien abgelegt als zulässig (%i). Erhöhe bei Bedarf Settings2.MaxFileDropInstances"
     IDS_MUI_MRU_OPEN_FOLDER  "Ordner der Datei öffnen"
     IDS_MUI_MRU_BROWSE_RENAMED "&Nach umbenannter oder verschobener Datei suchen..."
     IDS_MUI_MRU_COPY_FULLPATH "Vollständigen &Pfad kopieren"

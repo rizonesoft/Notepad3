@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Kesalahan memuat ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Kesalahan menyimpan ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Jalur untuk ""%s"" sudah tidak ada.\nBuat ulang jalur dan simpan file?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Kesalahan pada '%s', penyebab:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Tidak ditemukan plugin penelusuran berkas\nPlugin penelusuran berkas MiniPath dapat diunduh di https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Tidak ditemukan plugin pencarian berkas\nPlugin pencarian berkas grepWin Portable dapat diunduh di https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Plugin pencarian file tidak ditemukan\nInstal versi terbaru grepWinPortable di platform PortableApps."
+                            "Plugin pencarian file tidak ditemukan\nInstal versi terbaru grepWinPortable di platform PortableApps"
     IDS_MUI_ERR_MRUDLG      "Tidak ada akses ke berkas yang dipilih!\nApakah Anda ingin menghapusnya dari daftar?"
     IDS_MUI_ERR_CREATELINK  "Kesalahan saat membuat pintasan Desktop"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Tidak ada berkas konfigurasi yang ditemukan\nUntuk menyimpan gaya tampilan, simpan pengaturan sekarang (F7) atau kembali ke konfigurasi skema dan ekspor gaya tampilan (Ctrl+F12)"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Kesalahan mengekspor pengaturan gaya ke ""%s"""
     IDS_MUI_REGEX_INVALID    "Kesalahan mengevaluasi ekspresi reguler. Ekspresi tidak valid!"
     IDS_MUI_DROP_NO_FILE     "Tidak ada nama berkas yang valid diambil\nJika telah lepas dari penggunaan aplikasi 32-bit,\nsilahkan seret berkas dan lepaskan ke bilah alat Notepad3"
-    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed."
+    IDS_MUI_DROP_CAP_EXCEEDED "Dropped more files than the configured limit (%i). Increase Settings2.MaxFileDropInstances if needed"
     IDS_MUI_MRU_OPEN_FOLDER  "Open Containing &Folder"
     IDS_MUI_MRU_BROWSE_RENAMED "&Browse for Renamed or Moved File..."
     IDS_MUI_MRU_COPY_FULLPATH "Copy Full &Path"

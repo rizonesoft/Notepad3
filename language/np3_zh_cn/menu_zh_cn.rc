@@ -165,7 +165,7 @@ BEGIN
         MENUITEM "换行时重定撤销操作边界(&J)",     IDM_VIEW_SPLIT_UNDOTYPSEQ_LNBRK
         MENUITEM SEPARATOR
         MENUITEM "剪切(&T)\tCtrl+X",                          IDM_EDIT_CUT
-        POPUP "复制...(&C)"
+        POPUP "复制(&C)..."
         BEGIN
             MENUITEM "复制(&C)\tCtrl+C",                          IDM_EDIT_COPY
             MENUITEM "全部复制(&L)\tAlt+C",                       IDM_EDIT_COPYALL

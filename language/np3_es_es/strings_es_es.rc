@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Error cargando ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Error guardando ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "La ruta para ""%s"" ya no existe.\n¿Recrear la ruta y guardar el archivo?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "El archivo está codificado en UTF-32. Se ha convertido a UTF-8 y se guardará en UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "El archivo está codificado en UTF-32. Se ha convertido a UTF-8 y se guardará en UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Error '%s', causa:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "No se encontró plug-in para el navegador de archivos\nEl plug-in de navegador de archivos MiniPath se puede descargar desde https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "No se encontró plug-in de búsqueda de archivos\nEl plug-in grepWin Portable de búsqueda de archivos se puede descargar desde https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "No se encontró ningún complemento de búsqueda de archivos.\nInstale la última versión de grepWinPortable en PortableApps Platform."
+                            "No se encontró ningún complemento de búsqueda de archivos.\nInstale la última versión de grepWinPortable en PortableApps Platform"
     IDS_MUI_ERR_MRUDLG      "¡No hay acceso al archivo seleccionado!\n¿Desea eliminarlo de la lista?"
     IDS_MUI_ERR_CREATELINK  "Error al crear el enlace de escritorio"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "El archivo de configuración es de sólo lectura: ¿ignorar y anular la configuración?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "El archivo de configuración ""%s"" ya contiene ajustes. ¿Deseas sustituirlos por los ajustes actuales?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "Notepad3 con privilegios elevados no ha confirmado la carga del documento. El documento permanece abierto aquí; su copia sigue en ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Ningún archivo de configuración existente encontrado\nPara mantener los cambios de estilo, guardar la configuración ahora (F7) o volver a la configuración del esquema (Ctrl+F12) y exportar sus estilos"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Error al exportar la configuración de estilo a ""%s"""
     IDS_MUI_REGEX_INVALID    "Error al evaluar la expresión regular. ¡La expresión es inválida!"
     IDS_MUI_DROP_NO_FILE     "No se recuperó un nombre de archivo válido\nSi se usa una aplicación de 32 bits,\nintente arrastrar el archivo a la barra de herramientas Notepad3"
-    IDS_MUI_DROP_CAP_EXCEEDED "Se han eliminado más archivos de los que permite el límite configurado (%i). Aumente el valor de Settings2.MaxFileDropInstances si es necesario."
+    IDS_MUI_DROP_CAP_EXCEEDED "Se han eliminado más archivos de los que permite el límite configurado (%i). Aumente el valor de Settings2.MaxFileDropInstances si es necesario"
     IDS_MUI_MRU_OPEN_FOLDER  "Abrir la carpeta &contenedora"
     IDS_MUI_MRU_BROWSE_RENAMED "&Buscar el archivo renombrado o movido..."
     IDS_MUI_MRU_COPY_FULLPATH "Copiar la ruta com&pleta"
@@ -338,7 +338,7 @@ Opciones:\r\n\
 /t\tEstablecer el título de la ventana\r\n\
 /i\tComenzar como un icono de la barra de tareas\r\n\
 /o\tVentana siempre visible\r\n\
-/f\tEspecificar archivo ini (/fx exe-relative, /f0 no ini-file)\r\n\
+/f\tEspecificar archivo ini (/fx relativo al exe, /f0 no ini-file)\r\n\
 /u\tLanzar con privilegios elevados\r\n\
 /v\tImprimir el archivo inmediatamente y salir\r\n\
 /vd\tImprimir archivo (abrir el cuadro de diálogo de la impresora)\r\n\

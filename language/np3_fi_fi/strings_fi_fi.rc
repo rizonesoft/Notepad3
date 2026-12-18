@@ -129,12 +129,12 @@ BEGIN
     IDS_MUI_ERR_LOADFILE    "Virhe ladattaessa ""%s"""
     IDS_MUI_ERR_SAVEFILE    "Virhe tallennettaessa ""%s"""
     IDS_MUI_ERR_PATHNOTFOUND "Polkua ""%s"" ei ole enää olemassa.\nLuodaanko polku ja tallennetaan tiedosto?"
-    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8."
+    IDS_MUI_WARN_UTF32_CONVERTED  "The file is UTF-32 encoded. It was converted to UTF-8 and will be saved as UTF-8"
     IDS_MUI_ERR_DLG_FORMAT  "Virhe '%s', syy:\n%s(ID:%d)\n"
     IDS_MUI_ERR_BROWSE      "Tiedostoselaimen laajennusta ei löytynyt\nMiniPath-tiedostoselaimen laajennuksen voi ladata osoitteesta https://rizonesoft.com"
     IDS_MUI_ERR_GREPWIN     "Tiedostonhakulaajennusta ei löytynyt\ngrepWin Portable-tiedostonhakulaajennuksen voi ladata osoitteesta https://github.com/stefankueng/grepWin/releases"
     IDS_MUI_ERR_GREPWIN_PORTAPPS
-                            "Tiedostonhakulaajennusta ei löytynyt\nAsenna grepWinPortablen uusin versio PortableApps-alustalle."
+                            "Tiedostonhakulaajennusta ei löytynyt\nAsenna grepWinPortablen uusin versio PortableApps-alustalle"
     IDS_MUI_ERR_MRUDLG      "Valittuun tiedostoon ei ole pääsyä!\nTahdotko poistaa sen luettelosta?"
     IDS_MUI_ERR_CREATELINK  "Virhe työpöytälinkin luomisessa"
     IDS_MUI_ERR_PREVWINDISABLED
@@ -191,7 +191,7 @@ BEGIN
     IDS_MUI_INIFILE_OVERWRITE
                             "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s""."
+                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Olemassa olevaa määritystiedostoa ei löytynyt\nJos haluat säilyttää tyylimuutoksesi, tallenna asetukset nyt (F7) tai palaa järjestelmämääritykseen (Ctrl+F12) ja vie tyylisi"
 END
@@ -203,7 +203,7 @@ BEGIN
     IDS_MUI_EXPORT_FAIL      "Virhe tyyliasetusten viemisessä kohteeseen ""%s"""
     IDS_MUI_REGEX_INVALID    "Virhe säännöllisen lausekkeen käytössä. Lauseke on virheellinen!"
     IDS_MUI_DROP_NO_FILE     "Kelvollista tiedostonimeä ei saatu\nJos pudotat tiedoston 32-bittisestä sovelluksesta, vedä ja pudota se Notepad3:n työkalupalkkiin"
-    IDS_MUI_DROP_CAP_EXCEEDED "Tiedostoja pudotettu enemmän kuin määritetty raja (%i). Lisää tarvittaessa asetusta Asetukset2. MaxFileDropInstances."
+    IDS_MUI_DROP_CAP_EXCEEDED "Tiedostoja pudotettu enemmän kuin määritetty raja (%i). Lisää tarvittaessa asetusta Asetukset2. MaxFileDropInstances"
     IDS_MUI_MRU_OPEN_FOLDER  "Open Containing &Folder"
     IDS_MUI_MRU_BROWSE_RENAMED "&Browse for Renamed or Moved File..."
     IDS_MUI_MRU_COPY_FULLPATH "Copy Full &Path"
