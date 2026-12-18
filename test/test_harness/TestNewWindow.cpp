@@ -31,9 +31,6 @@ static std::wstring launchedArguments;
 static std::wstring launchedDirectory;
 static ULONG launchedMask;
 static int launchedShow;
-static bool failModuleLookup;
-static bool changeModuleDuringPlacement;
-static std::wstring moduleText = L"C:\\Program Files\\Notepad3.exe";
 static DWORD reportedError;
 static int reportedErrors;
 static LPCWSTR reportedContext;
@@ -43,13 +40,11 @@ bool StrIsNotEmpty(LPCWSTR text) {
     return text && *text;
 }
 bool Path_GetModuleFilePathText(std::wstring& output) {
-    if (failModuleLookup) { return false; }
-    output = moduleText;
+    output = L"C:\\Program Files\\Notepad3.exe";
     return true;
 }
 bool FileSave(FileSaveFlags) { ++saves; return saveResult; }
 WININFO GetMyWindowPlacement(HWND, MONITORINFO*, int, bool) {
-    if (changeModuleDuringPlacement) { moduleText = L"D:\\changed\\Notepad3.exe"; }
     return { 10, 20, 800, 600, false, 110, 96 };
 }
 BOOL TestShellExecuteExW(SHELLEXECUTEINFOW* info) {
@@ -73,16 +68,6 @@ static bool TestIsLoadOnlyIniFile() { return loadOnlyIni; }
 #define ShellExecuteExW TestShellExecuteExW
 #include "NewWindow.inc"
 
-#include "TitleInfo.inc"
-static std::wstring s_wchCachedFilePath;
-#include "TitleInfoCleanup.inc"
-static std::wstring RenderTitleInfo() {
-    WCHAR szTitle[1024] = L"Notepad3";
-    LPCWSTR const pszSep = L" - ";
-#include "TitleInfoRender.inc"
-    return szTitle;
-}
-
 #include "DirListDialog.inc"
 static DirListDialog* favoriteDialog;
 static DLITEM* favoriteItem;
@@ -92,28 +77,16 @@ static int favoriteBeeps;
 static UINT favoriteMask;
 static bool favoriteCancel;
 static int favoriteDialogOpens;
-static bool openWithMode;
-static bool resolveFailure;
 static bool favoriteIsShortcut;
 static bool favoriteResolveResult;
 static int resolveCalls;
-static std::wstring* mutateDuringDialog;
-static std::wstring* mutateCurrentDuringDialog;
-static std::wstring_view Path_DirectoryViewText(LPCWSTR text) {
-    std::wstring_view const path(text);
-    auto const pos = path.find_last_of(L"\\/");
-    return path.substr(0, pos == std::wstring_view::npos ? path.size() : pos);
-}
-static void Path_GetDisplayNamePath(LPWSTR display, DWORD capacity, LPCWSTR path, LPCWSTR, bool) {
-    StringCchCopyW(display, capacity, path);
-}
 static bool Path_ResolveShortcutText(std::wstring& path) {
     ++resolveCalls;
     if (favoriteIsShortcut) {
         if (favoriteResolveResult) { path = L"C:\\target.txt"; }
         return favoriteResolveResult;
     }
-    return !resolveFailure;
+    return true;
 }
 static LONG_PTR TestFavoriteGetWindowLongPtr(HWND, int) {
     return reinterpret_cast<LONG_PTR>(favoriteDialog);
@@ -164,20 +137,12 @@ static INT_PTR ThemedDialogBoxParam(HINSTANCE, LPCWSTR, HWND hwnd, DLGPROC proc,
     favoriteDialog = reinterpret_cast<DirListDialog*>(parameter);
     favoriteItem = favoriteDialog->item;
     favoriteResult = IDCANCEL;
-    if (mutateDuringDialog) { mutateDuringDialog->assign(L"changed during dialog"); }
-    if (mutateCurrentDuringDialog) { mutateCurrentDuringDialog->assign(L"D:\\changed\\document.txt"); }
     if (!favoriteCancel) {
-        if (openWithMode) {
-            StringCchCopyW(favoriteItem->pthFileName, PATHLONG_MAX_CCH, L"C:\\Tools\\editor.exe");
-            favoriteResult = IDOK;
-        } else {
-            proc(hwnd, WM_COMMAND, IDOK, 0);
-        }
+        proc(hwnd, WM_COMMAND, IDOK, 0);
     }
     return favoriteResult;
 }
 #include "FavoritesDlg.inc"
-#include "OpenWithDlg.inc"
 
 #define IDM_FILE_OPENFAV 11
 static bool favoriteIsDirectory;
@@ -262,63 +227,6 @@ int main()
     StringCchCopyW(Settings2.AppUserModelID, COUNTOF(Settings2.AppUserModelID), L"NP3.Test");
     saveResult = true;
 
-    CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
-    CHECK(launches == 1 && saves == 0);
-    CHECK(launchedFile == L"C:\\Program Files\\Notepad3.exe");
-    CHECK(launchedArguments == L"-appid=\"NP3.Test\" -sysmru=\"0\" -f \"C:\\Settings Folder\\Notepad3.ini\" -n -pos 10,20,800,600,96,0,110 \"C:\\Notes\\some file.txt\"");
-    CHECK(launchedDirectory == L"C:\\Work" && launchedMask == (SEE_MASK_NOASYNC | SEE_MASK_NOZONECHECKS)
-        && launchedShow == SW_SHOWNORMAL);
-
-    launches = reportedErrors = 0;
-    changeModuleDuringPlacement = true;
-    CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
-    changeModuleDuringPlacement = false;
-    CHECK(launches == 1 && launchedFile == L"C:\\Program Files\\Notepad3.exe");
-    moduleText = L"C:\\Program Files\\Notepad3.exe";
-
-    launches = reportedErrors = 0;
-    failModuleLookup = true;
-    CHECK(!DialogNewWindow(nullptr, false, nullptr, nullptr));
-    failModuleLookup = false;
-    CHECK(launches == 0 && reportedErrors == 1 && reportedError == ERROR_FILE_NOT_FOUND);
-
-    launches = saves = 0;
-    Flags.bStickyWindowPosition = true;
-    Paths.IniFile.clear();
-
-    launches = reportedErrors = 0;
-    Paths.IniFile = L"\"already quoted.ini\"";
-    file = L"\"already quoted.txt\"";
-    CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
-    CHECK(launches == 1 && launchedArguments ==
-        L"-appid=\"NP3.Test\" -sysmru=\"0\" -f \"already quoted.ini\" -n \"already quoted.txt\"");
-    // a load-only redirecting INI is not passed: the new window follows the redirect itself
-    loadOnlyIni = true;
-    CHECK(DialogNewWindow(nullptr, false, file.c_str(), nullptr));
-    CHECK(launches == 2 && launchedArguments == L"-appid=\"NP3.Test\" -sysmru=\"0\" -n \"already quoted.txt\"");
-    loadOnlyIni = false;
-
-    launches = saves = 0;
-    Flags.bSingleFileInstance = true;
-    Flags.bStickyWindowPosition = true;
-    Flags.ShellUseSystemMRU = true;
-    Paths.IniFile.clear();
-    CHECK(DialogNewWindow(nullptr, true, nullptr, nullptr));
-    CHECK(launches == 1 && saves == 1);
-    CHECK(launchedArguments == L"-appid=\"NP3.Test\" -sysmru=\"1\" -f0 -ns");
-
-    launches = saves = 0;
-    saveResult = false;
-    CHECK(!DialogNewWindow(nullptr, true, file.c_str(), nullptr));
-    CHECK(launches == 0 && saves == 1);
-
-    launches = saves = 0;
-    Flags.bStickyWindowPosition = false;
-    WININFO position{ -1, -2, 100, 200, true, 80, 144 };
-    CHECK(DialogNewWindow(nullptr, false, nullptr, &position));
-    CHECK(launches == 1 && launchedArguments ==
-        L"-appid=\"NP3.Test\" -sysmru=\"1\" -f0 -ns -pos -1,-2,100,200,144,1,80");
-
     Flags.bStickyWindowPosition = true;
 
     launches = saves = closes = 0;
@@ -346,66 +254,7 @@ int main()
     RunDroppedFile(file.c_str(), spawned);
     CHECK(launches == 2 && spawned == 1 && registeredSnapshots == 1);
 
-    CHECK(RenderTitleInfo() == L"Notepad3");
-    SetAdditionalTitleInfo(L"UTF-8");
-    AppendAdditionalTitleInfo(L" - Forced");
-    CHECK(RenderTitleInfo() == L"Notepad3 - UTF-8 - Forced");
-    SetAdditionalTitleInfo(L"other");
-    CHECK(RenderTitleInfo() == L"Notepad3 - other");
-    SetAdditionalTitleInfo(L"UTF-8 \U0001F600");
-    AppendAdditionalTitleInfo(nullptr);
-    CHECK(RenderTitleInfo() == L"Notepad3 - UTF-8 \U0001F600");
-    SetAdditionalTitleInfo(L"");
-    CHECK(RenderTitleInfo() == L"Notepad3");
-    SetAdditionalTitleInfo(nullptr);
-    CHECK(RenderTitleInfo() == L"Notepad3");
-    CleanupDlgResources();
-
-    std::wstring favorite = L"C:\\original.txt";
     favoriteSelectionType = DLE_FILE;
-    CHECK(FavoritesDlg(nullptr, favorite));
-    CHECK(favorite == L"C:\\Favorites\\example.txt");
-    CHECK(favoriteMask == (DLI_FILENAME | DLI_TYPE));
-    favorite = L"C:\\original.txt";
-    favoriteSelectionType = DLE_NONE;
-    CHECK(!FavoritesDlg(nullptr, favorite));
-    CHECK(favorite == L"C:\\original.txt" && favoriteBeeps == 1);
-    favoriteCancel = true;
-    CHECK(!FavoritesDlg(nullptr, favorite));
-    CHECK(favorite == L"C:\\original.txt");
-
-    favoriteCancel = false;
-    favoriteSelectionType = DLE_FILE;
-
-    openWithMode = true;
-    Paths.CurrentFile = L"C:\\Work\\document.txt";
-    std::wstring sourceFile = L"C:\\Work\\a document with a long filename.txt";
-    mutateDuringDialog = &sourceFile;
-    mutateCurrentDuringDialog = &Paths.CurrentFile;
-    launches = reportedErrors = resolveCalls = 0;
-    CHECK(OpenWithDlg(nullptr, sourceFile.c_str()));
-    CHECK(launchedFile == L"C:\\Tools\\editor.exe");
-    CHECK(launchedArguments == L"\"C:\\Work\\a document with a long filename.txt\"");
-    CHECK(launchedDirectory == L"C:\\Work" && launches == 1 && resolveCalls == 2);
-    mutateDuringDialog = nullptr;
-    mutateCurrentDuringDialog = nullptr;
-    CHECK(OpenWithDlg(nullptr, L"\"already quoted.txt\""));
-    CHECK(launchedArguments == L"\"already quoted.txt\"");
-    CHECK(OpenWithDlg(nullptr, nullptr) && launchedArguments == L"\"\"");
-    favoriteCancel = true;
-    launches = reportedErrors = 0;
-    CHECK(!OpenWithDlg(nullptr, L"C:\\document.txt") && launches == 0 && reportedErrors == 0);
-    favoriteCancel = false;
-    resolveFailure = true;
-    CHECK(!OpenWithDlg(nullptr, L"C:\\document.txt") && launches == 0 && reportedError == ERROR_GEN_FAILURE);
-    resolveFailure = false;
-    Paths.CurrentFile = L"C:\\a-directory-long-enough-to-allocate\\document.txt";
-    CHECK(OpenWithDlg(nullptr, L"\"quoted.txt\"") && launchedDirectory == L"C:\\a-directory-long-enough-to-allocate");
-    Paths.CurrentFile.clear();
-    CHECK(OpenWithDlg(nullptr, L"\"quoted.txt\"") && launchedDirectory.empty());
-    Paths.CurrentFile.clear();
-    openWithMode = false;
-
     favoriteLoads = favoriteBrowseCalls = reportedErrors = 0;
     favoriteIsDirectory = false;
     RunFavoriteCommand(nullptr);

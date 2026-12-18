@@ -1,5 +1,5 @@
 // What Dialogs.cpp calls in product files notepad3_tests does not link, for the dialogs suite.
-#include "Fakes.h"
+#include "DialogsFakes.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
 #include "Notepad3.h"
@@ -8,13 +8,25 @@
 FILEWATCHING_T FileWatching{};
 
 bool CreateIniFile(LPCWSTR, DWORD*) { Unexpected(__func__); }
-bool IsLoadOnlyIniFile() { Unexpected(__func__); }
-bool MRU_Delete(LPMRULIST, int) { Unexpected(__func__); }
-bool MRU_FindPath(LPMRULIST, LPCWSTR, int*) { Unexpected(__func__); }
+bool IsLoadOnlyIniFile() { return dialogs.loadOnlyIni; }
+bool MRU_Delete(LPMRULIST, int index)
+{
+    dialogs.deletedEntries.push_back(index);
+    return true;
+}
+bool MRU_FindPath(LPMRULIST, LPCWSTR, int* index)
+{
+    *index = dialogs.currentEntry;
+    return dialogs.currentEntry >= 0;
+}
 bool MRU_Load(LPMRULIST, bool) { Unexpected(__func__); }
 bool MRU_MergeSave(LPMRULIST, bool, bool, bool) { Unexpected(__func__); }
 void MRU_Save(LPMRULIST) { Unexpected(__func__); }
-bool FileSave(FileSaveFlags) { Unexpected(__func__); }
+bool FileSave(FileSaveFlags)
+{
+    ++dialogs.saves;
+    return dialogs.saveResult;
+}
 bool IsPasteBoardActive() { Unexpected(__func__); }
 void SetNotifyIconTitle(HWND) { Unexpected(__func__); }
 void ShowNotifyIcon(HWND, bool) { Unexpected(__func__); }
@@ -24,4 +36,4 @@ int Scintilla_AdjustWindowRectForDpi(LPWRECT rect, unsigned long style, unsigned
 {
     return AdjustWindowRectEx(reinterpret_cast<RECT*>(rect), style, FALSE, exStyle);
 }
-int Scintilla_GetSystemMetricsForDpi(int, unsigned) { Unexpected(__func__); }
+int Scintilla_GetSystemMetricsForDpi(int index, unsigned dpi) { return GetSystemMetricsForDpi(index, dpi); }

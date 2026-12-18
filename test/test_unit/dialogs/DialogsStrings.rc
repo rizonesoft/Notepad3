@@ -5,4 +5,7 @@ IDB_OPEN BITMAP "..\\..\\..\\res\\Open.bmp"
 STRINGTABLE
 BEGIN
     IDS_MUI_ERR_DLG_FORMAT "%s|%s|%d"
+    IDS_MUI_ERR_MRUDLG "Remove the entry?"
+    IDS_MUI_UNTITLED "Untitled"
+    IDS_MUI_FILELOCKED "<Exclusive>"
 END

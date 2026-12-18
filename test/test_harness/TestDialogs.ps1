@@ -20,89 +20,10 @@ try {
     $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars$($Architecture.Replace('x86', '32').Replace('x64', '64')).bat"
     $flags = "/nologo /utf-8 /O2 /MT /W4 /WX /DUNICODE /D_UNICODE /I`"$PSScriptRoot`""
     $internal = Get-Content -LiteralPath (Join-Path $root 'src\DialogsInternal.h') -Raw
-    $config = Get-Content -LiteralPath (Join-Path $root 'src\Config\Config.cpp') -Raw
-    $mruEnum = [regex]::Match($config, '(?ms)^int MRU_Count\(.*?^\}.*?^std::wstring MRU_Enum\(.*?^\}')
-    if (!$mruEnum.Success) { throw 'Missing MRU_Count or MRU_Enum' }
-    Set-Content -LiteralPath (Join-Path $temp 'MRUEnum.inc') -Encoding utf8 -Value $mruEnum.Value
-
-    $mruFunctions = foreach ($signature in @('void* FileMRUCreateIconInput(', 'void FileMRULookupIcon(')) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start) -replace '^static ', ''
-    }
-    $mruFree = [regex]::Match($source, '(?m)^void FileMRUFreeIconInput\([^\r\n]+')
-    if (!$mruFree.Success) { throw 'Missing FileMRUFreeIconInput' }
-    $worker = Join-Path $temp 'MRUIconWorker.cpp'
-    Set-Content -LiteralPath $worker -Encoding utf8 -Value @(
-        '#include "TestMRUIconSupport.h"',
-        ($mruFunctions -join "`n"), ($mruFree.Value -replace '^static ', '')
-    )
     $includes = "/I`"$PSScriptRoot`" /I`"$root\src`" /I`"$root\scintilla\include`" /I`"$root\lexilla`" /I`"$root\lexilla\include`""
     $workerFlags = "/nologo /utf-8 /O2 /Gy /MT /W4 /WX /DNDEBUG /DD_NP3_WIN10_DARK_MODE /DSTRICT_TYPED_ITEMIDS /DUNICODE /D_UNICODE $includes"
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $workerFlags /std:c++20 /EHa `"$worker`" /Fo:MRUIconWorker.obj && cl /c $workerFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl /c $workerFlags /std:c++20 /EHsc `"$PSScriptRoot\TestSettings.cpp`" /Fo:TestSettings.obj"
-    if ($LASTEXITCODE -ne 0) { throw 'MRU icon worker build failed' }
-
-    $mruData = [regex]::Match($source, '(?ms)^struct FileMRUDialogData \{.*?^};')
-    if (!$mruData.Success) { throw 'Missing FileMRUDialogData' }
-    if ($mruData.Success) {
-        $shellPath = [regex]::Match($source, '(?ms)^static DWORD _PathForShell\(.*?^\}')
-        if (!$shellPath.Success) { throw 'Missing _PathForShell' }
-        Set-Content -LiteralPath (Join-Path $temp 'ShellPath.inc') -Encoding utf8 -Value $shellPath.Value
-        $shellActions = foreach ($signature in @('static bool _ShellRevealInExplorer(', 'bool ShellRevealInExplorer(', 'static bool _ShellOpenFolderInExplorer(')) {
-            $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-            if ($start -lt 0) { throw "Missing $signature" }
-            $body = $source.IndexOf('{', $start)
-            $end = [regex]::Match($source.Substring($body), '(?m)^}')
-            if (!$end.Success) { throw "Missing end of $signature" }
-            $source.Substring($start, $body + $end.Index + 1 - $start)
-        }
-        Set-Content -LiteralPath (Join-Path $temp 'ShellActions.inc') -Encoding utf8 -Value ($shellActions -join "`n")
-        $mruDialogFunctions = foreach ($signature in @(
-            'static FileMRUDialogData* _FileMRU_Data(', 'static DWORD _FileMRU_ReadEntry(', 'static DWORD _FileMRU_GetSelectedPath(',
-            'static void _GetParentDirText(', 'static void _FileMRU_BeepRetry(', 'static bool _FileMRU_HandleContextCmd(',
-            'static void _FileMRU_UpdateView(', 'static void _FileMRU_HandleSelection(')) {
-            $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-            if ($start -lt 0) { throw "Missing $signature" }
-            $body = $source.IndexOf('{', $start)
-            $end = [regex]::Match($source.Substring($body), '(?m)^}')
-            if (!$end.Success) { throw "Missing end of $signature" }
-            $source.Substring($start, $body + $end.Index + 1 - $start)
-        }
-        $start = $source.IndexOf('bool FileMRUDlg(', [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw 'Missing FileMRUDlg wrapper' }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw 'Missing FileMRUDlg wrapper end' }
-        $mruWrapper = $source.Substring($start, $body + $end.Index + 1 - $start)
-        Set-Content -LiteralPath (Join-Path $temp 'MRUDialog.inc') -Encoding utf8 -Value @($mruData.Value, ($mruDialogFunctions -join "`n"), $mruWrapper)
-        & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $workerFlags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestFileMRUDialog.cpp`" MRUIconWorker.obj PathLib.obj TestSettings.obj /Fe:TestFileMRUDialog.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
-        if ($LASTEXITCODE -ne 0) { throw 'File MRU dialog test build failed' }
-        & (Join-Path $temp 'TestFileMRUDialog.exe')
-        if ($LASTEXITCODE -ne 0) { throw 'File MRU dialog tests failed' }
-    }
-
-    $titleStart = [regex]::Match($source, '(?m)^static std::wstring s_wchAdditionalTitleInfo\b')
-    if (!$titleStart.Success) { throw 'Missing additional title info' }
-    $titleEnd = $source.IndexOf('static WCHAR        s_szUntitled', $titleStart.Index, [StringComparison]::Ordinal)
-    if ($titleEnd -lt 0) { throw 'Missing additional title info end' }
-    Set-Content -LiteralPath (Join-Path $temp 'TitleInfo.inc') -Encoding utf8 -Value $source.Substring($titleStart.Index, $titleEnd - $titleStart.Index)
-    $renderStart = $source.IndexOf('    // UCHARDET', $titleEnd, [StringComparison]::Ordinal)
-    if ($renderStart -lt 0) { throw 'Missing title info rendering' }
-    $renderEnd = $source.IndexOf('    SetWindowText(hwnd, szTitle);', $renderStart, [StringComparison]::Ordinal)
-    if ($renderEnd -lt 0) { throw 'Missing title info rendering end' }
-    Set-Content -LiteralPath (Join-Path $temp 'TitleInfoRender.inc') -Encoding utf8 -Value $source.Substring($renderStart, $renderEnd - $renderStart)
-    $cleanupStart = $source.IndexOf('void CleanupDlgResources()', [StringComparison]::Ordinal)
-    if ($cleanupStart -lt 0) { throw 'Missing dialog cleanup' }
-    $cleanupBody = $source.IndexOf('{', $cleanupStart)
-    $cleanupEnd = [regex]::Match($source.Substring($cleanupBody), '(?m)^}')
-    if (!$cleanupEnd.Success) { throw 'Missing dialog cleanup end' }
-    Set-Content -LiteralPath (Join-Path $temp 'TitleInfoCleanup.inc') -Encoding utf8 -Value $source.Substring($cleanupStart, $cleanupBody + $cleanupEnd.Index + 1 - $cleanupStart)
-    $titleWindowEnd = [regex]::Match($source.Substring($titleEnd), '(?ms)^void SetWindowTitle\(.*?^\}')
-    if (!$titleWindowEnd.Success) { throw 'Missing SetWindowTitle' }
-    Set-Content -LiteralPath (Join-Path $temp 'TitleWindow.inc') -Encoding utf8 -Value $source.Substring($titleEnd, $titleWindowEnd.Index + $titleWindowEnd.Length)
+    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $workerFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl /c $workerFlags /std:c++20 /EHsc `"$PSScriptRoot\TestSettings.cpp`" /Fo:TestSettings.obj"
+    if ($LASTEXITCODE -ne 0) { throw 'Shared object build failed' }
 
     $newWindowFunctions = foreach ($signature in @('static void _PrepareNewWindowArguments(', 'bool DialogNewWindow(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
@@ -122,12 +43,6 @@ try {
     if (!$drop.Success) { throw 'Missing conditional dropped-file launch' }
     Set-Content -LiteralPath (Join-Path $temp 'NewWindowDrop.inc') -Encoding utf8 -Value $drop.Value
 
-    $openWithStart = $source.IndexOf('bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)', [StringComparison]::Ordinal)
-    if ($openWithStart -lt 0) { throw 'Missing OpenWithDlg' }
-    $openWithBody = $source.IndexOf('{', $openWithStart)
-    $openWithEnd = [regex]::Match($source.Substring($openWithBody), '(?m)^}')
-    if (!$openWithEnd.Success) { throw 'Missing OpenWithDlg end' }
-    Set-Content -LiteralPath (Join-Path $temp 'OpenWithDlg.inc') -Encoding utf8 -Value $source.Substring($openWithStart, $openWithBody + $openWithEnd.Index + 1 - $openWithStart)
     $favoriteStart = $source.IndexOf('bool FavoritesDlg(HWND hwnd, std::wstring& path)', [StringComparison]::Ordinal)
     if ($favoriteStart -lt 0) { throw 'Missing FavoritesDlg' }
     $favoriteBody = $source.IndexOf('{', $favoriteStart)
@@ -240,43 +155,6 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'New window test build failed' }
     & (Join-Path $temp 'TestNewWindow.exe')
     if ($LASTEXITCODE -ne 0) { throw 'New window tests failed' }
-
-    $appSaveStart = $source.IndexOf('bool SaveFileDlg(', [StringComparison]::Ordinal)
-    if ($appSaveStart -lt 0) { throw 'Missing save dialog functions' }
-    $appSaveBody = $source.IndexOf('{', $appSaveStart)
-    $appSaveEnd = [regex]::Match($source.Substring($appSaveBody), '(?m)^}')
-    if (!$appSaveEnd.Success) { throw 'Missing SaveFileDlg end' }
-    $appSave = $source.Substring($appSaveStart, $appSaveBody + $appSaveEnd.Index + 1 - $appSaveStart)
-    $openFunctions = foreach ($signature in @('static bool _ShowFileDialog(', 'bool OpenFileDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir)')) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    $textDialogFunctions = foreach ($name in @('FileOpenDlg', 'FileSaveDlg')) {
-        $start = $source.IndexOf("bool $name(HWND hwnd, std::wstring&", [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $name text overload" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing $name text overload end" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    Set-Content -LiteralPath (Join-Path $temp 'SaveFileDialog.inc') -Encoding utf8 -Value @(
-        ($openFunctions -join "`n"),
-        $appSave,
-        ($textDialogFunctions -join "`n")
-    )
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $workerFlags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestSaveFileDialog.cpp`" `"$PSScriptRoot\TestSaveFileDialogFakes.cpp`" PathLib.obj TestSettings.obj /Fe:TestSaveFileDialog.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'Save file dialog test build failed' }
-    & (Join-Path $temp 'TestSaveFileDialog.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'Save file dialog tests failed' }
-
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $workerFlags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestWindowTitle.cpp`" PathLib.obj TestSettings.obj /Fe:TestWindowTitle.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'Window title test build failed' }
-    & (Join-Path $temp 'TestWindowTitle.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'Window title tests failed' }
 
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $workerFlags /std:c++20 /EHa /FI`"$PSScriptRoot\TestRunPathFaults.h`" `"$root\src\PathLib.cpp`" /Fo:PathLibRun.obj && cl $workerFlags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestRunDialog.cpp`" PathLibRun.obj /Fe:TestRunDialog.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
     if ($LASTEXITCODE -ne 0) { throw 'Run dialog test build failed' }

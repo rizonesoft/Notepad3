@@ -91,8 +91,8 @@ file(GLOB notepad3_sources CONFIGURE_DEPENDS
 # The product's dialog templates, which the dialog tests open hidden.
 add_executable(notepad3_tests ${notepad3_sources} ${root}/language/np3_en_us/dialogs_en_us.rc)
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
-# As Dlapi.cpp is built: its item ID list types are distinct.
-file(GLOB dlapi_sources CONFIGURE_DEPENDS dlapi/*.cpp)
+# As Dlapi.cpp and Dialogs.cpp are built: their item ID list types are distinct.
+file(GLOB dlapi_sources CONFIGURE_DEPENDS dlapi/*.cpp dialogs/DialogsFakes.cpp)
 set_source_files_properties(${dlapi_sources} PROPERTIES COMPILE_DEFINITIONS STRICT_TYPED_ITEMIDS)
 target_link_libraries(notepad3_tests PRIVATE
     np3_helpers np3_dialogs np3_dlapi np3_muilanguage np3_inifile np3_edit np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)

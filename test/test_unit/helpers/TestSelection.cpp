@@ -221,8 +221,9 @@ TEST_CASE_METHOD(SelectionFixture, "Path_CanonicalizeWithDocAnchorText anchors t
     }
 }
 
-TEST_CASE("Path_DirectoryViewText returns the directory part", "[helpers][selection]")
+TEST_CASE("Path_DirectoryViewText returns the directory part of the path, none of a null path", "[helpers][selection]")
 {
+    CHECK(Path_DirectoryViewText(nullptr).empty());
     auto const [input, expected] = GENERATE(table<LPCWSTR, LPCWSTR>({
         { L"", L"" },
         { L"filename.txt", L"filename.txt" },
@@ -234,5 +235,7 @@ TEST_CASE("Path_DirectoryViewText returns the directory part", "[helpers][select
         { L"folder\\/file.txt", L"folder\\" },
         { L"folder \\file.txt", L"folder" },
         { L"\\\\server\\share\\folder\\file.txt", L"\\\\server\\share\\folder" } }));
-    CHECK(Path_DirectoryViewText(input) == expected);
+    std::wstring_view const directory = Path_DirectoryViewText(input);
+    CHECK(directory == expected);
+    CHECK((directory.empty() || directory.data() == input));
 }

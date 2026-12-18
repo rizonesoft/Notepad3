@@ -11,6 +11,8 @@ unsigned German() { return GetMUILanguageIndexByLocaleName(L"de-DE"); }
 TEST_CASE("The settings bridges read the settings structures", "[muilanguage]")
 {
     ResetMuiLanguageFakes();
+    SETTINGS_T const settings = Settings;
+    SETTINGS2_T const settings2 = Settings2;
     CHECK(Settings.DarkModeHiglightContrast == 0);
     CHECK_FALSE(Settings.DialogsLayoutRTL);
     CHECK_FALSE(Settings.MuteMessageBeep);
@@ -25,6 +27,8 @@ TEST_CASE("The settings bridges read the settings structures", "[muilanguage]")
     CHECK(GetModeBtnfaceColor(true) == 0x445566);
     CHECK(Settings2.DarkModeTxtColor == 0x778899);
     CHECK(LargeIconDPI() == 144);
+    Settings = settings;
+    Settings2 = settings2;
 }
 
 TEST_CASE("The language tables agree and are looked up by locale name", "[muilanguage]")
