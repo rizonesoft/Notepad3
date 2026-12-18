@@ -13,6 +13,7 @@
 *                                                                             *
 *                                                                             *
 *******************************************************************************/
+#include "TargetVersion.h"
 #include "Helpers.h"
 
 #include <commctrl.h>

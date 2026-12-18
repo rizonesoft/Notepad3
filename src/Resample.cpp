@@ -5,6 +5,7 @@
 
 #define _USE_MATH_DEFINES
 
+#include "TargetVersion.h"
 #include <cmath>
 #include <cassert>
 #include "Helpers.h"

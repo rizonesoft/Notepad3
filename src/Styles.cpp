@@ -14,6 +14,7 @@
 *                                                                             *
 *                                                                             *
 *******************************************************************************/
+#include "TargetVersion.h"
 #include "Helpers.h"
 
 #include <cassert>

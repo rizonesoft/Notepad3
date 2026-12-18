@@ -16,6 +16,7 @@
 #ifndef _NP3_INIFILE_H_
 #define _NP3_INIFILE_H_
 
+#include "../TargetVersion.h"
 #include <windows.h>
 #include <string>
 

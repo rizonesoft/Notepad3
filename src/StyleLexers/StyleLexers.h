@@ -3,6 +3,7 @@
 
 // ----------------------------------------------------------------------------
 
+#include "../TargetVersion.h"
 #include <assert.h>
 
 #include "resource.h"

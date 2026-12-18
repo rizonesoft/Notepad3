@@ -14,6 +14,7 @@
 *******************************************************************************/
 #pragma once
 
+#include "TargetVersion.h"
 #include <windows.h>
 #include <climits>
 #include <cwchar>

@@ -14,6 +14,7 @@
 *                                                                             *
 *******************************************************************************/
 
+#include "TargetVersion.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 
 #include <algorithm>

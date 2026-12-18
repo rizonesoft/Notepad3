@@ -16,6 +16,7 @@
 *                                                                             *
 *******************************************************************************/
 
+#include "TargetVersion.h"
 #include <shlobj.h>
 #include <shellapi.h>
 #include <propkey.h>

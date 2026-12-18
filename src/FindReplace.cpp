@@ -15,6 +15,7 @@
 *******************************************************************************/
 
 
+#include "TargetVersion.h"
 #include <algorithm>
 #include <string>
 #include <utility>

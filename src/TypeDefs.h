@@ -13,17 +13,7 @@
 *                                                                             *
 *******************************************************************************/
 
-#include <sdkddkver.h>
-
-#ifndef _WIN32_WINNT
-#define _WIN32_WINNT _WIN32_WINNT_WIN10
-#endif
-#ifndef WINVER
-#define WINVER _WIN32_WINNT_WIN10
-#endif
-#ifndef NTDDI_VERSION
-#define NTDDI_VERSION NTDDI_WIN10_RS5
-#endif
+#include "TargetVersion.h"
 
 
 #if (defined(_DEBUG) || defined(DEBUG)) && !defined(NDEBUG)
@@ -34,12 +24,6 @@
 #define NOMINMAX
 #endif
 
-#ifndef VC_EXTRALEAN
-#define VC_EXTRALEAN 1
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN 1
-#endif
 #include <windows.h>
 #include <CommCtrl.h>
 

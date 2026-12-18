@@ -17,6 +17,7 @@
 *******************************************************************************/
 
 
+#include "TargetVersion.h"
 #include "Helpers.h"
 
 #include <shellapi.h>

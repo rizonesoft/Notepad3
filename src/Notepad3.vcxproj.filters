@@ -485,6 +485,9 @@
     <ClInclude Include="VersionEx.h">
       <Filter>Resource Files</Filter>
     </ClInclude>
+    <ClInclude Include="TargetVersion.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="TypeDefs.h">
       <Filter>Header Files</Filter>
     </ClInclude>

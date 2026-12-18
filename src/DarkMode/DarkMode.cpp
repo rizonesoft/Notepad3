@@ -22,8 +22,7 @@
 #define DBG_NEW new
 #endif
 
-#define VC_EXTRALEAN 1
-#define WIN32_LEAN_AND_MEAN
+#include "../TargetVersion.h"
 #define NOMINMAX
 #include <Windows.h>
 #include <VersionHelpers.h>
