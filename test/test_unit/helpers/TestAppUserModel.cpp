@@ -5,7 +5,7 @@ namespace {
 HWND const window = reinterpret_cast<HWND>(1);
 }
 
-TEST_CASE("SetWindowAppUserModelID sets the relaunch command, display name and ID", "[appusermodel]")
+TEST_CASE("SetWindowAppUserModelID sets the relaunch command, display name and ID", "[helpers][appusermodel]")
 {
     ResetFakes();
     CHECK(SetWindowAppUserModelID(window, L"NP3.Test", L"Notepad3") == S_OK);
@@ -17,7 +17,7 @@ TEST_CASE("SetWindowAppUserModelID sets the relaunch command, display name and I
     CHECK(reportedErrors == 0);
 }
 
-TEST_CASE("SetWindowAppUserModelID skips a missing window, an empty and the default ID", "[appusermodel]")
+TEST_CASE("SetWindowAppUserModelID skips a missing window, an empty and the default ID", "[helpers][appusermodel]")
 {
     ResetFakes();
     CHECK(SetWindowAppUserModelID(nullptr, L"NP3.Test", L"Notepad3") == S_OK);
@@ -27,7 +27,7 @@ TEST_CASE("SetWindowAppUserModelID skips a missing window, an empty and the defa
     CHECK(propertyStore.releases == 0);
 }
 
-TEST_CASE("SetWindowAppUserModelID returns the ID's and the store's failure", "[appusermodel]")
+TEST_CASE("SetWindowAppUserModelID returns the ID's and the store's failure", "[helpers][appusermodel]")
 {
     ResetFakes();
     propertyStore.idResult = E_ACCESSDENIED;
@@ -41,7 +41,7 @@ TEST_CASE("SetWindowAppUserModelID returns the ID's and the store's failure", "[
     CHECK(propertyStore.releases == 1);
 }
 
-TEST_CASE("SetWindowAppUserModelID reports a missing executable after releasing the store", "[appusermodel]")
+TEST_CASE("SetWindowAppUserModelID reports a missing executable after releasing the store", "[helpers][appusermodel]")
 {
     ResetFakes();
     missingExecutable = true;
@@ -57,7 +57,7 @@ TEST_CASE("SetWindowAppUserModelID reports a missing executable after releasing 
     CHECK(propertyStore.reportedAfterRelease);
 }
 
-TEST_CASE("SetWindowAppUserModelID reports a relaunch command out of memory", "[appusermodel]")
+TEST_CASE("SetWindowAppUserModelID reports a relaunch command out of memory", "[helpers][appusermodel]")
 {
     ResetFakes();
     auto const [commandResult, idResult] = GENERATE(

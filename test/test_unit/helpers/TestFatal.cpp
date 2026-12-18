@@ -128,14 +128,14 @@ TEST_CASE("fatal handler child", "[.]")
     ExitProcess(static_cast<UINT>(RunFatalMode(mode)));
 }
 
-TEST_CASE("FatalExceptionMessage reports out of memory for bad_alloc, otherwise an internal error", "[fatal]")
+TEST_CASE("FatalExceptionMessage reports out of memory for bad_alloc, otherwise an internal error", "[helpers][fatal]")
 {
     CHECK(wcsstr(FatalExceptionMessage(std::make_exception_ptr(std::bad_alloc())), L"out of memory"));
     CHECK(wcsstr(FatalExceptionMessage(std::make_exception_ptr(std::length_error("x"))), L"internal error"));
     CHECK(wcsstr(FatalExceptionMessage(nullptr), L"internal error"));
 }
 
-TEST_CASE("An exception leaving a noexcept function reaches the handler, also on a thread that installed it", "[fatal]")
+TEST_CASE("An exception leaving a noexcept function reaches the handler, also on a thread that installed it", "[helpers][fatal]")
 {
     CHECK(RunFatalChild(L"oom") == 42);
     CHECK(RunFatalChild(L"length") == 43);
@@ -143,7 +143,7 @@ TEST_CASE("An exception leaving a noexcept function reaches the handler, also on
     CHECK(RunFatalChild(L"thread") == 42);
 }
 
-TEST_CASE("With unsaved changes the handler offers a recovery copy and names it or its failure", "[fatal]")
+TEST_CASE("With unsaved changes the handler offers a recovery copy and names it or its failure", "[helpers][fatal]")
 {
     // The window's thread answers, also for a crash on another thread.
     CHECK(RunFatalChild(L"recovered") == 44);

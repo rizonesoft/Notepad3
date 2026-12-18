@@ -1,0 +1,47 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/../test_tmp/unit/${presetName}",
+            "cacheVariables": { "CMAKE_CXX_COMPILER": "cl" },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+        },
+        { "name": "x64", "hidden": true, "inherits": "base", "architecture": { "value": "x64", "strategy": "external" } },
+        { "name": "x86", "hidden": true, "inherits": "base", "architecture": { "value": "x86", "strategy": "external" } },
+        { "name": "debug", "hidden": true, "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } },
+        { "name": "release", "hidden": true, "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
+        { "name": "asan", "hidden": true, "cacheVariables": { "NP3_SANITIZE": "ON" } },
+        { "name": "x64-debug", "inherits": [ "x64", "debug" ] },
+        { "name": "x64-release", "inherits": [ "x64", "release" ] },
+        { "name": "x86-debug", "inherits": [ "x86", "debug" ] },
+        { "name": "x86-release", "inherits": [ "x86", "release" ] },
+        { "name": "x64-asan-debug", "inherits": [ "x64", "debug", "asan" ] },
+        { "name": "x64-asan-release", "inherits": [ "x64", "release", "asan" ] },
+        { "name": "x86-asan-debug", "inherits": [ "x86", "debug", "asan" ] },
+        { "name": "x86-asan-release", "inherits": [ "x86", "release", "asan" ] }
+    ],
+    "buildPresets": [
+        { "name": "x64-debug", "configurePreset": "x64-debug" },
+        { "name": "x64-release", "configurePreset": "x64-release" },
+        { "name": "x86-debug", "configurePreset": "x86-debug" },
+        { "name": "x86-release", "configurePreset": "x86-release" },
+        { "name": "x64-asan-debug", "configurePreset": "x64-asan-debug" },
+        { "name": "x64-asan-release", "configurePreset": "x64-asan-release" },
+        { "name": "x86-asan-debug", "configurePreset": "x86-asan-debug" },
+        { "name": "x86-asan-release", "configurePreset": "x86-asan-release" }
+    ],
+    "testPresets": [
+        { "name": "base", "hidden": true, "output": { "outputOnFailure": true } },
+        { "name": "x64-debug", "inherits": "base", "configurePreset": "x64-debug" },
+        { "name": "x64-release", "inherits": "base", "configurePreset": "x64-release" },
+        { "name": "x86-debug", "inherits": "base", "configurePreset": "x86-debug" },
+        { "name": "x86-release", "inherits": "base", "configurePreset": "x86-release" },
+        { "name": "x64-asan-debug", "inherits": "base", "configurePreset": "x64-asan-debug" },
+        { "name": "x64-asan-release", "inherits": "base", "configurePreset": "x64-asan-release" },
+        { "name": "x86-asan-debug", "inherits": "base", "configurePreset": "x86-asan-debug" },
+        { "name": "x86-asan-release", "inherits": "base", "configurePreset": "x86-asan-release" }
+    ]
+}

@@ -1,7 +1,7 @@
 #include "HelpersFakes.h"
 #include <catch_amalgamated.hpp>
 
-TEST_CASE("DiagLog prefixes the message and keeps the last error", "[diagnostics]")
+TEST_CASE("DiagLog prefixes the message and keeps the last error", "[helpers][diagnostics]")
 {
     ResetFakes();
     SetLastError(ERROR_FILE_NOT_FOUND);
@@ -12,7 +12,7 @@ TEST_CASE("DiagLog prefixes the message and keeps the last error", "[diagnostics
     CHECK(debugMessage == L"Notepad3: warning \u00e4 42\n");
 }
 
-TEST_CASE("DiagLog truncates a long message to its buffer", "[diagnostics]")
+TEST_CASE("DiagLog truncates a long message to its buffer", "[helpers][diagnostics]")
 {
     ResetFakes();
     std::wstring const longMessage(4095, L'x');
@@ -22,7 +22,7 @@ TEST_CASE("DiagLog truncates a long message to its buffer", "[diagnostics]")
     CHECK(debugMessage.starts_with(L"Notepad3: "));
 }
 
-TEST_CASE("DiagLog can be called from inside its own output", "[diagnostics]")
+TEST_CASE("DiagLog can be called from inside its own output", "[helpers][diagnostics]")
 {
     ResetFakes();
     debugMessageHook = [] { DiagLog(L"nested\n"); };
@@ -31,7 +31,7 @@ TEST_CASE("DiagLog can be called from inside its own output", "[diagnostics]")
     CHECK(debugMessage == L"Notepad3: outer\n");
 }
 
-TEST_CASE("DbgLog writes only in debug builds", "[diagnostics]")
+TEST_CASE("DbgLog writes only in debug builds", "[helpers][diagnostics]")
 {
     ResetFakes();
     int evaluated = 0;

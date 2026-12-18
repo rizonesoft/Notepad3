@@ -1,7 +1,7 @@
 # Local regression tests
 
 These tests pin product behavior: encoding detection, the UCHARDET and
-TinyExpr++ integrations, INI parsing and locking, the resampler, lexer style
+TinyExpr++ integrations, INI file locking, lexer style
 layout, and directory, dialog-sorting and tooltip regressions. Module
 characterization tests for refactoring live in
 [`test\test_harness`](../test_harness/README.md). CI does not run either.

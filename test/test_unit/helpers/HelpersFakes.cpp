@@ -1,26 +1,9 @@
 #include "HelpersFakes.h"
+#include "Fakes.h"
 #include "PathLib.h"
 #include <propkey.h>
 #include <propsys.h>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
-
-GLOBALS_T Globals;
-PATHS_T Paths;
-SETTINGS_T Settings{};
-HANDLE g_hndlScintilla = nullptr;
-
-static const bool heapInitialized = [] {
-    Globals.hndlProcessHeap = GetProcessHeap();
-    return true;
-}();
-
-[[noreturn]] static void Unexpected(const char* function)
-{
-    std::fprintf(stderr, "Unexpected application stub: %s\n", function);
-    std::abort();
-}
 
 DWORD GetWindowsBuildNumber(LPDWORD, LPDWORD) { Unexpected(__func__); }
 
@@ -52,8 +35,13 @@ void SetSelectedDocument(const char* text)
     SetDocument(text, length, 0, length, 0);
 }
 
+static LRESULT DocumentScintilla(UINT message, WPARAM wparam, LPARAM lparam);
+static DWORD ReportError(LPCWSTR message, DWORD error);
+
 void ResetFakes()
 {
+    scintilla.Install(DocumentScintilla);
+    infoBoxLastError.Install(ReportError);
     document = {};
     failConversionCall = 0;
     conversionCalls = 0;
@@ -68,7 +56,7 @@ void ResetFakes()
     propertyStore = {};
 }
 
-extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT message, WPARAM wparam, LPARAM lparam)
+static LRESULT DocumentScintilla(UINT message, WPARAM wparam, LPARAM lparam)
 {
     auto const position = static_cast<DocPos>(wparam);
     switch (message) {
@@ -101,7 +89,7 @@ int WINAPI TestMultiByteToWideChar(UINT codePage, DWORD flags, LPCCH input, int 
     return MultiByteToWideChar(codePage, flags, input, inputLength, output, outputLength);
 }
 
-DWORD InfoBoxLastError(LPCWSTR message, DWORD error)
+static DWORD ReportError(LPCWSTR message, DWORD error)
 {
     if (!message || (std::wcscmp(message, L"ResolveSelectionToPath") != 0 &&
                      std::wcscmp(message, L"Path_CanonicalizeWithDocAnchor") != 0 &&

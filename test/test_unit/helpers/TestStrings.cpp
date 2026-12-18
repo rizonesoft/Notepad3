@@ -2,7 +2,7 @@
 #include <catch_amalgamated.hpp>
 #include <cstring>
 
-TEST_CASE("SplitFilePathLineColNum splits a line and column suffix", "[strings]")
+TEST_CASE("SplitFilePathLineColNum splits a line and column suffix", "[helpers][strings]")
 {
     WCHAR path[128] = L"C:\\folder\\name.c:42:7";
     int line = 0;
@@ -24,7 +24,7 @@ TEST_CASE("SplitFilePathLineColNum splits a line and column suffix", "[strings]"
     CHECK(line == 123456789);
 }
 
-TEST_CASE("SplitFilePathLineColNum leaves a path without a valid suffix unchanged", "[strings]")
+TEST_CASE("SplitFilePathLineColNum leaves a path without a valid suffix unchanged", "[helpers][strings]")
 {
     // A number beyond int is no line number.
     LPCWSTR const input = GENERATE(L"C:\\folder\\name.c:42+1", L"C:\\folder\\name.c:99999999999", L"C:\\folder\\name.c(1234567890)");
@@ -36,7 +36,7 @@ TEST_CASE("SplitFilePathLineColNum leaves a path without a valid suffix unchange
     CHECK(std::wstring(path) == input);
 }
 
-TEST_CASE("ExtractFirstArgument splits the first argument off", "[strings]")
+TEST_CASE("ExtractFirstArgument splits the first argument off", "[helpers][strings]")
 {
     WCHAR first[128];
     WCHAR rest[128];
@@ -52,7 +52,7 @@ TEST_CASE("ExtractFirstArgument splits the first argument off", "[strings]")
     CHECK(std::wstring(rest) == L"--next");
 }
 
-TEST_CASE("SlashCtrlW and UnSlashCtrlW escape control characters", "[strings]")
+TEST_CASE("SlashCtrlW and UnSlashCtrlW escape control characters", "[helpers][strings]")
 {
     WCHAR escaped[128];
     CHECK(SlashCtrlW(escaped, ARRAYSIZE(escaped), L"a\nb\tc") == 7);
@@ -68,7 +68,7 @@ TEST_CASE("SlashCtrlW and UnSlashCtrlW escape control characters", "[strings]")
     CHECK(std::wstring(shortEscaped) == L"a\\n");
 }
 
-TEST_CASE("ReadVectorFromString reads at most the vector and MIDSZ_BUFFER - 1 characters", "[strings]")
+TEST_CASE("ReadVectorFromString reads at most the vector and MIDSZ_BUFFER - 1 characters", "[helpers][strings]")
 {
     WCHAR longVector[MIDSZ_BUFFER + 8];
     for (size_t i = 0; i < ARRAYSIZE(longVector) - 1; ++i) {
@@ -82,12 +82,12 @@ TEST_CASE("ReadVectorFromString reads at most the vector and MIDSZ_BUFFER - 1 ch
     CHECK(ReadVectorFromString(longVector, allColumns, ARRAYSIZE(allColumns), 0, 100, -1, false) == MIDSZ_BUFFER / 2);
 }
 
-TEST_CASE("ContrastColor clamps dark channels to 0", "[strings]")
+TEST_CASE("ContrastColor clamps dark channels to 0", "[helpers][strings]")
 {
     CHECK(ContrastColor(RGB(0x20, 0x80, 0xE0), 2.0f) == RGB(0x00, 0x80, 0xFF));
 }
 
-TEST_CASE("Hex2Char decodes escapes and passes UTF-8 through", "[strings]")
+TEST_CASE("Hex2Char decodes escapes and passes UTF-8 through", "[helpers][strings]")
 {
     char hex[64] = "a\xc3\xa4\\x41\\u00E4\\q";
     CHECK(Hex2Char(hex, ARRAYSIZE(hex)) == 7);
@@ -97,7 +97,7 @@ TEST_CASE("Hex2Char decodes escapes and passes UTF-8 through", "[strings]")
     CHECK(std::strcmp(hex, "x") == 0);
 }
 
-TEST_CASE("StrCutIW removes every case-insensitive match", "[strings]")
+TEST_CASE("StrCutIW removes every case-insensitive match", "[helpers][strings]")
 {
     WCHAR text[32] = L"oneXXtwoXX";
     CHECK(StrCutIW(text, L"xx") == text);
@@ -108,7 +108,7 @@ TEST_CASE("StrCutIW removes every case-insensitive match", "[strings]")
     CHECK(cutTail[3] != L'S');
 }
 
-TEST_CASE("Ordinal comparisons fold case without linguistic equivalence", "[strings]")
+TEST_CASE("Ordinal comparisons fold case without linguistic equivalence", "[helpers][strings]")
 {
     CHECK(StrEqualsOrdinalI(L"Utf-8", L"UTF-8"));
     CHECK(StrEqualsOrdinalI(L"\u00E4.TXT", L"\u00C4.txt"));
@@ -128,7 +128,7 @@ TEST_CASE("Ordinal comparisons fold case without linguistic equivalence", "[stri
     CHECK_FALSE(StrEqualsAsciiI("\xC3\x84", "\xC3\xA4"));
 }
 
-TEST_CASE("The Ex conversion wrappers convert within int range", "[strings]")
+TEST_CASE("The Ex conversion wrappers convert within int range", "[helpers][strings]")
 {
     char narrow[8] = "unused";
     WCHAR wide[8] = L"unused";
@@ -140,7 +140,7 @@ TEST_CASE("The Ex conversion wrappers convert within int range", "[strings]")
 
 // Debug builds assert on an oversized input instead.
 #if defined(_WIN64) && defined(NDEBUG)
-TEST_CASE("The Ex conversion wrappers reject inputs above INT_MAX and clamp the capacity", "[strings]")
+TEST_CASE("The Ex conversion wrappers reject inputs above INT_MAX and clamp the capacity", "[helpers][strings]")
 {
     char narrow[8] = "unused";
     WCHAR wide[8] = L"unused";

@@ -49,7 +49,7 @@ DWORD CopyRequiredSize(LPCWSTR value, LPWSTR buffer, DWORD capacity)
 
 }
 
-TEST_CASE("HeapMemPtr frees on every exit and not after release", "[memory]")
+TEST_CASE("HeapMemPtr frees on every exit and not after release", "[helpers][memory]")
 {
     HANDLE const processHeap = Globals.hndlProcessHeap;
     HANDLE const heap = HeapCreate(0, 0, 0);
@@ -71,7 +71,7 @@ TEST_CASE("HeapMemPtr frees on every exit and not after release", "[memory]")
     HeapDestroy(heap);
 }
 
-TEST_CASE("ReadRequiredSizeText sizes, retries and reports errors", "[win32buffer]")
+TEST_CASE("ReadRequiredSizeText sizes, retries and reports errors", "[helpers][win32buffer]")
 {
     std::wstring text = L"unchanged";
     int calls = 0;
@@ -117,7 +117,7 @@ TEST_CASE("ReadRequiredSizeText sizes, retries and reports errors", "[win32buffe
     }
 }
 
-TEST_CASE("ReadTruncatingText grows until the text fits", "[win32buffer]")
+TEST_CASE("ReadTruncatingText grows until the text fits", "[helpers][win32buffer]")
 {
     std::wstring text = L"unchanged";
     int calls = 0;
@@ -154,7 +154,7 @@ TEST_CASE("ReadTruncatingText grows until the text fits", "[win32buffer]")
     }
 }
 
-TEST_CASE("ReadConvertedText sizes the conversion and keeps the text on failure", "[win32buffer]")
+TEST_CASE("ReadConvertedText sizes the conversion and keeps the text on failure", "[helpers][win32buffer]")
 {
     std::wstring text = L"unchanged";
     int calls = 0;

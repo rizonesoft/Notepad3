@@ -1,11 +1,9 @@
 $ErrorActionPreference = 'Stop'
 
 $architectureTests = @(
-    'TestResample.ps1'
     'TestLexerLayout.ps1'
     'TestEncodingDetection.ps1'
     'TestIniFileLock.ps1'
-    'TestSimpleIni.ps1'
     'TestTinyExpr.ps1'
     'TestUchardet.ps1'
 )

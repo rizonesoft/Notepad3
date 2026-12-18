@@ -4,24 +4,35 @@ C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
 They replace the runners of [`test_harness`](../test_harness/README.md) and
 [`test_regression`](../test_regression/README.md) one by one. CI does not run them.
 
-Each folder with a `suite.psd1` is a suite and builds one executable: the product
-sources the suite lists, each with optional compiler options and a forced include
-(the seam that redirects system calls to fakes), and every `.cpp` file in the
-folder, linked to Catch2's own `main`. Suites whose fakes differ cannot share an
-executable. `Configurations` lists the builds, `Release` by default.
+`CMakeLists.txt` builds two executables: `notepad3_tests` with every Notepad3 suite,
+and `minipath_tests`, because MiniPath defines functions of the same names as
+Notepad3. A suite is a folder; its test cases carry the folder name as their first
+tag (`[helpers][selection]`), and only a child process a test starts is hidden (`[.]`).
+Product sources build in object libraries, one per forced include (the seam that
+redirects a product file's calls to fakes). What several suites fake is in `fakes`:
+the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, which
+call the handler a suite installs. Before each test case a listener clears these
+handlers and sets the C locale; a test case sets every other fake it relies on.
+
+`CMakePresets.json` has a preset per architecture and configuration, also with
+AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored
+`test\test_tmp\unit`. CMake and Ninja come with Visual Studio: configure from a
+Developer Command Prompt of the preset's architecture, or open the folder in
+Visual Studio. ctest runs each test case in a process of its own, in the build
+directory.
 
 ```powershell
-# All suites on one architecture.
-pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x86
-# Selected suites, with Catch2 arguments such as a tag or test name filter.
-pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Suites helpers -TestArguments '[selection]'
-# Both architectures in parallel; -Sanitize builds with AddressSanitizer.
+# Debug and Release on one architecture; -Suites takes suite tags.
+pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x86 -Configuration Debug -Suites helpers
+# Both architectures in parallel; -Sanitize uses the asan presets.
 pwsh -NoProfile -File test\RunTests.ps1 -Suite unit -Sanitize
 ```
 
-Every run builds in its own directory under the ignored `test\test_tmp` and removes
-it afterwards. The compiled Catch2 object is kept in `test\test_tmp\catch2`, per
-architecture, configuration and sanitizer flags.
+In a Developer Command Prompt, after a build, a suite or any Catch2 test spec runs
+in one process, in random order:
 
-Catch2 runs test cases in random order: a test case sets every fake it relies on
-(`ResetFakes()` in a suite's fakes).
+```bat
+test\test_tmp\unit\x64-debug\notepad3_tests.exe "[helpers]"
+test\test_tmp\unit\x64-debug\notepad3_tests.exe "[selection]" --rng-seed 1
+test\test_tmp\unit\x64-debug\notepad3_tests.exe --list-tags
+```

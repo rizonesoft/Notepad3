@@ -47,7 +47,7 @@ SelectionPathKind Resolve(LPCWSTR token, std::wstring& output)
 
 }
 
-TEST_CASE("ExtractSelectionOrTokenAtCaret takes the selection or the token at the caret", "[selection]")
+TEST_CASE("ExtractSelectionOrTokenAtCaret takes the selection or the token at the caret", "[helpers][selection]")
 {
     struct Case { const char* text; DocPos length; DocPos start; DocPos end; DocPos caret; LPCWSTR expected; };
     auto const c = GENERATE(
@@ -63,7 +63,7 @@ TEST_CASE("ExtractSelectionOrTokenAtCaret takes the selection or the token at th
     CHECK(Extract() == c.expected);
 }
 
-TEST_CASE("ExtractSelectionOrTokenAtCaret reports a failed read or conversion", "[selection]")
+TEST_CASE("ExtractSelectionOrTokenAtCaret reports a failed read or conversion", "[helpers][selection]")
 {
     ResetFakes();
     SetSelectedDocument("long selection for allocation failure");
@@ -85,7 +85,7 @@ TEST_CASE("ExtractSelectionOrTokenAtCaret reports a failed read or conversion", 
     CHECK(reportedError == expectedError);
 }
 
-TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionForOpen strips the line and column and resolves the path", "[selection]")
+TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionForOpen strips the line and column and resolves the path", "[helpers][selection]")
 {
     std::string selected(MAX_PATH * 4, '\0');
     int const converted = WideCharToMultiByte(CP_UTF8, 0, exePath.c_str(), -1, selected.data(), static_cast<int>(selected.size()), nullptr, nullptr);
@@ -113,7 +113,7 @@ TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionForOpen strips the line and 
     CHECK(reportedError == ERROR_INVALID_DATA);
 }
 
-TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath resolves files and directories", "[selection]")
+TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath resolves files and directories", "[helpers][selection]")
 {
     std::wstring resolved;
     SECTION("an absolute path") {
@@ -151,7 +151,7 @@ TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath resolves files and di
     }
 }
 
-TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath falls back to stripping a malformed file URL", "[selection]")
+TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath falls back to stripping a malformed file URL", "[helpers][selection]")
 {
     std::wstring longUrl(L"file:///");
     longUrl.append(INTERNET_MAX_URL_LENGTH + 23, L'a');
@@ -165,7 +165,7 @@ TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath falls back to strippi
     CHECK(Path_StrgComparePathText(resolved.c_str(), fallback.c_str(), exeDirectory.c_str(), true, false) == 0);
 }
 
-TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath returns None for missing, empty and failed paths", "[selection]")
+TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath returns None for missing, empty and failed paths", "[helpers][selection]")
 {
     std::wstring resolved;
     SECTION("a missing file keeps its resolution") {
@@ -185,7 +185,7 @@ TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath returns None for miss
     }
 }
 
-TEST_CASE_METHOD(SelectionFixture, "Path_CanonicalizeWithDocAnchorText anchors to the document, then the working directory", "[selection]")
+TEST_CASE_METHOD(SelectionFixture, "Path_CanonicalizeWithDocAnchorText anchors to the document, then the working directory", "[helpers][selection]")
 {
     Paths.WorkingDirectory = L"C:\\different-working-directory";
     std::wstring path(L"relative.txt");
@@ -221,7 +221,7 @@ TEST_CASE_METHOD(SelectionFixture, "Path_CanonicalizeWithDocAnchorText anchors t
     }
 }
 
-TEST_CASE("Path_DirectoryViewText returns the directory part", "[selection]")
+TEST_CASE("Path_DirectoryViewText returns the directory part", "[helpers][selection]")
 {
     auto const [input, expected] = GENERATE(table<LPCWSTR, LPCWSTR>({
         { L"", L"" },
