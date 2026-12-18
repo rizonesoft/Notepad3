@@ -1184,6 +1184,7 @@
     <ClInclude Include="Dialogs.h" />
     <ClInclude Include="Dlapi.h" />
     <ClInclude Include="Edit.h" />
+    <ClInclude Include="EditInternal.h" />
     <ClInclude Include="FindReplace.h" />
     <ClInclude Include="EditRTF.h" />
     <ClInclude Include="Encoding.h" />

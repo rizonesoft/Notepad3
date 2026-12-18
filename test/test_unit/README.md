@@ -14,7 +14,8 @@ Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:
 the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, which
 call the handler a suite installs. Before each test case a listener clears these
-handlers and sets the C locale; a test case sets every other fake it relies on.
+handlers and sets the C locale; a test case sets every other fake it relies on, and
+restores a product global that other test cases read, such as `Settings.MuteMessageBeep`.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
 per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`

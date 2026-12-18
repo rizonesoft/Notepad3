@@ -28,7 +28,7 @@ function(np3_options target exceptions)
     cmake_parse_arguments(PARSE_ARGV 2 arg "" "" "INCLUDES;FORCED_INCLUDE;DEFINES")
     list(TRANSFORM arg_FORCED_INCLUDE PREPEND /FI)
     target_compile_options(${target} PRIVATE
-        "$<$<COMPILE_LANGUAGE:CXX>:${exceptions};/utf-8;/Gy;/W4;/WX;${arg_FORCED_INCLUDE}>")
+        "$<$<COMPILE_LANGUAGE:CXX>:${exceptions};/utf-8;/Zc:__cplusplus;/Gy;/W4;/WX;${arg_FORCED_INCLUDE}>")
     target_compile_definitions(${target} PRIVATE D_NP3_WIN10_DARK_MODE UNICODE _UNICODE MUI_BASE_LNG_EN_US
         $<$<CONFIG:Debug>:DEBUG> ${arg_DEFINES})
     target_include_directories(${target} PRIVATE ${arg_INCLUDES}
@@ -69,7 +69,7 @@ np3_options(np3_lexers /EHa)
 # Linked by notepad3_tests and encoding_detection_tests.
 add_library(np3_shared OBJECT ${root}/src/PathLib.cpp ${root}/src/Encoding.cpp)
 np3_options(np3_shared /EHa)
-add_library(np3_product OBJECT ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp
+add_library(np3_product OBJECT ${root}/src/Edit.cpp ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp
     ${root}/src/tinyexprcpp/np3tinyexpr.cpp ${root}/src/tinyexprcpp/tinyexpr.cpp)
 np3_options(np3_product /EHa)
 # As in the product project.
@@ -77,7 +77,7 @@ set_source_files_properties(${root}/src/tinyexprcpp/tinyexpr.cpp PROPERTIES COMP
 
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
     fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
-    resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc uchardet/*.cpp)
+    edit/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
 add_executable(notepad3_tests ${notepad3_sources})
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 target_link_libraries(notepad3_tests PRIVATE

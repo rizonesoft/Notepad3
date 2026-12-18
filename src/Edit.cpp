@@ -47,6 +47,7 @@
 #include "SciCall.h"
 
 #include "Edit.h"
+#include "EditInternal.h"
 
 
 
@@ -131,21 +132,6 @@ enum AlignMask {
     ALIGN_CENTER = 2,
     ALIGN_JUSTIFY = 3,
     ALIGN_JUSTIFY_EX = 4
-};
-
-enum SortOrderMask {
-    SORT_ASCENDING   = 0x001,
-    SORT_DESCENDING  = 0x002,
-    SORT_SHUFFLE     = 0x004,
-    SORT_UNITEDUP    = 0x008,
-    SORT_REMDUP      = 0x010,
-    SORT_UNIQUNIQ    = 0x020,
-    SORT_REMZEROLEN  = 0x040,
-    SORT_REMWSPACELN = 0x080,
-    SORT_NOCASE      = 0x100,
-    SORT_LOGICAL     = 0x200,
-    SORT_LEXICOGRAPH = 0x400,
-    SORT_COLUMN      = 0x800
 };
 
 
@@ -2742,7 +2728,7 @@ static bool _ParseUInt32(const char *s, const char *end, int base, unsigned int 
 //  on rejection (wrong format, > UINT_MAX, etc.) it returns false and
 //  EditModifyNumber tries the next radix or the TinyExpr fallback.
 
-static bool _ModifyDec(const char *s, bool bInc, char *out, size_t outSz)
+bool _ModifyDec(const char *s, bool bInc, char *out, size_t outSz)
 {
     const char *p = s;
     while (*p >= '0' && *p <= '9') {
@@ -2759,7 +2745,7 @@ static bool _ModifyDec(const char *s, bool bInc, char *out, size_t outSz)
     return true;
 }
 
-static bool _ModifyHex(const char *s, bool bInc, char *out, size_t outSz)
+bool _ModifyHex(const char *s, bool bInc, char *out, size_t outSz)
 {
     if (s[0] != '0' || (s[1] != 'x' && s[1] != 'X')) {
         return false;
@@ -2792,7 +2778,7 @@ static bool _ModifyHex(const char *s, bool bInc, char *out, size_t outSz)
     return true;
 }
 
-static bool _ModifyBin(const char *s, bool bInc, char *out, size_t outSz)
+bool _ModifyBin(const char *s, bool bInc, char *out, size_t outSz)
 {
     if (s[0] != '0' || (s[1] != 'b' && s[1] != 'B')) {
         return false;
@@ -5553,12 +5539,6 @@ void EditJoinLinesEx(bool bPreserveParagraphs, bool bCRLF2Space)
 //
 //  EditSortLines()
 //
-struct SORTLINE {
-    wchar_t* pwszLine;
-    wchar_t* pwszSortEntry;
-    char*    pszLine; // the line's document bytes: invalid UTF-8 survives, which pwszLine holds as U+FFFD
-};
-
 using FNSTRCMP = int (*)(const wchar_t*, const wchar_t*);
 using FNSTRLOGCMP = int (*)(const wchar_t*, const wchar_t*);
 
@@ -5606,7 +5586,7 @@ static int _CmpLinguisticI(const wchar_t* s1, const wchar_t* s2)
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
 
-static int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
+int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
 {
     bool const hasLine1 = line1 && StrIsNotEmpty(line1->pwszLine);
     bool const hasLine2 = line2 && StrIsNotEmpty(line2->pwszLine);
@@ -5623,7 +5603,7 @@ static int CmpStdLogical(const SORTLINE* line1, const SORTLINE* line2)
 // ----------------------------------------------------------------------------
 
 // stable: distinct lines can compare equal (case, collation-ignorable characters, logical numbers) and keep document order
-static void _SortLines(SORTLINE* const pLines, DocLn const iLineCount, int const iSortFlags)
+void _SortLines(SORTLINE* const pLines, DocLn const iLineCount, int const iSortFlags)
 {
     SORTLINE* const pEnd = pLines + iLineCount;
     int (*pfnCmp)(const SORTLINE*, const SORTLINE*) = CmpStd;
@@ -5647,8 +5627,8 @@ static void _SortLines(SORTLINE* const pLines, DocLn const iLineCount, int const
 
 // Returns the sorted lines' document bytes, without dropped duplicates, and then the zero-length lines,
 // in an AllocMem block, or NULL. Duplicates are found on the converted lines.
-static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCount, int const iSortFlags, DocLn iZeroLenLineCount,
-                              const char* const mszEOL)
+char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCount, int const iSortFlags, DocLn iZeroLenLineCount,
+                       const char* const mszEOL)
 {
     size_t lenRes = 1 + (2 * static_cast<size_t>(iLineCount)); // the terminator and an EOL per line
     for (DocLn i = 0; i < iLineCount; ++i) {
@@ -5717,7 +5697,7 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
 // ----------------------------------------------------------------------------
 
 // A white-space only line is what "Remove blank lines" drops; the other lines keep their indentation and trailing blanks.
-static bool _IsBlankSortLine(const char* const pszLine)
+bool _IsBlankSortLine(const char* const pszLine)
 {
     return pszLine[strspn(pszLine, "\t\v \r\n")] == '\0';
 }
@@ -6174,7 +6154,7 @@ bool EditCheckNewLineInACFillUps()
 constexpr int _MAX_AUTOC_WORD_LEN = 240;
 
 // Keeps words in byte order to drop exact duplicates; Scintilla sorts the list for display (SC_ORDER_PERFORMSORT).
-static bool _InsertAutoCWord(std::vector<std::string>& words, const char* word, size_t length)
+bool _InsertAutoCWord(std::vector<std::string>& words, const char* word, size_t length)
 {
     std::string const entry(word, strnlen(word, (std::min)(length, static_cast<size_t>(_MAX_AUTOC_WORD_LEN - 1))));
     if (entry.empty()) {

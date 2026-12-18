@@ -29,8 +29,8 @@ int DisableDocChangeNotification() { return 0; }
 void EnableDocChangeNotification(const int) {}
 void UpdateMargins(const bool) {}
 void UpdateUI(HWND) {}
-void EditUpdateVisibleIndicators() {}
-void EditUpdateIndicators(DocPos, DocPos, bool) {}
+void StylesEditUpdateVisibleIndicators() {}
+void StylesEditUpdateIndicators(DocPos, DocPos, bool) {}
 WaitCursorGuard::WaitCursorGuard(bool, UINT) {}
 WaitCursorGuard::~WaitCursorGuard() = default;
 
@@ -53,4 +53,4 @@ void InitTreeView(HWND) { Unexpected(__func__); }
 void MakeBitmapButton(HWND, int, WORD, int, int) { Unexpected(__func__); }
 void MakeColorPickButton(HWND, int, HINSTANCE, COLORREF) { Unexpected(__func__); }
 void DeleteBitmapButton(HWND, int) { Unexpected(__func__); }
-void EditToggleView(HWND) { Unexpected(__func__); }
+void StylesEditToggleView(HWND) { Unexpected(__func__); }

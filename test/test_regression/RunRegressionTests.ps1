@@ -1,20 +1,5 @@
 $ErrorActionPreference = 'Stop'
 
-$architectureTests = @(
-    'TestTinyExpr.ps1'
-)
-
-foreach ($test in $architectureTests) {
-    foreach ($architecture in @('x86', 'x64')) {
-        Write-Host "`n=== $test ($architecture) ==="
-        try {
-            & (Join-Path $PSScriptRoot $test) -Architecture $architecture
-        } catch {
-            throw "$test ($architecture) failed: $_"
-        }
-    }
-}
-
 foreach ($test in @('TestOpenDialogDirectory.ps1', 'TestCreateDirectory.ps1', 'TestZoomTooltipPosition.ps1')) {
     Write-Host "`n=== $test (x64) ==="
     try {

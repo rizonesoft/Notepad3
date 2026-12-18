@@ -20,7 +20,6 @@ pwsh -NoProfile -File test\RunTests.ps1 -Tests TestPathLib,TestNotepad3 -Archite
 # Run all tests of a folder sequentially, or choose an individual runner and architecture.
 pwsh -NoProfile -File "$tests\RunModuleTests.ps1"
 pwsh -NoProfile -File "$regression\RunRegressionTests.ps1"
-pwsh -NoProfile -File "$regression\TestTinyExpr.ps1" -Architecture x64
 # Catch2 suites through CMake and ctest: all, or selected suite tags; see test\test_unit\README.md.
 pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites helpers
 pwsh -NoProfile -File Build\scripts\Test-Docs.ps1
