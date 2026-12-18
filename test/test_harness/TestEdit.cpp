@@ -275,6 +275,18 @@ static int TestJoinDuplicates(void)
     return 0;
 }
 
+// "Remove blank lines" drops lines of only white-space; a line with any other character is kept as written
+static int TestBlankSortLine(void)
+{
+    CHECK(TestIsBlankSortLine(""));
+    CHECK(TestIsBlankSortLine("   \t\v \r\n"));
+    CHECK(!TestIsBlankSortLine("  a"));
+    CHECK(!TestIsBlankSortLine("\tindented"));
+    CHECK(!TestIsBlankSortLine("trailing  "));
+    CHECK(!TestIsBlankSortLine("  \xE3\x80\x80  "));
+    return 0;
+}
+
 static int TestShuffle(void)
 {
     WCHAR first[] = L"first", second[] = L"second", third[] = L"third";
@@ -368,7 +380,7 @@ static int TestBookmarkList(void)
 
 int main(void)
 {
-    if (TestBookmarkList() || TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
+    if (TestBookmarkList() || TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestBlankSortLine() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
     puts("Edit helper checks passed");
     return 0;
 }

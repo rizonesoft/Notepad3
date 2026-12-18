@@ -44,6 +44,7 @@ void TestSortLines(wchar_t** lines, const int* keyOffsets, int count, int mode, 
 enum TestJoinMode { TEST_JOIN_KEEP, TEST_JOIN_REMZEROLEN, TEST_JOIN_REMDUP, TEST_JOIN_UNIQUNIQ, TEST_JOIN_UNITEDUP };
 // joins sorted lines in ascending mode with CRLF; a NULL line is a zero-length one
 std::string TestJoinSortedLines(const char* const* lines, int count, int mode);
+bool TestIsBlankSortLine(const char* line);
 bool TestInsertAutoCWord(std::vector<std::string>& words, const char* word, size_t length);
 bool Sci_IsMultiOrRectangleSelection(void);
 LONG InfoBoxLng(UINT type, LPCWSTR setting, UINT id, ...);
