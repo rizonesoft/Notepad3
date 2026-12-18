@@ -100,5 +100,6 @@ foreach ($failure in $failed) {
     Write-Host "`n--- $($failure.Name) ($($failure.Arch)): $($failure.Log)"
     Get-Content -LiteralPath $failure.Log -Tail 15 | Out-Host
 }
-Write-Host ("`n{0} passed, {1} failed, {2} skipped in {3:N0} s" -f ($results.Count - $failed.Count), $failed.Count, $skipped.Count, ((Get-Date) - $started).TotalSeconds)
+$summary = "`n{0} passed, {1} failed, {2} skipped in {3:N0} s" -f ($results.Count - $failed.Count), $failed.Count, $skipped.Count, ((Get-Date) - $started).TotalSeconds
+Write-Host $summary -ForegroundColor $(if ($failed) { 'Red' } elseif ($skipped) { 'Yellow' } else { 'Green' })
 if ($failed) { exit 1 }
