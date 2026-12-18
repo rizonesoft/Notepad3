@@ -459,7 +459,6 @@ struct TOPMOST_WND_T {
     HWND    hwnd;
 };
 static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept;
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir);
 static int _JumpColumn(int colNum) noexcept;
 
 // ----------------------------------------------------------------------------
@@ -6176,7 +6175,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
+        bool const hasSelection = ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         FileLoadFlags fLoadFlags = FLF_New;
         fLoadFlags |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : FLF_None;
@@ -6308,7 +6307,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
+        bool const hasSelection = ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         SaveAllSettings(false);
 
@@ -6950,39 +6949,6 @@ static bool _HandleEditBasicCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM
 }
 
 
-//=============================================================================
-//
-//  _ResolveSelectionForOpen()
-//
-//  Shared preamble for the EditOpen*FromSelection commands:
-//     extract token at selection/caret -> strip line/col suffix -> resolve.
-//  Returns true with the path of an existing file or directory, false when
-//  no token or no resolvable path was found.
-//  *lineNum / *colNum / *isDir are output-only; any may be NULL.
-//
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir)
-{
-    if (lineNum) {
-        *lineNum = -1;
-    }
-    if (colNum) {
-        *colNum = -1;
-    }
-    std::wstring token;
-    if (!ExtractSelectionOrTokenAtCaret(token) || token.empty()) {
-        return false;
-    }
-
-    SplitFilePathLineColNum(token.data(), lineNum, colNum);
-
-    SelectionPathKind const kind = ResolveSelectionToPath(token.c_str(), path);
-    if (isDir) {
-        *isDir = (kind == SelectionPathKind::Directory);
-    }
-    return kind != SelectionPathKind::None;
-}
-
-
 // The column of a path suffix (SplitFilePathLineColNum) is 1-based, -1 when absent;
 // EditJumpTo and the /g option count columns as the ZeroBasedColumnIndex setting says.
 static int _JumpColumn(int colNum) noexcept
@@ -7004,7 +6970,7 @@ static int _JumpColumn(int colNum) noexcept
 void EditOpenContainingFolderFromSelection()
 {
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, nullptr, nullptr, nullptr)) {
+    if (!ResolveSelectionForOpen(path, nullptr, nullptr, nullptr)) {
         MessageBeep(MB_ICONHAND);
         return;
     }
@@ -7029,7 +6995,7 @@ void EditOpenFileFromSelection(HWND hwnd)
     int  colNum = -1;
     bool isDir = false;
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, &lineNum, &colNum, &isDir)) {
+    if (!ResolveSelectionForOpen(path, &lineNum, &colNum, &isDir)) {
         MessageBeep(MB_ICONHAND);
         return;
     }

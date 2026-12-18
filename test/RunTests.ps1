@@ -1,6 +1,6 @@
 param(
     [string[]]$Tests,
-    [ValidateSet('harness', 'regression', 'all')]
+    [ValidateSet('harness', 'regression', 'unit', 'all')]
     [string]$Suite,
     [string[]]$Architecture = @('x86', 'x64'),
     [int]$ThrottleLimit = [Math]::Max(2, [Environment]::ProcessorCount / 2),
@@ -9,7 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (!$Tests -and !$Suite) { throw 'Pass -Tests <runner names> or -Suite harness|regression|all.' }
+if (!$Tests -and !$Suite) { throw 'Pass -Tests <runner names> or -Suite harness|regression|unit|all.' }
 # pwsh -File passes a comma list as one string.
 $Tests = @($Tests | ForEach-Object { $_ -split ',' } | ForEach-Object Trim | Where-Object { $_ })
 $Architecture = @($Architecture | ForEach-Object { $_ -split ',' } | ForEach-Object Trim | Where-Object { $_ })
@@ -27,18 +27,20 @@ if ($Sanitize) {
     $env:PATH = "$toolsBin\Hostx64\x64;$toolsBin\Hostx86\x86;$env:PATH"
 }
 
-$folders = @{ harness = Join-Path $PSScriptRoot 'test_harness'; regression = Join-Path $PSScriptRoot 'test_regression' }
+$folders = @{ harness = Join-Path $PSScriptRoot 'test_harness'; regression = Join-Path $PSScriptRoot 'test_regression'; unit = Join-Path $PSScriptRoot 'test_unit' }
+# test_unit has one runner for all its Catch2 suites.
+$filters = @{ harness = 'Test*.ps1'; regression = 'Test*.ps1'; unit = 'RunUnitTests.ps1' }
 # Runners that create Win32 windows; they need approval on a shared desktop and run serially.
 $windowTests = @('TestLexerDialogSorting', 'TestZoomTooltipPosition')
 
 $runners = if ($Suite) {
-    $selected = if ($Suite -eq 'all') { $folders.Values } else { @($folders[$Suite]) }
-    $selected | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'Test*.ps1' } | ForEach-Object FullName
+    $selected = if ($Suite -eq 'all') { $folders.Keys } else { @($Suite) }
+    $selected | ForEach-Object { Get-ChildItem -LiteralPath $folders[$_] -Filter $filters[$_] } | ForEach-Object FullName
 } else {
     foreach ($name in $Tests) {
         $file = [IO.Path]::GetFileNameWithoutExtension($name) + '.ps1'
         $found = @($folders.Values | ForEach-Object { Join-Path $_ $file } | Where-Object { Test-Path -LiteralPath $_ })
-        if ($found.Count -ne 1) { throw "Runner $file not found in test_harness or test_regression." }
+        if ($found.Count -ne 1) { throw "Runner $file not found in test_harness, test_regression or test_unit." }
         $found[0]
     }
 }

@@ -8,6 +8,7 @@ with the Visual C++ build tools installed.
 |---|---|---|
 | [`test_regression`](test_regression/README.md) | Product-behavior regressions | `RunRegressionTests.ps1` |
 | [`test_harness`](test_harness/README.md) | Module characterization tests for refactoring | `RunModuleTests.ps1` |
+| [`test_unit`](test_unit/README.md) | Catch2 unit tests of first-party modules | `RunUnitTests.ps1` |
 
 CI runs none of these tests.
 
@@ -31,7 +32,7 @@ pwsh -NoProfile -File test\RunTests.ps1 -Tests TestPathLib,TestNotepad3 -Archite
 
 | Option | Meaning |
 |---|---|
-| `-Suite harness\|regression\|all` | Every `Test*.ps1` in the folder(s). |
+| `-Suite harness\|regression\|unit\|all` | Every `Test*.ps1` in the folder(s); `RunUnitTests.ps1` for `unit`. |
 | `-Tests a,b,...` | Named runners; the folder is found by name. |
 | `-Architecture x86,x64` | Architectures to build; default both. Runners without an `-Architecture` parameter run once. |
 | `-ThrottleLimit n` | Concurrent runs; default half the logical processors. |
