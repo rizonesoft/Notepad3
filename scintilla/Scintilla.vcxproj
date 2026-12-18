@@ -293,7 +293,7 @@
       <OmitFramePointers>false</OmitFramePointers>
     </ClCompile>
     <Lib>
-      <TargetMachine>MachineX64</TargetMachine>
+      <TargetMachine>MachineARM64</TargetMachine>
       <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
     </Lib>
     <ProjectReference>
