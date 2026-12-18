@@ -33,10 +33,9 @@ SCI - (SCI)ntilla Library
 SUP - (S)et(UP) / Installer Package
 TIN - (TIN)yExpr++ is an engine for math expressions
 UCH - (UCH)ARDET is an Encoding Detector Library
-UTH - (UTH)ash provides a hash table for C structures
 
 
-Current BETA Version 7.26.1119.(build_#) (2026-11-19)
+Current BETA Version 7.26.1218.(build_#) (2026-12-18)
 ========================================================
 
 --------------------------------------------------------
@@ -53,6 +52,15 @@ NEW:
 CHANGES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1218.1]- Code tidy/clean/inspect/analyze/ (#6142).
+[1218.1]- Sort Lines: keep the text of lines when removing blank lines (#6141).
+[1218.1]- Update grepWin to Notepad3's special Version (lacks of origin grepWin Release) (GRE) (#6138).
+[1218.1]- Update PCRE2 v10.50, Launch and Shell open points: relaunch arguments, Explorer selection, grepWin (PCR) (#6133).
+[1218.1]- Enable grepWin search pattern callback (GRE) (#6131).
+[1218.1]- C++ Migration of Notepad3 (#6131).
+[1218.1]- Update Scintilla (v5.7.0) (SCI) (#6125).
+[1218.1]- Update  Lexilla (v5.6.0) (LEX) (#6125).
+[1218.1]- Tuning startup performance (minor success) (#6117).
 [1119.1]- Extract Find/Replace and consolidate editor helpers (#6115).
 [1119.1]- Refactoring Edit Helper and fixing minor bugs on F/R-dialog (#6115).
 [1119.1]- Preserve Find/Replace view state across language switches (#6113).
@@ -61,27 +69,30 @@ CHANGES:
 [1112.1]- Group Edit copy commands in submenu (#6096).
 [1109.1]- Reorganize Edit menu across locales and fix command enable states (#6088).
 [1109.1]- Document clipboard monitoring and startup behavior (#6087).
-[1109.1]- Update Scintilla (v5.6.9) (SCI) (LEX) (#6071).
+[1109.1]- Update Scintilla (v5.6.9) (SCI) (#6071).
 [1105.1]- Enhancements for AGENTS/docs system (#6076).
 [1105.1]- Update TinyExpr++ (v1.2.0) and adapt the C wrapper (TIN) (#6073).
 [1105.1]- Update  Lexilla (v5.5.5) (LEX) (#6071).
-[1105.1]- Update Scintilla (v5.6.8) (SCI) (LEX) (#6071).
+[1105.1]- Update Scintilla (v5.6.8) (SCI) (#6071).
 [1021.1]- Encoding detection: tolerant BOM-less UTF-16, UTF-32 load as UTF-8, head/mid/tail sampling, no global state (UCH) (#6042).
 [1021.1]- Encoding detection: never decode UTF-8 as UTF-16, single-pass validator, skip redundant analysis (UCH) (#6042).
 [1021.1]- In Lexer CSS, add extension "wxss" (#6033).
 [1012.1]- Update grepWin Translations_next_version (GRE) (#6023).
 [1012.1]- Markdown Lexer Enhancements (#6019).
 [1012.1]- Update  Lexilla (v5.5.4) (LEX) (#6014).
-[1012.1]- Update Scintilla (v5.6.7) (SCI) (LEX) (#6014).
+[1012.1]- Update Scintilla (v5.6.7) (SCI) (#6014).
 [.828.1]- Update  Lexilla (v5.5.3) and use LEXILLA_NO_EXPORT for static build (LEX) (#5982).
 [.828.1]- Move edit-refresh work to coalesced SCN_UPDATEUI (SC_UPDATE_TEXT/LINE_COUNT) (SCI) (#5982).
-[.828.1]- Update Scintilla (v5.6.6) (SCI) (LEX) (#5982).
+[.828.1]- Update Scintilla (v5.6.6) (SCI) (#5982).
 [.715.1]- Update Scintilla (v5.6.4) (SCI) and Lexilla (v5.5.1) (LEX) (#5948).
 
 --------------------------------------------------------
 FIXES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1218.1]- Minor review fixes for finalizing C++ Migration (#6134).
+[1218.1]- Protect the relaunch snapshot by handle, no autosave warning at shutdown (#6134).
+[1218.1]- Fixed the directory list use-after-free and closed the three INI open points (#6132).
 [1119.1]- Refresh Find/Replace match counts after Undo and Redo (#6115).
 [1119.1]- Find/Replace matching and dialog state (#6115).
 [1119.1]- Refresh and reopen Find/Replace on language changes (#6113).
@@ -111,17 +122,16 @@ FIXES:
 REMOVED:
 --------------------------------------------------------
 [.xxx.1]- .
-[.xxx.1]- .
+[1218.1]- Library "uthash" single header file version 2.3.0 (2021-02-25) (#6131).
 
 --------------------------------------------------------
 CHANGES Versions in Tools or Libraries:
 --------------------------------------------------------
-[1109.1]- Update Scintilla (SCI) Library version 5.6.9 (2026-11-02) (#6085).
+[1218.1]- Update PCRE2 (PCR) Regex engine version 10.50 (2026-12-14) (#6033).
+[1218.1]- Update Scintilla (SCI) Library version 5.7.0 (2026-12-04) (#6125).
+[1218.1]- Update Lexilla (LEX) Library version 5.6.0 (2026-12-04) (#6125).
 [1105.1]- Update TinyExpr++ (TIN) version 1.2.0 (2026-09-13) (#6073).
-[1105.1]- Update Lexilla (LEX) Library version 5.5.5 (2026-10-31) (#6071.
-[1012.1]- Update PCRE2 (PCR) Regex engine version 10.49 (2026-10-03) (#6013).
 [.411.1]- Update grepWin (GRE) version 2.1.12.1434 (2025-09-24) (#5635).
-[.306.1]- Update uthash (UTH) single header file version 2.3.0 (2021-02-25) (#5570).
 [.305.1]- Update UCHARDET (UCH) encoding detector version 0.0.8 (2022-12-08) (#5562).
 [1213.1]- Update MiniPath (MIN) version 1.0.2.191 (2022-12-13) (#4359).
 
