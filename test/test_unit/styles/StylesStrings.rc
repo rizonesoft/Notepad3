@@ -1,0 +1,11 @@
+#include "..\..\..\language\common_res.h"
+
+STRINGTABLE
+BEGIN
+    IDS_MUI_FILTER_ALL "All|*.*|"
+    IDS_MUI_FILTER_INI "INI files|*.ini|All files|*.*|"
+    IDM_THEMES_STD_CFG "Standard Config"
+    IDS_LEX_MAKEFILES "Makefiles"
+    IDS_LEX_YAML "Aardvark"
+    IDS_LEX_TOML_CFG "Aardvark"
+END

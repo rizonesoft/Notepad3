@@ -1,7 +1,7 @@
 # Local regression tests
 
-These tests pin product behavior: the TinyExpr++ integration, lexer style
-layout, and directory, dialog-sorting and tooltip regressions. Module
+These tests pin product behavior: the TinyExpr++ integration, and
+directory and tooltip regressions. Module
 characterization tests for refactoring live in
 [`test\test_harness`](../test_harness/README.md). CI does not run either.
 They require Windows, PowerShell and Visual C++ build tools.

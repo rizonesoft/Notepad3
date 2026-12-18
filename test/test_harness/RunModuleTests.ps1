@@ -3,7 +3,6 @@ $ErrorActionPreference = 'Stop'
 $architectureTests = @(
     'TestPathLib.ps1'
     'TestDlapi.ps1'
-    'TestStyles.ps1'
     'TestFindReplace.ps1'
     'TestDialogs.ps1'
     'TestEdit.ps1'

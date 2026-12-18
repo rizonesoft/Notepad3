@@ -31,7 +31,7 @@ $folders = @{ harness = Join-Path $PSScriptRoot 'test_harness'; regression = Joi
 # test_unit has one runner for all its Catch2 suites.
 $filters = @{ harness = 'Test*.ps1'; regression = 'Test*.ps1'; unit = 'RunUnitTests.ps1' }
 # Runners that create Win32 windows; they need approval on a shared desktop and run serially.
-$windowTests = @('TestLexerDialogSorting', 'TestZoomTooltipPosition')
+$windowTests = @('TestZoomTooltipPosition')
 
 $runners = if ($Suite) {
     $selected = if ($Suite -eq 'all') { $folders.Keys } else { @($Suite) }

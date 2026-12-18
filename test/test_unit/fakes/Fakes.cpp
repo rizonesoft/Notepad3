@@ -8,6 +8,7 @@ GLOBALS_T Globals;
 PATHS_T Paths;
 SETTINGS_T Settings{};
 SETTINGS2_T Settings2{};
+FLAGS_T Flags{};
 HANDLE g_hndlScintilla = nullptr;
 
 static const bool heapInitialized = [] {

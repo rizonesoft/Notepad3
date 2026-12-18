@@ -1,8 +1,6 @@
 #include "Helpers.h"
 #include "Fakes.h"
 
-FLAGS_T Flags{};
-
 int LoadLngStringW(UINT, LPWSTR buffer, int count)
 {
     if (count > 0) { buffer[0] = L'\0'; }

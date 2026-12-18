@@ -1,185 +1,246 @@
-#include <stdio.h>
-#include <string.h>
-#include <wchar.h>
-#include <optional>
-
+#include "Styles.h"
+#include "StylesFakes.h"
 #include "StyleLexers\StyleLexers.h"
+#include <catch_amalgamated.hpp>
+#include <cstring>
+#include <string>
+#include <vector>
 
-#define COUNTOF(value) ARRAYSIZE(value)
+namespace {
 
-typedef struct StyleCall {
-    int style;
-    LPCWSTR value;
-    float fontSize;
-} StyleCall;
-
-typedef struct ExpectedCall {
+struct ExpectedCall {
     int style;
     int row;
-} ExpectedCall;
+};
 
-static StyleCall calls[512];
-static int callCount;
+struct Call {
+    int style;
+    int row;
+    int sizeFractional;
+};
 
-static bool IsLexerStandard(PEDITLEXER lexer)
+// Each row's foreground is its row number, so the style calls of Style_FillRelatedStyles name their row.
+void SetRows(PEDITLEXER lexer, int rowCount)
 {
-    return lexer && (lexer == &lexStandard || lexer == &lexStandard2nd);
-}
-
-static float Style_GetBaseFontSize(void)
-{
-    return 10.0f;
-}
-
-static std::optional<float> Style_StrGetSizeFloatEx(LPCWSTR value, float)
-{
-    if (wcscmp(value, L"size:17") == 0) {
-        return 17.0f;
-    }
-    return std::nullopt;
-}
-
-static void Style_SetStyles(HWND hwnd, const int style, LPCWSTR value, const float fontSize)
-{
-    (void)hwnd;
-    if (callCount < (int)COUNTOF(calls)) {
-        calls[callCount].style = style;
-        calls[callCount].value = value;
-        calls[callCount].fontSize = fontSize;
-    }
-    ++callCount;
-}
-
-#include "StyleFillRelatedStyles.inc"
-
-static int CaptureLexer(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount)
-{
-    if (lexer->lexerID != lexerID || strcmp(lexer->lexerName, lexerName) != 0 ||
-        wcscmp(lexer->pszName, name) != 0 || !lexer->pKeyWords ||
-        (keyword ? (!lexer->pKeyWords->pszKeyWords[0] || !strstr(lexer->pKeyWords->pszKeyWords[0], keyword))
-                 : lexer->pKeyWords->pszKeyWords[0] != NULL)) {
-        fputs("Unexpected lexer metadata\n", stderr);
-        return 1;
-    }
     for (int i = 0; i < rowCount; ++i) {
-        if (lexer->Styles[i].iStyle == -1 || !lexer->Styles[i].pszName ||
-            !lexer->Styles[i].pszDefault || lexer->Styles[i].szValue[0] != L'\0') {
-            fprintf(stderr, "Unexpected style row %d\n", i);
-            return 1;
-        }
-        lexer->Styles[i].szValue[0] = (WCHAR)(L'A' + i);
-        lexer->Styles[i].szValue[1] = L'\0';
+        REQUIRE(lexer->Styles[i].iStyle != -1);
+        REQUIRE(lexer->Styles[i].pszName);
+        REQUIRE(lexer->Styles[i].pszDefault);
+        StringCchPrintfW(lexer->Styles[i].szValue, COUNTOF(lexer->Styles[i].szValue), L"fore:#0000%02X", i);
     }
-    if (lexer->Styles[rowCount].iStyle != -1) {
-        fputs("Missing sentinel\n", stderr);
-        return 1;
-    }
-    wcscpy_s(lexer->Styles[0].szValue, COUNTOF(lexer->Styles[0].szValue), L"size:17");
-
-    callCount = 0;
-    Style_FillRelatedStyles(NULL, lexer);
-    if (callCount > (int)COUNTOF(calls)) {
-        fputs("Too many style calls\n", stderr);
-        return 1;
-    }
-    return 0;
+    REQUIRE(lexer->Styles[rowCount].iStyle == -1);
 }
 
-static int CheckLexer(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount,
+std::vector<Call> Fill(PEDITLEXER lexer)
+{
+    styleCalls.clear();
+    Style_FillRelatedStyles(nullptr, lexer);
+    std::vector<Call> calls;
+    for (StyleCall const& call : styleCalls) {
+        REQUIRE((call.fore & 0xFFFF) == 0); // the alpha byte is above the blue one
+        calls.push_back({ call.style, static_cast<int>((call.fore >> 16) & 0xFF), call.sizeFractional });
+    }
+    return calls;
+}
+
+// The size of every style but the indent guide, which takes it as a margin width.
+void CheckSizes(const std::vector<Call>& calls, float size)
+{
+    for (Call const& call : calls) {
+        if (call.style != STYLE_INDENTGUIDE) {
+            CHECK(call.sizeFractional == static_cast<int>(size * SC_FONT_SIZE_MULTIPLIER));
+        }
+    }
+}
+
+std::vector<Call> Capture(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount)
+{
+    CAPTURE(std::wstring(name));
+    CHECK(lexer->lexerID == lexerID);
+    CHECK(std::string(lexer->lexerName) == lexerName);
+    CHECK(std::wstring(lexer->pszName) == name);
+    REQUIRE(lexer->pKeyWords);
+    if (keyword) {
+        REQUIRE(lexer->pKeyWords->pszKeyWords[0]);
+        CHECK(std::strstr(lexer->pKeyWords->pszKeyWords[0], keyword));
+    } else {
+        CHECK(lexer->pKeyWords->pszKeyWords[0] == nullptr);
+    }
+    SetRows(lexer, rowCount);
+    StringCchCopyW(lexer->Styles[0].szValue, COUNTOF(lexer->Styles[0].szValue), L"size:17");
+    std::vector<Call> const calls = Fill(lexer);
+    CheckSizes(calls, 17.0f);
+    return calls;
+}
+
+void CheckLexer(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount,
     const ExpectedCall* expected, int expectedCount)
 {
-    if (CaptureLexer(lexer, lexerID, lexerName, name, keyword, rowCount)) {
-        return 1;
+    std::vector<Call> const calls = Capture(lexer, lexerID, lexerName, name, keyword, rowCount);
+    CAPTURE(std::wstring(name));
+    REQUIRE(static_cast<int>(calls.size()) == expectedCount);
+    for (int i = 0; i < expectedCount; ++i) {
+        CAPTURE(i);
+        CHECK(calls[i].style == expected[i].style);
+        CHECK(calls[i].row == expected[i].row);
     }
-    if (callCount != expectedCount) {
-        fprintf(stderr, "Expected %d style calls, got %d\n", expectedCount, callCount);
-        return 1;
-    }
-    for (int i = 0; i < callCount; ++i) {
-        if (calls[i].style != expected[i].style ||
-            calls[i].value != lexer->Styles[expected[i].row].szValue ||
-            calls[i].fontSize != 17.0f) {
-            fprintf(stderr, "Unexpected style call %d\n", i);
-            return 1;
-        }
-    }
-    printf("%ls: %d style rows and %d style calls verified\n", name, rowCount, callCount);
-    return 0;
 }
 
-static int CheckWebLexer(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount,
+void CheckWebLexer(PEDITLEXER lexer, int lexerID, const char* lexerName, LPCWSTR name, const char* keyword, int rowCount,
     const ExpectedCall* witnesses, int witnessCount, int expectedCount, unsigned int expectedHash)
 {
-    if (CaptureLexer(lexer, lexerID, lexerName, name, keyword, rowCount)) {
-        return 1;
-    }
-    // Snapshot the ordered style/row pairs, independent of pointer values.
+    std::vector<Call> const calls = Capture(lexer, lexerID, lexerName, name, keyword, rowCount);
+    CAPTURE(std::wstring(name));
+    // A snapshot of the ordered style and row pairs.
     unsigned int hash = 2166136261u;
-    for (int i = 0; i < callCount; ++i) {
-        int row = 0;
-        while (row < rowCount && calls[i].value != lexer->Styles[row].szValue) {
-            ++row;
-        }
-        if (row == rowCount || calls[i].fontSize != 17.0f) {
-            fprintf(stderr, "Unexpected web style call %d\n", i);
-            return 1;
-        }
-        hash = (hash ^ (unsigned int)calls[i].style) * 16777619u;
-        hash = (hash ^ (unsigned int)row) * 16777619u;
+    for (Call const& call : calls) {
+        CHECK(call.row < rowCount);
+        hash = (hash ^ static_cast<unsigned int>(call.style)) * 16777619u;
+        hash = (hash ^ static_cast<unsigned int>(call.row)) * 16777619u;
     }
     for (int i = 0; i < witnessCount; ++i) {
-        int j = 0;
-        while (j < callCount && (calls[j].style != witnesses[i].style ||
-               calls[j].value != lexer->Styles[witnesses[i].row].szValue)) {
-            ++j;
+        CAPTURE(witnesses[i].style, witnesses[i].row);
+        bool found = false;
+        for (Call const& call : calls) {
+            found = found || (call.style == witnesses[i].style && call.row == witnesses[i].row);
         }
-        if (j == callCount) {
-            fprintf(stderr, "Missing web style %d for row %d\n", witnesses[i].style, witnesses[i].row);
-            return 1;
-        }
+        CHECK(found);
     }
     if (lexerID == SCLEX_XML) {
         int pythonCalls = 0;
         int aspPythonCalls = 0;
-        for (int i = 0; i < callCount; ++i) {
-            if (calls[i].value == lexer->Styles[11].szValue) {
-                pythonCalls += (calls[i].style == SCE_HP_WORD);
-                aspPythonCalls += (calls[i].style == SCE_HPA_IDENTIFIER);
+        for (Call const& call : calls) {
+            if (call.row == 11) {
+                pythonCalls += (call.style == SCE_HP_WORD);
+                aspPythonCalls += (call.style == SCE_HPA_IDENTIFIER);
             }
         }
-        if (pythonCalls != 2 || aspPythonCalls != 2) {
-            fputs("Unexpected XML CDATA Python dispatch multiplicity\n", stderr);
-            return 1;
-        }
+        // XML's CDATA row reaches Python twice each.
+        CHECK(pythonCalls == 2);
+        CHECK(aspPythonCalls == 2);
     }
-    printf("%ls: %d style rows, %d calls, hash %08x\n", name, rowCount, callCount, hash);
-    if (callCount != expectedCount || hash != expectedHash) {
-        fputs("Unexpected web dispatch sequence\n", stderr);
-        return 1;
-    }
-    return 0;
+    CHECK(static_cast<int>(calls.size()) == expectedCount);
+    CHECK(hash == expectedHash);
 }
 
-static int CheckDefaultFontSize(PEDITLEXER lexer, float expected)
+void CheckDefaultFontSize(PEDITLEXER lexer, int rowCount, float expected)
 {
+    SetRows(lexer, rowCount);
     lexer->Styles[0].szValue[0] = L'\0';
-    callCount = 0;
-    Style_FillRelatedStyles(NULL, lexer);
-    if (callCount == 0 || callCount > (int)COUNTOF(calls)) {
-        fputs("Unexpected standard lexer call count\n", stderr);
-        return 1;
-    }
-    for (int i = 0; i < callCount; ++i) {
-        if (calls[i].fontSize != expected) {
-            fputs("Unexpected standard lexer base font size\n", stderr);
-            return 1;
-        }
-    }
-    return 0;
+    std::vector<Call> const calls = Fill(lexer);
+    CHECK_FALSE(calls.empty());
+    CheckSizes(calls, expected);
 }
 
-int main(void)
+}
+
+TEST_CASE("The lexers' keyword lists and defaults", "[styles]")
 {
+    if (wcscmp(lexJSON.pszDefExt, L"") != 0 ||
+        !wcsstr(lexJSON5.pszDefExt, L"json; json5;") ||
+        !lexJSON.pKeyWords || !lexJSON.pKeyWords->pszKeyWords[1] ||
+        !strstr(lexJSON.pKeyWords->pszKeyWords[1], "@context") ||
+        !lexJSON5.pKeyWords || !lexJSON5.pKeyWords->pszKeyWords[1] ||
+        !strstr(lexJSON5.pKeyWords->pszKeyWords[1], "@context")) {
+        FAIL_CHECK("Unexpected JSON extensions or JSON-LD keywords");
+    }
+
+    if (!lexAHK.pKeyWords || !lexAHK.pKeyWords->pszKeyWords[1] ||
+        !strstr(lexAHK.pKeyWords->pszKeyWords[1], "MsgBox") ||
+        !lexAHK2.pKeyWords || !lexAHK2.pKeyWords->pszKeyWords[1] ||
+        lexAHK2.pKeyWords->pszKeyWords[1][0] != '\0' ||
+        !lexAHK2.pKeyWords->pszKeyWords[2] || !strstr(lexAHK2.pKeyWords->pszKeyWords[2], "Map")) {
+        FAIL_CHECK("Unexpected AutoHotkey keyword lists");
+    }
+
+    static const char* const apdlKeywords[] = { "/prep7", "solve", "/input", "*do", "elem", "sqrt" };
+    if (!lexAPDL.pKeyWords) {
+        FAIL_CHECK("Missing APDL keyword lists");
+    }
+    for (int i = 0; i < (int)COUNTOF(apdlKeywords); ++i) {
+        if (!lexAPDL.pKeyWords->pszKeyWords[i] || !strstr(lexAPDL.pKeyWords->pszKeyWords[i], apdlKeywords[i])) {
+            FAIL_CHECK("Unexpected APDL keyword list " << i);
+        }
+    }
+
+    static const char* const asmKeywords[] = { "adc", "fadd", "eax", "%define", "dword", "addpd" };
+    for (int i = 0; i < (int)COUNTOF(asmKeywords); ++i) {
+        if (!lexASM.pKeyWords || !lexASM.pKeyWords->pszKeyWords[i] ||
+            !strstr(lexASM.pKeyWords->pszKeyWords[i], asmKeywords[i])) {
+            FAIL_CHECK("Unexpected assembly keyword list " << i);
+        }
+    }
+
+    static const char* const au3Keywords[] = { "continuecase", "adlibregister", "@autoitexe", "{enter}", "#include", "", "_arrayadd" };
+    static const char* const kixKeywords[] = { "endselect", "addkey", "scriptdir" };
+    for (int i = 0; i < (int)COUNTOF(au3Keywords); ++i) {
+        if (!lexAU3.pKeyWords || !lexAU3.pKeyWords->pszKeyWords[i] ||
+            (i == 5 ? lexAU3.pKeyWords->pszKeyWords[i][0] != '\0' :
+             !strstr(lexAU3.pKeyWords->pszKeyWords[i], au3Keywords[i]))) {
+            FAIL_CHECK("Unexpected AutoIt keyword list " << i);
+        }
+    }
+    for (int i = 0; i < (int)COUNTOF(kixKeywords); ++i) {
+        if (!lexKiX.pKeyWords || !lexKiX.pKeyWords->pszKeyWords[i] ||
+            !strstr(lexKiX.pKeyWords->pszKeyWords[i], kixKeywords[i])) {
+            FAIL_CHECK("Unexpected KiXtart keyword list " << i);
+        }
+    }
+
+    static const char* const avsKeywords[] = { "current_frame", "addborders", "ablur", "arrayadd", "framecount", "_iqa_downsample" };
+    for (int i = 0; i < (int)COUNTOF(avsKeywords); ++i) {
+        if (!lexAVS.pKeyWords || !lexAVS.pKeyWords->pszKeyWords[i] ||
+            !strstr(lexAVS.pKeyWords->pszKeyWords[i], avsKeywords[i])) {
+            FAIL_CHECK("Unexpected AviSynth keyword list " << i);
+        }
+    }
+
+    static const char* const tclKeywords[] = { "auto_execok", "bindtags", "itk_component" };
+    for (int i = 0; i < (int)COUNTOF(tclKeywords); ++i) {
+        if (!lexTCL.pKeyWords || !lexTCL.pKeyWords->pszKeyWords[i] ||
+            !strstr(lexTCL.pKeyWords->pszKeyWords[i], tclKeywords[i])) {
+            FAIL_CHECK("Unexpected Tcl keyword list " << i);
+        }
+    }
+
+    static const char* const sqlKeywords[] = { "select", "", "deprecated", "date_add", "bigint", "geometry", "avrostorage", "parquet" };
+    for (int i = 0; i < (int)COUNTOF(sqlKeywords); ++i) {
+        if (!lexSQL.pKeyWords || !lexSQL.pKeyWords->pszKeyWords[i] ||
+            (i == 1 ? lexSQL.pKeyWords->pszKeyWords[i][0] != '\0' :
+             !strstr(lexSQL.pKeyWords->pszKeyWords[i], sqlKeywords[i]))) {
+            FAIL_CHECK("Unexpected SQL keyword list " << i);
+        }
+    }
+
+    static const char* const htmlKeywords[] = { "!doctype", "function", "function", "endclass", "__callstatic", "DOCTYPE" };
+    for (int i = 0; i < (int)COUNTOF(htmlKeywords); ++i) {
+        if (!lexHTML.pKeyWords || !lexHTML.pKeyWords->pszKeyWords[i] ||
+            !strstr(lexHTML.pKeyWords->pszKeyWords[i], htmlKeywords[i])) {
+            FAIL_CHECK("Unexpected HTML keyword list " << i);
+        }
+    }
+    if (strcmp(lexHTML.pKeyWords->pszKeyWords[1], lexJS.pKeyWords->pszKeyWords[0]) != 0) {
+        FAIL_CHECK("HTML and JavaScript keywords differ");
+    }
+
+    if (lexStandard.pKeyWords != lexStandard2nd.pKeyWords || lexStandard.pKeyWords != lexTEXT.pKeyWords ||
+        lexStandard.pKeyWords != lexANSI.pKeyWords || wcscmp(lexStandard.Styles[0].pszDefault, L"font:$Code0") != 0 ||
+        wcscmp(lexStandard2nd.Styles[0].pszDefault, L"font:$Code1") != 0 ||
+        wcscmp(lexTEXT.pszDefExt, L"txt; text; tmp; log; asc; doc; scp; wtx") != 0 ||
+        wcscmp(lexANSI.pszDefExt, L"ans; asc; diz; nfo; FILE_ID.DIZ") != 0) {
+        FAIL_CHECK("Unexpected standard lexer defaults");
+    }
+    for (int i = STY_SEL_TXT; i <= STY_IME_COLOR; ++i) {
+        if (lexStandard.Styles[i].iStyle != _STYLE_GETSTYLEID(i) ||
+            lexStandard2nd.Styles[i].iStyle != _STYLE_GETSTYLEID(i)) {
+            FAIL_CHECK("Unexpected standard style index " << i);
+        }
+    }
+}
+
+TEST_CASE("Every lexer applies its style rows to the Scintilla styles they style", "[styles]")
+{
+    ResetStylesFakes();
     static const ExpectedCall cppExpected[] = {
         { SCE_C_IDENTIFIER, 1 },
         { SCE_C_COMMENT, 2 }, { SCE_C_COMMENTLINE, 2 },
@@ -664,188 +725,74 @@ int main(void)
         { STYLE_BRACEBAD, 3 }, { STYLE_CONTROLCHAR, 4 }
     };
 
-    if (wcscmp(lexJSON.pszDefExt, L"") != 0 ||
-        !wcsstr(lexJSON5.pszDefExt, L"json; json5;") ||
-        !lexJSON.pKeyWords || !lexJSON.pKeyWords->pszKeyWords[1] ||
-        !strstr(lexJSON.pKeyWords->pszKeyWords[1], "@context") ||
-        !lexJSON5.pKeyWords || !lexJSON5.pKeyWords->pszKeyWords[1] ||
-        !strstr(lexJSON5.pKeyWords->pszKeyWords[1], "@context")) {
-        fputs("Unexpected JSON extensions or JSON-LD keywords\n", stderr);
-        return 1;
-    }
+    CheckLexer(&lexCPP, SCLEX_CPP, "cpp", L"C/C++ Source Code", "alignas", 16, cppExpected, (int)COUNTOF(cppExpected));
+    CheckLexer(&lexJAVA, SCLEX_CPP, "cpp", L"Java Source Code", "abstract", 12, javaExpected, (int)COUNTOF(javaExpected));
+    CheckLexer(&lexJS, SCLEX_CPP, "cpp", L"JavaScript", "function", 12, jsExpected, (int)COUNTOF(jsExpected));
+    CheckLexer(&lexCS, SCLEX_CPP, "cpp", L"C# Source Code", "abstract", 15, cppExpected, (int)COUNTOF(cppExpected) - 1);
+    CheckLexer(&lexRC, SCLEX_CPP, "cpp", L"Resource Script", "ACCELERATORS", 12, rcExpected, (int)COUNTOF(rcExpected));
+    CheckLexer(&lexD, SCLEX_D, "d", L"D Source Code", "abstract", 10, dExpected, (int)COUNTOF(dExpected));
+    CheckLexer(&lexGo, SCLEX_D, "d", L"Go Source Code", "defer", 9, goExpected, (int)COUNTOF(goExpected));
+    CheckLexer(&lexPY, SCLEX_PYTHON, "python", L"Python Script", "nonlocal", 15, pythonExpected, (int)COUNTOF(pythonExpected));
+    CheckLexer(&lexAwk, SCLEX_PYTHON, "python", L"Awk Script", "BEGINFILE", 8, awkExpected, (int)COUNTOF(awkExpected));
+    CheckLexer(&lexJSON, SCLEX_JSON, "json", L"JSON", "false", 13, jsonExpected, (int)COUNTOF(jsonExpected));
+    CheckLexer(&lexJSON5, SCLEX_JSON5, "json5", L"JSON5", "Infinity", 13, json5Expected, (int)COUNTOF(json5Expected));
+    CheckLexer(&lexYAML, SCLEX_YAML, "yaml", L"YAML", "false", 10, yamlExpected, (int)COUNTOF(yamlExpected));
+    CheckLexer(&lexTOML, SCLEX_TOML, "toml", L"TOML Config", "+inf", 14, tomlExpected, (int)COUNTOF(tomlExpected));
+    CheckLexer(&lexVB, SCLEX_VB, "vb", L"Visual Basic", "function", 8, vbExpected, (int)COUNTOF(vbExpected));
+    CheckLexer(&lexVBS, SCLEX_VBSCRIPT, "vbscript", L"VBScript", "function", 7, vbsExpected, (int)COUNTOF(vbsExpected));
+    CheckLexer(&lexBASH, SCLEX_BASH, "bash", L"Shell Script", "function", 14, bashExpected, (int)COUNTOF(bashExpected));
+    CheckLexer(&lexBAT, SCLEX_BATCH, "batch", L"Batch Files", "setlocal", 9, batExpected, (int)COUNTOF(batExpected));
+    CheckLexer(&lexPS, SCLEX_POWERSHELL, "powershell", L"PowerShell Script", "function", 11, psExpected, (int)COUNTOF(psExpected));
+    CheckLexer(&lexRUBY, SCLEX_RUBY, "ruby", L"Ruby Script", "class", 25, rubyExpected, (int)COUNTOF(rubyExpected));
+    CheckLexer(&lexPL, SCLEX_PERL, "perl", L"Perl Script", "package", 34, perlExpected, (int)COUNTOF(perlExpected));
+    CheckLexer(&lexLUA, SCLEX_LUA, "lua", L"Lua Script", "function", 13, luaExpected, (int)COUNTOF(luaExpected));
+    CheckLexer(&lexR, SCLEX_R, "r", L"R-S-SPlus Statistics Code", "function", 14, rExpected, (int)COUNTOF(rExpected));
+    CheckLexer(&lexMATLAB, SCLEX_MATLAB, "matlab", L"MATLAB", "function", 8, matlabExpected, (int)COUNTOF(matlabExpected));
+    CheckLexer(&lexRust, SCLEX_RUST, "rust", L"Rust Source Code", "unsafe", 14, rustExpected, (int)COUNTOF(rustExpected));
+    CheckLexer(&lexKotlin, SCLEX_KOTLIN, "Kotlin", L"Kotlin Source Code", "fun", 20, kotlinExpected, (int)COUNTOF(kotlinExpected));
+    CheckLexer(&lexDart, SCLEX_DART, "dart", L"Dart Source Code", "async", 15, dartExpected, (int)COUNTOF(dartExpected));
+    CheckLexer(&lexJulia, SCLEX_JULIA, "julia", L"Julia Script", "function", 16, juliaExpected, (int)COUNTOF(juliaExpected));
+    CheckLexer(&lexPAS, SCLEX_PASCAL, "pascal", L"Pascal Source Code", "procedure", 9, pascalExpected, (int)COUNTOF(pascalExpected));
+    CheckLexer(&lexFortran, SCLEX_FORTRAN, "fortran", L"Fortran Source Code", "subroutine", 14, fortranExpected, (int)COUNTOF(fortranExpected));
+    CheckLexer(&lexVHDL, SCLEX_VHDL, "vhdl", L"VHDL", "architecture", 13, vhdlExpected, (int)COUNTOF(vhdlExpected));
+    CheckLexer(&lexVerilog, SCLEX_VERILOG, "verilog", L"Verilog HDL", "module", 14, verilogExpected, (int)COUNTOF(verilogExpected));
+    CheckLexer(&lexSysVerilog, SCLEX_SYSVERILOG, "sysverilog", L"SystemVerilog HDVL", "always_comb", 14, verilogExpected, (int)COUNTOF(verilogExpected));
+    CheckLexer(&lexCmake, SCLEX_CMAKE, "cmake", L"Cmake Script", "add_library", 12, cmakeExpected, (int)COUNTOF(cmakeExpected));
+    CheckLexer(&lexMAK, SCLEX_MAKEFILE, "makefile", L"Makefiles", NULL, 6, makeExpected, (int)COUNTOF(makeExpected));
+    CheckLexer(&lexCONF, SCLEX_CONF, "conf", L"Apache Config Files", "documentroot", 6, confExpected, (int)COUNTOF(confExpected));
+    CheckLexer(&lexPROPS, SCLEX_PROPERTIES, "props", L"Configuration Files", NULL, 6, propsExpected, (int)COUNTOF(propsExpected));
+    CheckLexer(&lexAHK, SCLEX_AHK, "ahk", L"AutoHotkey Script", "Break", 21, ahkExpected, (int)COUNTOF(ahkExpected));
+    CheckLexer(&lexAHK2, SCLEX_AHK2, "ahk2", L"AutoHotkey v2 Script", "Break", 21, ahkExpected, (int)COUNTOF(ahkExpected));
+    CheckLexer(&lexCSS, SCLEX_CSS, "css", L"CSS Style Sheets", "background", 18, cssExpected, (int)COUNTOF(cssExpected));
+    CheckLexer(&lexMARKDOWN, SCLEX_MARKDOWN, "markdown", L"Markdown", NULL, 21, markdownExpected, (int)COUNTOF(markdownExpected));
+    CheckLexer(&lexINNO, SCLEX_INNOSETUP, "inno", L"Inno Setup Script", "setup", 10, innoExpected, (int)COUNTOF(innoExpected));
+    CheckLexer(&lexNSIS, SCLEX_NSIS, "nsis", L"NSIS Script", "!include", 15, nsisExpected, (int)COUNTOF(nsisExpected));
+    CheckLexer(&lexAbaqus, SCLEX_ABAQUS, "abaqus", L"ABAQUS", NULL, 12, abaqusExpected, (int)COUNTOF(abaqusExpected));
+    CheckLexer(&lexAPDL, SCLEX_APDL, "apdl", L"ANSYS APDL", "/prep7", 12, apdlExpected, (int)COUNTOF(apdlExpected));
+    CheckLexer(&lexCSV, SCLEX_CSV, "CSV", L"CSV Prism", NULL, 13, csvExpected, (int)COUNTOF(csvExpected));
+    CheckLexer(&lexDIFF, SCLEX_DIFF, "diff", L"Diff Files", NULL, 8, diffExpected, (int)COUNTOF(diffExpected));
+    CheckLexer(&lexASM, SCLEX_ASM, "asm", L"Assembly Script", "adc", 12, asmExpected, (int)COUNTOF(asmExpected));
+    CheckLexer(&lexRegistry, SCLEX_REGISTRY, "registry", L"Registry Files", NULL, 13, registryExpected, (int)COUNTOF(registryExpected));
+    CheckLexer(&lexAU3, SCLEX_AU3, "au3", L"AutoIt3 Script", "continuecase", 15, au3Expected, (int)COUNTOF(au3Expected));
+    CheckLexer(&lexKiX, SCLEX_KIX, "kix", L"KiXtart Script", "endselect", 10, kixExpected, (int)COUNTOF(kixExpected));
+    CheckLexer(&lexAVS, SCLEX_AVS, "avs", L"AviSynth Script", "current_frame", 12, avsExpected, (int)COUNTOF(avsExpected));
+    CheckLexer(&lexCOFFEESCRIPT, SCLEX_COFFEESCRIPT, "coffeescript", L"Coffeescript", NULL, 12, coffeeExpected, (int)COUNTOF(coffeeExpected));
+    CheckLexer(&lexNim, SCLEX_NIM, "nim", L"Nim Source Code", "converter", 12, nimExpected, (int)COUNTOF(nimExpected));
+    CheckLexer(&lexTCL, SCLEX_TCL, "tcl", L"Tcl Script", "auto_execok", 12, tclExpected, (int)COUNTOF(tclExpected));
+    CheckLexer(&lexLATEX, SCLEX_LATEX, "latex", L"LaTeX Files", NULL, 8, latexExpected, (int)COUNTOF(latexExpected));
+    CheckLexer(&lexSQL, SCLEX_SQL, "sql", L"SQL Query", "select", 12, sqlExpected, (int)COUNTOF(sqlExpected));
+    CheckWebLexer(&lexHTML, SCLEX_HTML, "hypertext", L"Web Source Code", "!doctype", 62, htmlWitnesses, (int)COUNTOF(htmlWitnesses), 167, 0x172621bau);
+    CheckWebLexer(&lexXML, SCLEX_XML, "xml", L"XML Document", NULL, 12, xmlWitnesses, (int)COUNTOF(xmlWitnesses), 138, 0x154c1dd9u);
+    CheckLexer(&lexStandard, SCLEX_NULL, "null", L"Common Base", NULL, 23, standardExpected, (int)COUNTOF(standardExpected));
+    CheckLexer(&lexStandard2nd, SCLEX_NULL, "null", L"2nd Common Base", NULL, 23, standardExpected, (int)COUNTOF(standardExpected));
+    CheckLexer(&lexTEXT, SCLEX_NULL, "null", L"Text Files", NULL, 3, textExpected, (int)COUNTOF(textExpected));
+    CheckLexer(&lexANSI, SCLEX_NULL, "null", L"ANSI Art", NULL, 5, ansiExpected, (int)COUNTOF(ansiExpected));
 
-    if (!lexAHK.pKeyWords || !lexAHK.pKeyWords->pszKeyWords[1] ||
-        !strstr(lexAHK.pKeyWords->pszKeyWords[1], "MsgBox") ||
-        !lexAHK2.pKeyWords || !lexAHK2.pKeyWords->pszKeyWords[1] ||
-        lexAHK2.pKeyWords->pszKeyWords[1][0] != '\0' ||
-        !lexAHK2.pKeyWords->pszKeyWords[2] || !strstr(lexAHK2.pKeyWords->pszKeyWords[2], "Map")) {
-        fputs("Unexpected AutoHotkey keyword lists\n", stderr);
-        return 1;
-    }
-
-    static const char* const apdlKeywords[] = { "/prep7", "solve", "/input", "*do", "elem", "sqrt" };
-    if (!lexAPDL.pKeyWords) {
-        fputs("Missing APDL keyword lists\n", stderr);
-        return 1;
-    }
-    for (int i = 0; i < (int)COUNTOF(apdlKeywords); ++i) {
-        if (!lexAPDL.pKeyWords->pszKeyWords[i] || !strstr(lexAPDL.pKeyWords->pszKeyWords[i], apdlKeywords[i])) {
-            fprintf(stderr, "Unexpected APDL keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const asmKeywords[] = { "adc", "fadd", "eax", "%define", "dword", "addpd" };
-    for (int i = 0; i < (int)COUNTOF(asmKeywords); ++i) {
-        if (!lexASM.pKeyWords || !lexASM.pKeyWords->pszKeyWords[i] ||
-            !strstr(lexASM.pKeyWords->pszKeyWords[i], asmKeywords[i])) {
-            fprintf(stderr, "Unexpected assembly keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const au3Keywords[] = { "continuecase", "adlibregister", "@autoitexe", "{enter}", "#include", "", "_arrayadd" };
-    static const char* const kixKeywords[] = { "endselect", "addkey", "scriptdir" };
-    for (int i = 0; i < (int)COUNTOF(au3Keywords); ++i) {
-        if (!lexAU3.pKeyWords || !lexAU3.pKeyWords->pszKeyWords[i] ||
-            (i == 5 ? lexAU3.pKeyWords->pszKeyWords[i][0] != '\0' :
-             !strstr(lexAU3.pKeyWords->pszKeyWords[i], au3Keywords[i]))) {
-            fprintf(stderr, "Unexpected AutoIt keyword list %d\n", i);
-            return 1;
-        }
-    }
-    for (int i = 0; i < (int)COUNTOF(kixKeywords); ++i) {
-        if (!lexKiX.pKeyWords || !lexKiX.pKeyWords->pszKeyWords[i] ||
-            !strstr(lexKiX.pKeyWords->pszKeyWords[i], kixKeywords[i])) {
-            fprintf(stderr, "Unexpected KiXtart keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const avsKeywords[] = { "current_frame", "addborders", "ablur", "arrayadd", "framecount", "_iqa_downsample" };
-    for (int i = 0; i < (int)COUNTOF(avsKeywords); ++i) {
-        if (!lexAVS.pKeyWords || !lexAVS.pKeyWords->pszKeyWords[i] ||
-            !strstr(lexAVS.pKeyWords->pszKeyWords[i], avsKeywords[i])) {
-            fprintf(stderr, "Unexpected AviSynth keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const tclKeywords[] = { "auto_execok", "bindtags", "itk_component" };
-    for (int i = 0; i < (int)COUNTOF(tclKeywords); ++i) {
-        if (!lexTCL.pKeyWords || !lexTCL.pKeyWords->pszKeyWords[i] ||
-            !strstr(lexTCL.pKeyWords->pszKeyWords[i], tclKeywords[i])) {
-            fprintf(stderr, "Unexpected Tcl keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const sqlKeywords[] = { "select", "", "deprecated", "date_add", "bigint", "geometry", "avrostorage", "parquet" };
-    for (int i = 0; i < (int)COUNTOF(sqlKeywords); ++i) {
-        if (!lexSQL.pKeyWords || !lexSQL.pKeyWords->pszKeyWords[i] ||
-            (i == 1 ? lexSQL.pKeyWords->pszKeyWords[i][0] != '\0' :
-             !strstr(lexSQL.pKeyWords->pszKeyWords[i], sqlKeywords[i]))) {
-            fprintf(stderr, "Unexpected SQL keyword list %d\n", i);
-            return 1;
-        }
-    }
-
-    static const char* const htmlKeywords[] = { "!doctype", "function", "function", "endclass", "__callstatic", "DOCTYPE" };
-    for (int i = 0; i < (int)COUNTOF(htmlKeywords); ++i) {
-        if (!lexHTML.pKeyWords || !lexHTML.pKeyWords->pszKeyWords[i] ||
-            !strstr(lexHTML.pKeyWords->pszKeyWords[i], htmlKeywords[i])) {
-            fprintf(stderr, "Unexpected HTML keyword list %d\n", i);
-            return 1;
-        }
-    }
-    if (strcmp(lexHTML.pKeyWords->pszKeyWords[1], lexJS.pKeyWords->pszKeyWords[0]) != 0) {
-        fputs("HTML and JavaScript keywords differ\n", stderr);
-        return 1;
-    }
-
-    if (lexStandard.pKeyWords != lexStandard2nd.pKeyWords || lexStandard.pKeyWords != lexTEXT.pKeyWords ||
-        lexStandard.pKeyWords != lexANSI.pKeyWords || wcscmp(lexStandard.Styles[0].pszDefault, L"font:$Code0") != 0 ||
-        wcscmp(lexStandard2nd.Styles[0].pszDefault, L"font:$Code1") != 0 ||
-        wcscmp(lexTEXT.pszDefExt, L"txt; text; tmp; log; asc; doc; scp; wtx") != 0 ||
-        wcscmp(lexANSI.pszDefExt, L"ans; asc; diz; nfo; FILE_ID.DIZ") != 0) {
-        fputs("Unexpected standard lexer defaults\n", stderr);
-        return 1;
-    }
-    for (int i = STY_SEL_TXT; i <= STY_IME_COLOR; ++i) {
-        if (lexStandard.Styles[i].iStyle != _STYLE_GETSTYLEID(i) ||
-            lexStandard2nd.Styles[i].iStyle != _STYLE_GETSTYLEID(i)) {
-            fprintf(stderr, "Unexpected standard style index %d\n", i);
-            return 1;
-        }
-    }
-
-    if (CheckLexer(&lexCPP, SCLEX_CPP, "cpp", L"C/C++ Source Code", "alignas", 16, cppExpected, (int)COUNTOF(cppExpected)) ||
-        CheckLexer(&lexJAVA, SCLEX_CPP, "cpp", L"Java Source Code", "abstract", 12, javaExpected, (int)COUNTOF(javaExpected)) ||
-        CheckLexer(&lexJS, SCLEX_CPP, "cpp", L"JavaScript", "function", 12, jsExpected, (int)COUNTOF(jsExpected)) ||
-        CheckLexer(&lexCS, SCLEX_CPP, "cpp", L"C# Source Code", "abstract", 15, cppExpected, (int)COUNTOF(cppExpected) - 1) ||
-        CheckLexer(&lexRC, SCLEX_CPP, "cpp", L"Resource Script", "ACCELERATORS", 12, rcExpected, (int)COUNTOF(rcExpected)) ||
-        CheckLexer(&lexD, SCLEX_D, "d", L"D Source Code", "abstract", 10, dExpected, (int)COUNTOF(dExpected)) ||
-        CheckLexer(&lexGo, SCLEX_D, "d", L"Go Source Code", "defer", 9, goExpected, (int)COUNTOF(goExpected)) ||
-        CheckLexer(&lexPY, SCLEX_PYTHON, "python", L"Python Script", "nonlocal", 15, pythonExpected, (int)COUNTOF(pythonExpected)) ||
-        CheckLexer(&lexAwk, SCLEX_PYTHON, "python", L"Awk Script", "BEGINFILE", 8, awkExpected, (int)COUNTOF(awkExpected)) ||
-        CheckLexer(&lexJSON, SCLEX_JSON, "json", L"JSON", "false", 13, jsonExpected, (int)COUNTOF(jsonExpected)) ||
-        CheckLexer(&lexJSON5, SCLEX_JSON5, "json5", L"JSON5", "Infinity", 13, json5Expected, (int)COUNTOF(json5Expected)) ||
-        CheckLexer(&lexYAML, SCLEX_YAML, "yaml", L"YAML", "false", 10, yamlExpected, (int)COUNTOF(yamlExpected)) ||
-        CheckLexer(&lexTOML, SCLEX_TOML, "toml", L"TOML Config", "+inf", 14, tomlExpected, (int)COUNTOF(tomlExpected)) ||
-        CheckLexer(&lexVB, SCLEX_VB, "vb", L"Visual Basic", "function", 8, vbExpected, (int)COUNTOF(vbExpected)) ||
-        CheckLexer(&lexVBS, SCLEX_VBSCRIPT, "vbscript", L"VBScript", "function", 7, vbsExpected, (int)COUNTOF(vbsExpected)) ||
-        CheckLexer(&lexBASH, SCLEX_BASH, "bash", L"Shell Script", "function", 14, bashExpected, (int)COUNTOF(bashExpected)) ||
-        CheckLexer(&lexBAT, SCLEX_BATCH, "batch", L"Batch Files", "setlocal", 9, batExpected, (int)COUNTOF(batExpected)) ||
-        CheckLexer(&lexPS, SCLEX_POWERSHELL, "powershell", L"PowerShell Script", "function", 11, psExpected, (int)COUNTOF(psExpected)) ||
-        CheckLexer(&lexRUBY, SCLEX_RUBY, "ruby", L"Ruby Script", "class", 25, rubyExpected, (int)COUNTOF(rubyExpected)) ||
-        CheckLexer(&lexPL, SCLEX_PERL, "perl", L"Perl Script", "package", 34, perlExpected, (int)COUNTOF(perlExpected)) ||
-        CheckLexer(&lexLUA, SCLEX_LUA, "lua", L"Lua Script", "function", 13, luaExpected, (int)COUNTOF(luaExpected)) ||
-        CheckLexer(&lexR, SCLEX_R, "r", L"R-S-SPlus Statistics Code", "function", 14, rExpected, (int)COUNTOF(rExpected)) ||
-        CheckLexer(&lexMATLAB, SCLEX_MATLAB, "matlab", L"MATLAB", "function", 8, matlabExpected, (int)COUNTOF(matlabExpected)) ||
-        CheckLexer(&lexRust, SCLEX_RUST, "rust", L"Rust Source Code", "unsafe", 14, rustExpected, (int)COUNTOF(rustExpected)) ||
-        CheckLexer(&lexKotlin, SCLEX_KOTLIN, "Kotlin", L"Kotlin Source Code", "fun", 20, kotlinExpected, (int)COUNTOF(kotlinExpected)) ||
-        CheckLexer(&lexDart, SCLEX_DART, "dart", L"Dart Source Code", "async", 15, dartExpected, (int)COUNTOF(dartExpected)) ||
-        CheckLexer(&lexJulia, SCLEX_JULIA, "julia", L"Julia Script", "function", 16, juliaExpected, (int)COUNTOF(juliaExpected)) ||
-        CheckLexer(&lexPAS, SCLEX_PASCAL, "pascal", L"Pascal Source Code", "procedure", 9, pascalExpected, (int)COUNTOF(pascalExpected)) ||
-        CheckLexer(&lexFortran, SCLEX_FORTRAN, "fortran", L"Fortran Source Code", "subroutine", 14, fortranExpected, (int)COUNTOF(fortranExpected)) ||
-        CheckLexer(&lexVHDL, SCLEX_VHDL, "vhdl", L"VHDL", "architecture", 13, vhdlExpected, (int)COUNTOF(vhdlExpected)) ||
-        CheckLexer(&lexVerilog, SCLEX_VERILOG, "verilog", L"Verilog HDL", "module", 14, verilogExpected, (int)COUNTOF(verilogExpected)) ||
-        CheckLexer(&lexSysVerilog, SCLEX_SYSVERILOG, "sysverilog", L"SystemVerilog HDVL", "always_comb", 14, verilogExpected, (int)COUNTOF(verilogExpected)) ||
-        CheckLexer(&lexCmake, SCLEX_CMAKE, "cmake", L"Cmake Script", "add_library", 12, cmakeExpected, (int)COUNTOF(cmakeExpected)) ||
-        CheckLexer(&lexMAK, SCLEX_MAKEFILE, "makefile", L"Makefiles", NULL, 6, makeExpected, (int)COUNTOF(makeExpected)) ||
-        CheckLexer(&lexCONF, SCLEX_CONF, "conf", L"Apache Config Files", "documentroot", 6, confExpected, (int)COUNTOF(confExpected)) ||
-        CheckLexer(&lexPROPS, SCLEX_PROPERTIES, "props", L"Configuration Files", NULL, 6, propsExpected, (int)COUNTOF(propsExpected)) ||
-        CheckLexer(&lexAHK, SCLEX_AHK, "ahk", L"AutoHotkey Script", "Break", 21, ahkExpected, (int)COUNTOF(ahkExpected)) ||
-        CheckLexer(&lexAHK2, SCLEX_AHK2, "ahk2", L"AutoHotkey v2 Script", "Break", 21, ahkExpected, (int)COUNTOF(ahkExpected)) ||
-        CheckLexer(&lexCSS, SCLEX_CSS, "css", L"CSS Style Sheets", "background", 18, cssExpected, (int)COUNTOF(cssExpected)) ||
-        CheckLexer(&lexMARKDOWN, SCLEX_MARKDOWN, "markdown", L"Markdown", NULL, 21, markdownExpected, (int)COUNTOF(markdownExpected)) ||
-        CheckLexer(&lexINNO, SCLEX_INNOSETUP, "inno", L"Inno Setup Script", "setup", 10, innoExpected, (int)COUNTOF(innoExpected)) ||
-        CheckLexer(&lexNSIS, SCLEX_NSIS, "nsis", L"NSIS Script", "!include", 15, nsisExpected, (int)COUNTOF(nsisExpected)) ||
-        CheckLexer(&lexAbaqus, SCLEX_ABAQUS, "abaqus", L"ABAQUS", NULL, 12, abaqusExpected, (int)COUNTOF(abaqusExpected)) ||
-        CheckLexer(&lexAPDL, SCLEX_APDL, "apdl", L"ANSYS APDL", "/prep7", 12, apdlExpected, (int)COUNTOF(apdlExpected)) ||
-        CheckLexer(&lexCSV, SCLEX_CSV, "CSV", L"CSV Prism", NULL, 13, csvExpected, (int)COUNTOF(csvExpected)) ||
-        CheckLexer(&lexDIFF, SCLEX_DIFF, "diff", L"Diff Files", NULL, 8, diffExpected, (int)COUNTOF(diffExpected)) ||
-        CheckLexer(&lexASM, SCLEX_ASM, "asm", L"Assembly Script", "adc", 12, asmExpected, (int)COUNTOF(asmExpected)) ||
-        CheckLexer(&lexRegistry, SCLEX_REGISTRY, "registry", L"Registry Files", NULL, 13, registryExpected, (int)COUNTOF(registryExpected)) ||
-        CheckLexer(&lexAU3, SCLEX_AU3, "au3", L"AutoIt3 Script", "continuecase", 15, au3Expected, (int)COUNTOF(au3Expected)) ||
-        CheckLexer(&lexKiX, SCLEX_KIX, "kix", L"KiXtart Script", "endselect", 10, kixExpected, (int)COUNTOF(kixExpected)) ||
-        CheckLexer(&lexAVS, SCLEX_AVS, "avs", L"AviSynth Script", "current_frame", 12, avsExpected, (int)COUNTOF(avsExpected)) ||
-        CheckLexer(&lexCOFFEESCRIPT, SCLEX_COFFEESCRIPT, "coffeescript", L"Coffeescript", NULL, 12, coffeeExpected, (int)COUNTOF(coffeeExpected)) ||
-        CheckLexer(&lexNim, SCLEX_NIM, "nim", L"Nim Source Code", "converter", 12, nimExpected, (int)COUNTOF(nimExpected)) ||
-        CheckLexer(&lexTCL, SCLEX_TCL, "tcl", L"Tcl Script", "auto_execok", 12, tclExpected, (int)COUNTOF(tclExpected)) ||
-        CheckLexer(&lexLATEX, SCLEX_LATEX, "latex", L"LaTeX Files", NULL, 8, latexExpected, (int)COUNTOF(latexExpected)) ||
-        CheckLexer(&lexSQL, SCLEX_SQL, "sql", L"SQL Query", "select", 12, sqlExpected, (int)COUNTOF(sqlExpected)) ||
-        CheckWebLexer(&lexHTML, SCLEX_HTML, "hypertext", L"Web Source Code", "!doctype", 62, htmlWitnesses, (int)COUNTOF(htmlWitnesses), 167, 0x172621bau) ||
-        CheckWebLexer(&lexXML, SCLEX_XML, "xml", L"XML Document", NULL, 12, xmlWitnesses, (int)COUNTOF(xmlWitnesses), 138, 0x154c1dd9u) ||
-        CheckLexer(&lexStandard, SCLEX_NULL, "null", L"Common Base", NULL, 23, standardExpected, (int)COUNTOF(standardExpected)) ||
-        CheckLexer(&lexStandard2nd, SCLEX_NULL, "null", L"2nd Common Base", NULL, 23, standardExpected, (int)COUNTOF(standardExpected)) ||
-        CheckLexer(&lexTEXT, SCLEX_NULL, "null", L"Text Files", NULL, 3, textExpected, (int)COUNTOF(textExpected)) ||
-        CheckLexer(&lexANSI, SCLEX_NULL, "null", L"ANSI Art", NULL, 5, ansiExpected, (int)COUNTOF(ansiExpected)) ||
-        CheckDefaultFontSize(&lexStandard, GLOBAL_INITIAL_FONTSIZE) ||
-        CheckDefaultFontSize(&lexStandard2nd, GLOBAL_INITIAL_FONTSIZE) ||
-        CheckDefaultFontSize(&lexTEXT, 10.0f) ||
-        CheckDefaultFontSize(&lexANSI, 10.0f)) {
-        return 1;
-    }
-    return 0;
+    // Without a size, the standard lexers use the initial font size, the others the current standard lexer's.
+    CheckDefaultFontSize(&lexStandard, 23, GLOBAL_INITIAL_FONTSIZE);
+    CheckDefaultFontSize(&lexStandard2nd, 23, GLOBAL_INITIAL_FONTSIZE);
+    StringCchCopyW(lexStandard.Styles[0].szValue, COUNTOF(lexStandard.Styles[0].szValue), L"size:10");
+    CheckDefaultFontSize(&lexTEXT, 3, 10.0f);
+    CheckDefaultFontSize(&lexANSI, 5, 10.0f);
+    lexStandard.Styles[0].szValue[0] = L'\0';
 }

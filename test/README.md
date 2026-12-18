@@ -51,9 +51,9 @@ script exits with 1 if any run failed.
 
 ## Window tests
 
-`TestLexerDialogSorting`, `TestZoomTooltipPosition` and the windowed mode of
-`TestDlapi` create Win32 windows. Without `-IncludeWindowTests` the first two
-are reported as skipped and `TestDlapi` runs with `-Windowless`. With it, they
+`TestZoomTooltipPosition` and the windowed mode of
+`TestDlapi` create Win32 windows. Without `-IncludeWindowTests` the first
+is reported as skipped and `TestDlapi` runs with `-Windowless`. With it, they
 run one at a time after the parallel runs, so they do not compete for focus.
 They can disturb work on the same desktop; run them only when that is
 acceptable.

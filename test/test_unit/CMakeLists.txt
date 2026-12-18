@@ -61,21 +61,34 @@ file(GLOB uchardet_sources CONFIGURE_DEPENDS
     ${root}/src/uchardet/uchardet/src/*.cpp ${root}/src/uchardet/uchardet/src/LangModels/*.cpp)
 add_library(uchardet OBJECT ${uchardet_sources})
 np3_options(uchardet /EHa)
+add_library(np3_styles OBJECT ${root}/src/Styles.cpp)
+np3_options(np3_styles /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/styles/StylesFaults.h)
+file(GLOB lexer_sources CONFIGURE_DEPENDS ${root}/src/StyleLexers/styleLex*.cpp)
+add_library(np3_lexers OBJECT ${lexer_sources})
+np3_options(np3_lexers /EHa)
 # Linked by notepad3_tests and encoding_detection_tests.
 add_library(np3_shared OBJECT ${root}/src/PathLib.cpp ${root}/src/Encoding.cpp)
 np3_options(np3_shared /EHa)
-add_library(np3_product OBJECT ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp)
+add_library(np3_product OBJECT ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp
+    ${root}/src/tinyexprcpp/np3tinyexpr.cpp ${root}/src/tinyexprcpp/tinyexpr.cpp)
 np3_options(np3_product /EHa)
+# As in the product project.
+set_source_files_properties(${root}/src/tinyexprcpp/tinyexpr.cpp PROPERTIES COMPILE_OPTIONS /wd4702)
 
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
     fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
-    resample/*.cpp simpleini/*.cpp uchardet/*.cpp)
+    resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc uchardet/*.cpp)
 add_executable(notepad3_tests ${notepad3_sources})
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 target_link_libraries(notepad3_tests PRIVATE
-    np3_helpers np3_muilanguage np3_inifile np3_uchardet_adapter uchardet np3_shared np3_product)
+    np3_helpers np3_muilanguage np3_inifile np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
+# A resource-only language DLL for the styles suite, beside the executable.
+add_library(styles_long_filter MODULE styles/LongFilter.rc)
+set_target_properties(styles_long_filter PROPERTIES LINKER_LANGUAGE CXX)
+target_link_options(styles_long_filter PRIVATE /NOENTRY)
+add_dependencies(notepad3_tests styles_long_filter)
 np3_test_executable(notepad3_tests LIBRARIES
-    shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32)
+    shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 pathcch)
 
 # encoding_detection_tests: EncodingDetection.cpp defines the real encoding table, which the encoding suite fakes.
 add_library(np3_detection OBJECT ${root}/src/uchardet/EncodingDetection.cpp)

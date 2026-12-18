@@ -39,3 +39,8 @@ test\test_tmp\unit\x64-debug\notepad3_tests.exe "[helpers]"
 test\test_tmp\unit\x64-debug\notepad3_tests.exe "[selection]" --rng-seed 1
 test\test_tmp\unit\x64-debug\notepad3_tests.exe --list-tags
 ```
+
+An executable of an asan preset loads the AddressSanitizer runtime
+(`clang_rt.asan_dynamic-*.dll`, in the folder of `cl.exe`) from `PATH`, which the
+Developer Command Prompt sets; without it, the executable exits with code 53 and
+prints nothing.
