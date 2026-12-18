@@ -134,7 +134,6 @@
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <shellapi.h>
-#include <shlwapi.h>
 #include <algorithm>
 #include <filesystem>
 #include <memory>

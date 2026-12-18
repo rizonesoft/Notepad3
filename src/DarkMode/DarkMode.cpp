@@ -25,15 +25,15 @@
 #include "../TargetVersion.h"
 #define NOMINMAX
 #include <Windows.h>
-#include <VersionHelpers.h>
+#include <VersionHelpers.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 
 #ifdef D_NP3_WIN10_DARK_MODE
-#include <CommCtrl.h>
+#include <CommCtrl.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <Uxtheme.h>
-#include <WindowsX.h>
-#include <Vssym32.h>
+#include <WindowsX.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
+#include <Vssym32.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #endif
-#include <cstdint>
+#include <cstdint> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <delayimp.h>
 
 #define USE_DWMAPI 0
@@ -43,7 +43,7 @@
 #include "IatHook.hpp"
 #endif
 
-#include "ListViewUtil.hpp"
+#include "ListViewUtil.hpp" // IWYU pragma: keep (defines InitListView and InitTreeView)
 
 #if USE_DWMAPI
 #include <Dwmapi.h>

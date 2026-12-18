@@ -17,12 +17,12 @@
 #ifndef _NP3_DIALOGS_H_
 #define _NP3_DIALOGS_H_
 
+#include "TypeDefs.h"
 #include <math.h>
 #include <uxtheme.h>
 
 #include "win/dlgs.h" // Windows Dialog API infos
 
-#include "TypeDefs.h"
 #include "Scintilla.h"
 
 

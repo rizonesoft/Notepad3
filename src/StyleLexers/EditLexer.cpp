@@ -1,7 +1,6 @@
 
 #include "../TargetVersion.h"
 #include <cassert>
-#include "Helpers.h"
 #include "lexers_x/SciXLexer.h"
 
 #include "SciCall.h"

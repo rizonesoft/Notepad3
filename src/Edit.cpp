@@ -25,13 +25,11 @@
 #include "Helpers.h"
 
 #include <shlwapi.h>
-#include <commctrl.h>
 #include <commdlg.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <climits>
-#include <shellapi.h>
 #include <ctime>
 #include <cmath>
 #include <cerrno>
@@ -43,7 +41,7 @@
 #include "FindReplace.h"
 #include "MuiLanguage.h"
 #include "Notepad3.h"
-#include "Config/Config.h"
+#include "PathLib.h"
 #include "DarkMode/DarkMode.h"
 
 #include "SciCall.h"

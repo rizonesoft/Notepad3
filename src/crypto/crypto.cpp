@@ -15,7 +15,6 @@ see ecryption-doc.txt for details
 #include "../TargetVersion.h"
 #define NOMINMAX 1
 #include <windows.h>
-#include <shellapi.h>
 #include <bcrypt.h>
 #pragma comment(lib, "bcrypt")
 

@@ -2,6 +2,8 @@
 #ifndef __CRYPTO_H__
 #define __CRYPTO_H__
 
+#include "../TargetVersion.h"
+#include <windows.h>
 #include <stdbool.h>
 #if (defined(_DEBUG) || defined(DEBUG)) && !defined(NDEBUG)
 #define BUG1(a, b)   \

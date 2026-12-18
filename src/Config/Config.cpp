@@ -40,7 +40,6 @@
 // ----------------------------------------------------------------------------
 
 // Scintilla
-#include "ILoader.h"
 
 #include "VersionEx.h"
 #include "Helpers.h"
@@ -52,7 +51,6 @@
 #include "Edit.h"
 #include "MuiLanguage.h"
 
-#include "DarkMode/DarkMode.h"
 
 extern WCHAR              TBBUTTON_DEFAULT_IDS[];
 extern const WCHAR* const TBBUTTON_DEFAULT_IDS_OLD;

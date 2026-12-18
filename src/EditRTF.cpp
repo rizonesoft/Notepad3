@@ -45,7 +45,6 @@
 #include "Scintilla.h"
 #include "SciCall.h"
 #include "TypeDefs.h"
-#include "Notepad3.h"
 #include "Encoding.h"
 #include "EditRTF.h"
 #include "Helpers.h"

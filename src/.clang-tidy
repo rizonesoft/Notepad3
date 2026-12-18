@@ -9,4 +9,5 @@ ExcludeHeaderFilterRegex: '(uchardet|win|scintilla|lexilla)[\\/]|tinyexprcpp[\\/
 FormatStyle: none
 CheckOptions:
   # Windows SDK entry headers: include-cleaner maps their symbols to internal SDK headers, which are not meant to be included directly.
-  misc-include-cleaner.IgnoreHeaders: '[/\\]sdkddkver\.h;[/\\][Ww]indows\.h;[/\\][Ss]hl[Oo]bj\.h;[/\\][Ss]h[Oo]bj[Ii]dl\.h;[/\\][Oo]bj[Bb]ase\.h'
+  # TargetVersion.h only defines macros that SDK headers read.
+  misc-include-cleaner.IgnoreHeaders: '[/\\]sdkddkver\.h;[/\\][Ww]indows\.h;[/\\][Ss]hl[Oo]bj\.h;[/\\][Ss]h[Oo]bj[Ii]dl\.h;[/\\][Oo]bj[Bb]ase\.h;[/\\]TargetVersion\.h'

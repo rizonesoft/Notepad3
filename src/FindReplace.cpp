@@ -34,7 +34,6 @@
 #include "FindReplace.h"
 #include "MuiLanguage.h"
 #include "Notepad3.h"
-#include "Styles.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
 

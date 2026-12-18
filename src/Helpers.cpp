@@ -31,16 +31,12 @@
 #include "Helpers.h"
 
 #include "PathLib.h"
-#include "Edit.h"
 #include "Encoding.h"
-#include "MuiLanguage.h"
-#include "Notepad3.h"
 #include "Dialogs.h"
-#include "Config/Config.h"
+#include "SciCall.h"
 #include "DarkMode/DarkMode.h"
 #include "Version.h"
 
-#include "Scintilla.h"
 
 
 //=============================================================================

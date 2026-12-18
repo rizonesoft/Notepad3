@@ -20,7 +20,6 @@
 #include <shlobj.h>
 #include <shellapi.h>
 #include <shlwapi.h>
-#include <pathcch.h>
 #pragma comment(lib, "pathcch")
 #include <atomic>
 #include <cstring>

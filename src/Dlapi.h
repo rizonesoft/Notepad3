@@ -18,6 +18,10 @@
 #ifndef _NP3_DLAPI_H_
 #define _NP3_DLAPI_H_
 
+#include "TargetVersion.h"
+#include <windows.h>
+#include <shlobj.h>
+
 
 
 

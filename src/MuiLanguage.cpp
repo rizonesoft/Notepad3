@@ -24,9 +24,9 @@
 #include <muiload.h>
 
 #include "PathLib.h"
+#include "Config/IniFile.h"
 #include "Dialogs.h"
 #include "Encoding.h"
-#include "Config/Config.h"
 
 #include "MuiLanguage.h"
 

@@ -29,9 +29,9 @@
 #include <string>
 #include <vector>
 
-#include "ILexer.h"
+#include "ILexer.h" // IWYU pragma: keep (Lexilla.h needs it first)
 #include "Lexilla.h"
-#include "lexers_x/SciXLexer.h"
+#include "SciLexer.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 
 
