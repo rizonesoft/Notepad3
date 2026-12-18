@@ -52,21 +52,41 @@ add_library(np3_helpers OBJECT ${root}/src/Helpers.cpp)
 np3_options(np3_helpers /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/helpers/HelpersFaults.h)
 add_library(np3_muilanguage OBJECT ${root}/src/MuiLanguage.cpp)
 np3_options(np3_muilanguage /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/muilanguage/MuiLanguageFaults.h)
-add_library(np3_product OBJECT
-    ${root}/src/PathLib.cpp
-    ${root}/src/Encoding.cpp
-    ${root}/src/Resample.cpp
-    ${root}/src/StyleLexers/EditLexer.cpp)
+add_library(np3_inifile OBJECT ${root}/src/Config/IniFile.cpp)
+np3_options(np3_inifile /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/inifile/IniFileFaults.h)
+add_library(np3_uchardet_adapter OBJECT ${root}/src/uchardet/UchardetAdapter.cpp)
+np3_options(np3_uchardet_adapter /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/uchardet/UchardetFaults.h)
+# Vendored: uchardet's sources as the product project lists them, every file of the two folders.
+file(GLOB uchardet_sources CONFIGURE_DEPENDS
+    ${root}/src/uchardet/uchardet/src/*.cpp ${root}/src/uchardet/uchardet/src/LangModels/*.cpp)
+add_library(uchardet OBJECT ${uchardet_sources})
+np3_options(uchardet /EHa)
+# Linked by notepad3_tests and encoding_detection_tests.
+add_library(np3_shared OBJECT ${root}/src/PathLib.cpp ${root}/src/Encoding.cpp)
+np3_options(np3_shared /EHa)
+add_library(np3_product OBJECT ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp)
 np3_options(np3_product /EHa)
 
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
-    fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp muilanguage/*.cpp muilanguage/*.rc
-    resample/*.cpp simpleini/*.cpp)
+    fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
+    resample/*.cpp simpleini/*.cpp uchardet/*.cpp)
 add_executable(notepad3_tests ${notepad3_sources})
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
-target_link_libraries(notepad3_tests PRIVATE np3_helpers np3_muilanguage np3_product)
+target_link_libraries(notepad3_tests PRIVATE
+    np3_helpers np3_muilanguage np3_inifile np3_uchardet_adapter uchardet np3_shared np3_product)
 np3_test_executable(notepad3_tests LIBRARIES
     shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32)
+
+# encoding_detection_tests: EncodingDetection.cpp defines the real encoding table, which the encoding suite fakes.
+add_library(np3_detection OBJECT ${root}/src/uchardet/EncodingDetection.cpp)
+np3_options(np3_detection /EHa)
+# Helpers.cpp parses the file variables; it brings its fakes.
+file(GLOB detection_sources CONFIGURE_DEPENDS fakes/*.cpp encodingdetection/*.cpp helpers/HelpersFakes.cpp)
+add_executable(encoding_detection_tests ${detection_sources})
+np3_options(encoding_detection_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes
+    DEFINES "NP3_TEST_FILES=\"${root}/test/test_files\"")
+target_link_libraries(encoding_detection_tests PRIVATE np3_detection np3_helpers np3_shared)
+np3_test_executable(encoding_detection_tests LIBRARIES shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32)
 
 # minipath_tests: MiniPath is a program of its own with functions of the same names as Notepad3's.
 # PathLib.cpp and IniFile.cpp define NOMINMAX without a value, MiniPath's sources as 1.

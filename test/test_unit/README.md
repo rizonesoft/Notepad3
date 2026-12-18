@@ -4,9 +4,10 @@ C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
 They replace the runners of [`test_harness`](../test_harness/README.md) and
 [`test_regression`](../test_regression/README.md) one by one. CI does not run them.
 
-`CMakeLists.txt` builds two executables: `notepad3_tests` with every Notepad3 suite,
-and `minipath_tests`, because MiniPath defines functions of the same names as
-Notepad3. A suite is a folder; its test cases carry the folder name as their first
+`CMakeLists.txt` builds three executables: `notepad3_tests` with the Notepad3 suites;
+`encoding_detection_tests`, which links the real encoding table that the `encoding`
+suite fakes; and `minipath_tests`, because MiniPath defines functions of the same
+names as Notepad3. A suite is a folder; its test cases carry the folder name as their first
 tag (`[helpers][selection]`), and only a child process a test starts is hidden (`[.]`).
 Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:
@@ -19,7 +20,9 @@ AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored
 `test\test_tmp\unit`. CMake and Ninja come with Visual Studio: configure from a
 Developer Command Prompt of the preset's architecture, or open the folder in
 Visual Studio. ctest runs each test case in a process of its own, in the build
-directory.
+directory. State that leaks between suites shows only within one process, so after
+adding a suite or a fake, also run each executable whole with several `--rng-seed`
+values.
 
 ```powershell
 # Debug and Release on one architecture; -Suites takes suite tags.

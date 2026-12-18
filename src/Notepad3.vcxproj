@@ -1066,6 +1066,7 @@
     <ClCompile Include="FindReplace.cpp" />
     <ClCompile Include="EditRTF.cpp" />
     <ClCompile Include="Encoding.cpp" />
+    <ClCompile Include="uchardet\UchardetAdapter.cpp" />
     <ClCompile Include="uchardet\EncodingDetection.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
       </ExcludedFromBuild>

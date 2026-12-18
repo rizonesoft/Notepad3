@@ -222,6 +222,9 @@
     <ClCompile Include="uchardet\EncodingDetection.cpp">
       <Filter>Source Files\uchardet</Filter>
     </ClCompile>
+    <ClCompile Include="uchardet\UchardetAdapter.cpp">
+      <Filter>Source Files\uchardet</Filter>
+    </ClCompile>
     <ClCompile Include="Config\Config.cpp">
       <Filter>Source Files\Config</Filter>
     </ClCompile>

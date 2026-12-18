@@ -2,10 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $architectureTests = @(
     'TestLexerLayout.ps1'
-    'TestEncodingDetection.ps1'
-    'TestIniFileLock.ps1'
     'TestTinyExpr.ps1'
-    'TestUchardet.ps1'
 )
 
 foreach ($test in $architectureTests) {

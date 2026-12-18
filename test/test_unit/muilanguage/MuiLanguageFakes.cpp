@@ -62,19 +62,19 @@ void MuiDiagLog(const wchar_t*, ...)
     ++diagnostics;
 }
 
-size_t IniFileGetString(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR def, LPWSTR out, size_t cch)
+size_t MuiIniFileGetString(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR def, LPWSTR out, size_t cch)
 {
     UnlessLoading(__func__);
     StringCchCopyW(out, cch, def);
     return wcslen(out);
 }
 
-bool IniFileSetString(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR) { ++iniSets; return true; }
+bool MuiIniFileSetString(LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR) { ++iniSets; return true; }
 
-long IniFileGetLong(LPCWSTR, LPCWSTR, LPCWSTR, long def)
+long MuiIniFileGetLong(LPCWSTR, LPCWSTR, LPCWSTR, long def)
 {
     UnlessLoading(__func__);
     return def;
 }
 
-bool IniFileDelete(LPCWSTR, LPCWSTR, LPCWSTR, bool) { ++iniDeletes; return true; }
+bool MuiIniFileDelete(LPCWSTR, LPCWSTR, LPCWSTR, bool) { ++iniDeletes; return true; }

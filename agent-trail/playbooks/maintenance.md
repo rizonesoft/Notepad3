@@ -50,7 +50,7 @@ Discover prerequisites using [Windows build and test](../build-and-test/windows-
 
 ```powershell
 # Encoding detector (Visual C++ build tools required).
-pwsh -NoProfile -File test\test_regression\TestEncodingDetection.ps1 -Architecture x64
+pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites encodingdetection
 # Open-directory resolver (in-memory path/MRU stubs, not dialog UI).
 pwsh -NoProfile -File test\test_regression\TestOpenDialogDirectory.ps1
 # Documentation links and declared evidence.

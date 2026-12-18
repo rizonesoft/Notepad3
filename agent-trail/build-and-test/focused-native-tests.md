@@ -7,7 +7,7 @@ Run commands from the repository root; discover Visual C++ build tools as descri
 ```powershell
 $tests = 'test\test_harness'
 $regression = 'test\test_regression'
-pwsh -NoProfile -File "$regression\TestEncodingDetection.ps1" -Architecture x64
+pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites encodingdetection
 pwsh -NoProfile -File "$regression\TestOpenDialogDirectory.ps1"
 pwsh -NoProfile -File "$regression\TestCreateDirectory.ps1"
 pwsh -NoProfile -File "$tests\TestDlapi.ps1" -Windowless -Architecture x64
