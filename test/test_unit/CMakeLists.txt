@@ -38,6 +38,7 @@ endfunction()
 # Links what the suites need; src\DarkMode\DarkMode.h asks for import stubs only the product solution builds.
 function(np3_test_executable target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "LIBRARIES")
+    target_sources(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/NoErrorDialogs.cpp)
     target_link_libraries(${target} PRIVATE catch2 ${arg_LIBRARIES})
     target_link_options(${target} PRIVATE /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib)
     catch_discover_tests(${target} ADD_TAGS_AS_LABELS DISCOVERY_MODE PRE_TEST
@@ -61,6 +62,10 @@ file(GLOB uchardet_sources CONFIGURE_DEPENDS
     ${root}/src/uchardet/uchardet/src/*.cpp ${root}/src/uchardet/uchardet/src/LangModels/*.cpp)
 add_library(uchardet OBJECT ${uchardet_sources})
 np3_options(uchardet /EHa)
+add_library(np3_edit OBJECT ${root}/src/Edit.cpp)
+np3_options(np3_edit /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/edit/EditFaults.h)
+add_library(np3_findreplace OBJECT ${root}/src/FindReplace.cpp)
+np3_options(np3_findreplace /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/findreplace/FindReplaceFaults.h)
 add_library(np3_styles OBJECT ${root}/src/Styles.cpp)
 np3_options(np3_styles /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/styles/StylesFaults.h)
 file(GLOB lexer_sources CONFIGURE_DEPENDS ${root}/src/StyleLexers/styleLex*.cpp)
@@ -69,7 +74,7 @@ np3_options(np3_lexers /EHa)
 # Linked by notepad3_tests and encoding_detection_tests.
 add_library(np3_shared OBJECT ${root}/src/PathLib.cpp ${root}/src/Encoding.cpp)
 np3_options(np3_shared /EHa)
-add_library(np3_product OBJECT ${root}/src/Edit.cpp ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp
+add_library(np3_product OBJECT ${root}/src/Resample.cpp ${root}/src/StyleLexers/EditLexer.cpp
     ${root}/src/tinyexprcpp/np3tinyexpr.cpp ${root}/src/tinyexprcpp/tinyexpr.cpp)
 np3_options(np3_product /EHa)
 # As in the product project.
@@ -77,11 +82,11 @@ set_source_files_properties(${root}/src/tinyexprcpp/tinyexpr.cpp PROPERTIES COMP
 
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
     fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
-    edit/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
+    edit/*.cpp findreplace/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
 add_executable(notepad3_tests ${notepad3_sources})
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 target_link_libraries(notepad3_tests PRIVATE
-    np3_helpers np3_muilanguage np3_inifile np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
+    np3_helpers np3_muilanguage np3_inifile np3_edit np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
 # A resource-only language DLL for the styles suite, beside the executable.
 add_library(styles_long_filter MODULE styles/LongFilter.rc)
 set_target_properties(styles_long_filter PROPERTIES LINKER_LANGUAGE CXX)

@@ -50,7 +50,6 @@ static EDITFINDREPLACE s_FindReplaceData = INIT_EFR_DATA;
 
 static bool _SetSearchFlags(HWND hwnd, LPEDITFINDREPLACE lpefr);
 static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos rangeEnd, bool bMultiSel);
-static void _TransformReplaceBackslashes(LPSTR pszInput, bool bRegEx, int* iReplaceMsg);
 void FindReplaceInit()
 {
     s_currentFindPattern.clear();
@@ -90,7 +89,7 @@ void SetFindPattern(LPCWSTR wchFindPattern)
 //
 //  SetFindPatternMB()
 //
-static bool SetFindPatternMB(LPCSTR chFindPattern)
+bool SetFindPatternMB(LPCSTR chFindPattern)
 {
     std::string_view const input(chFindPattern ? chFindPattern : "");
     std::wstring pattern;
@@ -439,7 +438,7 @@ static bool _SetSearchFlags(HWND hwnd, LPEDITFINDREPLACE lpefr)
 // Wildcard search uses the regexp engine to perform a simple search with * ? as wildcards
 // instead of more advanced and user-unfriendly RegExpr syntax
 // for speed, we only need POSIX syntax here
-static bool _EscapeWildcards(wchar_t* wchFind, size_t cch, LPEDITFINDREPLACE lpefr)
+bool _EscapeWildcards(wchar_t* wchFind, size_t cch, LPEDITFINDREPLACE lpefr)
 {
     if (cch > (SIZE_MAX / sizeof(wchar_t) - 1) / 2) {
         return false;
@@ -502,7 +501,7 @@ static bool _EscapeWildcards(wchar_t* wchFind, size_t cch, LPEDITFINDREPLACE lpe
 //  _EditGetFindStrg()
 //
 // Empty when there is no pattern or its preparation failed.
-static std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bFillEmpty, bool* failed = nullptr)
+std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bFillEmpty, bool* failed)
 {
     UNREFERENCED_PARAMETER(hwnd);
 
@@ -566,7 +565,7 @@ static std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, b
 //
 //  _GetReplaceString()
 //
-static char* _GetReplaceString(HWND hwnd, CLPCEDITFINDREPLACE lpefr, int* iReplaceMsg)
+char* _GetReplaceString(HWND hwnd, CLPCEDITFINDREPLACE lpefr, int* iReplaceMsg)
 {
     char* pszReplace = nullptr; // replace text of arbitrary size
     if (Settings.ReplaceByClipboardTag && (wcscmp(lpefr->chReplaceTemplate.c_str(), L"^c")) == 0)
@@ -603,10 +602,8 @@ static char* _GetReplaceString(HWND hwnd, CLPCEDITFINDREPLACE lpefr, int* iRepla
 // ONIG_MISMATCH
 #define NOT_FOUND ((DocPos)(-1LL))
 
-enum class FR_UPD_MODES : int { FRMOD_IGNORE = 0, FRMOD_NORM, FRMOD_WRAPED };
-
-static DocPos  _FindInTarget(LPCWSTR wchFind, int sFlags,
-                             DocPos* begin, DocPos* end, bool bForceNext, FR_UPD_MODES fMode)
+DocPos _FindInTarget(LPCWSTR wchFind, int sFlags,
+                     DocPos* begin, DocPos* end, bool bForceNext, FR_UPD_MODES fMode)
 {
     // mark-all and replace-all call this once per match with the same pattern: convert it only when it changed
     static std::string  s_chFind;
@@ -2700,7 +2697,7 @@ static int _CheckRegExReplTargetA(LPCSTR pszInput)
     return SciCall_GetChangeHistory() ? SCI_REPLACETARGETMINIMAL : SCI_REPLACETARGET;
 }
 
-static void _TransformReplaceBackslashes(LPSTR pszInput, bool bRegEx, int* iReplaceMsg)
+void _TransformReplaceBackslashes(LPSTR pszInput, bool bRegEx, int* iReplaceMsg)
 {
     if (bRegEx) {
         _UnSlashLowOctalA(pszInput);

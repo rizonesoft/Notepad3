@@ -22,13 +22,13 @@ void EndUndoActionSelection(LONG token)
     --openUndo;
 }
 
-bool EditReplaceAll(HWND hwnd, LPEDITFINDREPLACE data, bool showInfo)
+bool EditTestReplaceAll(HWND hwnd, LPEDITFINDREPLACE data, bool showInfo)
 {
     replaceAllCalls.push_back({ false, hwnd, data->fuFlags, data->chFindPattern, data->chReplaceTemplate, showInfo });
     return true;
 }
 
-bool EditReplaceAllInSelection(HWND hwnd, LPEDITFINDREPLACE data, bool showInfo)
+bool EditTestReplaceAllInSelection(HWND hwnd, LPEDITFINDREPLACE data, bool showInfo)
 {
     replaceAllCalls.push_back({ true, hwnd, data->fuFlags, data->chFindPattern, data->chReplaceTemplate, showInfo });
     return true;

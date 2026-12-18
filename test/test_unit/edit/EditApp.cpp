@@ -12,9 +12,6 @@ bool s_bFreezeAppTitle = false;
 
 WaitCursorGuard::WaitCursorGuard(bool, LPCWSTR) {}
 
-DocPos EditFindInTarget(LPCWSTR, int, DocPos*, DocPos*, bool) { Unexpected(__func__); }
-void EditMarkAllOccurrences(HWND, bool) { Unexpected(__func__); }
-void EditClearAllOccurrenceMarkers(HWND) { Unexpected(__func__); }
 void EditSetDocumentOptions(HWND, DocPosU) { Unexpected(__func__); }
 void EditSetDocumentBuffer(const char*, DocPosU, bool) { Unexpected(__func__); }
 void SetAdditionalTitleInfo(LPCWSTR) { Unexpected(__func__); }

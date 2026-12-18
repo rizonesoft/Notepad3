@@ -26,7 +26,8 @@ AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored
 `test\test_tmp\unit`. CMake and Ninja come with Visual Studio: configure from a
 Developer Command Prompt of the preset's architecture, or open the folder in
 Visual Studio. ctest runs each test case in a process of its own, in the build
-directory. State that leaks between suites shows only within one process, so after
+directory. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
+crash reports to stderr and ends the process instead of opening a dialog that blocks ctest. State that leaks between suites shows only within one process, so after
 adding a suite or a fake, also run each executable whole with several `--rng-seed`
 values.
 

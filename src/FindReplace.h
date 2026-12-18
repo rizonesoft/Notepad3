@@ -52,5 +52,14 @@ void EditClearAllOccurrenceMarkers(HWND hwnd);
 void EditSelectionMultiSelectAll();
 void EditSelectionMultiSelectAllEx(HWND hwnd, CLPCEDITFINDREPLACE edFndRpl);
 
+// Steps of the search and replace commands, with external linkage for the unit tests.
+enum class FR_UPD_MODES : int { FRMOD_IGNORE = 0, FRMOD_NORM, FRMOD_WRAPED };
+bool SetFindPatternMB(LPCSTR chFindPattern);
+bool _EscapeWildcards(wchar_t* wchFind, size_t cch, LPEDITFINDREPLACE lpefr);
+std::wstring _EditGetFindStrg(HWND hwnd, const LPEDITFINDREPLACE lpefr, bool bFillEmpty, bool* failed = nullptr);
+char* _GetReplaceString(HWND hwnd, CLPCEDITFINDREPLACE lpefr, int* iReplaceMsg);
+DocPos _FindInTarget(LPCWSTR wchFind, int sFlags, DocPos* begin, DocPos* end, bool bForceNext, FR_UPD_MODES fMode);
+void _TransformReplaceBackslashes(LPSTR pszInput, bool bRegEx, int* iReplaceMsg);
+
 
 #endif //_NP3_FINDREPLACE_H_

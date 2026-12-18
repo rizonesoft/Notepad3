@@ -8,32 +8,20 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (!$FindReplaceSource) { $FindReplaceSource = Join-Path $root 'src\FindReplace.cpp' }
 $FindReplaceSource = (Resolve-Path -LiteralPath $FindReplaceSource).Path
-$options = '/std:c++20 /EHa'
 $tempRoot = Join-Path $root 'test\test_tmp'
 [void](New-Item -ItemType Directory -Force -Path $tempRoot)
 $temp = Join-Path $tempRoot ('np3-findreplace-' + [guid]::NewGuid())
 [void](New-Item -ItemType Directory $temp)
 try {
     $source = Get-Content -LiteralPath $FindReplaceSource -Raw
-    $mode = [regex]::Match($source, '(?m)^enum class FR_UPD_MODES : int \{ FRMOD_IGNORE[^\r\n]+')
-    if (!$mode.Success) { throw 'Missing search update modes' }
-    $functions = foreach ($name in @('_FindInTarget', '_UnSlashLowOctalA', '_CheckRegExReplTargetA', '_TransformReplaceBackslashes', '_EscapeWildcards')) {
-        $start = [regex]::Match($source, "(?m)^static\s+(?:DocPos|void|bool|int)\s+$name\([^;]*?\)\s*\{")
+    $functions = foreach ($name in @('_EscapeWildcards')) {
+        $start = [regex]::Match($source, "(?m)^(?:static\s+)?bool\s+$name\([^;]*?\)\s*\{")
         if (!$start.Success) { throw "Missing $name" }
         $body = $source.IndexOf('{', $start.Index)
         $end = [regex]::Match($source.Substring($body), '(?m)^}')
         if (!$end.Success) { throw "Missing $name end" }
         $source.Substring($start.Index, $body + $end.Index + 1 - $start.Index)
     }
-    $selection = Join-Path $temp ('FindReplaceSelection' + [IO.Path]::GetExtension($FindReplaceSource))
-    $selectionSource = @(
-        '#include "TestFindReplaceSupport.h"',
-        '#define NOT_FOUND ((DocPos)(-1LL))', $mode.Value, ($functions -join "`n"),
-        'DocPos TestFindInTarget(LPCWSTR text, int flags, DocPos* begin, DocPos* end, bool force, int mode) { return _FindInTarget(text, flags, begin, end, force, (FR_UPD_MODES)mode); }',
-        'void TestTransformReplacement(LPSTR text, bool regex, int* message) { _TransformReplaceBackslashes(text, regex, message); }',
-        'void TestEscapeWildcards(LPWSTR text, size_t capacity, UINT* flags) { EDITFINDREPLACE data = INIT_EFR_DATA; data.fuFlags = *flags; _EscapeWildcards(text, capacity, &data); *flags = data.fuFlags; }'
-    )
-    Set-Content -LiteralPath $selection -Value $selectionSource -Encoding utf8
     $patternState = [regex]::Match($source, '(?m)^static std::wstring s_currentFindPattern;')
     if (!$patternState.Success) { throw 'Missing current find pattern state' }
     if ($patternState.Success) {
@@ -54,21 +42,11 @@ try {
             $source.Substring($start.Index, $body + $end.Index + 1 - $start.Index)
         }
         $patternTest = Join-Path $temp 'TestFindPattern.cpp'
-        $replaceStart = $source.IndexOf('static char* _GetReplaceString(', [StringComparison]::Ordinal)
-        if ($replaceStart -lt 0) { throw 'Missing _GetReplaceString' }
-        $replaceBody = $source.IndexOf('{', $replaceStart)
-        $replaceEnd = [regex]::Match($source.Substring($replaceBody), '(?m)^}')
-        if (!$replaceEnd.Success) { throw 'Missing _GetReplaceString end' }
-        $replaceFunction = $source.Substring($replaceStart, $replaceBody + $replaceEnd.Index + 1 - $replaceStart)
         Set-Content -LiteralPath $patternTest -Encoding utf8 -Value @(
             '#include "TestFindPatternSupport.h"',
             $patternState.Value,
             'static EDITFINDREPLACE s_FindReplaceData = INIT_EFR_DATA;',
-            ($functions | Where-Object { $_ -match '(?s)^static\s+(?:void|bool)\s+_EscapeWildcards\(' }),
-            ($functions | Where-Object { $_ -match '(?s)^static\s+(?:void|int)\s+_(?:UnSlashLowOctalA|CheckRegExReplTargetA|TransformReplaceBackslashes)\(' }),
-            '#define WideCharToMultiByte TestReplacementWideCharToMultiByte',
-            $replaceFunction,
-            '#undef WideCharToMultiByte',
+            ($functions -join "`n"),
             ($patternFunctions -join "`n"),
             ($syncFunctions -join "`n"),
             '#include "TestFindPatternCases.h"'
@@ -97,7 +75,7 @@ try {
             $patternState.Value,
             'static EDITFINDREPLACE s_FindReplaceData = INIT_EFR_DATA;',
             'static bool _SetSearchFlags(HWND, LPEDITFINDREPLACE);',
-            ($functions | Where-Object { $_ -match '(?s)^static\s+(?:void|bool)\s+_EscapeWildcards\(' }),
+            ($functions -join "`n"),
             ($syncFunctions -join "`n"),
             ($prepareFunctions | Select-Object -First 2),
             ($patternFunctions -join "`n"),
@@ -114,10 +92,8 @@ try {
     $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars$($Architecture.Replace('x86', '32').Replace('x64', '64')).bat"
     $includes = "/I`"$root\src`" /I`"$PSScriptRoot`" /I`"$root\scintilla\include`" /I`"$root\lexilla`" /I`"$root\lexilla\include`""
     $flags = "/nologo /utf-8 /O2 /Gy /MT /W4 /WX /DNDEBUG /DTEST_DEFINE_PATHS /DD_NP3_WIN10_DARK_MODE /DUNICODE /D_UNICODE $includes"
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $flags $options `"$selection`" /Fo:FindReplace.obj && cl /c $flags /std:c++20 /EHa `"$root\src\Helpers.cpp`" /Fo:Helpers.obj && cl /c $flags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl /c $flags /std:c++20 /EHsc `"$PSScriptRoot\TestSettings.cpp`" /Fo:TestSettings.obj && cl $flags /std:c++20 /EHsc `"$PSScriptRoot\TestFindReplace.cpp`" FindReplace.obj Helpers.obj PathLib.obj TestSettings.obj /Fe:TestFindReplace.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
+    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $flags /std:c++20 /EHa `"$root\src\Helpers.cpp`" /Fo:Helpers.obj && cl /c $flags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj"
     if ($LASTEXITCODE -ne 0) { throw 'FindReplace test build failed' }
-    & (Join-Path $temp 'TestFindReplace.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'FindReplace tests failed' }
     if ($patternState.Success) {
         & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $flags /std:c++20 /EHs `"$patternTest`" Helpers.obj PathLib.obj /Fe:TestFindPattern.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
         if ($LASTEXITCODE -ne 0) { throw 'Find pattern test build failed' }

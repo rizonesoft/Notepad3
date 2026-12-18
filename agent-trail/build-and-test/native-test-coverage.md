@@ -16,7 +16,7 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | PathLib | Real INI round trips, shell-link and folder-dialog UI: Shell and INI are mocked |
 | Helpers | Explorer integration of the AppID logic |
 | Dlapi | Live dialogs and destruction during reentry; `-Windowless` also skips the hidden-window and icon-thread checks |
-| FindReplace | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs |
+| FindReplace | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs, and the dialog programs fake the dialog's controls |
 | Edit | Real search, replace-all and file I/O: replace-all calls are recorded, and a Scintilla fake holds one view's text, selection, target and bookmarks |
 | Dialogs | Live Shell lookups, COM, grepWin execution and dialog UI |
 | Notepad3 | Expression parsing, full startup and editor UI |

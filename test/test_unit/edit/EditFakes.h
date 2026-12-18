@@ -24,7 +24,7 @@ struct EditDocument {
 };
 extern EditDocument document;
 
-// EditReplaceAll and EditReplaceAllInSelection.
+// EditReplaceAll and EditReplaceAllInSelection, as Edit.cpp calls them.
 struct ReplaceAllCall {
     bool inSelection;
     HWND hwnd;
