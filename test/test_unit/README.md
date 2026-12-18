@@ -14,7 +14,9 @@ Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:
 the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, which
 call the handler a suite installs, and in `notepad3_tests` the allocation functions,
-which fail on request and count live `nothrow` allocations. Before each test case
+which fail on request and count live `nothrow` allocations. `notepad3_tests` links the product's
+dialog templates (`language\np3_en_us\dialogs_en_us.rc`): a dialog test opens the real dialog, which
+its suite's forced include keeps hidden by redirecting `ShowWindow`. Before each test case
 a listener clears these handlers and sets the C locale; a test case sets every other fake it relies on, and
 restores a product global that other test cases read, such as `Settings.MuteMessageBeep`.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:

@@ -12,7 +12,7 @@ General conventions and the NULL/empty rule for text parameters: [Codebase and c
 
 ## Resource ownership
 
-- `ResampleImageBitmap()`, and `SetBitmapControlResample()` through it, deletes the input bitmap when it resamples; callers must not delete it afterwards ([resample](../../src/Dialogs.cpp#L7494-L7520)). `SetBitmapControl()` owns the bitmap passed to it and deletes the one it replaces; callers keep no copy and pass NULL on `WM_DESTROY` ([tests](../../test/test_harness/TestDialogResources.cpp)).
+- `ResampleImageBitmap()`, and `SetBitmapControlResample()` through it, deletes the input bitmap when it resamples; callers must not delete it afterwards ([resample](../../src/Dialogs.cpp#L7494-L7520)). `SetBitmapControl()` owns the bitmap passed to it and deletes the one it replaces; callers keep no copy and pass NULL on `WM_DESTROY` ([tests](../../test/test_unit/dialogs/TestDialogHelpers.cpp)).
 - A submenu inserted into a menu, and the image list of a list view without `LVS_SHAREIMAGELISTS`, are destroyed with their owner, so do not destroy them again; a ComboBoxEx (`CBEM_SETIMAGELIST`) does not destroy its image list, so its dialog must (`Style_InsertThemesMenu` in `src\Styles.cpp`; `SelectEncodingDlgProc` and `SelectDefEncodingDlgProc` in `src\Dialogs.cpp`).
 
 ## Linkage and exception boundaries
@@ -26,6 +26,6 @@ General conventions and the NULL/empty rule for text parameters: [Codebase and c
 
 A `Paths.CurrentFile.c_str()` pointer is invalidated when the string is replaced: Save As in `FileSave` and every successful `FileLoad` assign `Paths.CurrentFile`, so read it after saving or copy it first.
 
-When Win32 fills a `std::wstring` that was sized in advance and padded with NULs, cut it where it is filled: `resize(wcslen(x.c_str()))` or `assign(x.data(), length)` ([example](../../src/FindReplace.cpp#L522)). A cut left to a later `assign(x.c_str())` or `+= x.c_str()` is removed by the `readability-redundant-string-cstr` fix of clang-tidy and Visual Assist, which then copies the padding: an empty find pattern becomes a run of NULs. `TestFindReplace` and `TestDialogs` catch it.
+When Win32 fills a `std::wstring` that was sized in advance and padded with NULs, cut it where it is filled: `resize(wcslen(x.c_str()))` or `assign(x.data(), length)` ([example](../../src/FindReplace.cpp#L522)). A cut left to a later `assign(x.c_str())` or `+= x.c_str()` is removed by the `readability-redundant-string-cstr` fix of clang-tidy and Visual Assist, which then copies the padding: an empty find pattern becomes a run of NULs. The `findreplace` suite of [`test\test_unit`](../../test/test_unit/README.md) and `TestDialogs` catch it.
 
 A `WM_COPYDATA` receiver that reads the block as WCHAR text rejects an odd `cbData`: zero padding past the copy does not terminate it, because the last byte pairs with the first padding byte. `_CopyStartupParams` ([`src\Notepad3.cpp`](../../src/Notepad3.cpp)) and MiniPath's `WM_COPYDATA` handler ([`minipath\src\minipath.cpp`](../../minipath/src/minipath.cpp)) check it; `TestStartupPaths` rejects an odd-sized block.

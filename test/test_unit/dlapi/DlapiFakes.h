@@ -35,6 +35,9 @@ struct DlapiFakes {
     // The icon post of this thread fails once.
     LONG volatile failIconPostThread = 0;
     LONG volatile failedIconPosts = 0;
+    LONG volatile posts = 0;
+    // The icon thread's COM initialization fails.
+    bool failCom = false;
 };
 extern DlapiFakes dlapi;
 

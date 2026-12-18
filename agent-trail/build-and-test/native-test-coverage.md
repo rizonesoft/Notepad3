@@ -4,7 +4,7 @@ When to read: Interpreting what a native regression runner covers and does not c
 
 Commands, runner selection and safety boundaries: [Focused native tests](focused-native-tests.md).
 
-Every runner compiles production code (a whole unit or extracted functions) into a temporary harness with stubbed neighbours. None exercises live dialogs, real Scintilla rendering or a linked Notepad3 build. The limits that are easy to over-read:
+Every runner compiles production code (a whole unit or extracted functions) into a temporary harness with stubbed neighbours. None exercises visible dialogs, real Scintilla rendering or a linked Notepad3 build. The limits that are easy to over-read:
 
 | Runner | Not covered |
 |---|---|
@@ -17,7 +17,7 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | PathLib | Real INI round trips, shell-link and folder-dialog UI: Shell and INI are mocked, and `Config.cpp` creates and queries files only in a temporary directory |
 | Helpers | Explorer integration of the AppID logic |
 | Dlapi | Live dialogs and destruction during reentry |
-| FindReplace | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs, and the dialog programs fake the dialog's controls |
+| FindReplace | Real search, PCRE2, file I/O and TinyExpr: Scintilla calls are scripted stubs; the dialog runs hidden on an empty document with empty histories |
 | Edit | Real search, replace-all and file I/O: replace-all calls are recorded, and a Scintilla fake holds one view's text, selection, target and bookmarks |
 | Dialogs | Live Shell lookups, COM, grepWin execution and dialog UI |
 | Notepad3 | Expression parsing, full startup and editor UI |

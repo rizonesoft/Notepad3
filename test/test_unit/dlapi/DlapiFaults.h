@@ -1,4 +1,4 @@
-// Forced include of src\Dlapi.cpp: redirects its window property, list view message, shell and COM memory calls to
+// Forced include of src\Dlapi.cpp: redirects its window property, list view message, shell, COM and COM memory calls to
 // DlapiFakes.cpp, which pass them on except for the fake list windows and the failures a test case asks for.
 #include "TargetVersion.h"
 #include <windows.h>
@@ -13,6 +13,7 @@ HANDLE WINAPI DlapiGetProp(HWND hwnd, LPCWSTR name);
 BOOL WINAPI DlapiSetProp(HWND hwnd, LPCWSTR name, HANDLE value);
 HANDLE WINAPI DlapiRemoveProp(HWND hwnd, LPCWSTR name);
 void WINAPI DlapiCoTaskMemFree(LPVOID value);
+HRESULT WINAPI DlapiCoInitializeEx(LPVOID reserved, DWORD model);
 LRESULT WINAPI DlapiSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL WINAPI DlapiPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -23,6 +24,7 @@ BOOL WINAPI DlapiPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
 #define SetPropW DlapiSetProp
 #define RemovePropW DlapiRemoveProp
 #define CoTaskMemFree DlapiCoTaskMemFree
+#define CoInitializeEx DlapiCoInitializeEx
 #undef SendMessage
 #define SendMessage DlapiSendMessage
 #undef PostMessage

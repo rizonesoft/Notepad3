@@ -1,4 +1,5 @@
-// Forced include of src\FindReplace.cpp: redirects its text conversion, diagnostic, clipboard and MRU calls to FindReplaceFakes.cpp.
+// Forced include of src\FindReplace.cpp: redirects its text conversion, diagnostic, clipboard and MRU calls to FindReplaceFakes.cpp,
+// its dialog text calls to ones that fail on request, and ShowWindow, which keeps the dialog hidden.
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -14,3 +15,11 @@ int WINAPI FindReplaceWideCharToMultiByte(UINT codePage, DWORD flags, LPCWCH inp
 #define EditGetClipboardW FindReplaceGetClipboardW
 #define EditGetClipboardText FindReplaceGetClipboardText
 #define MRU_Enum FindReplaceMRUEnum
+int WINAPI FindReplaceGetWindowTextLengthW(HWND hwnd);
+int WINAPI FindReplaceGetWindowTextW(HWND hwnd, LPWSTR text, int capacity);
+BOOL WINAPI FindReplaceSetWindowTextW(HWND hwnd, LPCWSTR text);
+BOOL WINAPI FindReplaceShowWindow(HWND hwnd, int show);
+#define GetWindowTextLengthW FindReplaceGetWindowTextLengthW
+#define GetWindowTextW FindReplaceGetWindowTextW
+#define SetWindowTextW FindReplaceSetWindowTextW
+#define ShowWindow FindReplaceShowWindow

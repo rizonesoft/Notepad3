@@ -1,5 +1,5 @@
 #include "Allocation.h"
-#include <windows.h>
+#include <catch_amalgamated.hpp>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -59,3 +59,16 @@ void operator delete(void* block) noexcept
 }
 
 void operator delete(void* block, size_t) noexcept { operator delete(block); }
+
+ExhaustedHeap::ExhaustedHeap() : heap(HeapCreate(HEAP_NO_SERIALIZE, 0x1000, 0x1000)), previous(Globals.hndlProcessHeap)
+{
+    REQUIRE(heap);
+    while (HeapAlloc(heap, 0, 16)) {}
+    Globals.hndlProcessHeap = heap;
+}
+
+ExhaustedHeap::~ExhaustedHeap()
+{
+    Globals.hndlProcessHeap = previous;
+    HeapDestroy(heap);
+}

@@ -523,6 +523,12 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] File > Open without a current file: the dialog starts in the most recent file's directory.
 - [ ] An error message box (for example a Favorites directory that cannot be listed) shows its text and closes.
 
+## Dialogs.cpp helpers declared in `DialogsInternal.h` (Catch2 batch 10)
+
+- [ ] A message box with No as its default (for example the reload prompt of a file changed on disk) opens with No focused.
+- [ ] File > Open and Save As list their file type filters; choosing one filters the view.
+- [ ] Recent Files: entries show their file icons, a shortcut shows the link overlay, a hidden file is faded unless fading is off.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

@@ -424,6 +424,20 @@ TEST_CASE("Icons apply asynchronously until their task is cancelled or the list 
         CHECK(RemoveWindowSubclass(list, CancelWhileApplying, 0));
     }
 
+    SECTION("A worker without COM looks up nothing and still releases the inputs")
+    {
+        dlapi.failCom = true;
+        ListIconTask* const task = ListIconTask_Create(list, true, LookupIcon, ReleaseIcon);
+        REQUIRE(task);
+        ListIconTask_SetInput(task, 1, &slow);
+        ListIconTask_Start(task);
+        CHECK(PumpUntil([] { return InterlockedCompareExchange(&dlapi.posts, 0, 0) > 0; }));
+        ListIconTask_Cancel(list);
+        CHECK(WaitForSingleObject(slow.released, 5000) == WAIT_OBJECT_0);
+        CHECK(WaitForSingleObject(slow.entered, 0) == WAIT_TIMEOUT);
+        CHECK(IconAt(list, 1) == 4);
+    }
+
     SECTION("Destroying the list releases the input only when its lookup returns")
     {
         ListIconTask* const task = ListIconTask_Create(list, true, LookupIcon, ReleaseIcon);

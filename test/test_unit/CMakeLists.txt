@@ -88,7 +88,8 @@ file(GLOB notepad3_sources CONFIGURE_DEPENDS
     fakes/*.cpp helpers/*.cpp dialogs/*.cpp dialogs/*.rc dlapi/*.cpp
     encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
     edit/*.cpp findreplace/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
-add_executable(notepad3_tests ${notepad3_sources})
+# The product's dialog templates, which the dialog tests open hidden.
+add_executable(notepad3_tests ${notepad3_sources} ${root}/language/np3_en_us/dialogs_en_us.rc)
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 # As Dlapi.cpp is built: its item ID list types are distinct.
 file(GLOB dlapi_sources CONFIGURE_DEPENDS dlapi/*.cpp)
@@ -100,6 +101,8 @@ add_library(styles_long_filter MODULE styles/LongFilter.rc)
 set_target_properties(styles_long_filter PROPERTIES LINKER_LANGUAGE CXX)
 target_link_options(styles_long_filter PRIVATE /NOENTRY)
 add_dependencies(notepad3_tests styles_long_filter)
+# As the product: buttons take image lists only from Common Controls 6.
+target_link_options(notepad3_tests PRIVATE "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'")
 np3_test_executable(notepad3_tests LIBRARIES
     shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 comdlg32 pathcch)
 

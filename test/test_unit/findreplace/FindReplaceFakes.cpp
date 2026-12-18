@@ -3,6 +3,7 @@
 #include "FindReplace.h"
 #include "Helpers.h"
 #include <catch_amalgamated.hpp>
+#include <cstdio>
 #include <cstring>
 
 FindReplaceFakes findReplace;
@@ -42,6 +43,49 @@ std::wstring FindReplaceMRUEnum(LPMRULIST, int)
     ++findReplace.mruReads;
     return findReplace.mru;
 }
+
+bool MRU_Add(LPMRULIST, LPCWSTR text, cpi_enc_t, DocPos, DocPos, LPCWSTR)
+{
+    findReplace.mruAdded.emplace_back(text);
+    return true;
+}
+
+namespace {
+
+bool Faulted(HWND hwnd, FindReplaceFakes::TextFault fault)
+{
+    return findReplace.textFault == fault && GetDlgCtrlID(hwnd) == findReplace.textFaultId;
+}
+
+}
+
+int WINAPI FindReplaceGetWindowTextLengthW(HWND hwnd)
+{
+    int const length = GetWindowTextLengthW(hwnd);
+    if (Faulted(hwnd, FindReplaceFakes::TextFault::Grow) && ++findReplace.lengthReads > 1) { return length + 1; }
+    return length;
+}
+
+int WINAPI FindReplaceGetWindowTextW(HWND hwnd, LPWSTR text, int capacity)
+{
+    if (Faulted(hwnd, FindReplaceFakes::TextFault::Read)) {
+        SetLastError(ERROR_INVALID_WINDOW_HANDLE);
+        return 0;
+    }
+    if (Faulted(hwnd, FindReplaceFakes::TextFault::ShortRead)) {
+        text[0] = L'\0';
+        return 0;
+    }
+    return GetWindowTextW(hwnd, text, capacity);
+}
+
+BOOL WINAPI FindReplaceSetWindowTextW(HWND hwnd, LPCWSTR text)
+{
+    if (Faulted(hwnd, FindReplaceFakes::TextFault::Set)) { return FALSE; }
+    return SetWindowTextW(hwnd, text);
+}
+
+BOOL WINAPI FindReplaceShowWindow(HWND, int) { return FALSE; }
 
 namespace {
 
@@ -92,11 +136,37 @@ LRESULT Scintilla(UINT message, WPARAM wParam, LPARAM lParam)
             std::memcpy(reinterpret_cast<char*>(lParam), f.selection.c_str(), f.selection.size() + 1);
         }
         return static_cast<LRESULT>(f.selection.size());
-    default:
-        Unexpected("Scintilla message of the findreplace suite");
+    default: {
+        static char what[64];
+        std::snprintf(what, sizeof(what), "Scintilla message %u of the findreplace suite", message);
+        Unexpected(what);
+    }
     }
 }
 
+LRESULT DialogDocument(UINT message, WPARAM, LPARAM lParam)
+{
+    switch (message) {
+    case SCI_SEARCHINTARGET:
+        return -1;
+    case SCI_INDICATORCLEARRANGE:
+        ++findReplace.indicatorClears;
+        return 0;
+    case SCI_GETSELTEXT:
+        if (lParam) {
+            std::memcpy(reinterpret_cast<char*>(lParam), findReplace.selection.c_str(), findReplace.selection.size() + 1);
+        }
+        return static_cast<LRESULT>(findReplace.selection.size());
+    default:
+        return 0;
+    }
+}
+
+}
+
+void InstallDialogDocument()
+{
+    scintilla.Install(DialogDocument);
 }
 
 void ResetFindReplaceFakes()
@@ -110,17 +180,4 @@ void ResetFindReplaceFakes()
     Settings.ReplaceByClipboardTag = false;
     Settings.EFR_Data = INIT_EFR_DATA;
     FindReplaceInit();
-}
-
-ExhaustedHeap::ExhaustedHeap() : heap(HeapCreate(HEAP_NO_SERIALIZE, 0x1000, 0x1000)), previous(Globals.hndlProcessHeap)
-{
-    REQUIRE(heap);
-    while (HeapAlloc(heap, 0, 16)) {}
-    Globals.hndlProcessHeap = heap;
-}
-
-ExhaustedHeap::~ExhaustedHeap()
-{
-    Globals.hndlProcessHeap = previous;
-    HeapDestroy(heap);
 }

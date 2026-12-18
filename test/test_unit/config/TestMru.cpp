@@ -96,6 +96,26 @@ TEST_CASE("A case-sensitive history keeps an empty text as an entry", "[config][
     CHECK(*history.items[2] == L"abc");
 }
 
+TEST_CASE("The entries count up to the first missing one and are read by index", "[config][mru]")
+{
+    std::wstring const longText(5000, L'x');
+    MRULIST history = List(4);
+    history.items[0] = L"first";
+    history.items[1] = L"";
+    history.items[2] = longText;
+    CHECK(MRU_Count(&history) == 3);
+    CHECK(MRU_Enum(&history, 0) == L"first");
+    CHECK(MRU_Enum(&history, 1).empty());
+    CHECK(MRU_Enum(&history, 2) == longText);
+    CHECK(MRU_Enum(&history, -1).empty());
+    CHECK(MRU_Enum(&history, 3).empty());
+    CHECK(MRU_Enum(&history, 4).empty());
+    CHECK(MRU_Count(nullptr) == 0);
+    CHECK(MRU_Enum(nullptr, 0).empty());
+    history.items[1].reset();
+    CHECK(MRU_Count(&history) == 1);
+}
+
 TEST_CASE("A canonical path reaches the shell's recent documents", "[config][mru]")
 {
     Flags.ShellUseSystemMRU = true;

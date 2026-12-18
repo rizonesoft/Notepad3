@@ -85,7 +85,13 @@ BOOL WINAPI DlapiPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
         InterlockedIncrement(&dlapi.failedIconPosts);
         return FALSE;
     }
+    InterlockedIncrement(&dlapi.posts);
     return PostMessageW(hwnd, message, wParam, lParam);
+}
+
+HRESULT WINAPI DlapiCoInitializeEx(LPVOID reserved, DWORD model)
+{
+    return dlapi.failCom ? E_FAIL : CoInitializeEx(reserved, model);
 }
 
 HRESULT WINAPI DlapiStrRetToBuf(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR buffer, UINT count)

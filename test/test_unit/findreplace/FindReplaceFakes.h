@@ -29,20 +29,17 @@ struct FindReplaceFakes {
     // The nth conversion call from now fails; 0 fails none.
     int failMultiByteAt = 0;
     int failWideCharAt = 0;
+    // The dialog control with ID textFaultId fails its text calls as textFault says.
+    enum class TextFault { None, Read, ShortRead, Grow, Set } textFault = TextFault::None;
+    int textFaultId = 0;
+    int lengthReads = 0;
+    std::vector<std::wstring> mruAdded;
+    int indicatorClears = 0;
 };
 extern FindReplaceFakes findReplace;
 
 // Resets the fakes, installs the Scintilla handler, and resets the find pattern and the find settings.
 void ResetFindReplaceFakes();
-
-// Makes AllocMem fail while it lives: the process heap is swapped for a full, fixed-size heap.
-class ExhaustedHeap {
-public:
-    ExhaustedHeap();
-    ~ExhaustedHeap();
-    ExhaustedHeap(const ExhaustedHeap&) = delete;
-    ExhaustedHeap& operator=(const ExhaustedHeap&) = delete;
-private:
-    HANDLE heap;
-    HANDLE previous;
-};
+// Swaps the Scintilla handler for an empty document, which the dialog queries freely: every query answers 0,
+// a search finds nothing, SCI_GETSELTEXT answers the selection and cleared indicator ranges are counted.
+void InstallDialogDocument();

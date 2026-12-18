@@ -1,4 +1,5 @@
 #include "FindReplaceFakes.h"
+#include "Allocation.h"
 #include "FindReplace.h"
 #include "Helpers.h"
 #include "Notepad3.h"

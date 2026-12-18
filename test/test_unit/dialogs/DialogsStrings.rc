@@ -1,5 +1,7 @@
 #include "..\..\..\language\common_res.h"
 
+IDB_OPEN BITMAP "..\\..\\..\\res\\Open.bmp"
+
 STRINGTABLE
 BEGIN
     IDS_MUI_ERR_DLG_FORMAT "%s|%s|%d"

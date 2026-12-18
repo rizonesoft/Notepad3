@@ -2,6 +2,7 @@
 #include "DialogsInternal.h"
 #include "Config/Config.h"
 #include <knownfolders.h>
+#include <shellapi.h>
 #include <algorithm>
 
 DialogsFakes dialogs;
@@ -16,7 +17,29 @@ void ResetDialogsFakes()
 INT_PTR WINAPI DialogsDialogBoxIndirectParam(HINSTANCE, LPCDLGTEMPLATEW, HWND, DLGPROC, LPARAM param)
 {
     dialogs.messages.emplace_back(reinterpret_cast<LPINFOBOXLNG>(param)->lpstrMessage);
-    return IDOK;
+    return dialogs.messageResult;
+}
+
+HIMAGELIST WINAPI DialogsImageListCreate(int cx, int cy, UINT flags, int initial, int grow)
+{
+    HIMAGELIST const himl = ImageList_Create(cx, cy, flags, initial, grow);
+    if (himl) { ++dialogs.imageLists; }
+    return himl;
+}
+
+BOOL WINAPI DialogsImageListDestroy(HIMAGELIST himl)
+{
+    BOOL const destroyed = ImageList_Destroy(himl);
+    if (destroyed) { --dialogs.imageLists; }
+    return destroyed;
+}
+
+DWORD_PTR WINAPI DialogsGetFileInfo(LPCWSTR path, DWORD attributes, SHFILEINFOW* info, UINT size, UINT flags)
+{
+    dialogs.fileInfoCalls.push_back({ path, flags });
+    DWORD_PTR const result = SHGetFileInfoW(path, attributes, info, size, flags);
+    if (dialogs.shellAttributes) { info->dwAttributes = *dialogs.shellAttributes; }
+    return result;
 }
 
 BOOL WINAPI DialogsEndDialog(HWND, INT_PTR result)

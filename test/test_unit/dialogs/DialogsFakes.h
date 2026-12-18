@@ -1,5 +1,6 @@
 #pragma once
 #include "Fakes.h"
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,10 +22,20 @@ struct DialogsFakes {
     DWORD browseError = ERROR_SUCCESS;
     std::wstring browsed = L"C:\\Selected";
     std::vector<INT_PTR> ended;
-    // The text of every message box Dialogs.cpp opened.
+    // The text of every message box Dialogs.cpp opened, and what its dialog returns.
     std::vector<std::wstring> messages;
+    INT_PTR messageResult = IDOK;
+    // Image lists Dialogs.cpp created and has not destroyed.
+    int imageLists = 0;
+    // Every SHGetFileInfoW call; its shell attributes become shellAttributes when that is set.
+    struct FileInfoCall { std::wstring path; UINT flags; };
+    std::vector<FileInfoCall> fileInfoCalls;
+    std::optional<DWORD> shellAttributes;
 };
 extern DialogsFakes dialogs;
+
+// Dialogs.cpp's own InfoBoxLastError, renamed by DialogsFaults.h.
+DWORD DialogsInfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
 
 // Resets the fakes and loads language strings from the test executable.
 void ResetDialogsFakes();

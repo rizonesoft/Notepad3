@@ -8,66 +8,24 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (!$DialogsSource) { $DialogsSource = Join-Path $root 'src\Dialogs.cpp' }
 $DialogsSource = (Resolve-Path -LiteralPath $DialogsSource).Path
-$options = '/std:c++20 /EHa'
 $tempRoot = Join-Path $root 'test\test_tmp'
 [void](New-Item -ItemType Directory -Force -Path $tempRoot)
 $temp = Join-Path $tempRoot ('np3-dialogs-' + [guid]::NewGuid())
 [void](New-Item -ItemType Directory $temp)
 try {
     $source = Get-Content -LiteralPath $DialogsSource -Raw
-    $functions = foreach ($name in @('_InfoBoxLng_GetDefaultBtnId', '_ConvertFilterStrToSpec')) {
-        $start = [regex]::Match($source, "(?m)^static int $name\(")
-        if (!$start.Success) { throw "Missing $name" }
-        $body = $source.IndexOf('{', $start.Index)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing $name end" }
-        $source.Substring($start.Index, $body + $end.Index + 1 - $start.Index)
-    }
-    $selection = Join-Path $temp ('DialogsSelection' + [IO.Path]::GetExtension($DialogsSource))
-    $selectionSource = @(
-        '#include "TestDialogsSupport.h"',
-        ($functions -join "`n"),
-        'int TestDefaultButton(UINT type) { return _InfoBoxLng_GetDefaultBtnId(type); }',
-        'int TestFilterSpec(LPCWSTR filter, COMDLG_FILTERSPEC** spec) { return _ConvertFilterStrToSpec(filter, spec); }'
-    )
-    Set-Content -LiteralPath $selection -Value $selectionSource -Encoding utf8
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (!$vs) { throw 'Visual C++ build tools not found' }
     $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars$($Architecture.Replace('x86', '32').Replace('x64', '64')).bat"
     $flags = "/nologo /utf-8 /O2 /MT /W4 /WX /DUNICODE /D_UNICODE /I`"$PSScriptRoot`""
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $flags $options `"$selection`" /Fo:Dialogs.obj && cl $flags /std:c++20 /EHsc `"$PSScriptRoot\TestDialogs.cpp`" Dialogs.obj user32.lib /Fe:TestDialogs.exe"
-    if ($LASTEXITCODE -ne 0) { throw 'Dialogs test build failed' }
-    & (Join-Path $temp 'TestDialogs.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'Dialogs tests failed' }
-
     $internal = Get-Content -LiteralPath (Join-Path $root 'src\DialogsInternal.h') -Raw
-    $infoBox = [regex]::Match($internal, '(?ms)^struct INFOBOXLNG \{.*?^\};\r?\nusing LPINFOBOXLNG = INFOBOXLNG\*;')
-    if (!$infoBox.Success) { throw 'Missing INFOBOXLNG' }
-    $resourceFunctions = foreach ($signature in @('void SetBitmapControl(', 'void SetBitmapControlResample(', 'void MakeBitmapButton(', 'void DeleteBitmapButton(', 'DWORD InfoBoxLastError(')) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    Set-Content -LiteralPath (Join-Path $temp 'DialogResources.inc') -Encoding utf8 -Value @($infoBox.Value, ($resourceFunctions -join "`n"))
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $flags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestDialogResources.cpp`" /Fe:TestDialogResources.exe user32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'Dialog resource test build failed' }
-    & (Join-Path $temp 'TestDialogResources.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'Dialog resource tests failed' }
-
     $config = Get-Content -LiteralPath (Join-Path $root 'src\Config\Config.cpp') -Raw
     $mruEnum = [regex]::Match($config, '(?ms)^int MRU_Count\(.*?^\}.*?^std::wstring MRU_Enum\(.*?^\}')
     if (!$mruEnum.Success) { throw 'Missing MRU_Count or MRU_Enum' }
     Set-Content -LiteralPath (Join-Path $temp 'MRUEnum.inc') -Encoding utf8 -Value $mruEnum.Value
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $flags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestMRUEnum.cpp`" /Fe:TestMRUEnum.exe"
-    if ($LASTEXITCODE -ne 0) { throw 'MRU enumeration test build failed' }
-    & (Join-Path $temp 'TestMRUEnum.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'MRU enumeration tests failed' }
 
-    $mruFunctions = foreach ($signature in @('static void* FileMRUCreateIconInput(', 'static void FileMRULookupIcon(')) {
+    $mruFunctions = foreach ($signature in @('void* FileMRUCreateIconInput(', 'void FileMRULookupIcon(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
         if ($start -lt 0) { throw "Missing $signature" }
         $body = $source.IndexOf('{', $start)
@@ -75,7 +33,7 @@ try {
         if (!$end.Success) { throw "Missing end of $signature" }
         $source.Substring($start, $body + $end.Index + 1 - $start) -replace '^static ', ''
     }
-    $mruFree = [regex]::Match($source, '(?m)^static void FileMRUFreeIconInput\([^\r\n]+')
+    $mruFree = [regex]::Match($source, '(?m)^void FileMRUFreeIconInput\([^\r\n]+')
     if (!$mruFree.Success) { throw 'Missing FileMRUFreeIconInput' }
     $worker = Join-Path $temp 'MRUIconWorker.cpp'
     Set-Content -LiteralPath $worker -Encoding utf8 -Value @(
@@ -84,10 +42,8 @@ try {
     )
     $includes = "/I`"$PSScriptRoot`" /I`"$root\src`" /I`"$root\scintilla\include`" /I`"$root\lexilla`" /I`"$root\lexilla\include`""
     $workerFlags = "/nologo /utf-8 /O2 /Gy /MT /W4 /WX /DNDEBUG /DD_NP3_WIN10_DARK_MODE /DSTRICT_TYPED_ITEMIDS /DUNICODE /D_UNICODE $includes"
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $workerFlags /std:c++20 /EHa `"$worker`" /Fo:MRUIconWorker.obj && cl /c $workerFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl /c $workerFlags /std:c++20 /EHsc `"$PSScriptRoot\TestSettings.cpp`" /Fo:TestSettings.obj && cl $workerFlags /std:c++20 /EHsc `"$PSScriptRoot\TestMRUIcon.cpp`" MRUIconWorker.obj PathLib.obj TestSettings.obj /Fe:TestMRUIcon.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'MRU icon test build failed' }
-    & (Join-Path $temp 'TestMRUIcon.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'MRU icon tests failed' }
+    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $workerFlags /std:c++20 /EHa `"$worker`" /Fo:MRUIconWorker.obj && cl /c $workerFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj && cl /c $workerFlags /std:c++20 /EHsc `"$PSScriptRoot\TestSettings.cpp`" /Fo:TestSettings.obj"
+    if ($LASTEXITCODE -ne 0) { throw 'MRU icon worker build failed' }
 
     $mruData = [regex]::Match($source, '(?ms)^struct FileMRUDialogData \{.*?^};')
     if (!$mruData.Success) { throw 'Missing FileMRUDialogData' }
@@ -127,23 +83,6 @@ try {
         & (Join-Path $temp 'TestFileMRUDialog.exe')
         if ($LASTEXITCODE -ne 0) { throw 'File MRU dialog tests failed' }
     }
-
-    $dlapiSource = Get-Content -LiteralPath (Join-Path $root 'src\Dlapi.cpp') -Raw
-    $iconState = [regex]::Match($dlapiSource, '(?ms)^struct ListIconEntry \{.*?^};\r?\n\r?\nstruct ListIconTask \{.*?^};')
-    if (!$iconState.Success) { throw 'Missing icon task state' }
-    $iconFunctions = foreach ($signature in @('static void ListIconTask_Release(', 'static unsigned int WINAPI ListIconTask_Run(')) {
-        $start = $dlapiSource.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $dlapiSource.IndexOf('{', $start)
-        $end = [regex]::Match($dlapiSource.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $dlapiSource.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    Set-Content -LiteralPath (Join-Path $temp 'MRUTask.inc') -Encoding utf8 -Value @($iconState.Value, ($iconFunctions -join "`n"))
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $workerFlags /std:c++20 /EHsc /I`"$temp`" `"$PSScriptRoot\TestMRUIconLifetime.cpp`" MRUIconWorker.obj PathLib.obj TestSettings.obj /Fe:TestMRUIconLifetime.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib comctl32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'MRU icon lifetime test build failed' }
-    & (Join-Path $temp 'TestMRUIconLifetime.exe')
-    if ($LASTEXITCODE -ne 0) { throw 'MRU icon lifetime tests failed' }
 
     $titleStart = [regex]::Match($source, '(?m)^static std::wstring s_wchAdditionalTitleInfo\b')
     if (!$titleStart.Success) { throw 'Missing additional title info' }
