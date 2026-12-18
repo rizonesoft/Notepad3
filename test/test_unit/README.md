@@ -13,8 +13,9 @@ tag (`[helpers][selection]`), and only a child process a test starts is hidden (
 Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:
 the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, which
-call the handler a suite installs. Before each test case a listener clears these
-handlers and sets the C locale; a test case sets every other fake it relies on, and
+call the handler a suite installs, and in `notepad3_tests` the allocation functions,
+which fail on request and count live `nothrow` allocations. Before each test case
+a listener clears these handlers and sets the C locale; a test case sets every other fake it relies on, and
 restores a product global that other test cases read, such as `Settings.MuteMessageBeep`.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
@@ -26,7 +27,8 @@ AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored
 `test\test_tmp\unit`. CMake and Ninja come with Visual Studio: configure from a
 Developer Command Prompt of the preset's architecture, or open the folder in
 Visual Studio. ctest runs each test case in a process of its own, in the build
-directory. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
+directory, and `RunUnitTests.ps1` runs one per processor in parallel: a test that
+writes files names them per process. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
 crash reports to stderr and ends the process instead of opening a dialog that blocks ctest. State that leaks between suites shows only within one process, so after
 adding a suite or a fake, also run each executable whole with several `--rng-seed`
 values.
@@ -46,6 +48,8 @@ test\test_tmp\unit\x64-debug\notepad3_tests.exe "[helpers]"
 test\test_tmp\unit\x64-debug\notepad3_tests.exe "[selection]" --rng-seed 1
 test\test_tmp\unit\x64-debug\notepad3_tests.exe --list-tags
 ```
+
+A comma separates test specs, so a test name that contains one is passed with `\,`.
 
 An executable of an asan preset loads the AddressSanitizer runtime
 (`clang_rt.asan_dynamic-*.dll`, in the folder of the toolset that built the preset,

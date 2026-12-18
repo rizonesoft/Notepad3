@@ -1,4 +1,5 @@
 #include "tinyexprcpp/np3tinyexpr.h"
+#include "Allocation.h"
 #include <catch_amalgamated.hpp>
 #include <windows.h>
 #include <strsafe.h>
@@ -11,21 +12,6 @@
 #include <utility>
 
 namespace expr = np3::tinyexpr;
-
-// Only the child below fails allocations; every other allocation of the executable passes through.
-static bool failAllocation;
-
-void* operator new(std::size_t size)
-{
-    if (!failAllocation) {
-        if (void* const block = std::malloc(size ? size : 1)) {
-            return block;
-        }
-    }
-    throw std::bad_alloc();
-}
-void operator delete(void* block) noexcept { std::free(block); }
-void operator delete(void* block, std::size_t) noexcept { std::free(block); }
 
 namespace {
 

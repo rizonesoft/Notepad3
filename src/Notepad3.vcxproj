@@ -1182,6 +1182,7 @@
     <ClInclude Include="DarkMode\IatHook.hpp" />
     <ClInclude Include="DarkMode\ListViewUtil.hpp" />
     <ClInclude Include="Dialogs.h" />
+    <ClInclude Include="DialogsInternal.h" />
     <ClInclude Include="Dlapi.h" />
     <ClInclude Include="Edit.h" />
     <ClInclude Include="EditInternal.h" />

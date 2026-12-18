@@ -1,0 +1,6 @@
+#include "..\..\..\language\common_res.h"
+
+STRINGTABLE
+BEGIN
+    IDS_MUI_ERR_DLG_FORMAT "%s|%s|%d"
+END

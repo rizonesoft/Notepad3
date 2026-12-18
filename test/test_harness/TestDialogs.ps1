@@ -41,7 +41,8 @@ try {
     & (Join-Path $temp 'TestDialogs.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Dialogs tests failed' }
 
-    $infoBox = [regex]::Match($source, '(?ms)^struct INFOBOXLNG \{.*?^\};\r?\nusing LPINFOBOXLNG = INFOBOXLNG\*;')
+    $internal = Get-Content -LiteralPath (Join-Path $root 'src\DialogsInternal.h') -Raw
+    $infoBox = [regex]::Match($internal, '(?ms)^struct INFOBOXLNG \{.*?^\};\r?\nusing LPINFOBOXLNG = INFOBOXLNG\*;')
     if (!$infoBox.Success) { throw 'Missing INFOBOXLNG' }
     $resourceFunctions = foreach ($signature in @('void SetBitmapControl(', 'void SetBitmapControlResample(', 'void MakeBitmapButton(', 'void DeleteBitmapButton(', 'DWORD InfoBoxLastError(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
@@ -194,10 +195,10 @@ try {
     $favoriteEnd = [regex]::Match($source.Substring($favoriteBody), '(?m)^}')
     if (!$favoriteEnd.Success) { throw 'Missing FavoritesDlg end' }
     Set-Content -LiteralPath (Join-Path $temp 'FavoritesDlg.inc') -Encoding utf8 -Value $source.Substring($favoriteStart, $favoriteBody + $favoriteEnd.Index + 1 - $favoriteStart)
-    $dirListDialog = [regex]::Match($source, '(?ms)^struct DirListDialog \{.*?^\};')
+    $dirListDialog = [regex]::Match($internal, '(?ms)^struct DirListDialog \{.*?^\};')
     if (!$dirListDialog.Success) { throw 'Missing DirListDialog' }
     Set-Content -LiteralPath (Join-Path $temp 'DirListDialog.inc') -Encoding utf8 -Value $dirListDialog.Value
-    $favoriteProc = $source.IndexOf('static INT_PTR CALLBACK DirListDlgProc(', [StringComparison]::Ordinal)
+    $favoriteProc = $source.IndexOf('INT_PTR CALLBACK DirListDlgProc(', [StringComparison]::Ordinal)
     if ($favoriteProc -lt 0 -or $favoriteProc -ge $favoriteStart) { throw 'Missing DirListDlgProc' }
     $favoriteSelect = [regex]::Match($source.Substring($favoriteProc, $favoriteStart - $favoriteProc),
         '(?ms)^\s*case IDOK: \{.*?^\s*\}\r?\n\s*break;')

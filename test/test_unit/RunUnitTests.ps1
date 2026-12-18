@@ -39,7 +39,7 @@ $failed = [Collections.Generic.List[string]]::new()
 foreach ($config in $Configuration) {
     $preset = "$Architecture-$(if ($Sanitize) { 'asan-' })$($config.ToLower())"
     Write-Host "=== $preset ===" -ForegroundColor Cyan
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$PSScriptRoot`" && cmake --preset $preset && cmake --build --preset $preset && ctest --preset $preset --no-tests=error $labels" 2>&1 | ForEach-Object { Write-ResultLine "$_" }
+    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$PSScriptRoot`" && cmake --preset $preset && cmake --build --preset $preset && ctest --preset $preset --no-tests=error --parallel $([Environment]::ProcessorCount) $labels" 2>&1 | ForEach-Object { Write-ResultLine "$_" }
     if ($LASTEXITCODE) { $failed.Add($preset) }
 }
 if ($failed) {

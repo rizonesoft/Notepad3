@@ -8,17 +8,13 @@
 #include "SciCall.h"
 #include "crypto/crypto.h"
 
-bool s_bFreezeAppTitle = false;
 
 WaitCursorGuard::WaitCursorGuard(bool, LPCWSTR) {}
 
 void EditSetDocumentOptions(HWND, DocPosU) { Unexpected(__func__); }
 void EditSetDocumentBuffer(const char*, DocPosU, bool) { Unexpected(__func__); }
-void SetAdditionalTitleInfo(LPCWSTR) { Unexpected(__func__); }
-void AppendAdditionalTitleInfo(LPCWSTR) { Unexpected(__func__); }
 void SetSaveDone() { Unexpected(__func__); }
 void ShowBraceMatchCallTip(DocPos, UINT) { Unexpected(__func__); }
-void StatusSetText(HWND, BYTE, LPCWSTR) { Unexpected(__func__); }
 void UndoRedoReset() { Unexpected(__func__); }
 void UpdateDocumentReadOnlyState() { Unexpected(__func__); }
 bool FileVars_GetFromData(const char*, size_t, LPFILEVARS) { Unexpected(__func__); }

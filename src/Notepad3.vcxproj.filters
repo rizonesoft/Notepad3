@@ -524,6 +524,9 @@
     <ClInclude Include="Dialogs.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="DialogsInternal.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="Resample.h">
       <Filter>Header Files</Filter>
     </ClInclude>

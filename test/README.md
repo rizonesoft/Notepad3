@@ -51,9 +51,7 @@ script exits with 1 if any run failed.
 
 ## Window tests
 
-`TestZoomTooltipPosition` and the windowed mode of
-`TestDlapi` create Win32 windows. Without `-IncludeWindowTests` the first
-is reported as skipped and `TestDlapi` runs with `-Windowless`. With it, they
-run one at a time after the parallel runs, so they do not compete for focus.
-They can disturb work on the same desktop; run them only when that is
-acceptable.
+`TestZoomTooltipPosition` creates Win32 windows. Without `-IncludeWindowTests`
+it is reported as skipped. With it, it runs after the parallel runs, so it
+does not compete for focus. It can disturb work on the same desktop; run it
+only when that is acceptable.

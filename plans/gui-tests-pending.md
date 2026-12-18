@@ -517,6 +517,12 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
 
+## Dialogs.cpp declarations moved to `DialogsInternal.h` (Catch2 batch 9)
+
+- [ ] Open With and Favorites: each opens, lists the configured directory, its browse button changes the directory, OK opens the selection.
+- [ ] File > Open without a current file: the dialog starts in the most recent file's directory.
+- [ ] An error message box (for example a Favorites directory that cannot be listed) shows its text and closes.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

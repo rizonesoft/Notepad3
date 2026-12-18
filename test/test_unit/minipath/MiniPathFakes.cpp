@@ -1,5 +1,6 @@
 #include "MiniPathFakes.h"
 #include <catch_amalgamated.hpp>
+#include <cstdlib>
 #include <cwctype>
 #include <filesystem>
 
@@ -64,10 +65,15 @@ const bool initialized = [] {
     WCHAR exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
     PathRemoveFileSpecW(exe);
-    testBase = std::wstring(exe) + L"\\mp";
+    // A folder per process: ctest runs test cases in parallel.
+    testBase = std::wstring(exe) + L"\\mp\\" + std::to_wstring(GetCurrentProcessId());
     testBase[0] = static_cast<wchar_t>(std::towupper(testBase[0]));
     SetKnownFolders();
     SHCreateDirectoryExW(nullptr, testBase.c_str(), nullptr);
+    std::atexit([] {
+        std::error_code error;
+        std::filesystem::remove_all(testBase, error);
+    });
     SetEnvironmentVariableW(L"MPTEST_DIR", (testBase + L"\\env").c_str());
     return SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED));
 }();

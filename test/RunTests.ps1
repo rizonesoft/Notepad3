@@ -57,13 +57,6 @@ foreach ($runner in $runners) {
         $run = [pscustomobject]@{ Name = $name; Arch = $arch; Path = $runner; Arguments = $arguments }
         if ($name -in $windowTests) {
             if ($IncludeWindowTests) { $serialRuns.Add($run) } else { $skipped.Add("$name ($arch)") }
-        } elseif ($params.ContainsKey('Windowless')) {
-            if ($IncludeWindowTests) {
-                $serialRuns.Add($run)
-            } else {
-                $run.Arguments = $arguments + '-Windowless'
-                $parallelRuns.Add($run)
-            }
         } else {
             $parallelRuns.Add($run)
         }

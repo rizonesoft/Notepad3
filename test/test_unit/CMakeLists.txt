@@ -66,6 +66,10 @@ add_library(np3_edit OBJECT ${root}/src/Edit.cpp)
 np3_options(np3_edit /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/edit/EditFaults.h)
 add_library(np3_findreplace OBJECT ${root}/src/FindReplace.cpp)
 np3_options(np3_findreplace /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/findreplace/FindReplaceFaults.h)
+add_library(np3_dialogs OBJECT ${root}/src/Dialogs.cpp)
+np3_options(np3_dialogs /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/dialogs/DialogsFaults.h DEFINES STRICT_TYPED_ITEMIDS)
+add_library(np3_dlapi OBJECT ${root}/src/Dlapi.cpp)
+np3_options(np3_dlapi /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/dlapi/DlapiFaults.h DEFINES STRICT_TYPED_ITEMIDS)
 add_library(np3_styles OBJECT ${root}/src/Styles.cpp)
 np3_options(np3_styles /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/styles/StylesFaults.h)
 file(GLOB lexer_sources CONFIGURE_DEPENDS ${root}/src/StyleLexers/styleLex*.cpp)
@@ -81,25 +85,29 @@ np3_options(np3_product /EHa)
 set_source_files_properties(${root}/src/tinyexprcpp/tinyexpr.cpp PROPERTIES COMPILE_OPTIONS /wd4702)
 
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
-    fakes/*.cpp helpers/*.cpp encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
+    fakes/*.cpp helpers/*.cpp dialogs/*.cpp dialogs/*.rc dlapi/*.cpp
+    encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
     edit/*.cpp findreplace/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
 add_executable(notepad3_tests ${notepad3_sources})
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
+# As Dlapi.cpp is built: its item ID list types are distinct.
+file(GLOB dlapi_sources CONFIGURE_DEPENDS dlapi/*.cpp)
+set_source_files_properties(${dlapi_sources} PROPERTIES COMPILE_DEFINITIONS STRICT_TYPED_ITEMIDS)
 target_link_libraries(notepad3_tests PRIVATE
-    np3_helpers np3_muilanguage np3_inifile np3_edit np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
+    np3_helpers np3_dialogs np3_dlapi np3_muilanguage np3_inifile np3_edit np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
 # A resource-only language DLL for the styles suite, beside the executable.
 add_library(styles_long_filter MODULE styles/LongFilter.rc)
 set_target_properties(styles_long_filter PROPERTIES LINKER_LANGUAGE CXX)
 target_link_options(styles_long_filter PRIVATE /NOENTRY)
 add_dependencies(notepad3_tests styles_long_filter)
 np3_test_executable(notepad3_tests LIBRARIES
-    shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 pathcch)
+    shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 comdlg32 pathcch)
 
 # encoding_detection_tests: EncodingDetection.cpp defines the real encoding table, which the encoding suite fakes.
 add_library(np3_detection OBJECT ${root}/src/uchardet/EncodingDetection.cpp)
 np3_options(np3_detection /EHa)
 # Helpers.cpp parses the file variables; it brings its fakes.
-file(GLOB detection_sources CONFIGURE_DEPENDS fakes/*.cpp encodingdetection/*.cpp helpers/HelpersFakes.cpp)
+file(GLOB detection_sources CONFIGURE_DEPENDS fakes/Fakes.cpp encodingdetection/*.cpp helpers/HelpersFakes.cpp)
 add_executable(encoding_detection_tests ${detection_sources})
 np3_options(encoding_detection_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes
     DEFINES "NP3_TEST_FILES=\"${root}/test/test_files\"")
@@ -112,7 +120,7 @@ add_library(np3_pathlib OBJECT ${root}/src/PathLib.cpp)
 np3_options(np3_pathlib /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/pathlib/PathLibFaults.h)
 add_library(np3_config OBJECT ${root}/src/Config/Config.cpp)
 np3_options(np3_config /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/config/ConfigFaults.h)
-file(GLOB pathlib_sources CONFIGURE_DEPENDS fakes/*.cpp pathlib/*.cpp config/*.cpp)
+file(GLOB pathlib_sources CONFIGURE_DEPENDS fakes/Fakes.cpp pathlib/*.cpp config/*.cpp)
 add_executable(pathlib_tests ${pathlib_sources})
 np3_options(pathlib_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes DEFINES NOMINMAX)
 target_link_libraries(pathlib_tests PRIVATE np3_pathlib np3_config)
