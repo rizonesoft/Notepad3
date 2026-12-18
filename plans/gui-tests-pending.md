@@ -2,6 +2,11 @@
 
 Manual checks for C++ migration batches that the test runners do not cover. Tick an item when it passes; remove a batch's section once all of its items pass.
 
+## Sort Lines: no rectangular padding, Shuffle keeps empty lines in place
+
+- [ ] Run `suite-editing` (cases `sort-lines-options`: rectangular sort of short lines, Shuffle with the remove options checked).
+- [ ] By hand: a rectangular selection reaching past short lines, sorted with and without column sort and remove blank lines: no trailing spaces are added, and the rectangle (with virtual space) is back at its columns. Shuffle on a full-line and on a rectangular selection with empty lines: the empty lines move among the others; undo restores the text in one step.
+
 ## Unchecked allocations: info box, settings path buffer, Sort Lines
 
 - [ ] Message boxes with a system error text (save to a read-only folder, file locked by another process): text, layout and the "don't show again" check box are as before; resize the window across monitors with different DPI while one is open. Automated by `msgbox-system-error` (passes); by hand: the resize across monitors.

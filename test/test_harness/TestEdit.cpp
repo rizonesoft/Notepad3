@@ -275,6 +275,14 @@ static int TestJoinDuplicates(void)
     return 0;
 }
 
+// a shuffle keeps empty lines in place, the last one too
+static int TestJoinShuffle(void)
+{
+    const char* const lines[] = { "a", "", "b", "" };
+    CHECK(TestJoinSortedLines(lines, 4, TEST_JOIN_SHUFFLE) == "a\r\n\r\nb\r\n");
+    return 0;
+}
+
 // "Remove blank lines" drops lines of only white-space; a line with any other character is kept as written
 static int TestBlankSortLine(void)
 {
@@ -380,7 +388,7 @@ static int TestBookmarkList(void)
 
 int main(void)
 {
-    if (TestBookmarkList() || TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestBlankSortLine() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
+    if (TestBookmarkList() || TestEOL() || TestNumbers() || TestSelection() || TestLogicalSort() || TestLogicalOrdering() || TestSortLineOrder() || TestJoinReplacementChars() || TestJoinDuplicates() || TestJoinShuffle() || TestBlankSortLine() || TestShuffle() || TestAutoCompleteWords() || TestCChars() || TestTimestamp()) return 1;
     puts("Edit helper checks passed");
     return 0;
 }

@@ -5696,16 +5696,17 @@ static char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCou
     }
 
     // Handle empty (no whitespace or other char) lines (always at the end)
-    if (!(iSortFlags & SORT_REMDUP) || (iZeroLenLineCount == 0)) {
-        StrTrimUTF8(pmszResult, "\r\n"); // trim end only
+    if ((pResEnd != pmszResult) && (!(iSortFlags & SORT_REMDUP) || (iZeroLenLineCount == 0))) {
+        // the last line's EOL only: a shuffled empty line can be the last line
+        size_t const cchEOL = strlen(mszEOL);
+        pResEnd -= cchEOL;
+        cchResLeft += cchEOL;
+        *pResEnd = '\0';
     }
     if (((iSortFlags & SORT_REMDUP) && (iZeroLenLineCount > 1)) || (iSortFlags & SORT_UNITEDUP)) {
         iZeroLenLineCount = 1; // removes duplicate empty lines
     }
     if (!(iSortFlags & SORT_REMZEROLEN)) {
-        // trimming above shortened the result: continue at its new end
-        pResEnd = pmszResult + StringCchLenA(pmszResult, lenRes);
-        cchResLeft = lenRes - static_cast<size_t>(pResEnd - pmszResult);
         for (DocLn i = 0; i < iZeroLenLineCount; ++i) {
             StringCchCopyExA(pResEnd, cchResLeft, mszEOL, &pResEnd, &cchResLeft, 0);
         }
@@ -5725,6 +5726,13 @@ static bool _IsBlankSortLine(const char* const pszLine)
 
 void EditSortLines(HWND hwnd, int iSortFlags)
 {
+    UNREFERENCED_PARAMETER(hwnd);
+
+    if (iSortFlags & SORT_SHUFFLE) {
+        // the dialog disables these options for a shuffle and still reports their check state
+        iSortFlags &= ~(SORT_UNITEDUP | SORT_REMDUP | SORT_UNIQUNIQ | SORT_REMZEROLEN | SORT_REMWSPACELN);
+    }
+
     UndoTransActionBegin();
 
     DocPos const iResetPos = SciCall_GetCurrentPos();
@@ -5778,19 +5786,12 @@ void EditSortLines(HWND hwnd, int iSortFlags)
 
     int const iTabWidth = SciCall_GetTabWidth();
 
-    if (bIsMultiSel) {
-        EditPadWithSpaces(hwnd, !(iSortFlags & SORT_SHUFFLE));
-        // changed rectangular selection
-        iCurPos = SciCall_GetRectangularSelectionCaret();
-        iAnchorPos = SciCall_GetRectangularSelectionAnchor();
-        iCurPosVS = SciCall_GetRectangularSelectionCaretVirtualSpace();
-        iAnchorPosVS = SciCall_GetRectangularSelectionAnchorVirtualSpace();
-    }
-
     DocPos      const iMaxLineLen = Sci_GetRangeMaxLineLength(iLineStart, iLineEnd);
     std::string lineBuffer(static_cast<size_t>(iMaxLineLen) + 1, '\0');
     char* const pmsz = lineBuffer.data();
 
+    // a shuffle moves an empty line like any other; a sort collects them at the end
+    int const cchwMin = (iSortFlags & SORT_SHUFFLE) ? 1 : 2;
     DocLn iZeroLenLineCount = 0;
     bool bLinesCopied = true;
     for (DocLn i = 0, iLn = iLineStart; iLn <= iLineEnd; ++iLn, ++i) {
@@ -5803,7 +5804,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         StrTrimUTF8(pmsz, "\r\n"); // ignore line-breaks
 
         int const cchw = MultiByteToWideChar(Encoding_SciCP, 0, pmsz, -1, nullptr, 0);
-        if (cchw > 1) {
+        if (cchw >= cchwMin) {
             DocLn tabs = iTabWidth;
             ptrdiff_t const lnLen = (sizeof(WCHAR) * cchw);
             pLines[i].pwszLine = static_cast<wchar_t*>(AllocMem(lnLen, HEAP_ZERO_MEMORY));
@@ -5844,7 +5845,7 @@ void EditSortLines(HWND hwnd, int iSortFlags)
     }
     std::string().swap(lineBuffer); // a line long: free it before the document-sized result
 
-    // a failed line copy or result allocation skips the sort and is reported; a rectangular selection stays padded
+    // a failed line copy or result allocation skips the sort and is reported
     char* pmszResult = nullptr;
     if (bLinesCopied) {
         _SortLines(pLines, iLineCount, iSortFlags);
@@ -5883,6 +5884,13 @@ void EditSortLines(HWND hwnd, int iSortFlags)
         SciCall_SetSel(iResetPos, iResetPos);
     }
     else if (bIsMultiSel) {
+        // the sorted lines differ in length: restore the rectangle by line and column, beyond a line end as virtual space
+        DocPos const iAnchorColVS = iAnchorCol + iAnchorPosVS;
+        DocPos const iCurColVS = iCurCol + iCurPosVS;
+        iAnchorPos = SciCall_FindColumn(iRcAnchorLine, iAnchorColVS);
+        iCurPos = SciCall_FindColumn(iRcCurLine, iCurColVS);
+        iAnchorPosVS = (iAnchorPos == SciCall_GetLineEndPosition(iRcAnchorLine)) ? (iAnchorColVS - SciCall_GetColumn(iAnchorPos)) : 0;
+        iCurPosVS = (iCurPos == SciCall_GetLineEndPosition(iRcCurLine)) ? (iCurColVS - SciCall_GetColumn(iCurPos)) : 0;
         EditSetSelectionEx(iAnchorPos, iCurPos, iAnchorPosVS, iCurPosVS);
     } else {
         EditSetSelectionEx(iAnchorPos, iCurPos, -1, -1);

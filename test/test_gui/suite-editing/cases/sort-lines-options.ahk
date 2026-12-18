@@ -56,4 +56,26 @@ Case_SortLinesOptions() {
     rectAnchor := Sci(2591) ; SCI_GETRECTANGULARSELECTIONANCHOR
     Expect("rectangular column sort: text", GetDocText(), "1 alpha`n2 beta`n3 zeta`n")
     ExpectTrue("rectangular column sort: selection stays rectangular from column 2", rectangular && rectAnchor = 2, "rectangular " . rectangular . ", anchor " . rectAnchor)
+
+    ; Rectangular selection reaching past short lines: they get no padding, and the rectangle keeps its columns.
+    SetDocText("zz long`na`nmm`n")
+    Sci(2590, 0)                 ; SCI_SETRECTANGULARSELECTIONANCHOR: line 0, column 0
+    Sci(2588, LineStart(2) + 2)  ; SCI_SETRECTANGULARSELECTIONCARET: line 2, at its end
+    Sci(2592, 4)                 ; SCI_SETRECTANGULARSELECTIONCARETVIRTUALSPACE: column 6
+    SortLines(100, 108, 112)
+    Expect("rectangular sort of short lines: text", GetDocText(), "a`nmm`nzz long`n")
+    Expect("rectangular sort of short lines: caret line 2, column 6", Sci(2372) . "," . Sci(2591) . "," . Sci(2589) . "," . Sci(2593), "1,0," . (LineStart(2) + 6) . ",0")
+
+    ; Shuffle moves empty lines like the others and ignores the remove options it disables:
+    ; the lines stay the same, and the empty ones are not always last.
+    shuffle := "a`n`nb`n`nc"
+    Loop 20 {
+        SetDocText(shuffle)
+        SortLines(102, 106, 107)
+        text := GetDocText()
+        ; Sort() takes a trailing delimiter as the last item's end: the added one keeps a trailing empty line an item
+        Expect("shuffle " . A_Index . ": same lines", Sort(text . "`n"), Sort(shuffle . "`n"))
+        emptyInline := SubStr(text, -2) != "`n`n"
+    } Until emptyInline
+    ExpectTrue("shuffle: empty lines not always last", emptyInline, "both empty lines were last in 20 shuffles")
 }
