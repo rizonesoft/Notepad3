@@ -33,35 +33,6 @@ try {
         $source.Substring($start, $body + $end.Index + 1 - $start)
     }
     Set-Content -LiteralPath (Join-Path $temp 'SaveCopyDirectory.inc') -Encoding utf8 -Value ($saveCopyFunctions -join "`n")
-    $launchStart = $source.IndexOf('    case IDM_FILE_LAUNCH: {', [StringComparison]::Ordinal)
-    $launchEnd = $source.IndexOf('    case IDM_FILE_EXPLORE_DIR:', $launchStart, [StringComparison]::Ordinal)
-    if ($launchStart -lt 0 -or $launchEnd -lt 0) { throw 'Missing file launch command' }
-    $launchCommand = $source.Substring($launchStart, $launchEnd - $launchStart)
-    Set-Content -LiteralPath (Join-Path $temp 'FileLaunchCommand.inc') -Encoding utf8 -Value @(
-        'static void TestFileLaunch(HWND hwnd) { switch (IDM_FILE_LAUNCH) {',
-        $launchCommand,
-        '} }'
-    )
-    $runStart = $source.IndexOf('    case IDM_FILE_RUN: {', [StringComparison]::Ordinal)
-    $runEnd = $source.IndexOf('    case IDM_FILE_OPENWITH:', $runStart, [StringComparison]::Ordinal)
-    if ($runStart -lt 0 -or $runEnd -lt 0) { throw 'Missing file Run command' }
-    $runCommand = $source.Substring($runStart, $runEnd - $runStart)
-    Set-Content -LiteralPath (Join-Path $temp 'FileRunCommand.inc') -Encoding utf8 -Value @(
-        'static void TestFileRun(HWND hwnd) { switch (IDM_FILE_RUN) {',
-        $runCommand,
-        '} }'
-    )
-    $fileSaveStart = $source.IndexOf('bool FileSave(FileSaveFlags fSaveFlags)', [StringComparison]::Ordinal)
-    $promptStart = $source.IndexOf('        // File or "Untitled" ...', $fileSaveStart, [StringComparison]::Ordinal)
-    $promptEnd = $source.IndexOf('        bool const  bDiscardOptOut', $promptStart, [StringComparison]::Ordinal)
-    if ($fileSaveStart -lt 0 -or $promptStart -lt 0 -or $promptEnd -lt 0) { throw 'Missing save confirmation path preparation' }
-    $prompt = $source.Substring($promptStart, $promptEnd - $promptStart)
-    Set-Content -LiteralPath (Join-Path $temp 'SavePrompt.inc') -Encoding utf8 -Value @(
-        'static bool TestSavePromptText() {',
-        $prompt,
-        'StringCchCopyW(savePrompt, COUNTOF(savePrompt), wchFileName); return true;',
-        '}'
-    )
     $fileLoadStart = $source.IndexOf('static bool _FileLoad(LPCWSTR path,', [StringComparison]::Ordinal)
     if ($fileLoadStart -lt 0) { throw 'Missing _FileLoad' }
     $functions = foreach ($signature in @('static DWORD _QueryFileReadOnly(', 'bool FileIO(bool fLoad, LPCWSTR path,', 'bool FileLoad(LPCWSTR path,', 'bool FileReload(')) {
@@ -112,26 +83,6 @@ try {
         $editSource.Substring($atomicStart, $atomicEnd.Index),
         'return bUseTempFile;',
         '}'
-    )
-    $clipStart = $source.IndexOf('    case IDM_EDIT_INSERT_FILENAME:', [StringComparison]::Ordinal)
-    $clipEnd = $source.IndexOf('    case IDM_EDIT_INSERT_GUID:', $clipStart, [StringComparison]::Ordinal)
-    if ($clipStart -lt 0 -or $clipEnd -lt 0) { throw 'Missing path clipboard commands' }
-    $clipCommand = $source.Substring($clipStart, $clipEnd - $clipStart)
-    $trayStart = $source.IndexOf('void SetNotifyIconTitle(', [StringComparison]::Ordinal)
-    $trayBody = $source.IndexOf('{', $trayStart)
-    $trayEnd = [regex]::Match($source.Substring($trayBody), '(?m)^}')
-    if ($trayStart -lt 0 -or !$trayEnd.Success) { throw 'Missing tray title function' }
-    $directoryStart = $source.IndexOf('static void _CopyCurrentDirectory(', [StringComparison]::Ordinal)
-    if ($directoryStart -lt 0) { throw 'Missing clipboard directory helper' }
-    $directoryBody = $source.IndexOf('{', $directoryStart)
-    $directoryEnd = [regex]::Match($source.Substring($directoryBody), '(?m)^}')
-    if (!$directoryEnd.Success) { throw 'Missing clipboard directory helper end' }
-    Set-Content -LiteralPath (Join-Path $temp 'CurrentFileDisplay.inc') -Encoding utf8 -Value @(
-        $source.Substring($directoryStart, $directoryBody + $directoryEnd.Index + 1 - $directoryStart),
-        'static void TestPathClipboard(HWND hwnd, int iLoWParam) { switch (iLoWParam) {',
-        $clipCommand,
-        '} }',
-        $source.Substring($trayStart, $trayBody + $trayEnd.Index + 1 - $trayStart)
     )
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $nativeFlags /std:c++20 /EHsc `"$PSScriptRoot\TestSaveCopyDirectory.cpp`" PathLib.obj /Fe:TestSaveCopyDirectory.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
     if ($LASTEXITCODE -ne 0) { throw 'Save Copy directory test build failed' }

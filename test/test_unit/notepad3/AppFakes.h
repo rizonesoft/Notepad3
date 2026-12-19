@@ -74,6 +74,16 @@ struct AppFakes {
     bool newWindowFails = false;
     std::vector<std::wstring> openDialogs;
     std::vector<HWND> foregroundWindows;
+    // The Run dialogs' default command lines, recorded after onRun ran.
+    std::vector<std::wstring> runDialogs;
+    std::function<void()> onRun;
+    // The Save dialogs' initial directories; each is cancelled.
+    std::vector<std::wstring> saveDialogs;
+    // The clipboard texts and the tray icon tips.
+    std::vector<std::wstring> clipboard;
+    std::vector<std::wstring> trayTips;
+    // InfoBoxLng's answer.
+    LONG infoBoxAnswer = IDOK;
     // The data of every WM_COPYDATA message, which is not sent.
     std::vector<std::vector<BYTE>> copyData;
     int diagnostics = 0;

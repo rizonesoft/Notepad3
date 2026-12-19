@@ -144,7 +144,7 @@ LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
     StringCchVPrintfW(message, ARRAYSIZE(message), format, args);
     va_end(args);
     app.messages.emplace_back(message);
-    return IDOK;
+    return app.infoBoxAnswer;
 }
 
 DWORD AppInfoBoxLastError(LPCWSTR context, DWORD error)
@@ -326,6 +326,35 @@ bool AppDialogNewWindow(HWND, bool, LPCWSTR filePath, WININFO*)
 {
     app.newWindows.emplace_back(filePath ? filePath : L"");
     return !app.newWindowFails;
+}
+
+INT_PTR AppRunDlg(HWND, LPCWSTR lpstrDefault)
+{
+    REQUIRE(lpstrDefault);
+    if (app.onRun) { app.onRun(); }
+    app.runDialogs.emplace_back(lpstrDefault);
+    return 0;
+}
+
+bool AppSaveFileDlg(HWND, std::wstring&, const std::wstring& initialDir)
+{
+    app.saveDialogs.push_back(initialDir);
+    return false;
+}
+
+bool AppSetClipboardText(HWND, LPCWSTR pszTextW, size_t cchTextW)
+{
+    REQUIRE(pszTextW);
+    REQUIRE(wcslen(pszTextW) == cchTextW);
+    app.clipboard.emplace_back(pszTextW);
+    return true;
+}
+
+BOOL WINAPI AppShellNotifyIcon(DWORD message, PNOTIFYICONDATAW data)
+{
+    REQUIRE(message == NIM_MODIFY);
+    app.trayTips.emplace_back(data->szTip);
+    return TRUE;
 }
 
 namespace {

@@ -21,6 +21,10 @@ dialog templates (`language\np3_en_us\dialogs_en_us.rc`): a dialog test opens th
 its suite's forced include keeps hidden by redirecting `ShowWindow`. Before each test case
 a listener clears these handlers and sets the C locale; a test case sets every other fake it relies on, and
 restores a product global that other test cases read, such as `Settings.MuteMessageBeep`.
+A Scintilla handler that answers 0 can hang product loops or cut real paths short: answer
+`SCI_MARKERNEXT` with -1 (`EditGetBookmarkList` loops on 0) and `SCI_POSITIONAFTER` with a
+position past the text (`Sci_GetDocEndPosition` uses it; on 0 `FileSave` treats an untitled
+document as empty), as `notepad3\TestFileCommands.cpp` does.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
 per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`

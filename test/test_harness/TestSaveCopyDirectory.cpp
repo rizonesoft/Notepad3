@@ -24,12 +24,6 @@ static int saves;
 static bool saveResult;
 static LPCWSTR savedFile;
 static bool clearFileAfterSave;
-static int launches;
-static WCHAR launchedFile[1024];
-static WCHAR launchedDirectory[1024];
-static bool nullFile;
-static bool nullDirectory;
-static bool changeDuringLaunch;
 static int errors;
 static DWORD reportedError;
 static bool FileSave(FileSaveFlags flags)
@@ -44,57 +38,6 @@ static bool FileSave(FileSaveFlags flags)
     return saveResult;
 }
 DWORD InfoBoxLastError(LPCWSTR, DWORD error) { ++errors; reportedError = error; return error; }
-static BOOL TestShellExecuteExW(SHELLEXECUTEINFOW* info)
-{
-    ++launches;
-    nullFile = !info->lpFile;
-    nullDirectory = !info->lpDirectory;
-    if (changeDuringLaunch) { Paths.CurrentFile = L"D:\\changed-during-launch\\replacement.txt"; }
-    StringCchCopyW(launchedFile, ARRAYSIZE(launchedFile), info->lpFile ? info->lpFile : L"");
-    StringCchCopyW(launchedDirectory, ARRAYSIZE(launchedDirectory), info->lpDirectory ? info->lpDirectory : L"");
-    return TRUE;
-}
-#define ShellExecuteExW TestShellExecuteExW
-#include "FileLaunchCommand.inc"
-#undef ShellExecuteExW
-
-static int runDialogs;
-static bool runNull;
-static bool changeDuringRun;
-static WCHAR runDefault[1024];
-static INT_PTR RunDlg(HWND, LPCWSTR text)
-{
-    ++runDialogs;
-    runNull = !text;
-    if (changeDuringRun) { Paths.CurrentFile = L"D:\\changed\\replacement.txt"; }
-    StringCchCopyW(runDefault, ARRAYSIZE(runDefault), text ? text : L"");
-    return 0;
-}
-#include "FileRunCommand.inc"
-
-static WCHAR clipboardText[1024];
-static int clipboardCalls;
-static bool mutateAfterCopy;
-static WCHAR trayText[128];
-static int trayUpdates;
-static bool modified;
-static bool changed;
-static bool deleted;
-static WCHAR s_wchTitleExcerpt[128];
-static bool TestClipboardText(HWND, LPCWSTR text, size_t length)
-{
-    ++clipboardCalls;
-    if (!text || wcslen(text) != length) { std::abort(); }
-    StringCchCopyW(clipboardText, ARRAYSIZE(clipboardText), text);
-    if (mutateAfterCopy) { Paths.CurrentFile = L"D:\\changed\\other.txt"; }
-    return true;
-}
-static void GetLngString(int id, LPWSTR output, size_t capacity)
-{
-    StringCchCopyW(output, capacity, id == IDS_MUI_UNTITLED ? L"Untitled" : L"[%s]");
-}
-static WCHAR savePrompt[XHUGE_BUFFER];
-#include "SavePrompt.inc"
 
 static int tempCalls;
 static std::wstring atomicPath;
@@ -114,25 +57,7 @@ static UINT WINAPI TestGetTempFileNameW(LPCWSTR directory, LPCWSTR prefix, UINT 
 #include "AtomicDirectory.inc"
 #undef GetTempFileNameW
 
-static bool IsSaveNeeded() { return modified; }
-static bool IsFileChangedFlagSet() { return changed; }
-static bool IsFileDeletedFlagSet() { return deleted; }
-static BOOL TestIsWindow(HWND) { return TRUE; }
 static void _ReportEditFailure(bool) {}
-static BOOL TestNotifyIcon(DWORD, NOTIFYICONDATAW* data)
-{
-    ++trayUpdates;
-    StringCchCopyW(trayText, ARRAYSIZE(trayText), data->szTip);
-    return TRUE;
-}
-#define SetClipboardText TestClipboardText
-#define IsWindow TestIsWindow
-#undef Shell_NotifyIcon
-#define Shell_NotifyIcon TestNotifyIcon
-#include "CurrentFileDisplay.inc"
-#undef SetClipboardText
-#undef IsWindow
-#undef Shell_NotifyIcon
 
 static int editLoads;
 static int editSaves;
@@ -184,87 +109,6 @@ int main()
     Paths.CurrentFile = L"C:\\work\\document.txt";
     std::wstring file = L"C:\\copies\\copy.txt";
 
-    saveResult = true;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && saves == 0 && !nullFile && !nullDirectory);
-    CHECK(wcscmp(launchedFile, L"C:\\work\\document.txt") == 0);
-    CHECK(wcscmp(launchedDirectory, L"C:\\work") == 0);
-    Paths.CurrentFile = L"C:\\file.txt";
-    launches = 0;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && wcscmp(launchedDirectory, L"C:\\") == 0);
-    Paths.CurrentFile.clear();
-    launches = 0;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 0 && saves == 0);
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    launches = 0;
-    Settings.SaveBeforeRunningTools = true;
-    savedFile = L"D:\\saved\\renamed.txt";
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && saves == 1 && wcscmp(launchedFile, savedFile) == 0);
-    CHECK(wcscmp(launchedDirectory, L"D:\\saved") == 0);
-    launches = 0;
-    saveResult = false;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 0 && saves == 2);
-    saveResult = true;
-    savedFile = L"";
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && !nullFile && !nullDirectory && !*launchedFile && !*launchedDirectory);
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    launches = 0;
-    savedFile = nullptr;
-    clearFileAfterSave = true;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && !nullFile && !nullDirectory && !*launchedFile && !*launchedDirectory);
-    clearFileAfterSave = false;
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    Settings.SaveBeforeRunningTools = false;
-
-    launches = 0;
-    changeDuringLaunch = true;
-    TestFileLaunch(nullptr);
-    CHECK(launches == 1 && wcscmp(launchedFile, L"C:\\work\\document.txt") == 0);
-    CHECK(wcscmp(launchedDirectory, L"C:\\work") == 0);
-    changeDuringLaunch = false;
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-
-    struct RunCase { LPCWSTR input; LPCWSTR expected; } const runCases[] = {
-        { L"C:\\simple.txt", L"C:\\simple.txt" },
-        { L"C:\\folder\\file name.txt", L"\"C:\\folder\\file name.txt\"" },
-        { L"C:\\folder\\file\tname.txt", L"C:\\folder\\file\tname.txt" },
-        { L"\"already quoted", L"\"already quoted" },
-        { L"C:\\\x03a9\\file name.txt", L"\"C:\\\x03a9\\file name.txt\"" },
-        { L"", L"" },
-    };
-    for (auto const& test : runCases) {
-        Paths.CurrentFile = test.input;
-        TestFileRun(nullptr);
-        CHECK(!runNull && wcscmp(runDefault, test.expected) == 0);
-    }
-    Paths.CurrentFile = L"C:\\before\\file name.txt";
-    changeDuringRun = true;
-    TestFileRun(nullptr);
-    CHECK(wcscmp(runDefault, L"\"C:\\before\\file name.txt\"") == 0);
-    changeDuringRun = false;
-    Settings.SaveBeforeRunningTools = true;
-    saveResult = false;
-    int const beforeRun = runDialogs;
-    TestFileRun(nullptr);
-    CHECK(runDialogs == beforeRun);
-    saveResult = true;
-    savedFile = L"D:\\after save\\file.txt";
-    TestFileRun(nullptr);
-    CHECK(runDialogs == beforeRun + 1 && wcscmp(runDefault, L"\"D:\\after save\\file.txt\"") == 0);
-    savedFile = nullptr;
-    clearFileAfterSave = true;
-    TestFileRun(nullptr);
-    CHECK(!runNull && !*runDefault);
-    clearFileAfterSave = false;
-    Paths.CurrentFile.clear();
-    Settings.SaveBeforeRunningTools = false;
-
     struct SaveDirectoryCase { LPCWSTR input; LPCWSTR directory; } const saveCases[] = {
         { L"C:\\folder\\file.txt", L"C:\\folder" },
         { L"C:\\file.txt", L"C:\\" },
@@ -274,76 +118,24 @@ int main()
     };
     tempSucceeds = true;
     for (auto const& test : saveCases) {
-        Paths.CurrentFile = test.input;
         atomicPath = test.input;
-        CHECK(TestSavePromptText());
-        std::wstring const expected = std::wstring(L"[") + test.directory + L"]";
-        CHECK(wcsstr(savePrompt, expected.c_str()) != nullptr);
         int const previousCalls = tempCalls;
         CHECK(TestAtomicDirectory(atomicPath.c_str()));
         CHECK(tempCalls == previousCalls + 1 && wcscmp(tempDirectory, test.directory) == 0);
     }
     tempSucceeds = false;
     CHECK(!TestAtomicDirectory(atomicPath.c_str()));
-    Paths.CurrentFile.clear();
     atomicPath.clear();
     int const previousCalls = tempCalls;
     CHECK(!TestAtomicDirectory(atomicPath.c_str()) && tempCalls == previousCalls);
-    CHECK(TestSavePromptText() && wcscmp(savePrompt, L"Untitled") == 0);
 
     LPCWSTR const longSavePath = L"C:\\long directory name for save\\long filename for save.txt";
-    Paths.CurrentFile = longSavePath;
     atomicPath = longSavePath;
     tempSucceeds = true;
     mutateDuringTemp = true;
     CHECK(TestAtomicDirectory(atomicPath.c_str()));
     CHECK(wcscmp(tempDirectory, L"C:\\long directory name for save") == 0);
     mutateDuringTemp = false;
-
-    Paths.CurrentFile = L"C:\\long directory name\\long filename.txt";
-    TestFileRun(nullptr);
-    CHECK(wcscmp(runDefault, L"\"C:\\long directory name\\long filename.txt\"") == 0);
-
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_FILENAME);
-    CHECK(clipboardCalls == 1 && wcscmp(clipboardText, L"document.txt") == 0);
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_DIRNAME);
-    CHECK(clipboardCalls == 2 && wcscmp(clipboardText, L"C:\\work") == 0);
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_PATHNAME);
-    CHECK(clipboardCalls == 3 && wcscmp(clipboardText, L"C:\\work\\document.txt") == 0);
-    Paths.CurrentFile = L"C:\\document.txt";
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_DIRNAME);
-    CHECK(wcscmp(clipboardText, L"C:\\") == 0);
-    Paths.CurrentFile = L"\\\\?\\C:\\folder\\\x03a9.txt";
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_FILENAME);
-    CHECK(wcscmp(clipboardText, L"\x03a9.txt") == 0);
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_DIRNAME);
-    CHECK(wcscmp(clipboardText, L"\\\\?\\C:\\folder") == 0);
-    Paths.CurrentFile = L"\\document.txt";
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_DIRNAME);
-    CHECK(!*clipboardText);
-    Paths.CurrentFile.clear();
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_FILENAME);
-    CHECK(wcscmp(clipboardText, L"Untitled") == 0);
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    SetNotifyIconTitle(nullptr);
-    CHECK(trayUpdates == 1 && wcscmp(trayText, L"document.txt") == 0);
-    modified = true;
-    changed = true;
-    StringCchCopyW(Settings2.FileChangedIndicator, ARRAYSIZE(Settings2.FileChangedIndicator), L"changed");
-    SetNotifyIconTitle(nullptr);
-    CHECK(trayUpdates == 2 && wcscmp(trayText, L"* changed document.txt") == 0);
-    modified = changed = false;
-    Paths.CurrentFile.clear();
-    SetNotifyIconTitle(nullptr);
-    CHECK(trayUpdates == 3 && wcscmp(trayText, L"Untitled") == 0);
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-
-    mutateAfterCopy = true;
-    TestPathClipboard(nullptr, IDM_EDIT_INSERT_DIRNAME);
-    CHECK(wcscmp(clipboardText, L"C:\\work") == 0);
-    CHECK(wcscmp(Paths.CurrentFile.c_str(), L"D:\\changed\\other.txt") == 0);
-    mutateAfterCopy = false;
     Paths.CurrentFile = L"C:\\work\\document.txt";
 
     std::wstring lastCopyDirectory;

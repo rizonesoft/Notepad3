@@ -9,4 +9,8 @@ BEGIN
     IDS_MUI_URL_PATH_NOT_FOUND "Missing"
     IDS_MUI_DROP_NO_FILE "No file"
     IDS_MUI_DROP_CAP_EXCEEDED "Limit %i"
+    IDS_MUI_UNTITLED "Untitled"
+    IDS_MUI_TITLEEXCERPT "<%s>"
+    IDS_MUI_ASK_SAVE "Save %s"
+    IDS_MUI_ERR_SAVEFILE "Not saved %s"
 END
