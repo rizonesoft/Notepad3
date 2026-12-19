@@ -245,6 +245,10 @@ TEST_CASE("Path_CanonicalizeText resolves dots, separators, quotes and blanks", 
     path = L" \"C:\\folder\\\u3000\U0001f600\" ";
     CHECK(Path_CanonicalizeText(path, nullptr) == ERROR_SUCCESS);
     CHECK(path == L"C:\\folder\\\u3000\U0001f600");
+    // a code unit above the byte range whose low byte is a blank (0x0B) is part of the name
+    path = L"C:\\folder\\test\u4E0B";
+    CHECK(Path_CanonicalizeText(path, nullptr) == ERROR_SUCCESS);
+    CHECK(path == L"C:\\folder\\test\u4E0B");
     struct CanonicalCase { LPCWSTR input; LPCWSTR result; } const canonicalCases[] = {
         { L"C:\\a\\..", L"C:\\" },
         { L"C:\\..\\x", L"C:\\x" },

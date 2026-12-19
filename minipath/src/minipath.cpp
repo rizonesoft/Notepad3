@@ -127,8 +127,6 @@ WCHAR szDDETopic[256] = L"";
 
 bool bHasQuickview = false;
 
-UINT16 g_uWinVer;
-
 HINSTANCE            g_hInstance = nullptr;
 HMODULE              g_hLngResContainer = nullptr;
 WCHAR                g_UsedLngLocaleName[LOCALE_NAME_MAX_LENGTH] = { L'\0' };
@@ -368,14 +366,6 @@ int WINAPI wWinMain(HINSTANCE hInstance,HINSTANCE hPrevInst,LPWSTR lpCmdLine,int
 
     // Set global variable g_hInstance
     g_hInstance = hInstance;
-
-    // Set the Windows version global variable
-#pragma warning (push)
-#pragma warning (disable : 4996 ) /* deprecated method */
-#pragma message ("TODO: use #include <VersionHelpers.h> to replace GetVersion() ")
-    g_uWinVer = LOWORD(GetVersion());
-    g_uWinVer = MAKEWORD(HIBYTE(g_uWinVer),LOBYTE(g_uWinVer));
-#pragma warning (pop)
 
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
 

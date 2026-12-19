@@ -230,6 +230,16 @@ void CheckShellItem(const std::wstring& path, bool directory)
     DirList_CreateFilter(&filter, L"*.*", true);
     CHECK(filter.nCount == 0);
     CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
+    dlapi.failFindData = true;
+    DirList_CreateFilter(&filter, L"*.*", false);
+    CHECK(DirList_MatchFilter(parent, child, &filter));
+    DirList_CreateFilter(&filter, L"*.txt;*.exe", false);
+    CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
+    DirList_CreateFilter(&filter, L"*.txt", true);
+    CHECK(DirList_MatchFilter(parent, child, &filter));
+    DirList_CreateFilter(&filter, L"*.*", true);
+    CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
+    dlapi.failFindData = false;
     parent->Release();
     CoTaskMemFree(absolute);
 }

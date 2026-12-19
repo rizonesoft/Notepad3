@@ -906,7 +906,12 @@ bool DirList_MatchFilter(LPSHELLFOLDER lpsf,PCUITEMID_CHILD pidl,PDL_FILTER pdlf
         return true;
     }
 
-    SHGetDataFromIDList(lpsf,pidl,SHGDFIL_FINDDATA,&fd,sizeof(WIN32_FIND_DATA));
+    if (FAILED(SHGetDataFromIDList(lpsf,pidl,SHGDFIL_FINDDATA,&fd,sizeof(WIN32_FIND_DATA)))) {
+        // Without find data a folder is still added; a file has no name that a pattern could match.
+        SFGAOF attributes = SFGAO_FOLDER;
+        bool const folder = SUCCEEDED(lpsf->GetAttributesOf(1, &pidl, &attributes)) && (attributes & SFGAO_FOLDER);
+        return folder || (pdlf->bExcludeFilter && pdlf->nCount > 0);
+    }
 
     // All the directories are added
     if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {

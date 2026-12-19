@@ -5438,7 +5438,7 @@ void DialogGrepWin(HWND hwnd, LPCWSTR searchPattern)
             }
 
             LPCWSTR const defaultLanguage = (lngIdx < 0) ? nullptr :
-                (bIsPortableApps ? grepWinLangFileNamePortableApps[lngIdx].localename : grepWinLangFileName[lngIdx].localename);
+                (bIsPortableApps ? grepWinLangFileNamePortableApps[lngIdx].filename : grepWinLangFileName[lngIdx].filename);
             DWORD const languageError = _UpdateGrepWinLanguage(globalSection, defaultLanguage, grepWinDir.c_str(), bIsPortableApps);
             if (languageError != ERROR_SUCCESS) {
                 ResetIniFileCache();
@@ -6413,8 +6413,11 @@ void DeleteBitmapButton(HWND hwnd, int nCtrlId)
 {
     HWND const hwndCtl = GetDlgItem(hwnd, nCtrlId);
     BUTTON_IMAGELIST bi = {};
-    if (SendMessage(hwndCtl, BCM_GETIMAGELIST, 0, reinterpret_cast<LPARAM>(&bi))) {
-        ImageList_Destroy(bi.himl);
+    if (SendMessage(hwndCtl, BCM_GETIMAGELIST, 0, reinterpret_cast<LPARAM>(&bi)) && bi.himl) {
+        HIMAGELIST const himl = bi.himl;
+        bi.himl = nullptr;
+        SendMessage(hwndCtl, BCM_SETIMAGELIST, 0, reinterpret_cast<LPARAM>(&bi));
+        ImageList_Destroy(himl);
     }
 }
 
