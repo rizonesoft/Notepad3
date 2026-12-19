@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Notepad3UnitTests LANGUAGES CXX RC)
+project(Notepad3UnitTests LANGUAGES C CXX RC)
 
 cmake_path(SET root NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 set(catch2 ${root}/test/external/catch2)
@@ -147,3 +147,21 @@ np3_options(minipath_tests /EHsc INCLUDES ${root}/minipath/src DEFINES _WINDOWS 
 target_link_libraries(minipath_tests PRIVATE mp_program mp_shared)
 np3_test_executable(minipath_tests LIBRARIES
     shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 uxtheme psapi pathcch)
+
+# notepad3_app_tests: Notepad3.cpp with the product sources it calls, all real; it defines the product globals.
+file(GLOB app_product_sources CONFIGURE_DEPENDS ${root}/src/crypto/crypto.cpp ${root}/src/crypto/rijndael-alg-fst.c
+    ${root}/src/crypto/rijndael-api-fst.c ${root}/src/crypto/sha-256.c ${root}/src/Config/*.cpp
+    ${root}/src/Dialogs.cpp ${root}/src/Dlapi.cpp ${root}/src/Edit.cpp ${root}/src/EditRTF.cpp ${root}/src/FindReplace.cpp
+    ${root}/src/Encoding.cpp ${root}/src/uchardet/UchardetAdapter.cpp ${root}/src/uchardet/EncodingDetection.cpp
+    ${root}/src/Helpers.cpp ${root}/src/MuiLanguage.cpp ${root}/src/PathLib.cpp ${root}/src/Print.cpp ${root}/src/Styles.cpp)
+add_library(app_product OBJECT ${app_product_sources})
+np3_options(app_product /EHa DEFINES STRICT_TYPED_ITEMIDS)
+add_library(app_notepad3 OBJECT ${root}/src/Notepad3.cpp)
+np3_options(app_notepad3 /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/notepad3/AppFaults.h DEFINES STRICT_TYPED_ITEMIDS)
+file(GLOB app_sources CONFIGURE_DEPENDS notepad3/*.cpp notepad3/*.rc)
+add_executable(notepad3_app_tests ${app_sources})
+np3_options(notepad3_app_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes DEFINES STRICT_TYPED_ITEMIDS)
+target_link_libraries(notepad3_app_tests PRIVATE app_notepad3 app_product np3_lexers np3_product uchardet)
+target_link_options(notepad3_app_tests PRIVATE "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'")
+np3_test_executable(notepad3_app_tests LIBRARIES
+    shell32 shlwapi ole32 uuid user32 advapi32 gdi32 comctl32 comdlg32 pathcch uxtheme psapi msimg32 version)

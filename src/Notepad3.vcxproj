@@ -278,7 +278,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>true</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
       <Command>
@@ -353,7 +352,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>true</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
       <Command>
@@ -428,7 +426,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>false</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
       <TargetMachine>MachineARM64</TargetMachine>
     </Link>
     <PreBuildEvent>
@@ -1192,6 +1189,7 @@
     <ClInclude Include="Helpers.h" />
     <ClInclude Include="MuiLanguage.h" />
     <ClInclude Include="Notepad3.h" />
+    <ClInclude Include="Notepad3Internal.h" />
     <ClInclude Include="Resample.h" />
     <ClInclude Include="SciCall.h" />
     <ClInclude Include="StyleLexers\EditLexer.h" />

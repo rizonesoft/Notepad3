@@ -62,6 +62,7 @@
 #include "VersionEx.h"
 #include "MuiLanguage.h"
 #include "Notepad3.h"
+#include "Notepad3Internal.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
 #include "StyleLexers/EditLexer.h"
@@ -70,13 +71,6 @@
 DEFINE_ENUM_FLAG_OPERATORS(FileLoadFlags)
 DEFINE_ENUM_FLAG_OPERATORS(FileSaveFlags)
 DEFINE_ENUM_FLAG_OPERATORS(HYPERLINK_OPS)
-
-
-#if (defined(_DEBUG) || defined(DEBUG)) && !defined(NDEBUG)
-#if defined(WIN32) && !defined(_WIN64)
-        #pragma comment(linker, "/defaultlib:clang_rt.asan-i386.lib")
-    #endif // _WIN64
-#endif // DEBUG
 
 
 // ============================================================================
@@ -189,14 +183,14 @@ static int ZoomPercentToSciLevel(int percent);
 
 // ------------------------------------
 
-static std::wstring s_relaunchElevatedFile;
+std::wstring s_relaunchElevatedFile;
 
 static bool      s_bInitAppDone = false;
-static bool      s_bIsProcessElevated = false;
+bool             s_bIsProcessElevated = false;
 static bool      s_bIsUserInAdminGroup = false;
 static bool      s_bIsRunAsAdmin = false;
 static bool      s_flagSaveOnRelaunch = false;
-static bool      s_IsThisAnElevatedRelaunch = false;
+bool      s_IsThisAnElevatedRelaunch = false;
 static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot);
 
 static WCHAR     s_wchWndClass[64] = { L'\0' };
@@ -206,16 +200,15 @@ static bool      s_bPasteBoardListening = false;
 
 static int       s_WinCurrentWidth = 0;
 
-#define FILE_LIST_SIZE 32
-static std::wstring s_fileList[FILE_LIST_SIZE];
-static int       s_cFileList = 0;
-static int       s_cchiFileList = 0;
+std::wstring s_fileList[FILE_LIST_SIZE];
+int       s_cFileList = 0;
+int       s_cchiFileList = 0;
 
 static int       s_iSortOptions = 0;
 static int       s_iAlignMode = 0;
 static bool      s_bIsAppThemed = true;
 static UINT      s_msgTaskbarCreated = 0;
-static WCHAR     s_wchTitleExcerpt[MIDSZ_BUFFER] = { L'\0' };
+WCHAR     s_wchTitleExcerpt[MIDSZ_BUFFER] = { L'\0' };
 static LONG64    s_iLastCopyTime = 0;
 static bool      s_bLastCopyFromMe = false;
 static DWORD     s_dwLastPasteSeqNo = 0;
@@ -225,7 +218,7 @@ static bool      s_bCallTipEscDisabled = false;
 
 static int       s_iInitialLine = 0;
 static int       s_iInitialColumn = 0;
-static int       s_iInitialLexer = 0;
+int       s_iInitialLexer = 0;
 
 static int       s_cyReBar = 0;
 static int       s_cyReBarFrame = 0;
@@ -238,15 +231,7 @@ static double   s_dExpression    = 0.0;
 static std::intptr_t s_iExprError     = -1;
 static bool     s_bExprIsLogical = false;
 
-// TinyExpr++ output mode (process-local, cycled by double-click on STATUS_TINYEXPR)
-enum TE_OUT_MODE_T {
-    TE_OUT_DEC = 0,
-    TE_OUT_HEX = 1,
-    TE_OUT_BIN = 2,
-    TE_OUT_MODE_COUNT = 3,
-};
-
-static TE_OUT_MODE_T s_iTinyExprOutMode = TE_OUT_DEC;
+TE_OUT_MODE_T s_iTinyExprOutMode = TE_OUT_DEC;
 
 static LPCWSTR const s_pszTinyExprModePrefixW[TE_OUT_MODE_COUNT] = { L"", L"0x", L"0b" };
 static LPCSTR  const s_pszTinyExprModePrefixA[TE_OUT_MODE_COUNT] = {  "",  "0x",  "0b" };
@@ -987,8 +972,8 @@ static inline void InvalidateStyleRedraw()
 //
 // CommandLine Parsing Flags
 //
-static std::optional<std::wstring> s_schemeArg; // empty for /s "", which still selects by name
-static std::wstring          s_argFilePath;
+std::optional<std::wstring> s_schemeArg; // empty for /s "", which still selects by name
+std::wstring          s_argFilePath;
 
 static cpi_enc_t             s_flagSetEncoding = CPI_NONE;
 static int                   s_flagSetEOLMode = 0;
@@ -998,13 +983,13 @@ static bool                  s_flagNewFromClipboard = false;
 static bool                  s_flagPasteBoard = false;
 static bool                  s_bPasteBoardFirstPaste = true;
 static bool                  s_flagJumpTo = false;
-static FILE_WATCHING_MODE    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
-static bool                  s_flagQuietCreate = false;
-static bool                  s_flagLexerSpecified = false;
+FILE_WATCHING_MODE    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
+bool                  s_flagQuietCreate = false;
+bool                  s_flagLexerSpecified = false;
 static bool                  s_flagDisplayHelp = false;
 static int                   s_iCaretPolicyV = CARET_EVEN;
 
-static DWORD _PrepareStartupArgument(LPCWSTR text)
+DWORD _PrepareStartupArgument(LPCWSTR text)
 {
     assert(text);
     std::wstring value;
@@ -1029,7 +1014,7 @@ static void _NormalizeStartupPath(std::wstring& destination, LPCWSTR text, LPCWS
     destination.swap(path);
 }
 
-static void _PrepareElevatedStartupPath(LPCWSTR text)
+void _PrepareElevatedStartupPath(LPCWSTR text)
 {
     _NormalizeStartupPath(s_relaunchElevatedFile, text, Paths.ModuleDirectory.c_str(), Flags.bSearchPathIfRelative);
 }
@@ -1041,7 +1026,7 @@ static void _PrepareIniFileArgument(LPCWSTR text, bool besideExe)
     _NormalizeStartupPath(Paths.IniFile, text, base.c_str(), false);
 }
 
-static LPnp3params _AllocateStartupParams(size_t size, bool report)
+LPnp3params _AllocateStartupParams(size_t size, bool report)
 {
     auto const params = static_cast<LPnp3params>(AllocMem(size, HEAP_ZERO_MEMORY));
     if (!params) {
@@ -1386,7 +1371,7 @@ void InvalidParameterHandler(const wchar_t* expression,
 //
 //  WinMain()
 //
-static void _ReportEarlyStartupError(DWORD error)
+void _ReportEarlyStartupError(DWORD error)
 {
     WCHAR message[512] = { L'\0' };
     if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
@@ -1417,7 +1402,7 @@ static void _ReportEditFailure(bool bRearm = false)
     }
 }
 
-static bool _InitializeStartupDirectories()
+bool _InitializeStartupDirectories()
 {
     std::wstring app;
     if (!Path_GetAppDirectoryText(app)) {
@@ -4771,7 +4756,7 @@ static DWORD DropFilesProc(CLIPFORMAT cf, HGLOBAL hData, HWND hWnd, DWORD dwKeyS
 //
 // A copy of the sender's block, or nullptr for a block shorter than np3params or of odd size (its last
 // byte would pair with the padding); four zero WCHARs past the copy terminate each of the four strings.
-static LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
+LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
 {
     if (!pcds->lpData || (pcds->cbData < sizeof(np3params)) || ((pcds->cbData % sizeof(WCHAR)) != 0)) {
         return nullptr;
@@ -11172,7 +11157,6 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 //  ParseCommandLine()
 //
 
-static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len); // forward decl
 
 // -----------------------------------------------------------------------------
 
@@ -11266,7 +11250,7 @@ DWORD ParseCommandLine()
     return error;
 }
 
-static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
+void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
 {
     static bool bIsNotepadReplacement = false;
 
@@ -13819,7 +13803,7 @@ int CountRunningInstances() {
 ******************************************************************************/
 
 // The strings follow wchData in this order, each terminated: file path, scheme name, title excerpt, find pattern.
-static void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
+void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
 {
     bool const fileSpecified = (filePath != nullptr);
     std::wstring data(fileSpecified ? filePath : L"");

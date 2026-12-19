@@ -1,0 +1,262 @@
+// What notepad3_app_tests does not link: Scintilla and Lexilla, and dark mode, which stays off; and Notepad3.cpp's
+// redirected calls (AppFaults.h).
+#include "AppFakes.h"
+#include "Dialogs.h"
+#include "MuiLanguage.h"
+#include "PathLib.h"
+#include "Scintilla.h"
+#include "ILexer.h"
+#include "Lexilla.h"
+#include "SciCall.h"
+#include "DarkMode/DarkMode.h"
+#include <catch_amalgamated.hpp>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+
+AppFakes app;
+
+void Unexpected(const char* function)
+{
+    std::fprintf(stderr, "Unexpected application stub: %s\n", function);
+    std::abort();
+}
+
+Fake<LRESULT(UINT, WPARAM, LPARAM)> scintilla("Scintilla_DirectFunction");
+
+extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    return scintilla(message, wParam, lParam);
+}
+
+int Scintilla_RegisterClasses(void*) { Unexpected(__func__); }
+int Scintilla_ReleaseResources() { Unexpected(__func__); }
+int Scintilla_InputCodePage() { Unexpected(__func__); }
+unsigned Scintilla_GetWindowDPI(void*) { return USER_DEFAULT_SCREEN_DPI; }
+int Scintilla_GetSystemMetricsForDpi(int index, unsigned dpi) { return GetSystemMetricsForDpi(index, dpi); }
+int Scintilla_AdjustWindowRectForDpi(LPWRECT rect, unsigned long style, unsigned long exStyle, unsigned)
+{
+    return AdjustWindowRectEx(reinterpret_cast<RECT*>(rect), style, FALSE, exStyle);
+}
+ILexer5* LEXILLA_CALL CreateLexer(const char*) { Unexpected(__func__); }
+extern "C" ptrdiff_t WINAPI RegExFind(const char*, const char*, const bool, int*) { Unexpected(__func__); }
+
+void SetDarkMode(bool) {}
+void ReleaseDarkMode() {}
+void InitListView(HWND) {}
+void InitTreeView(HWND) {}
+DWORD GetWindowsBuildNumber(LPDWORD major, LPDWORD minor)
+{
+    if (major) { *major = 10; }
+    if (minor) { *minor = 0; }
+    return 19045;
+}
+bool IsDarkModeSupported() { return false; }
+bool CheckDarkModeEnabled() { return false; }
+bool ShouldAppsUseDarkModeEx() { return false; }
+bool AllowDarkModeForWindowEx(HWND, bool) { return false; }
+void AllowDarkModeForButtons(HWND, bool, std::initializer_list<int>) {}
+void RefreshTitleBarThemeColor(HWND) {}
+bool IsColorSchemeChangeMessage(LPARAM) { return false; }
+
+LPWSTR WINAPI AppGetCommandLine() { return app.commandLine.data(); }
+
+BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info)
+{
+    if (app.onLaunch) { app.onLaunch(*info); }
+    {
+        auto const text = [](LPCWSTR value) { return std::wstring(value ? value : L""); };
+        std::optional<std::wstring> directory;
+        if (info->lpDirectory) { directory = info->lpDirectory; }
+        app.launches.push_back({ text(info->lpVerb), text(info->lpFile), text(info->lpParameters), directory, info->fMask });
+    } // freed before the error is set
+    if (app.launchError != ERROR_SUCCESS) {
+        SetLastError(app.launchError);
+        return FALSE;
+    }
+    info->hInstApp = reinterpret_cast<HINSTANCE>(static_cast<INT_PTR>(33));
+    if (info->fMask & SEE_MASK_NOCLOSEPROCESS) { info->hProcess = CreateEventW(nullptr, TRUE, FALSE, nullptr); }
+    return TRUE;
+}
+
+DWORD WINAPI AppGetTempPath(DWORD capacity, LPWSTR buffer)
+{
+    if (app.tempPathError != ERROR_SUCCESS) {
+        SetLastError(app.tempPathError);
+        return 0;
+    }
+    if (app.tempPath.size() >= capacity) { return static_cast<DWORD>(app.tempPath.size() + 1); }
+    REQUIRE(SUCCEEDED(StringCchCopyW(buffer, capacity, app.tempPath.c_str())));
+    return static_cast<DWORD>(app.tempPath.size());
+}
+
+DWORD WINAPI AppWaitForMultipleObjects(DWORD, const HANDLE*, BOOL, DWORD timeout)
+{
+    app.waitTimeouts.push_back(timeout);
+    return app.waitResult;
+}
+
+HANDLE AppCreateFilePath(LPCWSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition, DWORD flags,
+                         HANDLE templateFile)
+{
+    if (app.createError != ERROR_SUCCESS) {
+        SetLastError(app.createError);
+        return INVALID_HANDLE_VALUE;
+    }
+    return Path_CreateFilePath(path, access, share, sa, disposition, flags, templateFile);
+}
+
+bool AppIsLoadOnlyIniFile() { return app.loadOnlyIni; }
+
+bool AppSaveAllSettings(bool)
+{
+    ++app.settingsSaves;
+    return true;
+}
+
+WININFO AppGetMyWindowPlacement(HWND, MONITORINFO*, const int, const bool) { return app.placement; }
+
+bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags, bool, HANDLE target)
+{
+    app.saves.push_back({ path, flags, target });
+    if (app.onSave) { app.onSave(app.saves.back()); }
+    if (app.saveError != ERROR_SUCCESS) {
+        Globals.dwLastError = app.saveError;
+        return false;
+    }
+    return true;
+}
+
+LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
+{
+    WCHAR format[512] = { L'\0' };
+    REQUIRE(GetLngString(uidMsg, format, ARRAYSIZE(format)) > 0);
+    WCHAR message[1024] = { L'\0' };
+    va_list args;
+    va_start(args, uidMsg);
+    StringCchVPrintfW(message, ARRAYSIZE(message), format, args);
+    va_end(args);
+    app.messages.emplace_back(message);
+    return IDOK;
+}
+
+DWORD AppInfoBoxLastError(LPCWSTR context, DWORD error)
+{
+    app.errors.push_back({ context ? context : L"", error });
+    return error;
+}
+
+LPVOID WINAPI AppHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes)
+{
+    if (app.failAllocAt > 0 && --app.failAllocAt == 0) { return nullptr; }
+    return HeapAlloc(heap, flags, bytes);
+}
+
+int AppMRUCount(LPMRULIST) { return static_cast<int>(app.recentFiles.size()); }
+
+std::wstring AppMRUEnum(LPMRULIST, int index)
+{
+    ++app.recentReads;
+    return (index >= 0 && static_cast<size_t>(index) < app.recentFiles.size()) ? app.recentFiles[index] : std::wstring();
+}
+
+void AppDiagLog(const wchar_t*, ...) { ++app.diagnostics; }
+
+DWORD WINAPI AppFormatMessage(DWORD, LPCVOID, DWORD, DWORD, LPWSTR buffer, DWORD size, va_list*)
+{
+    if (!app.systemMessage) { return 0; }
+    REQUIRE(SUCCEEDED(StringCchCopyW(buffer, size, app.systemMessage->c_str())));
+    return static_cast<DWORD>(app.systemMessage->size());
+}
+
+int WINAPI AppMessageBox(HWND, LPCWSTR text, LPCWSTR, UINT)
+{
+    app.messageBoxes.emplace_back(text);
+    return IDOK;
+}
+
+LRESULT WINAPI AppSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message != WM_COPYDATA) { return SendMessageW(hwnd, message, wParam, lParam); }
+    auto const* const data = reinterpret_cast<COPYDATASTRUCT const*>(lParam);
+    auto const* const bytes = static_cast<BYTE const*>(data->lpData);
+    app.copyData.emplace_back(bytes, bytes + data->cbData);
+    return TRUE;
+}
+
+bool AppGetAppDirectory(std::wstring& output)
+{
+    if (!app.appDirectory) { return false; }
+    output = *app.appDirectory;
+    return true;
+}
+
+bool AppGetCurrentDirectory(std::wstring& output)
+{
+    if (!app.currentDirectory) { return false; }
+    output = *app.currentDirectory;
+    return true;
+}
+
+BOOL WINAPI AppCreateProcess(LPCWSTR, LPWSTR command, LPSECURITY_ATTRIBUTES, LPSECURITY_ATTRIBUTES, BOOL, DWORD, LPVOID,
+                             LPCWSTR, LPSTARTUPINFOW, LPPROCESS_INFORMATION info)
+{
+    if (app.failProcesses > 0) {
+        --app.failProcesses;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return FALSE;
+    }
+    app.processes.emplace_back(command);
+    // signalled, so the launcher's wait returns at once
+    info->hProcess = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+    info->hThread = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+    return TRUE;
+}
+
+BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context)
+{
+    ++app.windowEnumerations;
+    for (HWND const hwnd : app.windows) {
+        if (!callback(hwnd, context)) { return FALSE; }
+    }
+    return TRUE;
+}
+
+namespace {
+
+// The product globals as the program starts; each test case starts from them.
+struct Globals0 {
+    GLOBALS_T globals;
+    PATHS_T paths;
+    FLAGS_T flags;
+    SETTINGS_T settings;
+    SETTINGS2_T settings2;
+};
+std::optional<Globals0> initial;
+
+class ClearFakes final : public Catch::EventListenerBase {
+public:
+    using EventListenerBase::EventListenerBase;
+    void testCasePartialStarting(const Catch::TestCaseInfo&, uint64_t) override
+    {
+        if (!initial) { initial = Globals0{ Globals, Paths, Flags, Settings, Settings2 }; }
+        scintilla.Clear();
+        app = AppFakes{};
+        Globals.hndlProcessHeap = GetProcessHeap();
+        Globals.hInstance = GetModuleHandleW(nullptr);
+        Globals.hLngResContainer = Globals.hInstance;
+    }
+    void testCasePartialEnded(const Catch::TestCaseStats&, uint64_t) override
+    {
+        Globals = initial->globals;
+        Paths = initial->paths;
+        Flags = initial->flags;
+        Settings = initial->settings;
+        Settings2 = initial->settings2;
+    }
+};
+
+}
+
+CATCH_REGISTER_LISTENER(ClearFakes)

@@ -4,11 +4,13 @@ C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
 They replace the runners of [`test_harness`](../test_harness/README.md) and
 [`test_regression`](../test_regression/README.md) one by one. CI does not run them.
 
-`CMakeLists.txt` builds four executables: `notepad3_tests` with the Notepad3 suites;
+`CMakeLists.txt` builds five executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`
 suite fakes; `pathlib_tests`, whose `PathLib.cpp` calls Win32 and shell fakes and
-keeps its caches out of the other suites, with the `config` suite that runs `Config.cpp` on it; and `minipath_tests`, because MiniPath
-defines functions of the same names as Notepad3. A suite is a folder; its test cases carry the folder name as their first
+keeps its caches out of the other suites, with the `config` suite that runs `Config.cpp` on it; `minipath_tests`, because MiniPath
+defines functions of the same names as Notepad3; and `notepad3_app_tests` (suite `notepad3`), which links `Notepad3.cpp`
+with the real product sources it calls and declares the file-local names it tests in `src\Notepad3Internal.h`.
+A suite is a folder; its test cases carry the folder name as their first
 tag (`[helpers][selection]`), and only a child process a test starts is hidden (`[.]`).
 Product sources build in object libraries, one per forced include (the seam that
 redirects a product file's calls to fakes). What several suites fake is in `fakes`:

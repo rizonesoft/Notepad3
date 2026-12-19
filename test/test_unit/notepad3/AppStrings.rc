@@ -1,0 +1,6 @@
+#include "..\..\..\language\common_res.h"
+
+STRINGTABLE
+BEGIN
+    IDS_MUI_RELAUNCH_UNCONFIRMED "Unconfirmed %s"
+END

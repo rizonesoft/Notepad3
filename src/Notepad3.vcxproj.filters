@@ -488,6 +488,9 @@
     <ClInclude Include="Notepad3.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="Notepad3Internal.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="VersionEx.h">
       <Filter>Resource Files</Filter>
     </ClInclude>

@@ -1,0 +1,51 @@
+// Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, saves,
+// window placement, recent files, directories, top-level windows, message boxes and diagnostics go to AppFakes.cpp;
+// its file reservations, allocations and system messages can be made to fail there, and its WM_COPYDATA messages
+// are recorded. Helpers.h's inline allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of
+// an inline function, and the other translation units' copies must stay the real ones.
+#pragma once
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include "TargetVersion.h"
+#include <windows.h>
+#include <shellapi.h>
+
+LPWSTR WINAPI AppGetCommandLine();
+BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info);
+DWORD WINAPI AppGetTempPath(DWORD capacity, LPWSTR buffer);
+DWORD WINAPI AppWaitForMultipleObjects(DWORD count, const HANDLE* handles, BOOL all, DWORD timeout);
+LPVOID WINAPI AppHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes);
+DWORD WINAPI AppFormatMessage(DWORD flags, LPCVOID source, DWORD id, DWORD language, LPWSTR buffer, DWORD size, va_list* args);
+int WINAPI AppMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type);
+LRESULT WINAPI AppSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context);
+BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATTRIBUTES process, LPSECURITY_ATTRIBUTES thread,
+                             BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR directory, LPSTARTUPINFOW startup,
+                             LPPROCESS_INFORMATION info);
+
+#define GetCommandLineW AppGetCommandLine
+#define ShellExecuteExW AppShellExecuteEx
+#define GetTempPathW AppGetTempPath
+#define WaitForMultipleObjects AppWaitForMultipleObjects
+#define Path_CreateFilePath AppCreateFilePath
+#define IsLoadOnlyIniFile AppIsLoadOnlyIniFile
+#define SaveAllSettings AppSaveAllSettings
+#define GetMyWindowPlacement AppGetMyWindowPlacement
+#define EditSaveFile AppEditSaveFile
+#define InfoBoxLng AppInfoBoxLng
+#define InfoBoxLastError AppInfoBoxLastError
+#define AllocMem AppAllocMem
+#define ReAllocMem AppReAllocMem
+#define ReAllocGrowMem AppReAllocGrowMem
+#define HeapAlloc AppHeapAlloc
+#define MRU_Count AppMRUCount
+#define MRU_Enum AppMRUEnum
+#define DiagLog AppDiagLog
+#define FormatMessageW AppFormatMessage
+#define MessageBoxW AppMessageBox
+#define SendMessageW AppSendMessage
+#define Path_GetAppDirectoryText AppGetAppDirectory
+#define Path_GetCurrentDirectoryText AppGetCurrentDirectory
+#define CreateProcessW AppCreateProcess
+#define EnumWindows AppEnumWindows
