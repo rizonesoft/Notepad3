@@ -16,7 +16,7 @@
  *   * Non-finite values render as 'nan' / 'inf' / '-inf' (lowercase).
  *   * Boolean-detected expressions render as 'true' / 'false':
  *       - Lexical hit at parenthesis depth 0 on one of:
- *         == = != <> <= >= < > && || !  (or top-level call to
+ *         == = != <> <= >= < > && || & | !  (or top-level call to
  *         AND / OR / NOT / ISERR / ISERROR / ISNA / ISNAN / ISEVEN / ISODD,
  *         or the bare keywords true / false)
  *       AND
@@ -60,7 +60,7 @@
 (2+5)^2=?                      // 49
 2*3+4=?                        // 10
 2*(3+4)=?                      // 14
-~5=?                           // -6    (bitwise NOT - requires TE_BITWISE_OPERATORS)
+~5=?                           // -6    (bitwise NOT)
 
 
 // ============================================================
@@ -235,6 +235,9 @@ if(1=1,5,6)=?                  // 5               ('=' inside parens is equality
 0 && 0=?                       // false
 1 || 0=?                       // true
 0 || 0=?                       // false
+1 & 1=?                        // true            (single '&' is logical AND)
+1 | 0=?                        // true            (single '|' is logical OR)
+0 & 1=?                        // false
 !0=?                           // true
 !1=?                           // false
 AND(1, 1, 1)=?                 // true

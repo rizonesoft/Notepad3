@@ -136,8 +136,8 @@ From highest to lowest precedence:
 | 6 | `<<` `>>` `<<<` `>>>` | Bit shift, bit rotate |
 | 7 | `<` `>` `<=` `>=` | Relational comparison |
 | 8 | `=` `==` `<>` `!=` | Equality / inequality |
-| 9 | `&&` | Logical AND |
-| 10 | `\|\|` | Logical OR |
+| 9 | `&&` `&` | Logical AND |
+| 10 | `\|\|` `\|` | Logical OR |
 
 > **Note:** `%` is the **modulus** operator (remainder), not a percentage sign.
 
@@ -400,7 +400,7 @@ Classification requires **both** of the following to hold:
 1. **Lexical hit** at parenthesis depth 0 (one fully-enclosing outer
    pair is stripped first, so `(1==1)` is treated like `1==1`):
    - a relational / equality / logical operator: `==`, `=`, `!=`, `<>`,
-     `<=`, `>=`, `<`, `>`, `&&`, `||`, leading `!`
+     `<=`, `>=`, `<`, `>`, `&&`, `||`, `&`, `|`, leading `!`
    - the bare keywords `true` / `false`
    - an outermost call to `AND`, `OR`, `NOT`, `ISERR`, `ISERROR`,
      `ISNA`, `ISNAN`, `ISEVEN`, or `ISODD` (case-insensitive)

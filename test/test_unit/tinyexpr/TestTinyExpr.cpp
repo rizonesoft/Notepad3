@@ -145,6 +145,9 @@ TEST_CASE("Expressions evaluate to values or report the error position", "[tinye
     CheckValue("3 <<< 4", 48.0, false);
     CheckValue("1 >>> 1", std::ldexp(1.0, 31), false);
     CheckValue("bitlrotate8(129, 1)", 3.0, false);
+    CheckValue("1 & 1", 1.0, true);
+    CheckValue("1 | 0", 1.0, true);
+    CheckValue("0 & 1", 0.0, true);
     CheckInvalid(nullptr, 1);
     CheckInvalid("", 1);
     CheckInvalid("0b1111111111 + * 2", 16);
@@ -157,6 +160,7 @@ TEST_CASE("Expressions evaluate to values or report the error position", "[tinye
 
     CHECK(expr::is_logical("((1 < 2))"));
     CHECK_FALSE(expr::is_logical("if(1 < 2, 5, 6)"));
+    CHECK_FALSE(expr::is_logical("if(1 & 1, 5, 6)"));
     CHECK_FALSE(expr::is_logical("1 << 2"));
     CHECK_FALSE(expr::is_logical("1/* > */+2"));
     CHECK_FALSE(expr::is_logical("truevalue"));

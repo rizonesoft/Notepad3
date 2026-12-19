@@ -168,7 +168,8 @@ static std::string te_cif_preprocess(const char *expression)
 // An expression is classified as "logical" when, at parenthesis depth 0,
 // it contains any of:
 //   - relational / equality / logical operators:
-//     `==` `=` `!=` `<>` `<=` `>=` `<` `>` `&&` `||` `!`  (unary or `!=`)
+//     `==` `=` `!=` `<>` `<=` `>=` `<` `>` `&&` `||` `!`  (unary or `!=`),
+//     and a single `&` / `|` unless TE_BITWISE_OPERATORS makes them bitwise
 //   - the bare keywords `true` / `false`
 //   - an outermost call to AND, OR, NOT, ISERR, ISERROR, ISNA, ISNAN,
 //     ISEVEN, ISODD
@@ -331,9 +332,16 @@ bool te_expression_is_logical(const std::string &raw)
             if (c == '=' || c == '<' || c == '>' || c == '!') {
                 return true;
             }
+#if !(defined(TE_BITWISE_OPERATORS) && !defined(TE_FLOAT))
+            // Without bitwise operators the parser reads a single '&' / '|' as logical AND / OR.
+            if (c == '&' || c == '|') {
+                return true;
+            }
+#else
             if ((c == '&' && nxt == '&') || (c == '|' && nxt == '|')) {
                 return true;
             }
+#endif
 
             // Identifier start: check for boolean keyword / boolean function call.
             if (!after_ident && te_is_ident_char(static_cast<unsigned char>(c)) &&
