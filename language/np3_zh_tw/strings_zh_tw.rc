@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "設定檔為唯讀 - 忽略並覆寫設定？"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "設定檔案「%s」已包含設定。是否用目前設定取代它們？"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "以管理員權限執行的 Notepad3 尚未確認已載入該文件。該文件仍在此處保持開啟；其副本仍保留在「%s」中。"
     IDS_MUI_SETTINGSNOTSAVED
                             "目前無設定檔案可用\n\n若要儲存已修改的樣式，請按 F7 儲存設定，或按 Ctrl+F12 匯出樣式"
 END
@@ -338,7 +338,7 @@ Notepad3 [/?] [...[編碼]] [...[分行符號模式]] [/e] [/g] [/m] [/l]\r\n\
 /t\t設定視窗標題\r\n\
 /i\t以系統匣圖示狀態啟動\r\n\
 /o\t視窗置頂\r\n\
-/f\t指定設定檔案（/fx exe-relative, /f0 不使用設定檔案）\r\n\
+/f\t指定設定檔案（/fx 相對於程式所在目錄, /f0 不使用設定檔案）\r\n\
 /u\t以管理員權限啟動\r\n\
 /v\t列印檔案並結束\r\n\
 /vd\t列印檔案（打開印表機對話方塊）\r\n\

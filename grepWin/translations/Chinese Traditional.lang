@@ -299,7 +299,7 @@ msgstr "無效路徑！"
 
 #. Resource IDs: (183)
 msgid "Invalid search text"
-msgstr ""
+msgstr "無效的搜尋文字"
 
 #. Resource IDs: (161)
 msgid "Inverse search"
@@ -488,7 +488,7 @@ msgstr "搜尋字串"
 
 #. Resource IDs: (182)
 msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
-msgstr ""
+msgstr "搜尋字串包含非文字字元，無法進行「整個字匹配」搜尋！"
 
 #. Resource IDs: (128)
 #, c-format
