@@ -110,6 +110,7 @@ Harness patterns and traps:
 
 ## Worktree and safety
 
+- Product defects found during the Catch2 port, reported to the user and not fixed: `DirList_MatchFilter` (`src\Dlapi.cpp`) reads `fd` although `SHGetDataFromIDList` failed and left it uninitialized; `DeleteBitmapButton` (`src\Dialogs.cpp`) destroys the button's image list but leaves it set, so a later `MakeBitmapButton` on that button destroys whichever list reuses the address (latent: buttons are deleted only on `WM_DESTROY`); `DialogGrepWin` passes the `localename` of `grepWinLangFileName` as the default `languagefile`, so grepwin.ini gets `<grepWin dir>\de-DE` instead of the `.lang` file (`filename`, as before `d8fb44878`).
 - Upstream leftovers from the `1edc8c5e7` merge, reported to the user and not fixed (outside the migration): `readme\KeyboardShortcuts.md:534` is stale, and `src\Version.h` has a duplicate `>= 195136260` branch.
 - Git warns that it cannot open a very long directory under `test\test_files`; that is expected test data. No fetch or remote-freshness check was performed.
 - An earlier mistyped MSBuild isolation import regenerated shared `Bin\Release_x86_v145` artifacts. Verify the exact import file and per-project output and post-build destinations before any build; see `agent-trail\build-and-test\windows-build-and-test.md`.

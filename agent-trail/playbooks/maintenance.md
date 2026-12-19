@@ -30,10 +30,18 @@ Stop if this becomes an architecture change, dependency addition, ABI/format mig
 
 Output: implemented behavior, extension points, evidence, and explicit exclusions.
 
+## Refactoring or change request
+
+1. Before editing, pin the behavior the change keeps with [characterization tests](#characterization-tests), through the callers the change touches.
+2. For a change request, first update the cases that pin the old behavior, so they fail against the unchanged code.
+3. Change the code until all cases pass; a kept case that fails is a regression, not an outdated test.
+
+Stop and ask with a recommendation if the refactoring needs a seam the code does not have, or spreads beyond the agreed scope.
+
 ## Characterization tests
 
 1. Choose the smallest stable behavior boundary before modifying legacy code.
-2. Follow an existing harness instead of introducing a framework. The [encoding harness](../domain/encoding-diagnostics-and-tests.md#regression-coverage) demonstrates extraction with explicit stubs.
+2. Follow the closest existing Catch2 suite and its fakes instead of introducing a framework ([unit-test README](../../test/test_unit/README.md)).
 3. Capture current behavior and meaningful edge cases. Keep a suspected existing bug separate from the desired fix expectation.
 4. Run against unchanged production source first; record stub/integration boundaries.
 5. Change the expectation only as part of the requested behavior change.
