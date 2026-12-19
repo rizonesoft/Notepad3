@@ -120,7 +120,7 @@ BEGIN
     IDS_MUI_OPENWITH        "Válassza ki a mappát, ahol a kedvenc alkamazásaira mutató parancsikonok vannak"
     IDS_MUI_FAVORITES       "Válassza ki a mappát, ahol a kedvenc fájljaira mutató parancsikonok vannak"
     IDS_MUI_BACKSLASHHELP   "Backslash átalakítások\n\n\\a\tFigyelmeztetés (BEL, Ascii 7)\n\\b\tBackspace (BS, Ascii 8)\n\\f\tLapdobás (FF, Ascii 12)\n\\n\tÚj sor (LF, Ascii 10)\n\\r\tKocsi vissza (CR, Ascii 13)\n\\t\tVízszintes Tab (HT, Ascii 9)\n\\v\tFüggőleges Tab (VT, Ascii 11)\n\\0oo\tOktális érték\n\\u####\tHexadecimális érték\n\\xhh\tHexadecimal Value\n\\\\\tBackslash"
-    IDS_MUI_REGEXPHELP      "RegExp illeszkedés szintaktika (többsoros)\n\n.\tBármilyen karakterre illeszkedik\n^\tÜres szöveg rögtön új sor után\n$\tÜres szöveg közvetlenül a sorvége előtt\n\\<\tSzó kezdete\n\\>\tSzó vége\n\\b\tSzó határa\n[...]\tKarakterek halmaza ([abc]) vagy intervalluma ([a-z])\n[^...]\tKarakterek, amik NINCSENEK a készletben\n\tvagy az intervallumban\n\\d\t10-es számrendszeri szám\n\\D\tNem szám karakter\n\\s\tÜres hely karakterek\n\\S\tNEM üres hely karakter\n\\w\t""szó"" karakterek\n\\W\t""nem-szó"" karakter\n\\x\tEscape karakter egyébként speciális jelentéssel\n\\xHH\tKarakter HH Hexa kóddal\n?\tElőzőre illeszkedik 0-szor vagy 1-szer\n*\tElőzőre illeszkedik 0-szor vagy többször\n+\tElőzőre illeszkedik egyszer vagy többször\n*? or +?\tIsmétlések illeszkedése lomhán ""?"" and ""+""\n(\tRégió kezdete\n)\tRégió vége\n\\n\tCserénél egy régióra hivatkozik (n = 1-9)\n"
+    IDS_MUI_REGEXPHELP      "RegExp illeszkedés szintaktika (többsoros)\n\n.\tBármilyen karakterre illeszkedik\n^\tÜres szöveg rögtön új sor után\n$\tÜres szöveg közvetlenül a sorvége előtt\n\\<\tSzó kezdete\n\\>\tSzó vége\n\\b\tSzó határa\n[...]\tKarakterek halmaza ([abc]) vagy intervalluma ([a-z])\n[^...]\tKarak k, amik NINCSENEK a készletben\n\tvagy az intervallumban\n\\d\t10-es számrendszeri szám\n\\D\tNem szám karakter\n\\s\tÜres hely karakterek\n\\S\tNEM üres hely karakter\n\\w\t""szó"" karakterek\n\\W\t""nem-szó"" karakter\n\\x\tEscape karakter egyébként speciális jelentéssel\n\\xHH\tKarakter HH Hexa kóddal\n?\tElőzőre illeszkedik 0-szor vagy 1-szer\n*\tElőzőre illeszkedik 0-szor vagy többször\n+\tElőzőre illeszkedik egyszer vagy többször\n*? or +?\tIsmétlések illeszkedése lomhán ""?"" and ""+""\n(\tRégió kezdete\n)\tRégió vége\n\\n\tCserénél egy régióra hivatkozik (n = 1-9)\n"
     IDS_MUI_WILDCARDHELP    "Joker keresés\n\n*\tNulla vagy több karakterre illeszkedik\n?\tPontosan egy karakterre illeszkedik"
 END
 
@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "A beállításfájl csak olvasható - Kihagyás és beállítások felülbírálása?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "A konfigurációs fájl: ""%s"" már tartalmaz beállításokat. Lecseréljem a jelenlegi beállításokkal?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "Az emelt jogú Notepad3 nem erősítette meg a dokumentum betöltését. A dokumentum itt nyitva marad; másolata a következő helyen van: ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Nincs létező beállításfájl\nAhhoz, hogy megtartsa a stílusbéli módosításokat, mentse a beállításokat most (F7) vagy menjen vissza a színkiemelés konfigurációjához (Ctrl+F12) és exportálja a stílusokat"
 END
@@ -338,7 +338,7 @@ Opciók:\r\n\
 /t\tCímsor szövegének beállítása\r\n\
 /i\tIndítás óra melé kicsinyítve\r\n\
 /o\tAblak mindig felül\r\n\
-/f\tINI-fájl megadása (/fx exe-relative, /f0 nincs in-fájl)\r\n\
+/f\tINI-fájl megadása (/fx exe-relatív, /f0 nincs ini-fájl)\r\n\
 /u\tEmelt jogosultságokkal indítás\r\n\
 /v\tFájl nyomtatása rögtön és kilépés\r\n\
 /vd\tFájl nyomtatása (Nyomtatási ablak megnyitása)\r\n\
