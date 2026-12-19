@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "配置文件是只读的。是否忽略并替换设置？"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "配置文件“%s”已包含设置。是否用当前设置替换它们？"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "以管理员权限运行的 Notepad3 尚未确认已加载该文档。文档仍在此处保持打开；其副本仍保留在“%s”中。"
     IDS_MUI_SETTINGSNOTSAVED
                             "当前无配置文件可用\n\n若要保存已修改的样式，请按 F7 保存设置，或按 Ctrl+F12 导出样式"
 END
@@ -338,7 +338,7 @@ Notepad3 [/?] [...[编码]] [...[换行符模式]] [/e] [/g] [/m] [/l]\r\n\
 /t\t设置窗口标题\r\n\
 /i\t以托盘图标状态启动\r\n\
 /o\t窗口置顶\r\n\
-/f\t指定配置文件（/fx exe-relative, /f0 不使用配置文件）\r\n\
+/f\t指定配置文件（/fx 相对于程序所在目录, /f0 不使用配置文件）\r\n\
 /u\t以管理员权限启动\r\n\
 /v\t打印文件并退出\r\n\
 /vd\t打印文件（打开打印机对话框）\r\n\
