@@ -127,6 +127,15 @@ TEST_CASE("A chain segment starts after the last lone top-level '='", "[tinyexpr
     CHECK(offset(")1=2") == 3);
     CHECK(offset("(see 1+2=3*2") == 9);
     CHECK(offset("2\" x=3") == 5);
+    CHECK(offset("1+2 /* a=b */ ") == 0);
+    CHECK(offset("x=1 /* a=b */") == 2);
+    CHECK(offset("x=1 /* 5\" */") == 2);
+    CHECK(offset("/* a=b */ 1+2") == 0);
+    CHECK(offset("/* x=1 /* c */ 2") == 0);
+    CHECK(offset("/* a */ b=1 */") == 10);
+    CHECK(offset("x=1 /*/") == 2);
+    CHECK(offset("a=1*/2") == 2);
+    CHECK(offset("note // 1+2=3") == 12);
 }
 
 TEST_CASE("Expressions evaluate to values or report the error position", "[tinyexpr]")

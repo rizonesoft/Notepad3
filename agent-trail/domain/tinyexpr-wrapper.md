@@ -13,7 +13,7 @@ The typed core returns evaluation value, 1-based error and logical classificatio
 | `evaluate(expr, classify)` | Parse + evaluate. NaN on error; error is `0` or the **1-based** position, clamped to the input length. Classification can be disabled. |
 | `Expression::compile` / `evaluate` | Bound variables are `{name, const double*}`; pointers must outlive the compiled expression. Compilation fails for a bad expression, null name/address, or duplicate name. |
 | `is_logical(expr)` | Lexical check (depth 0 operators, `true`/`false`, `AND`/`OR`/`NOT`/`IS*` calls); never evaluates. |
-| `chain_segment_start(text)` | Start of the text after the last lone `=` at parenthesis depth 0 (not part of `==`, `!=`, `<=`, `>=`; not in a string). Scans backwards, so unbalanced `(` or `"` in leading prose cannot hide the boundary. |
+| `chain_segment_start(text)` | Start of the text after the last lone `=` at parenthesis depth 0 (not part of `==`, `!=`, `<=`, `>=`; not in a string or a terminated `/* */` comment; a `//` comment may hold the calculation itself, so it is scanned). Scans backwards, so unbalanced `(` or `"` in leading prose cannot hide the boundary. |
 
 ## Invariants in `np3tinyexpr.cpp`
 

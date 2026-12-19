@@ -18,6 +18,7 @@
 #include <new>
 #include <set>
 #include <string>
+#include <string_view>
 
 // ---------------------------------------------------------------------------
 // Compatibility: old tinyexpr C library provided log(x) = log10(x).
@@ -493,15 +494,31 @@ bool supports_64bit() noexcept
     return te_parser::supports_64bit();
 }
 
+// Start of the block comment that ends at `close` (the '*' of "*/"), else npos. Pairs each "/*" with the
+// first "*/" after it, as te_cif_preprocess does; unlike it, ignores strings (see chain_segment_start).
+static size_t te_block_comment_open(std::string_view text, size_t close) noexcept
+{
+    size_t open = text.find("/*");
+    while (open < close) {
+        size_t const end = text.find("*/", open);
+        if (end == close) {
+            return open;
+        }
+        open = text.find("/*", end + 2);
+    }
+    return std::string_view::npos;
+}
+
 // Scans backwards, so an unclosed '(' or a stray '"' in leading prose cannot hide the boundary.
 const char* chain_segment_start(const char* text) noexcept
 {
     if (!text) {
         return nullptr;
     }
+    std::string_view const line(text);
     int  depth    = 0;
     bool inString = false;
-    for (size_t i = std::strlen(text); i > 0; --i) {
+    for (size_t i = line.size(); i > 0; --i) {
         const char c = text[i - 1];
         if (c == '"') {
             inString = !inString;
@@ -509,6 +526,14 @@ const char* chain_segment_start(const char* text) noexcept
         }
         if (inString) {
             continue;
+        }
+        // te_cif_preprocess blanks a terminated block comment; a line comment may hold the calculation itself
+        if (c == '/' && i >= 2 && text[i - 2] == '*') {
+            size_t const open = te_block_comment_open(line, i - 2);
+            if (open != std::string_view::npos) {
+                i = open + 1; // the loop's decrement continues before the comment
+                continue;
+            }
         }
         if (c == ')') {
             ++depth;

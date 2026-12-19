@@ -224,6 +224,7 @@ NAN=?                          // nan
 if(1=1,5,6)=?                  // 5               ('=' inside parens is equality)
 1+2=-3*2=?                     // -6
 (see 1+2=3*2=?                 // 6               (unclosed '(' in leading prose)
+1+2 /* a=b */ =?               // 3               ('=' in a block comment is ignored)
 
 
 // ============================================================
