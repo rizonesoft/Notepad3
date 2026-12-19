@@ -1,0 +1,32 @@
+#include <winresrc.h>
+#include "resource.h"
+
+STRINGTABLE
+BEGIN
+    IDS_MUI_RELAUNCH_UNCONFIRMED "Unconfirmed %s"
+    IDS_MUI_URL_OPEN_FILE "\nOpen"
+    IDS_MUI_URL_DIR_EXISTS "Directory"
+    IDS_MUI_URL_FILE_EXISTS "File"
+    IDS_MUI_URL_PATH_NOT_FOUND "Missing"
+    IDS_MUI_DROP_NO_FILE "No file"
+    IDS_MUI_DROP_CAP_EXCEEDED "Limit %i"
+    IDS_MUI_UNTITLED "Untitled"
+    IDS_MUI_TITLEEXCERPT "<%s>"
+    IDS_MUI_ASK_SAVE "Save %s"
+    IDS_MUI_ERR_SAVEFILE "Not saved %s"
+    IDS_MUI_ASK_CREATE "Create %s"
+    IDS_MUI_ERR_LOADFILE "Not loaded %s"
+    IDS_MUI_FILTER_BITMAP "Bitmap|*.bmp|"
+    IDS_MUI_ERR_BITMAP "Unsuitable %s %i %i %i"
+    IDS_MUI_RELOADSETTINGS "Relaunch %s"
+    IDS_MUI_ERR_PATHNOTFOUND "Missing path %s"
+END
+
+IDR_MAINWNDTB     BITMAP "../../../res/Toolbar.bmp"
+IDR_MAINWNDTBHOT  BITMAP "../../../res/ToolbarHot.bmp"
+IDR_MAINWNDTBDIS  BITMAP "../../../res/ToolbarDisabled.bmp"
+IDR_MAINWNDTB2    BITMAP "../../../res/Toolbar2.bmp"
+IDR_MAINWNDTB2HOT BITMAP "../../../res/Toolbar2Hot.bmp"
+IDR_MAINWNDTB2DIS BITMAP "../../../res/Toolbar2Disabled.bmp"
+
+#include "..\..\..\src\Accelerators.rc"

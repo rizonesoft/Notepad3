@@ -55,7 +55,7 @@ extern COLORREF  g_colorCustom[16];
 
 // Array positions are used by saved DefaultScheme values and numeric lexer selection.
 // Append new lexers to preserve existing indices; dialogs sort their displayed entries separately.
-static PEDITLEXER g_pLexArray[] = {
+PEDITLEXER g_pLexArray[] = {
     &lexStandard,      // Default Text
     &lexStandard2nd,   // 2nd Default Text
     &lexTEXT,          // Pure Text Files (Constants.StdDefaultLexerID = 2)
@@ -457,7 +457,7 @@ static void _EnsureThemesDirectory(std::wstring& themesDir)
 }
 
 
-static void _FillThemesMenuTable()
+void _FillThemesMenuTable()
 {
     // NP3.ini settings (slot 0 = Standard Config = the active INI file itself)
 
@@ -4761,7 +4761,7 @@ void Style_GetLexerDisplayName(PEDITLEXER pLexer, LPWSTR lpszName, int cchName)
     }
 }
 
-static int _GetLexerIndex(PEDITLEXER pLexer)
+int _GetLexerIndex(PEDITLEXER pLexer)
 {
     for (int i = 0; i < static_cast<int>(COUNTOF(g_pLexArray)); ++i) {
         if (g_pLexArray[i] == pLexer) {
@@ -4781,7 +4781,7 @@ int Style_GetXMLLexerID()
     return _GetLexerIndex(&lexXML);
 }
 
-static int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort) noexcept
+int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort) noexcept
 {
     UNREFERENCED_PARAMETER(lParamSort);
 
@@ -4810,7 +4810,7 @@ static int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, 
     return (cmp != 0) ? cmp : _GetLexerIndex(pLexer1) - _GetLexerIndex(pLexer2);
 }
 
-static HTREEITEM _FindLexerTreeItem(HWND hwndTV, PEDITLEXER pLexer)
+HTREEITEM _FindLexerTreeItem(HWND hwndTV, PEDITLEXER pLexer)
 {
     for (auto hItem = TreeView_GetRoot(hwndTV); hItem; hItem = TreeView_GetNextSibling(hwndTV, hItem)) {
         TVITEM tvi = {};
@@ -4823,7 +4823,7 @@ static HTREEITEM _FindLexerTreeItem(HWND hwndTV, PEDITLEXER pLexer)
     return nullptr;
 }
 
-static PEDITLEXER _GetListViewLexer(HWND hwndLV, int iItem)
+PEDITLEXER _GetListViewLexer(HWND hwndLV, int iItem)
 {
     if (iItem < 0) {
         return nullptr;

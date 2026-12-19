@@ -48,6 +48,7 @@
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
 #include "Dialogs.h"
+#include "DialogsInternal.h"
 
 //=============================================================================
 
@@ -87,16 +88,8 @@ HWND GetParentOrDesktop(HWND hDlg)
 //
 //
 
-struct INFOBOXLNG {
-    UINT    uType;
-    LPCWSTR lpstrMessage;
-    LPWSTR  lpstrSetting;
-    bool    bDisableCheckBox;
-};
-using LPINFOBOXLNG = INFOBOXLNG*;
-
 // Map (MB_TYPEMASK | MB_DEFMASK) → control ID of the requested default button per InfoBox dialog template (IDD_MUI_INFOBOX..INFOBOX7). Returns 0 for unmapped styles (e.g. MB_FILECHANGEDNOTIFY) so the caller can fall back to the template's resource default.
-static int _InfoBoxLng_GetDefaultBtnId(UINT uType)
+int _InfoBoxLng_GetDefaultBtnId(UINT uType)
 {
     UINT const btnType = uType & MB_TYPEMASK;
     UINT const defBtn  = uType & MB_DEFMASK;
@@ -1746,19 +1739,6 @@ INT_PTR RunDlg(HWND hwnd,LPCWSTR lpstrDefault)
 //  DirListDlgProc()
 //  The Open With and Favorites dialogs: a directory list and a button to choose its directory.
 //
-struct DirListDialog {
-    LPDLITEM item;
-    std::wstring* directory;
-    int* cxDlg;
-    int* cyDlg;
-    int idList;
-    int idBrowse;
-    int idDescription;
-    UINT idsBrowseTitle;
-    LPCWSTR context;
-    HWND list;
-};
-
 static bool _BrowseDirectorySetting(HWND hwnd, LPCWSTR title, std::wstring& directory, LPCWSTR context)
 {
     DWORD const error = Path_BrowseDirectoryText(hwnd, title, directory);
@@ -1776,7 +1756,7 @@ static bool _DirListDlg_Fill(const DirListDialog* data)
     return true;
 }
 
-static INT_PTR CALLBACK DirListDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept
+INT_PTR CALLBACK DirListDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) noexcept
 {
     auto* const data = (umsg == WM_INITDIALOG) ? reinterpret_cast<DirListDialog*>(lParam)
                                                : reinterpret_cast<DirListDialog*>(GetWindowLongPtr(hwnd, DWLP_USER));
@@ -2200,13 +2180,13 @@ bool AddToFavDlg(HWND hwnd, LPCWSTR targetPath)
 //  FileMRUDlgProc()
 //
 //
-static void* FileMRUCreateIconInput(LPCWSTR path)
+void* FileMRUCreateIconInput(LPCWSTR path)
 {
     if (!path) { return nullptr; }
     return new std::wstring(path);
 }
 
-static void FileMRULookupIcon(void* input, bool noFadeHidden, LVITEMW* result)
+void FileMRULookupIcon(void* input, bool noFadeHidden, LVITEMW* result)
 {
     LPCWSTR const path = static_cast<std::wstring*>(input)->c_str();
     bool const unc = Path_IsValidUNCPath(path);
@@ -2242,7 +2222,7 @@ static void FileMRULookupIcon(void* input, bool noFadeHidden, LVITEMW* result)
     }
 }
 
-static void FileMRUFreeIconInput(void* input) { delete static_cast<std::wstring*>(input); }
+void FileMRUFreeIconInput(void* input) { delete static_cast<std::wstring*>(input); }
 
 //=============================================================================
 //
@@ -7252,7 +7232,7 @@ void CleanupDlgResources()
 //  An empty initial directory falls back to the current file's directory, the default
 //  directories or the working directory; a missing (or unwritable) result to Documents.
 //
-static DWORD _CanonicalizeInitialDir(LPCWSTR initialDir, std::wstring& directory, bool bMustBeWritable)
+DWORD _CanonicalizeInitialDir(LPCWSTR initialDir, std::wstring& directory, bool bMustBeWritable)
 {
     assert(initialDir);
     if (!*initialDir) {
@@ -7298,7 +7278,7 @@ static DWORD _CanonicalizeInitialDir(LPCWSTR initialDir, std::wstring& directory
 }
 
 // Without other defaults, the Open dialog starts in the most recent file's existing directory.
-static DWORD _ResolveOpenInitialDir(LPCWSTR initialDir, std::wstring& directory)
+DWORD _ResolveOpenInitialDir(LPCWSTR initialDir, std::wstring& directory)
 {
     assert(initialDir);
     if (!*initialDir && Paths.CurrentFile.empty() &&
@@ -7329,7 +7309,7 @@ static DWORD _ResolveOpenInitialDir(LPCWSTR initialDir, std::wstring& directory)
 //  into a COMDLG_FILTERSPEC array. Pointers reference directly into lpFilter.
 //  Caller must free the returned array with FreeMem().
 //
-static int _ConvertFilterStrToSpec(LPCWSTR lpFilter, COMDLG_FILTERSPEC **ppSpec)
+int _ConvertFilterStrToSpec(LPCWSTR lpFilter, COMDLG_FILTERSPEC **ppSpec)
 {
     *ppSpec = nullptr;
     if (!lpFilter || *lpFilter == L'\0') {

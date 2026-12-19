@@ -40,6 +40,7 @@ inline constexpr int NUMBER_OF_MARGINS  = 4;
 
 
 int    Style_NumOfLexers();  // Number of Lexers in pLexArray
+extern PEDITLEXER g_pLexArray[]; // the registered lexers, in the order of their IDs
 
 void   Style_InitFileExtensions();
 void   Style_Prerequisites();
@@ -60,6 +61,16 @@ void     ThemesItems_Init();
 void     ThemesItems_Release();
 bool     Style_InsertThemesMenu(HMENU hMenuBar);
 bool     Style_DynamicThemesMenuCmd(int cmd);
+// Steps of the themes menu and the lexer dialogs, with external linkage for the unit tests.
+unsigned ThemesItems_MaxIndex();
+void     _FillThemesMenuTable();
+PEDITLEXER Style_SniffShebang(char* pchText);
+PEDITLEXER Style_MatchLexer(LPCWSTR lpszMatch, bool bCheckNames);
+PEDITLEXER Style_WildcardMatchLexer(LPCWSTR lpszFileName);
+int        _GetLexerIndex(PEDITLEXER pLexer);
+int CALLBACK _CompareLexersByDisplayName(LPARAM lParam1, LPARAM lParam2, LPARAM lParamSort) noexcept;
+HTREEITEM  _FindLexerTreeItem(HWND hwndTV, PEDITLEXER pLexer);
+PEDITLEXER _GetListViewLexer(HWND hwndLV, int iItem);
 
 float  Style_GetCurrentLexerFontSize();
 void   Style_SetLexer(HWND hwnd,PEDITLEXER pLexNew);

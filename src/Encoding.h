@@ -212,6 +212,18 @@ ENC_DET_T Encoding_DetectEncoding(LPCWSTR path, const char* lpData, const size_t
                                   cpi_enc_t iAnalyzeHint,
                                   bool bSkipUTFDetection, bool bSkipANSICPDetection, bool bForceEncDetection);
 
+// Steps of Encoding_DetectEncoding, with external linkage for the unit tests.
+void Encoding_AnalyzeText(const char* text, size_t len, ENC_DET_T* pEncDetInfo, cpi_enc_t iAnalyzeHint);
+bool IsValidUTF16(const char* pBuffer, size_t len, bool bBigEndian);
+cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, bool* pbStrong);
+cpi_enc_t DetectUTF16ByWindows(const char* pBuffer, size_t len);
+char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcbSample);
+void _SetEncodingTitleInfo(const ENC_DET_T* result);
+
+// uchardet\UchardetAdapter.cpp: UCHARDET's charset as an encoding of g_Encodings.
+cpi_enc_t _MapStdEncodingString2CPI(const char* encStrg, float* pConfidence);
+cpi_enc_t AnalyzeText_UCHARDET(const char* text, size_t len, float* pConfidence, char* encodingStrg, int cch);
+
 // ----------------------------------------------------------------------------
 
 const WCHAR* Encoding_GetTitleInfo();

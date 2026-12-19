@@ -101,12 +101,12 @@ static HANDLE _AcquireIniFileLock(LPCWSTR path, OVERLAPPED& overlapped, bool wri
     return INVALID_HANDLE_VALUE;
 }
 
-static HANDLE AcquireWriteFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
+HANDLE AcquireWriteFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
 {
     return _AcquireIniFileLock(lpIniFilePath, rOvrLpd, true);
 }
 
-static HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
+HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd)
 {
     return _AcquireIniFileLock(lpIniFilePath, rOvrLpd, false);
 }

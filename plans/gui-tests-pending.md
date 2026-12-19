@@ -2,6 +2,11 @@
 
 Manual checks for C++ migration batches that the test runners do not cover. Tick an item when it passes; remove a batch's section once all of its items pass.
 
+## File hyperlink in the browser, main accelerators in their own file
+
+- [ ] Ctrl+click a `file:///` hyperlink to an existing file with `HyperlinkShellExURLWithApp` empty, and once with a browser set: it opens, and the launched process's working directory is the file's folder (Process Explorer), not a `file://` path.
+- [ ] A linked Release build: Ctrl+Shift+1 to 3, Ctrl+N, Ctrl+F and a few other main-window shortcuts work (the table is in `src\Accelerators.rc`).
+
 ## Sort Lines: no rectangular padding, Shuffle keeps empty lines in place
 
 - [ ] Run `suite-editing` (cases `sort-lines-options`: rectangular sort of short lines, Shuffle with the remove options checked).
@@ -279,7 +284,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 ## Zoom pair: limits and the calltip at 1000 % (GUI-test failures open point)
 
-- [ ] `pwsh -NoProfile -File test\RunTests.ps1 -Tests TestZoomTooltipPosition -IncludeWindowTests` (hidden windows, never shown): passes on x86 and x64.
+- [x] The hidden-window placement checks are unit tests (`test\test_unit\notepad3\TestZoomCallTip.cpp`, `[zoom]`) and pass on x86 and x64.
 - [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests zoom-tooltip-limits,menu-toolbar-states -Baseline` (`mode N - zoom level stays at the ... limit` and `mode N at 1000 % - calltip ...` pass), with the window on the monitor that has another monitor to its right, as in the recorded run.
 - [ ] By hand: Ctrl+wheel and View > Zoom In/Out to both limits; the status bar and calltip show 1000 % / 10 % and another step changes nothing; at 1000 % with line numbers on, the calltip appears over the editor for each `ZoomTooltipPosition`; at 100 % the calltip placement is unchanged.
 
@@ -516,6 +521,18 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
+
+## Dialogs.cpp declarations moved to `DialogsInternal.h` (Catch2 batch 9)
+
+- [ ] Open With and Favorites: each opens, lists the configured directory, its browse button changes the directory, OK opens the selection.
+- [ ] File > Open without a current file: the dialog starts in the most recent file's directory.
+- [ ] An error message box (for example a Favorites directory that cannot be listed) shows its text and closes.
+
+## Dialogs.cpp helpers declared in `DialogsInternal.h` (Catch2 batch 10)
+
+- [ ] A message box with No as its default (for example the reload prompt of a file changed on disk) opens with No focused.
+- [ ] File > Open and Save As list their file type filters; choosing one filters the view.
+- [ ] Recent Files: entries show their file icons, a shortcut shows the link overlay, a hidden file is faded unless fading is off.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

@@ -420,7 +420,7 @@ Environment variables in the configured file template are expanded before insert
 
 Markdown rendering and refresh are browser-extension features, not Notepad3 features. Enable the extension's local-file access and autoreload as required; only changes saved to disk can refresh the preview. Notepad3 does not manage existing browser tabs.
 
-Behavior is covered by the [focused WebTemplate checks](../../test/test_harness/TestWebTemplates.cpp), which exercise the WebTemplate settings-loading block and production menus/accelerators, stub INI/editor/save/browser-lookup/launch interaction, and use Windows file-URL conversion.
+Behavior is covered by the [WebTemplate unit tests](../../test/test_unit/notepad3/TestWebTemplates.cpp), which run the product's commands, menus, accelerators and settings loading with the editor, saves, the browser lookup and launches faked, and use Windows file-URL conversion.
 
 #### `WebTmpl1MenuName=Open Web Action 1`
 

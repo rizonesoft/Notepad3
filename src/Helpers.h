@@ -465,6 +465,7 @@ bool  SplitFilePathLineColNum(LPWSTR lpszPath, int *lineNum, int *colNum);
 [[nodiscard]] bool ExtractSelectionOrTokenAtCaret(std::wstring& token);
 enum class SelectionPathKind { None, File, Directory };
 SelectionPathKind ResolveSelectionToPath(LPCWSTR token, std::wstring& output);
+bool ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir);
 // Leaves path unchanged on failure, which is reported.
 [[nodiscard]] bool Path_CanonicalizeWithDocAnchorText(std::wstring& path);
 

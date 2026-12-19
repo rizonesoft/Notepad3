@@ -2,7 +2,7 @@
 
 When to read: Expression evaluation (`=?`, Go To, line numbering), `np3tinyexpr`
 
-Notepad3 callers use the typed interface in `src\tinyexprcpp\np3tinyexpr.h` / `np3tinyexpr.cpp`; they do not include `src\tinyexprcpp\tinyexpr.h` directly. Do not edit the vendored `tinyexpr.cpp` / `tinyexpr.h` to fix Notepad3 behavior; adapt the interface. Library version is recorded in `src\tinyexprcpp\version.txt` and `TINYEXPR_CPP_*_VERSION`.
+Notepad3 callers use the typed interface in `src\tinyexprcpp\np3tinyexpr.h` / `np3tinyexpr.cpp`; they do not include `src\tinyexprcpp\tinyexpr.h` directly. Do not edit the vendored `tinyexpr.cpp` / `tinyexpr.h` to fix Notepad3 behavior; adapt the interface. Library version is recorded in `src\tinyexprcpp\version.txt` and `TINYEXPR_CPP_*_VERSION`. The library is built without `TE_*` compile options: `^` is exponentiation, a single `&` / `|` is logical AND / OR, `~` is bitwise NOT, and a single `=` is always equality (no option or setter changes it).
 
 The typed core returns evaluation value, 1-based error and logical classification together. Its compiled expression is move-only; binding names are copied, but bound values must outlive the compiled expression. Disabling classification avoids work when it is not needed. Core operations report failure without propagating exceptions.
 
@@ -29,4 +29,4 @@ The typed core returns evaluation value, 1-based error and logical classificatio
 
 ## Test
 
-The local `test\test_regression\TestTinyExpr.ps1` runner links the real interface and library to C++ tests on x86 or x64. It covers preprocessing, error offsets, logical classification, compiled-variable bindings, move ownership and comma-decimal separators; it reports a skip if a comma-decimal locale is unavailable. It also exercises extracted line-numbering code with a stub document and undo callbacks, including a raised structured exception; it does not exercise actual Scintilla or GUI behavior.
+The `tinyexpr` suite of [`test\test_unit`](../../test/test_unit/README.md) tests the real interface and library: preprocessing, error offsets, logical classification, compiled-variable bindings, move ownership, comma-decimal separators (skipped if no such locale is installed) and out of memory reaching `std::terminate`, in a child process. The `edit` suite runs `EditModifyLines` against a Scintilla fake that holds the text and selection, including a raised structured exception; neither exercises actual Scintilla or GUI behavior.

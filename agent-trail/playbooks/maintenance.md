@@ -4,7 +4,7 @@ When to read: Bug fix, small feature, characterization test, focused check, or d
 
 Read only the procedure needed for the task. These are checklists, not permission to expand scope. Start at the repository root, consult the [topic index](../index.md), and verify relevant claims against code.
 
-Follow the [test-location policy](../../AGENTS.md#working-in-this-repository) for new harnesses. Register maintained local runners in their folder's index, as described in the [regression test index](../../test/test_regression/README.md) and the [module test index](../../test/test_harness/README.md). CI runs none of these tests.
+Follow the [test-location policy](../../AGENTS.md#working-in-this-repository) for new tests. CI runs none of the native tests.
 
 ## Bug fix
 
@@ -30,10 +30,18 @@ Stop if this becomes an architecture change, dependency addition, ABI/format mig
 
 Output: implemented behavior, extension points, evidence, and explicit exclusions.
 
+## Refactoring or change request
+
+1. Before editing, pin the behavior the change keeps with [characterization tests](#characterization-tests), through the callers the change touches.
+2. For a change request, first update the cases that pin the old behavior, so they fail against the unchanged code.
+3. Change the code until all cases pass; a kept case that fails is a regression, not an outdated test.
+
+Stop and ask with a recommendation if the refactoring needs a seam the code does not have, or spreads beyond the agreed scope.
+
 ## Characterization tests
 
 1. Choose the smallest stable behavior boundary before modifying legacy code.
-2. Follow an existing harness instead of introducing a framework. The [encoding harness](../domain/encoding-diagnostics-and-tests.md#regression-coverage) demonstrates extraction with explicit stubs.
+2. Follow the closest existing Catch2 suite and its fakes instead of introducing a framework ([unit-test README](../../test/test_unit/README.md)).
 3. Capture current behavior and meaningful edge cases. Keep a suspected existing bug separate from the desired fix expectation.
 4. Run against unchanged production source first; record stub/integration boundaries.
 5. Change the expectation only as part of the requested behavior change.
@@ -50,9 +58,9 @@ Discover prerequisites using [Windows build and test](../build-and-test/windows-
 
 ```powershell
 # Encoding detector (Visual C++ build tools required).
-pwsh -NoProfile -File test\test_regression\TestEncodingDetection.ps1 -Architecture x64
-# Open-directory resolver (in-memory path/MRU stubs, not dialog UI).
-pwsh -NoProfile -File test\test_regression\TestOpenDialogDirectory.ps1
+pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites encodingdetection
+# Open-directory resolver and directory-list dialogs (faked file system and MRU list).
+pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites dialogs
 # Documentation links and declared evidence.
 pwsh -NoProfile -File Build\scripts\Test-Docs.ps1
 ```

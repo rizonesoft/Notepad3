@@ -89,5 +89,17 @@ bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights);
 bool IsLoadOnlyIniFile();
 [[nodiscard]] bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out);
 
+// Steps of the INI lookup and of the path settings, with external linkage for the unit tests.
+bool _IsLoadOnlyIniFile(LPCWSTR path);
+bool _CheckAndSetIniFile(std::wstring& path);
+bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std::wstring& path, int maxDepth);
+void _LoadRedirectDefaultDirectory(LPCWSTR ini);
+bool _PrepareDefaultDirectory(std::wstring& target, LPCWSTR source, LPCWSTR key,
+                              bool trimQuotes, bool canonicalize, bool keepEmpty);
+bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key);
+bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTarget, REFKNOWNFOLDERID folder,
+                           LPCWSTR fallback, LPCWSTR section, LPCWSTR key);
+bool _SavePathSettingText(LPCWSTR section, LPCWSTR key, LPCWSTR value, bool relative);
+
 
 #endif //_NP3_CONFIG_H_

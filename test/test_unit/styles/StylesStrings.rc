@@ -1,0 +1,13 @@
+#include "..\..\..\language\common_res.h"
+
+STRINGTABLE
+BEGIN
+    IDS_MUI_FILTER_ALL "All|*.*|"
+    IDS_MUI_FILTER_INI "INI files|*.ini|All files|*.*|"
+    // The Run dialog's, for the dialogs suite: a string block cannot span two resource files.
+    IDS_MUI_FILTER_EXE "Programs|*.exe|All|*.*|"
+    IDM_THEMES_STD_CFG "Standard Config"
+    IDS_LEX_MAKEFILES "Makefiles"
+    IDS_LEX_YAML "Aardvark"
+    IDS_LEX_TOML_CFG "Aardvark"
+END

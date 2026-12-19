@@ -93,7 +93,7 @@ static sectors_t<int> s_iStatusbarSections = SectorsFilledWith(-1);
 
 // A redirect whose target could not be created leaves the redirecting INI active and the target in
 // Paths.IniFileDefault: that INI is loaded, but the settings belong in the target and are not saved to it.
-static bool _IsLoadOnlyIniFile(LPCWSTR path)
+bool _IsLoadOnlyIniFile(LPCWSTR path)
 {
     return !Paths.IniFileDefault.empty() && !Paths.IniFile.empty() && StrEqualsOrdinalI(path, Paths.IniFile.c_str());
 }
@@ -384,7 +384,7 @@ static bool _IniFileMayExist(LPCWSTR path)
 // Stores the existing INI file for path in path: path itself (expanded, relative to the application),
 // else its file name in %APPDATA%\Rizonesoft\Notepad3 or in the user's profile. Path stays unchanged
 // when none exists or preparing a candidate fails.
-static bool _CheckAndSetIniFile(std::wstring& path)
+bool _CheckAndSetIniFile(std::wstring& path)
 {
     std::wstring candidate(path);
     // A failed expansion or conversion reads as missing: the current directory is not the base.
@@ -432,8 +432,8 @@ static bool _CheckAndSetIniFile(std::wstring& path)
 // ============================================================================
 
 
-static bool _PrepareDefaultDirectory(std::wstring& target, LPCWSTR source, LPCWSTR key,
-                                     bool trimQuotes, bool canonicalize, bool keepEmpty)
+bool _PrepareDefaultDirectory(std::wstring& target, LPCWSTR source, LPCWSTR key,
+                              bool trimQuotes, bool canonicalize, bool keepEmpty)
 {
     bool prepared = false;
     size_t length = 0;
@@ -462,7 +462,7 @@ static bool _PrepareDefaultDirectory(std::wstring& target, LPCWSTR source, LPCWS
     return prepared;
 }
 
-static void _LoadRedirectDefaultDirectory(LPCWSTR ini)
+void _LoadRedirectDefaultDirectory(LPCWSTR ini)
 {
     std::wstring buffer(PATHLONG_MAX_CCH + 1, L'\0');
     size_t const length = IniFileGetString(ini, Constants.Settings2_Section, L"DefaultDirectory",
@@ -490,7 +490,7 @@ static DWORD _ReadIniRedirect(LPCWSTR ini, LPCWSTR section, LPCWSTR key, std::ws
     return ERROR_SUCCESS;
 }
 
-static bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std::wstring& path, int maxDepth)
+bool _HandleIniFileRedirect(LPCWSTR lpszSecName, LPCWSTR lpszKeyName, std::wstring& path, int maxDepth)
 {
     bool result = false;
     for (int depth = 0; depth < maxDepth; ++depth) {
@@ -678,7 +678,7 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
 //
 //  LoadSettings()
 //
-static bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key)
+bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key)
 {
     LPCWSTR const source = IniSectionGetValue(section, key, L"");
     size_t length = 0;
@@ -704,9 +704,9 @@ static bool _LoadToolSetting(std::wstring& target, LPCWSTR section, LPCWSTR key)
     return true;
 }
 
-static bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTarget,
-                                  REFKNOWNFOLDERID folder, LPCWSTR fallback,
-                                  LPCWSTR section, LPCWSTR key)
+bool _LoadDirectorySetting(std::wstring& target, std::wstring& defaultTarget,
+                           REFKNOWNFOLDERID folder, LPCWSTR fallback,
+                           LPCWSTR section, LPCWSTR key)
 {
     std::wstring defaultValue;
     DWORD const error = Path_GetKnownFolderText(folder, defaultValue);
@@ -1635,7 +1635,7 @@ void LoadSettings()
   }
 
 
-static bool _SavePathSettingText(LPCWSTR section, LPCWSTR key, LPCWSTR value, bool relative)
+bool _SavePathSettingText(LPCWSTR section, LPCWSTR key, LPCWSTR value, bool relative)
 {
     std::wstring path(value ? value : L"");
     DWORD const error = relative ? Path_RelativeToAppText(path, false, true, Flags.PortableMyDocs)

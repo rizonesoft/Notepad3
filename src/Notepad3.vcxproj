@@ -278,7 +278,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>true</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
       <Command>
@@ -353,7 +352,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>true</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
     </Link>
     <PreBuildEvent>
       <Command>
@@ -428,7 +426,6 @@
       <DelayLoadDLLs>uxtheme.dll</DelayLoadDLLs>
       <CETCompat>false</CETCompat>
       <AllowIsolation>true</AllowIsolation>
-      <IgnoreSpecificDefaultLibraries>clang_rt.asan-i386.lib</IgnoreSpecificDefaultLibraries>
       <TargetMachine>MachineARM64</TargetMachine>
     </Link>
     <PreBuildEvent>
@@ -1066,6 +1063,7 @@
     <ClCompile Include="FindReplace.cpp" />
     <ClCompile Include="EditRTF.cpp" />
     <ClCompile Include="Encoding.cpp" />
+    <ClCompile Include="uchardet\UchardetAdapter.cpp" />
     <ClCompile Include="uchardet\EncodingDetection.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
       </ExcludedFromBuild>
@@ -1181,14 +1179,17 @@
     <ClInclude Include="DarkMode\IatHook.hpp" />
     <ClInclude Include="DarkMode\ListViewUtil.hpp" />
     <ClInclude Include="Dialogs.h" />
+    <ClInclude Include="DialogsInternal.h" />
     <ClInclude Include="Dlapi.h" />
     <ClInclude Include="Edit.h" />
+    <ClInclude Include="EditInternal.h" />
     <ClInclude Include="FindReplace.h" />
     <ClInclude Include="EditRTF.h" />
     <ClInclude Include="Encoding.h" />
     <ClInclude Include="Helpers.h" />
     <ClInclude Include="MuiLanguage.h" />
     <ClInclude Include="Notepad3.h" />
+    <ClInclude Include="Notepad3Internal.h" />
     <ClInclude Include="Resample.h" />
     <ClInclude Include="SciCall.h" />
     <ClInclude Include="StyleLexers\EditLexer.h" />
@@ -1218,6 +1219,7 @@
     <None Include="..\Versions\VersionEx.h.tpl" />
     <None Include=".clang-format" />
     <None Include="cpp.hint" />
+    <None Include="Accelerators.rc" />
     <None Include="Notepad3.ver" />
     <None Include="uchardet\uchardet\src\Big5Freq.tab" />
     <None Include="uchardet\uchardet\src\EUCKRFreq.tab" />

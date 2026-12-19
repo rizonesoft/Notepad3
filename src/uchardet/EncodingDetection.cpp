@@ -31,7 +31,6 @@
 #include <strsafe.h>
 #include <cstdlib>
 #include <cstring>
-#include <memory>
 
 //~#include <future>                 // async detection
 
@@ -43,10 +42,6 @@
 // CED - Compact Encoding Detection (by Google)
 //~#include "compact_enc_det/compact_enc_det.h" ~ deprecated
 
-// UCHARDET - Universal Character Detection (by Mozilla)
-#include "uchardet/uchardet/src/nscore.h"
-#include "uchardet/uchardet/src/nsUniversalDetector.h"
-
 #include "resource.h"
 
 //=============================================================================
@@ -56,8 +51,6 @@ void Style_SetMultiEdgeLine(const int colVec[], const size_t count);
 //=============================================================================
 
 static WCHAR wchEncodingInfo[MIDSZ_BUFFER] = { L'\0' };
-
-static void _SetEncodingTitleInfo(const ENC_DET_T* pEncDetInfo);
 
 const WCHAR* Encoding_GetTitleInfo()
 {
@@ -291,16 +284,9 @@ void ChangeEncodingCodePage(const cpi_enc_t cpi, UINT newCP)
 
 //=============================================================================
 
-constexpr float clampf(float x, float lower, float upper)
-{
-    return (x < lower) ? lower : ((x > upper) ? upper : x);
-}
-
-//=============================================================================
-
 // ============================================================================
 
-static bool IsValidUTF16(const char* pBuffer, size_t len, bool bBigEndian)
+bool IsValidUTF16(const char* pBuffer, size_t len, bool bBigEndian)
 {
     bool bHighSurrogate = false;
     for (size_t i = 0; i + 1 < len; i += 2) {
@@ -329,7 +315,7 @@ static bool IsValidUTF16(const char* pBuffer, size_t len, bool bBigEndian)
 // (including surrogate units with zero low bytes) are tolerated. Strong evidence
 // requires at least 10% dominant-position NULs and valid surrogate pairing.
 //
-static cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, bool* pbStrong)
+cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, bool* pbStrong)
 {
     *pbStrong = false;
     if (!pBuffer || len < 2) {
@@ -365,7 +351,7 @@ static cpi_enc_t DetectUTF16ByNullDistribution(const char* pBuffer, size_t len, 
 
 // ============================================================================
 
-static cpi_enc_t DetectUTF16ByWindows(const char* pBuffer, size_t len)
+cpi_enc_t DetectUTF16ByWindows(const char* pBuffer, size_t len)
 {
     if (len < 2 || (len & 1)) {
         return CPI_NONE;
@@ -414,86 +400,6 @@ static bool DetectUTF32ByRange(const char* pBuffer, size_t len, bool* pbBigEndia
     *pbBigEndian = bBE;
     return true;
 }
-// ============================================================================
-
-constexpr cpi_enc_t _MapStdEncodingString2CPI(const char* encStrg, float* pConfidence)
-{
-    float const confidence = *pConfidence;
-
-    cpi_enc_t cpiEncoding = CPI_NONE;
-
-    if (encStrg && (encStrg[0] != '\0')) {
-        // preprocessing: special cases
-        if (StrCmpICA(encStrg, "ascii") == 0) {
-            cpiEncoding = CPI_ASCII_7BIT;
-        } else if (StrCmpICA(encStrg, "utf-8") == 0) {
-            cpiEncoding = CPI_UTF8;
-        } else {
-            cpiEncoding = Encoding_MatchA(encStrg);
-        }
-        // check for default ANSI
-        if (cpiEncoding > CPI_ANSI_DEFAULT) {
-            if (g_Encodings[cpiEncoding].uCodePage == g_Encodings[CPI_ANSI_DEFAULT].uCodePage) {
-                cpiEncoding = CPI_ANSI_DEFAULT;
-            }
-        }
-    }
-    *pConfidence = Encoding_IsNONE(cpiEncoding) ? 0.0f : confidence;
-    return cpiEncoding;
-}
-// ============================================================================
-
-// ============================================================================
-//   UCHARDET (Universal CharacterSet Detector)
-// ============================================================================
-
-class AppCharsetDetector final : public nsUniversalDetector {
-public:
-    explicit AppCharsetDetector(PRUint32 languageFilter)
-        : nsUniversalDetector(NS_FILTER_ALL)
-    {
-        SetLanguageFilter(languageFilter);
-    }
-
-    const char* Charset() const noexcept { return charset_ ? charset_.get() : ""; }
-    float Confidence() const noexcept { return confidence_; }
-
-private:
-    void Report(const char* charset, float confidence) override
-    {
-        charset_.reset();
-        charset_.reset(_strdup(charset));
-        confidence_ = confidence;
-    }
-
-    std::unique_ptr<char, decltype(&std::free)> charset_{nullptr, &std::free};
-    float confidence_ = 0.0f;
-};
-
-cpi_enc_t AnalyzeText_UCHARDET(
-    const char* const text, const size_t len,
-    float* pConfidence, char* encodingStrg, int cch)
-{
-    cpi_enc_t cpiEncoding = CPI_NONE;
-    float confidence = 0.0f;
-
-    AppCharsetDetector detector(static_cast<PRUint32>(Settings2.UchardetLanguageFilter));
-    nsresult const result = detector.HandleData(text, static_cast<PRUint32>(len));
-    detector.DataEnd();
-
-    if (result != NS_ERROR_OUT_OF_MEMORY) {
-        const char* charset = detector.Charset();
-        StringCchCopyA(encodingStrg, cch, charset);  // UCHARDET
-
-        confidence = detector.Confidence();
-        cpiEncoding = _MapStdEncodingString2CPI(charset, &confidence);
-    }
-
-    *pConfidence = clampf(confidence, 0.0f, 1.0f);
-    return cpiEncoding;
-}
-
-
 // ============================================================================
 
 // ESC (ISO-2022-xx) or "~{" (HZ-GB-2312) in 7-bit data may announce a stateful encoding
@@ -576,7 +482,7 @@ static const WCHAR* _EncodingDebugName(cpi_enc_t encoding, WCHAR* buffer, size_t
     }
 }
 
-static void _SetEncodingTitleInfo(const ENC_DET_T* result)
+void _SetEncodingTitleInfo(const ENC_DET_T* result)
 {
     WCHAR name[32];
     const WCHAR* const utf8 = (result->bIsUTF32 && result->bHasBOM) ? L"not checked" :
@@ -1167,7 +1073,7 @@ static void _SetResultingEncoding(ENC_DET_T* encDetRes, bool bBOM_LE, bool bBOM_
 
 // Large files: analyze head, middle and tail chunks (cut at line breaks) instead of the head only,
 // because the characteristic non-ASCII content may start late.
-static char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcbSample)
+char* _BuildAnalysisSample(const char* lpData, size_t cbData, size_t* pcbSample)
 {
     constexpr size_t HEAD = 100000, MID = 50000, TAIL = 50000;
 

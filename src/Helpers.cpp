@@ -1467,6 +1467,39 @@ SelectionPathKind ResolveSelectionToPath(LPCWSTR token, std::wstring& output)
 
 //=============================================================================
 //
+//  ResolveSelectionForOpen()
+//
+//  Shared preamble for the EditOpen*FromSelection commands:
+//     extract token at selection/caret -> strip line/col suffix -> resolve.
+//  Returns true with the path of an existing file or directory, false when
+//  no token or no resolvable path was found.
+//  *lineNum / *colNum / *isDir are output-only; any may be NULL.
+//
+bool ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir)
+{
+    if (lineNum) {
+        *lineNum = -1;
+    }
+    if (colNum) {
+        *colNum = -1;
+    }
+    std::wstring token;
+    if (!ExtractSelectionOrTokenAtCaret(token) || token.empty()) {
+        return false;
+    }
+
+    SplitFilePathLineColNum(token.data(), lineNum, colNum);
+
+    SelectionPathKind const kind = ResolveSelectionToPath(token.c_str(), path);
+    if (isDir) {
+        *isDir = (kind == SelectionPathKind::Directory);
+    }
+    return kind != SelectionPathKind::None;
+}
+
+
+//=============================================================================
+//
 //  FormatNumberStr()
 //
 size_t FormatNumberStr(LPWSTR lpNumberStr, size_t cch, int fixedWidth)

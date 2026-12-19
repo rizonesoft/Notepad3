@@ -6,7 +6,7 @@ There are 26 locales under `language\np3_<LANG>_<COUNTRY>\`; language packs buil
 
 ## Resource invariants
 
-- File-dialog filters require a double-NUL terminator and storage that remains valid throughout the dialog call; `_ConvertFilterStrToSpec` retains pointers into that storage ([source](../../src/Dialogs.cpp#L7534-L7582), [boundary test](../../test/test_harness/TestThemeDialogs.cpp)).
+- File-dialog filters require a double-NUL terminator and storage that remains valid throughout the dialog call; `_ConvertFilterStrToSpec` retains pointers into that storage ([source](../../src/Dialogs.cpp#L7534-L7582), [boundary test](../../test/test_unit/styles/TestThemes.cpp)).
 - Set the thread UI language before caching strings from `LoadMUILibrary`. Loading the module alone can leave `LoadStringW` resolving the previous language. Keep `SetMuiLanguage` before the status label loads in [`LoadLanguageResources`](../../src/MuiLanguage.cpp#L474-L493).
 - Pass `LoadMUILibrary` and any other DLL load an absolute path: Notepad3's default DLL search covers System32 only ([`wWinMain`](../../src/Notepad3.cpp#L1379-L1380)), so a relative path such as `lng/np3lng.dll` does not resolve against the application directory. [`LoadLanguageResources`](../../src/MuiLanguage.cpp#L452-L455) builds it with `Path_AbsoluteFromAppText`, as `_CheckLanguageDLL` does. Unverified: a runtime switch to a DLL language in a linked build.
 - Every `IDS_MUI_*` in `language\common_res.h` must exist in all locale `strings_*.rc` files. A missing entry does not fail the build: `LoadLngStringW()` silently falls back to the built-in English string.

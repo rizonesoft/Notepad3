@@ -23,6 +23,10 @@
 // Each program defines it: shows a failed INI file access to the user.
 void ReportIniFileError(LPCWSTR operation, LPCWSTR path, LPCWSTR detail, DWORD error);
 
+// Open and lock the INI file; INVALID_HANDLE_VALUE for an empty path or after a reported failure.
+HANDLE AcquireWriteFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd);
+HANDLE AcquireReadFileLock(LPCWSTR lpIniFilePath, OVERLAPPED& rOvrLpd);
+
 // ----------------------------------------------------------------------------
 
 bool CopyToTmpCache(LPCSTR lpIniFileResource);

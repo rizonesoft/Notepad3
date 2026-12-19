@@ -62,6 +62,7 @@
 #include "VersionEx.h"
 #include "MuiLanguage.h"
 #include "Notepad3.h"
+#include "Notepad3Internal.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
 #include "StyleLexers/EditLexer.h"
@@ -70,13 +71,6 @@
 DEFINE_ENUM_FLAG_OPERATORS(FileLoadFlags)
 DEFINE_ENUM_FLAG_OPERATORS(FileSaveFlags)
 DEFINE_ENUM_FLAG_OPERATORS(HYPERLINK_OPS)
-
-
-#if (defined(_DEBUG) || defined(DEBUG)) && !defined(NDEBUG)
-#if defined(WIN32) && !defined(_WIN64)
-        #pragma comment(linker, "/defaultlib:clang_rt.asan-i386.lib")
-    #endif // _WIN64
-#endif // DEBUG
 
 
 // ============================================================================
@@ -189,33 +183,32 @@ static int ZoomPercentToSciLevel(int percent);
 
 // ------------------------------------
 
-static std::wstring s_relaunchElevatedFile;
+std::wstring s_relaunchElevatedFile;
 
 static bool      s_bInitAppDone = false;
-static bool      s_bIsProcessElevated = false;
+bool             s_bIsProcessElevated = false;
 static bool      s_bIsUserInAdminGroup = false;
 static bool      s_bIsRunAsAdmin = false;
 static bool      s_flagSaveOnRelaunch = false;
-static bool      s_IsThisAnElevatedRelaunch = false;
+bool      s_IsThisAnElevatedRelaunch = false;
 static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot);
 
-static WCHAR     s_wchWndClass[64] = { L'\0' };
+WCHAR     s_wchWndClass[64] = { L'\0' };
 
 static HWND      s_hwndEditFrame = nullptr;
 static bool      s_bPasteBoardListening = false;
 
 static int       s_WinCurrentWidth = 0;
 
-#define FILE_LIST_SIZE 32
-static std::wstring s_fileList[FILE_LIST_SIZE];
-static int       s_cFileList = 0;
-static int       s_cchiFileList = 0;
+std::wstring s_fileList[FILE_LIST_SIZE];
+int       s_cFileList = 0;
+int       s_cchiFileList = 0;
 
 static int       s_iSortOptions = 0;
 static int       s_iAlignMode = 0;
 static bool      s_bIsAppThemed = true;
 static UINT      s_msgTaskbarCreated = 0;
-static WCHAR     s_wchTitleExcerpt[MIDSZ_BUFFER] = { L'\0' };
+WCHAR     s_wchTitleExcerpt[MIDSZ_BUFFER] = { L'\0' };
 static LONG64    s_iLastCopyTime = 0;
 static bool      s_bLastCopyFromMe = false;
 static DWORD     s_dwLastPasteSeqNo = 0;
@@ -225,7 +218,7 @@ static bool      s_bCallTipEscDisabled = false;
 
 static int       s_iInitialLine = 0;
 static int       s_iInitialColumn = 0;
-static int       s_iInitialLexer = 0;
+int       s_iInitialLexer = 0;
 
 static int       s_cyReBar = 0;
 static int       s_cyReBarFrame = 0;
@@ -238,20 +231,12 @@ static double   s_dExpression    = 0.0;
 static std::intptr_t s_iExprError     = -1;
 static bool     s_bExprIsLogical = false;
 
-// TinyExpr++ output mode (process-local, cycled by double-click on STATUS_TINYEXPR)
-enum TE_OUT_MODE_T {
-    TE_OUT_DEC = 0,
-    TE_OUT_HEX = 1,
-    TE_OUT_BIN = 2,
-    TE_OUT_MODE_COUNT = 3,
-};
-
-static TE_OUT_MODE_T s_iTinyExprOutMode = TE_OUT_DEC;
+TE_OUT_MODE_T s_iTinyExprOutMode = TE_OUT_DEC;
 
 static LPCWSTR const s_pszTinyExprModePrefixW[TE_OUT_MODE_COUNT] = { L"", L"0x", L"0b" };
 static LPCSTR  const s_pszTinyExprModePrefixA[TE_OUT_MODE_COUNT] = {  "",  "0x",  "0b" };
 
-static char*    s_SelectionBuffer = nullptr;
+char*    s_SelectionBuffer = nullptr;
 
 //~static CONST WCHAR *const s_ToolbarWndClassName = L"NP3_TOOLBAR_CLASS";
 
@@ -341,7 +326,7 @@ static inline void SetSaveNeeded(const bool bSetFlagForced)
 //
 //  Recovery copy (FatalTerminateHandler)
 //
-static WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH] = { L'\0' };
+WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH] = { L'\0' };
 
 // Without the directory FatalTerminateHandler offers no recovery copy.
 static void _PrepareRecoveryDirectory(HWND hwnd)
@@ -447,10 +432,7 @@ static inline void _SplitUndoTransaction()
 static void _DelayClearCallTip(const LONG64 delay);
 static void _DelaySplitUndoTransaction(const LONG64 delay);
 static void _DelayUpdateVisibleIndicators(const LONG64 delay);
-static void _PruneOldDropSnapshots(DWORD maxAgeSecs);
 static bool _IsDropSnapshotPath(std::wstring_view path, bool* failed = nullptr);
-static bool _RegisterDropSnapshot(LPCWSTR path);
-static void _CleanupDropSnapshots(bool dropAll);
 static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags);
 static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM lParam);
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline);
@@ -459,7 +441,6 @@ struct TOPMOST_WND_T {
     HWND    hwnd;
 };
 static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept;
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir);
 static int _JumpColumn(int colNum) noexcept;
 
 // ----------------------------------------------------------------------------
@@ -624,20 +605,7 @@ struct FileWatchRun {
     DWORD interval;
 };
 
-static struct FileWatchState {
-    SRWLOCK lock;
-    ULONG generation;
-    ULONG baselineVersion;
-    WIN32_FILE_ATTRIBUTE_DATA baseline;
-    bool hasBaseline;
-    WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
-    bool hasSeen;
-    bool changed; // set until the change is handled (reload, save, new file)
-    bool deleted;
-    bool notified; // the current change or deletion is posted
-    bool uiPolling;
-    FileWatchRun* run;
-} s_fileWatch = { SRWLOCK_INIT };
+FileWatchState s_fileWatch = { SRWLOCK_INIT };
 
 static inline bool IsFileChangedFlagSet() {
     AcquireSRWLockShared(&s_fileWatch.lock);
@@ -988,8 +956,8 @@ static inline void InvalidateStyleRedraw()
 //
 // CommandLine Parsing Flags
 //
-static std::optional<std::wstring> s_schemeArg; // empty for /s "", which still selects by name
-static std::wstring          s_argFilePath;
+std::optional<std::wstring> s_schemeArg; // empty for /s "", which still selects by name
+std::wstring          s_argFilePath;
 
 static cpi_enc_t             s_flagSetEncoding = CPI_NONE;
 static int                   s_flagSetEOLMode = 0;
@@ -999,13 +967,13 @@ static bool                  s_flagNewFromClipboard = false;
 static bool                  s_flagPasteBoard = false;
 static bool                  s_bPasteBoardFirstPaste = true;
 static bool                  s_flagJumpTo = false;
-static FILE_WATCHING_MODE    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
-static bool                  s_flagQuietCreate = false;
-static bool                  s_flagLexerSpecified = false;
+FILE_WATCHING_MODE    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
+bool                  s_flagQuietCreate = false;
+bool                  s_flagLexerSpecified = false;
 static bool                  s_flagDisplayHelp = false;
 static int                   s_iCaretPolicyV = CARET_EVEN;
 
-static DWORD _PrepareStartupArgument(LPCWSTR text)
+DWORD _PrepareStartupArgument(LPCWSTR text)
 {
     assert(text);
     std::wstring value;
@@ -1030,7 +998,7 @@ static void _NormalizeStartupPath(std::wstring& destination, LPCWSTR text, LPCWS
     destination.swap(path);
 }
 
-static void _PrepareElevatedStartupPath(LPCWSTR text)
+void _PrepareElevatedStartupPath(LPCWSTR text)
 {
     _NormalizeStartupPath(s_relaunchElevatedFile, text, Paths.ModuleDirectory.c_str(), Flags.bSearchPathIfRelative);
 }
@@ -1042,7 +1010,7 @@ static void _PrepareIniFileArgument(LPCWSTR text, bool besideExe)
     _NormalizeStartupPath(Paths.IniFile, text, base.c_str(), false);
 }
 
-static LPnp3params _AllocateStartupParams(size_t size, bool report)
+LPnp3params _AllocateStartupParams(size_t size, bool report)
 {
     auto const params = static_cast<LPnp3params>(AllocMem(size, HEAP_ZERO_MEMORY));
     if (!params) {
@@ -1387,7 +1355,7 @@ void InvalidParameterHandler(const wchar_t* expression,
 //
 //  WinMain()
 //
-static void _ReportEarlyStartupError(DWORD error)
+void _ReportEarlyStartupError(DWORD error)
 {
     WCHAR message[512] = { L'\0' };
     if (!FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
@@ -1400,7 +1368,7 @@ static void _ReportEarlyStartupError(DWORD error)
 // Scintilla catches its own exceptions and keeps a sticky failure status: it is reported and cleared, and the
 // document stays saveable (Undo reverts a partial edit). EditLoadFile() reports and clears its own failure.
 // A failure that recurs on every repaint shows one box: the next report waits for an edit or a load (bRearm).
-static void _ReportEditFailure(bool bRearm = false)
+void _ReportEditFailure(bool bRearm)
 {
     static bool s_bReported = false;
     if (bRearm) {
@@ -1418,7 +1386,7 @@ static void _ReportEditFailure(bool bRearm = false)
     }
 }
 
-static bool _InitializeStartupDirectories()
+bool _InitializeStartupDirectories()
 {
     std::wstring app;
     if (!Path_GetAppDirectoryText(app)) {
@@ -2001,8 +1969,6 @@ static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept
 //
 //  _EnumWndProc2 : find other Notepad3 window w/ same file loaded
 //
-enum class InstanceLookupResult { NotFound, Found, Failed };
-
 struct InstanceLookup {
     std::wstring path;
     std::wstring windowPath;
@@ -2048,7 +2014,7 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 }
 
 
-static InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
+InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
 {
     assert(path);
     *phwnd = nullptr;
@@ -4367,7 +4333,7 @@ static bool _IsProcessAlive(DWORD pid)
     return ok && (exitCode == STILL_ACTIVE);
 }
 
-static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
+void _PruneOldDropSnapshots(DWORD maxAgeSecs)
 {
     std::wstring directory;
     std::vector<std::wstring> files;
@@ -4433,7 +4399,7 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
 //  Snapshots handed off to spawned child instances are NOT registered by the
 //  spawner — the child registers its own when it sees a snapshot-dir CLI arg.
 //
-static std::vector<std::wstring> s_dropSnapshots;
+std::vector<std::wstring> s_dropSnapshots;
 
 static bool _IsDropSnapshotPath(std::wstring_view const path, bool* failed)
 {
@@ -4449,7 +4415,7 @@ static bool _IsDropSnapshotPath(std::wstring_view const path, bool* failed)
     return false;
 }
 
-static bool _RegisterDropSnapshot(LPCWSTR path)
+bool _RegisterDropSnapshot(LPCWSTR path)
 {
     bool failed = false;
     if (!_IsDropSnapshotPath(path, &failed)) {
@@ -4469,7 +4435,7 @@ static bool _RegisterDropSnapshot(LPCWSTR path)
 //                      orphans after each MsgDropFiles dispatch).
 //   dropAll = true   → drop everything (called from _CleanUpResources at
 //                      process exit).
-static void _CleanupDropSnapshots(bool dropAll)
+void _CleanupDropSnapshots(bool dropAll)
 {
     size_t i = 0;
     while (i < s_dropSnapshots.size()) {
@@ -4520,16 +4486,7 @@ static LRESULT _OnDropOneFile(HWND hwnd, LPCWSTR filePath, WININFO* wi)
     return FALSE;
 }
 
-struct DropEntry {
-    std::wstring orig;
-    std::wstring eff;
-    bool isDir = false;
-    bool isOk = false;
-    bool snapshot = false;
-    DWORD error = ERROR_SUCCESS;
-};
-
-static DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry)
+DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry)
 {
     UINT const length = DragQueryFileW(drop, index, nullptr, 0);
     if (!length) { return ERROR_INVALID_DATA; }
@@ -4772,7 +4729,7 @@ static DWORD DropFilesProc(CLIPFORMAT cf, HGLOBAL hData, HWND hWnd, DWORD dwKeyS
 //
 // A copy of the sender's block, or nullptr for a block shorter than np3params or of odd size (its last
 // byte would pair with the padding); four zero WCHARs past the copy terminate each of the four strings.
-static LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
+LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds)
 {
     if (!pcds->lpData || (pcds->cbData < sizeof(np3params)) || ((pcds->cbData % sizeof(WCHAR)) != 0)) {
         return nullptr;
@@ -6176,7 +6133,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
+        bool const hasSelection = ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         FileLoadFlags fLoadFlags = FLF_New;
         fLoadFlags |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : FLF_None;
@@ -6308,7 +6265,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         int  colNum  = -1;
         bool isDir   = false;
         std::wstring selected;
-        bool const hasSelection = _ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
+        bool const hasSelection = ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
         SaveAllSettings(false);
 
@@ -6950,39 +6907,6 @@ static bool _HandleEditBasicCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM
 }
 
 
-//=============================================================================
-//
-//  _ResolveSelectionForOpen()
-//
-//  Shared preamble for the EditOpen*FromSelection commands:
-//     extract token at selection/caret -> strip line/col suffix -> resolve.
-//  Returns true with the path of an existing file or directory, false when
-//  no token or no resolvable path was found.
-//  *lineNum / *colNum / *isDir are output-only; any may be NULL.
-//
-static bool _ResolveSelectionForOpen(std::wstring& path, int* lineNum, int* colNum, bool* isDir)
-{
-    if (lineNum) {
-        *lineNum = -1;
-    }
-    if (colNum) {
-        *colNum = -1;
-    }
-    std::wstring token;
-    if (!ExtractSelectionOrTokenAtCaret(token) || token.empty()) {
-        return false;
-    }
-
-    SplitFilePathLineColNum(token.data(), lineNum, colNum);
-
-    SelectionPathKind const kind = ResolveSelectionToPath(token.c_str(), path);
-    if (isDir) {
-        *isDir = (kind == SelectionPathKind::Directory);
-    }
-    return kind != SelectionPathKind::None;
-}
-
-
 // The column of a path suffix (SplitFilePathLineColNum) is 1-based, -1 when absent;
 // EditJumpTo and the /g option count columns as the ZeroBasedColumnIndex setting says.
 static int _JumpColumn(int colNum) noexcept
@@ -7004,7 +6928,7 @@ static int _JumpColumn(int colNum) noexcept
 void EditOpenContainingFolderFromSelection()
 {
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, nullptr, nullptr, nullptr)) {
+    if (!ResolveSelectionForOpen(path, nullptr, nullptr, nullptr)) {
         MessageBeep(MB_ICONHAND);
         return;
     }
@@ -7029,7 +6953,7 @@ void EditOpenFileFromSelection(HWND hwnd)
     int  colNum = -1;
     bool isDir = false;
     std::wstring path;
-    if (!_ResolveSelectionForOpen(path, &lineNum, &colNum, &isDir)) {
+    if (!ResolveSelectionForOpen(path, &lineNum, &colNum, &isDir)) {
         MessageBeep(MB_ICONHAND);
         return;
     }
@@ -7712,7 +7636,7 @@ static bool _HandleEditFind(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 }
 
 
-static DWORD _SetDefaultDirectoryFromFile(std::wstring& target, LPCWSTR source)
+DWORD _SetDefaultDirectoryFromFile(std::wstring& target, LPCWSTR source)
 {
     if (!source || !*source) { return ERROR_INVALID_DATA; }
     std::wstring value(Path_DirectoryViewText(source));
@@ -9547,13 +9471,13 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 //
 static DocPos prevCaretPosition = -1;
 
-static bool _IsFileUrlForTooltip(const char* url, DocPos length)
+bool _IsFileUrlForTooltip(const char* url, DocPos length)
 {
     return url && length >= 5 && StrEqualsAsciiI(std::string_view(url, 5), "file:");
 }
 
 // Leaves output unchanged on failure.
-static DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output)
+DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output)
 {
     if (!url || length <= 0 || length > INT_MAX) { return ERROR_INVALID_DATA; }
 
@@ -10037,7 +9961,7 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                     std::wstring directory;
                     bool directoryPresent = false;
                     if (fileUrl) {
-                        directory.assign(Path_DirectoryViewText(szUnEscW));
+                        directory.assign(Path_DirectoryViewText(&szUnEscW[lenPfx]));
                         directoryPresent = true;
                     }
                     if (directory.empty() && !Paths.CurrentFile.empty()) {
@@ -11206,7 +11130,6 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 //  ParseCommandLine()
 //
 
-static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len); // forward decl
 
 // -----------------------------------------------------------------------------
 
@@ -11300,7 +11223,7 @@ DWORD ParseCommandLine()
     return error;
 }
 
-static void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
+void ParseCmdLnOption(LPWSTR lp1, LPWSTR lp2, const size_t len)
 {
     static bool bIsNotepadReplacement = false;
 
@@ -13533,7 +13456,7 @@ static void _MRU_AddSession()
 //  FileSave()
 //
 //
-static void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstring& lastCopyDirectory, bool saveCopy)
+void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstring& lastCopyDirectory, bool saveCopy)
 {
     if (saveCopy && !lastCopyDirectory.empty()) {
         directory = lastCopyDirectory;
@@ -13542,7 +13465,7 @@ static void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstr
     }
 }
 
-static void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
+void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
 {
     assert(file);
     std::wstring_view const directory = Path_DirectoryViewText(file);
@@ -13853,7 +13776,7 @@ int CountRunningInstances() {
 ******************************************************************************/
 
 // The strings follow wchData in this order, each terminated: file path, scheme name, title excerpt, find pattern.
-static void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
+void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report)
 {
     bool const fileSpecified = (filePath != nullptr);
     std::wstring data(fileSpecified ? filePath : L"");

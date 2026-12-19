@@ -1,15 +1,14 @@
 param(
     [string[]]$Tests,
-    [ValidateSet('harness', 'regression', 'all')]
+    [ValidateSet('unit', 'all')]
     [string]$Suite,
     [string[]]$Architecture = @('x86', 'x64'),
     [int]$ThrottleLimit = [Math]::Max(2, [Environment]::ProcessorCount / 2),
-    [switch]$IncludeWindowTests,
     [switch]$Sanitize
 )
 
 $ErrorActionPreference = 'Stop'
-if (!$Tests -and !$Suite) { throw 'Pass -Tests <runner names> or -Suite harness|regression|all.' }
+if (!$Tests -and !$Suite) { throw 'Pass -Tests <runner names> or -Suite unit|all.' }
 # pwsh -File passes a comma list as one string.
 $Tests = @($Tests | ForEach-Object { $_ -split ',' } | ForEach-Object Trim | Where-Object { $_ })
 $Architecture = @($Architecture | ForEach-Object { $_ -split ',' } | ForEach-Object Trim | Where-Object { $_ })
@@ -27,25 +26,23 @@ if ($Sanitize) {
     $env:PATH = "$toolsBin\Hostx64\x64;$toolsBin\Hostx86\x86;$env:PATH"
 }
 
-$folders = @{ harness = Join-Path $PSScriptRoot 'test_harness'; regression = Join-Path $PSScriptRoot 'test_regression' }
-# Runners that create Win32 windows; they need approval on a shared desktop and run serially.
-$windowTests = @('TestLexerDialogSorting', 'TestZoomTooltipPosition')
+$folders = @{ unit = Join-Path $PSScriptRoot 'test_unit' }
+# test_unit has one runner for all its Catch2 suites.
+$filters = @{ unit = 'RunUnitTests.ps1' }
 
 $runners = if ($Suite) {
-    $selected = if ($Suite -eq 'all') { $folders.Values } else { @($folders[$Suite]) }
-    $selected | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'Test*.ps1' } | ForEach-Object FullName
+    $selected = if ($Suite -eq 'all') { $folders.Keys } else { @($Suite) }
+    $selected | ForEach-Object { Get-ChildItem -LiteralPath $folders[$_] -Filter $filters[$_] } | ForEach-Object FullName
 } else {
     foreach ($name in $Tests) {
         $file = [IO.Path]::GetFileNameWithoutExtension($name) + '.ps1'
         $found = @($folders.Values | ForEach-Object { Join-Path $_ $file } | Where-Object { Test-Path -LiteralPath $_ })
-        if ($found.Count -ne 1) { throw "Runner $file not found in test_harness or test_regression." }
+        if ($found.Count -ne 1) { throw "Runner $file not found in test_unit." }
         $found[0]
     }
 }
 
 $parallelRuns = [Collections.Generic.List[object]]::new()
-$serialRuns = [Collections.Generic.List[object]]::new()
-$skipped = [Collections.Generic.List[string]]::new()
 foreach ($runner in $runners) {
     $name = [IO.Path]::GetFileNameWithoutExtension($runner)
     $params = (Get-Command -Name $runner).Parameters
@@ -53,18 +50,7 @@ foreach ($runner in $runners) {
     foreach ($arch in $architectures) {
         [string[]]$arguments = if ($arch -eq 'default') { @() } else { @('-Architecture', $arch) }
         $run = [pscustomobject]@{ Name = $name; Arch = $arch; Path = $runner; Arguments = $arguments }
-        if ($name -in $windowTests) {
-            if ($IncludeWindowTests) { $serialRuns.Add($run) } else { $skipped.Add("$name ($arch)") }
-        } elseif ($params.ContainsKey('Windowless')) {
-            if ($IncludeWindowTests) {
-                $serialRuns.Add($run)
-            } else {
-                $run.Arguments = $arguments + '-Windowless'
-                $parallelRuns.Add($run)
-            }
-        } else {
-            $parallelRuns.Add($run)
-        }
+        $parallelRuns.Add($run)
     }
 }
 
@@ -86,17 +72,13 @@ $results = @($parallelRuns | ForEach-Object -ThrottleLimit $ThrottleLimit -Paral
     $invoke = [scriptblock]::Create($using:invokeText)
     & $invoke $_ $using:logDir
 })
-foreach ($run in $serialRuns) {
-    Write-Host "Running $($run.Name) ($($run.Arch)) with windows"
-    $results += & $invoke $run $logDir
-}
 
 $results | Sort-Object Name, Arch | Format-Table Name, Arch, @{ Name = 'Result'; Expression = { if ($_.ExitCode -eq 0) { 'pass' } else { "FAIL ($($_.ExitCode))" } } }, Seconds -AutoSize | Out-Host
-foreach ($entry in $skipped) { Write-Host "Skipped (window test, pass -IncludeWindowTests): $entry" }
 $failed = @($results | Where-Object ExitCode -ne 0)
 foreach ($failure in $failed) {
     Write-Host "`n--- $($failure.Name) ($($failure.Arch)): $($failure.Log)"
     Get-Content -LiteralPath $failure.Log -Tail 15 | Out-Host
 }
-Write-Host ("`n{0} passed, {1} failed, {2} skipped in {3:N0} s" -f ($results.Count - $failed.Count), $failed.Count, $skipped.Count, ((Get-Date) - $started).TotalSeconds)
+$summary = "`n{0} passed, {1} failed in {2:N0} s" -f ($results.Count - $failed.Count), $failed.Count, ((Get-Date) - $started).TotalSeconds
+Write-Host $summary -ForegroundColor $(if ($failed) { 'Red' } else { 'Green' })
 if ($failed) { exit 1 }
