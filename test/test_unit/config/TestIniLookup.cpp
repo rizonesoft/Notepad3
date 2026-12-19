@@ -321,6 +321,81 @@ TEST_CASE("A failed attribute query keeps the INI and its redirect, and stops th
     }
 }
 
+TEST_CASE("CreateIniFile creates the INI's folder, and stops at a folder it cannot have before creating the file", "[config][ini]")
+{
+    TempRoot root;
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
+    DWORD size = 123;
+
+    SECTION("A new folder")
+    {
+        std::wstring const ini = root.File(L"new\\nested\\Notepad3.ini");
+        CHECK(CreateIniFile(ini.c_str(), &size));
+        CHECK(size == 0);
+        CHECK(std::filesystem::exists(ini));
+    }
+    SECTION("An existing folder")
+    {
+        root.File(L"existing\\other.txt", "x");
+        std::wstring const ini = root.File(L"existing\\Notepad3.ini");
+        CHECK(CreateIniFile(ini.c_str(), &size));
+        CHECK(std::filesystem::exists(ini));
+    }
+    SECTION("A file in place of the folder")
+    {
+        std::wstring const ini = root.File(L"conflict", "x") + L"\\Notepad3.ini";
+        CHECK_FALSE(CreateIniFile(ini.c_str(), &size));
+        CHECK(size == 0);
+        CHECK(config.queried.empty());
+    }
+    SECTION("A folder that cannot be created")
+    {
+        CHECK_FALSE(CreateIniFile(L"C:\\np3-refused\\Notepad3.ini", &size));
+        CHECK(size == 0);
+        CHECK(config.refused == std::vector<std::wstring>{ L"C:\\np3-refused" });
+    }
+    CHECK(errors.empty());
+}
+
+TEST_CASE("CreateIniFile reports a failed creation or size read with the open's error", "[config][ini]")
+{
+    TempRoot root;
+    std::vector<std::wstring> messages;
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&](LPCWSTR message, DWORD error) {
+        messages.emplace_back(message);
+        errors.push_back(error);
+        return error;
+    });
+    DWORD size = 123;
+
+    SECTION("A folder in place of the INI is not created")
+    {
+        root.File(L"folder.ini\\inner.txt", "x");
+        std::wstring const ini = root.File(L"folder.ini");
+        CHECK_FALSE(CreateIniFile(ini.c_str(), &size));
+        CHECK(size == 0);
+        CHECK(errors == std::vector<DWORD>{ ERROR_ACCESS_DENIED });
+        REQUIRE(messages.size() == 1);
+        CHECK(messages[0].starts_with(L"CreateIniFile("));
+        CHECK(EndsWith(messages[0], L"): FAILED TO CREATE INITIAL INI FILE!"));
+    }
+    SECTION("An INI held open without sharing has an unknown size")
+    {
+        std::wstring const ini = root.File(L"Notepad3.ini", "keep");
+        HANDLE const held = CreateFileW(ini.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        REQUIRE(held != INVALID_HANDLE_VALUE);
+        bool const writable = CreateIniFile(ini.c_str(), &size);
+        CloseHandle(held);
+        CHECK(writable);
+        CHECK(size == INVALID_FILE_SIZE);
+        CHECK(errors == std::vector<DWORD>{ ERROR_SHARING_VIOLATION });
+        REQUIRE(messages.size() == 1);
+        CHECK(EndsWith(messages[0], L"): FAILED TO READ FILESIZE!"));
+    }
+}
+
 TEST_CASE("Nested settings openers share one cache, saved once by the outermost close", "[config][ini]")
 {
     TempRoot root;

@@ -24,7 +24,7 @@ pwsh -NoProfile -File test\RunTests.ps1 -Suite all
 pwsh -NoProfile -File test\RunTests.ps1 -Suite regression
 
 # Selected runners on one architecture (names with or without .ps1).
-pwsh -NoProfile -File test\RunTests.ps1 -Tests TestCreateDirectory,RunUnitTests -Architecture x64
+pwsh -NoProfile -File test\RunTests.ps1 -Tests RunUnitTests -Architecture x64
 ```
 
 ## Options

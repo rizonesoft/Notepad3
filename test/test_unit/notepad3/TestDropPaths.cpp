@@ -200,6 +200,11 @@ TEST_CASE("A snapshot or a temporary folder that fails fails the entry", "[notep
     {
         app.copyError = expected = ERROR_FILE_EXISTS;
     }
+    SECTION("A file in place of the snapshot folder")
+    {
+        DropFixture::File(fixture.temp / L"Notepad3");
+        expected = ERROR_FILE_EXISTS;
+    }
     SECTION("A snapshot name longer than a short path")
     {
         app.attributes = FILE_ATTRIBUTE_NORMAL;

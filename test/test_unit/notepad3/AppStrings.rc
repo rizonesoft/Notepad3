@@ -19,6 +19,7 @@ BEGIN
     IDS_MUI_FILTER_BITMAP "Bitmap|*.bmp|"
     IDS_MUI_ERR_BITMAP "Unsuitable %s %i %i %i"
     IDS_MUI_RELOADSETTINGS "Relaunch %s"
+    IDS_MUI_ERR_PATHNOTFOUND "Missing path %s"
 END
 
 IDR_MAINWNDTB     BITMAP "../../../res/Toolbar.bmp"

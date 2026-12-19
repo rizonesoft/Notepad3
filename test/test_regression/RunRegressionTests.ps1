@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-foreach ($test in @('TestCreateDirectory.ps1', 'TestZoomTooltipPosition.ps1')) {
+foreach ($test in @('TestZoomTooltipPosition.ps1')) {
     Write-Host "`n=== $test (x64) ==="
     try {
         & (Join-Path $PSScriptRoot $test)

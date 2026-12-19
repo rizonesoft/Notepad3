@@ -2,6 +2,7 @@
 #include "PathLib.h"
 #include <catch_amalgamated.hpp>
 #include <shlobj.h>
+#include <filesystem>
 #include <string>
 #include <string_view>
 
@@ -202,6 +203,75 @@ TEST_CASE("Path_IsDirectoryWritablePath probes a directory and leaves no file", 
         CHECK(RemoveDirectoryW((L"\\\\?\\" + dir).c_str()));
     }
     CHECK(RemoveDirectoryW(longRoot.c_str()));
+}
+
+TEST_CASE("Path_CreateDirectoryExPath creates a folder with its parents and tells an existing folder from a file", "[pathlib][files]")
+{
+    std::wstring const base = Base() + L"-create";
+    std::wstring const nested = base + L"\\new\\nested";
+    std::wstring const file = base + L"\\file";
+    HRESULT const exists = HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
+    HRESULT const fileExists = HRESULT_FROM_WIN32(ERROR_FILE_EXISTS);
+
+    CHECK(Path_CreateDirectoryExPath(nested.c_str()) == S_OK);
+    CHECK(std::filesystem::is_directory(nested));
+    CHECK(Path_CreateDirectoryExPath(nested.c_str()) == exists);
+    CHECK(Path_CreateDirectoryExPath((base + L"\\trailing\\").c_str()) == S_OK);
+    CHECK(Path_CreateDirectoryExPath((base + L"\\trailing\\").c_str()) == exists);
+    HANDLE const handle = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(handle != INVALID_HANDLE_VALUE);
+    CloseHandle(handle);
+    CHECK(Path_CreateDirectoryExPath(file.c_str()) == fileExists);
+    CHECK(Path_CreateDirectoryExPath((file + L"\\below").c_str()) == fileExists);
+    CHECK(FAILED(Path_CreateDirectoryExPath((base + L"\\a?b").c_str())));
+
+    // Without the long-path opt-in.
+    TestSetOptInMode(2);
+    std::wstring longDir = base;
+    while (longDir.size() < 300) { longDir += L"\\long-component-name"; }
+    CHECK(Path_CreateDirectoryExPath(longDir.c_str()) == S_OK);
+    CHECK(std::filesystem::is_directory(L"\\\\?\\" + longDir));
+    std::filesystem::remove_all(L"\\\\?\\" + base);
+}
+
+TEST_CASE("Path_CreateDirectoryExPath refuses a path that is not fully qualified", "[pathlib][files]")
+{
+    LPCWSTR const path = GENERATE(L"", L"relative\\path", L"\\root-relative\\path", L"C:drive-relative\\path");
+    CAPTURE(std::wstring(path));
+    CHECK(Path_CreateDirectoryExPath(path) == HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
+}
+
+TEST_CASE("The file wrappers keep the call's error after freeing the long path's copy", "[pathlib][files]")
+{
+    TestSetOptInMode(2);
+    std::wstring const base = Base() + L"-wrappers";
+    std::wstring longDir = base;
+    while (longDir.size() < 300) { longDir += L"\\long-component-name"; }
+    std::wstring const missing = longDir + L"\\missing\\file.txt";
+    std::wstring const file = longDir + L"\\file.txt";
+
+    HANDLE handle = Path_CreateFilePath(missing.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(handle == INVALID_HANDLE_VALUE);
+    CHECK(GetLastError() == ERROR_PATH_NOT_FOUND);
+
+    REQUIRE(Path_CreateDirectoryExPath(longDir.c_str()) == S_OK);
+    handle = Path_CreateFilePath(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(handle != INVALID_HANDLE_VALUE);
+    CHECK(GetLastError() == ERROR_SUCCESS);
+    CloseHandle(handle);
+    handle = Path_CreateFilePath(file.c_str(), GENERIC_READ, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(handle != INVALID_HANDLE_VALUE);
+    CHECK(GetLastError() == ERROR_ALREADY_EXISTS);
+    CloseHandle(handle);
+
+    std::wstring const source = Base() + L"-source.txt";
+    handle = CreateFileW(source.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(handle != INVALID_HANDLE_VALUE);
+    CloseHandle(handle);
+    CHECK_FALSE(Path_MoveFileExPath(source.c_str(), missing.c_str(), 0));
+    CHECK(GetLastError() == ERROR_PATH_NOT_FOUND);
+    CHECK(DeleteFileW(source.c_str()));
+    std::filesystem::remove_all(L"\\\\?\\" + base);
 }
 
 TEST_CASE("Path_ReplaceFilePath moves the replacement over the file", "[pathlib][files]")

@@ -9,7 +9,7 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | Runner | Not covered |
 |---|---|
 | Encoding detection | The editor load path and the real UCHARDET models; see [Encoding diagnostics and tests](../domain/encoding-diagnostics-and-tests.md#regression-coverage) |
-| Create directory | Paths of 248 characters or more. It uses the real file system and injects statuses through an `fs::create_directories` overload; `-PathLibSource <file>` substitutes another source, such as a pre-fix copy, to show a regression failing |
+| Create directory | Failures other than a file in the way, such as access denied: the tests use the real file system |
 | Open directory | The real file system: directory queries, the Documents folder and the MRU list are fakes |
 | Directory-list dialog | Its controls and layout: the dialog has none, and the directory list, the folder browser and the dialog's end are fakes |
 | Resampler | The dialog, and allocation failures other than the horizontal buffers |

@@ -4,6 +4,8 @@
 #include "resource.h"
 #include "Scintilla.h"
 #include <catch_amalgamated.hpp>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -666,6 +668,43 @@ TEST_CASE("Saving the settings file offers a relaunch, which closes this window 
     MSG msg;
     CHECK((PeekMessageW(&msg, main, WM_CLOSE, WM_CLOSE, PM_REMOVE) != FALSE) == closes);
     DestroyWindow(main);
+}
+
+TEST_CASE("A save to a missing folder recreates the folder on request and saves again", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    TemporaryDirectory const directory(L"np3-recreate-");
+    std::filesystem::path const folder = directory.path / L"gone";
+    Paths.CurrentFile = (folder / L"document.txt").wstring();
+    fixture.dirty = true;
+    app.saveError = ERROR_PATH_NOT_FOUND;
+    app.onSave = [](AppFakes::Save const&) {
+        if (app.saves.size() == 2) { app.saveError = ERROR_SUCCESS; }
+    };
+    app.infoBoxAnswer = IDYES;
+    size_t saves = 2;
+    size_t saveDialogs = 0;
+    bool created = true;
+
+    SECTION("The folder is created") {}
+    SECTION("The folder exists by then") { std::filesystem::create_directories(folder); }
+    SECTION("A file is in the folder's place")
+    {
+        std::ofstream(folder).put('x');
+        saves = 1;
+        created = false;
+    }
+    SECTION("Without recreation Save As is offered")
+    {
+        app.infoBoxAnswer = IDNO;
+        saves = 1;
+        saveDialogs = 1;
+        created = false;
+    }
+    CommandFixture::Command(IDM_FILE_SAVE);
+    CHECK(app.saves.size() == saves);
+    CHECK(app.saveDialogs.size() == saveDialogs);
+    CHECK(std::filesystem::is_directory(folder) == created);
 }
 
 TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecommands]")

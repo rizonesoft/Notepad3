@@ -86,7 +86,7 @@ Steps:
 
 Harness patterns and traps:
 
-- Harnesses that compile a whole production file need a stub or redirect for each newly called PathLib function, or they fail to link: `test\test_regression\TestCreateDirectory.cpp`. `test\test_unit`'s `notepad3_tests` links the real `src\PathLib.cpp`; its suites redirect calls in forced includes (`HelpersFaults.h`, `MuiLanguageFaults.h`).
+- `test\test_unit`'s `notepad3_tests` links the real `src\PathLib.cpp`; its suites redirect calls in forced includes (`HelpersFaults.h`, `MuiLanguageFaults.h`).
 - Extraction runners build `.inc` files from production source and fail on a missing signature; update a harness together with the interface it tests. Macro redirection before the include is the usual seam.
 - Fault injection: no first-party domain catches `std::bad_alloc` any more, so a harness must not inject it through `operator new` (the process dies with `0xC0000409` and no failed-check output). `AllocMem` failures are injected through per-harness `AllocMem` fakes. `/WX` turns an unused static stub into error C4505.
 - ASan: with `-Sanitize`, `HeapAlloc` with flags 0, `HEAP_ZERO_MEMORY` or `HEAP_NO_SERIALIZE` is served by ASan's allocator and ignores a `HeapCreate` cap; a capped-heap check goes under `#ifndef __SANITIZE_ADDRESS__` (as in `TestResample.cpp`).
