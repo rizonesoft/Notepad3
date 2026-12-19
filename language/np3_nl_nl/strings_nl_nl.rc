@@ -189,7 +189,7 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Configuratiebestand is schrijfbeveiligd - negeren en instellingen overschrijven?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "Het configuratiebestand "%s" bevat al instellingen. Wil je deze vervangen door de huidige instellingen?"
+                            "Het configuratiebestand "%s"" bevat al instellingen. Wil je deze vervangen door de huidige instellingen?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
                             "De verhoogde Notepad3 heeft het laden van het document niet bevestigd. Het document blijft hier open; de kopie ervan blijft in ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
