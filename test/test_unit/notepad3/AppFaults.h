@@ -1,9 +1,10 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
-// Run and recent-files dialogs, the clipboard, the tray icon, foreground windows and locks and the default browser go
-// to AppFakes.cpp; its file reservations, allocations, reallocations, path conversions, URL conversions, environment
-// expansions, module lookups, system messages, dropped-file reads, attribute queries, copies, listings and known
-// folders can be made to fail there, and its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
+// Run and recent-files dialogs, the clipboard, the tray icon, foreground windows and locks, the default browser, timers
+// and started threads go to AppFakes.cpp; its file reservations, allocations, reallocations, path conversions, URL
+// conversions, environment expansions, module lookups, system messages, dropped-file reads, attribute queries, copies,
+// listings, known folders, events, directory change notifications and posted messages can be made to fail there, and
+// its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
 #pragma once
@@ -14,6 +15,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <process.h>
 
 LPWSTR WINAPI AppGetCommandLine();
 BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info);
@@ -37,6 +39,15 @@ BOOL WINAPI AppShellNotifyIcon(DWORD message, PNOTIFYICONDATAW data);
 BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATTRIBUTES process, LPSECURITY_ATTRIBUTES thread,
                              BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR directory, LPSTARTUPINFOW startup,
                              LPPROCESS_INFORMATION info);
+uintptr_t __cdecl AppBeginThread(void* security, unsigned stackSize, _beginthreadex_proc_type proc, void* parameter,
+                                 unsigned flags, unsigned* id);
+HANDLE WINAPI AppCreateEvent(LPSECURITY_ATTRIBUTES attributes, BOOL manualReset, BOOL initialState, LPCWSTR name);
+HANDLE WINAPI AppFindFirstChangeNotification(LPCWSTR directory, BOOL subtree, DWORD filter);
+BOOL WINAPI AppFindNextChangeNotification(HANDLE notification);
+BOOL WINAPI AppFindCloseChangeNotification(HANDLE notification);
+UINT_PTR WINAPI AppSetTimer(HWND hwnd, UINT_PTR id, UINT interval, TIMERPROC proc);
+BOOL WINAPI AppKillTimer(HWND hwnd, UINT_PTR id);
+BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 
 #define GetCommandLineW AppGetCommandLine
 #define ShellExecuteExW AppShellExecuteEx
@@ -90,3 +101,13 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define EditLoadFile AppEditLoadFile
 #define SetClipboardText AppSetClipboardText
 #define Shell_NotifyIconW AppShellNotifyIcon
+#define _beginthreadex AppBeginThread
+#undef CreateEvent
+#define CreateEvent AppCreateEvent
+#define FindFirstChangeNotificationW AppFindFirstChangeNotification
+#define FindNextChangeNotification AppFindNextChangeNotification
+#define FindCloseChangeNotification AppFindCloseChangeNotification
+#define SetTimer AppSetTimer
+#define KillTimer AppKillTimer
+#undef PostMessage
+#define PostMessage AppPostMessage

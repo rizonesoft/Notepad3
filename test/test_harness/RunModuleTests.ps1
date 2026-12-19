@@ -2,7 +2,6 @@ $ErrorActionPreference = 'Stop'
 
 $architectureTests = @(
     'TestDialogs.ps1'
-    'TestFileWatcher.ps1'
 )
 
 foreach ($test in $architectureTests) {

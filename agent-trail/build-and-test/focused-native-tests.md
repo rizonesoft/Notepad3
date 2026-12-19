@@ -11,9 +11,9 @@ pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configu
 pwsh -NoProfile -File "$regression\TestCreateDirectory.ps1"
 pwsh -NoProfile -File "$regression\TestZoomTooltipPosition.ps1"
 # Run selected runners or suites in parallel; see test\README.md for the options.
-pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestFileWatcher -Architecture x86,x64
+pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestCreateDirectory -Architecture x86,x64
 # Before a string or buffer change is done, rerun its runners with AddressSanitizer: it catches reads past a terminator that a plain build passes.
-pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestFileWatcher -Architecture x86,x64 -Sanitize
+pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestCreateDirectory -Architecture x86,x64 -Sanitize
 # Run all tests of a folder sequentially, or choose an individual runner and architecture.
 pwsh -NoProfile -File "$tests\RunModuleTests.ps1"
 pwsh -NoProfile -File "$regression\RunRegressionTests.ps1"
@@ -30,6 +30,6 @@ Under `-Sanitize`, AddressSanitizer serves `HeapAlloc` itself, also for a `HeapC
 
 Each local runner builds in its own GUID directory under ignored `test\test_tmp` and removes its generated files afterwards, except `RunUnitTests.ps1`, which keeps a CMake build directory per preset under `test\test_tmp\unit`; `test\RunTests.ps1` runs runners concurrently on that basis, so a new runner must not share build or output paths. The lexer-sorting, zoom call-tip and Dlapi runners create hidden Win32 windows; obtain approval before running any of them or an aggregate runner on a shared desktop. `test\RunTests.ps1` skips the first two and runs Dlapi with `-Windowless` unless `-IncludeWindowTests` is passed. CI runs none of the `test\test_harness`, `test\test_regression` or `test\test_unit` runners.
 
-Extraction runners locate functions and source files by text: renaming either, changing an extracted function's return type, or moving it to another file requires updating the runner. Extracted code compiles against the runner's support header, not the source file's includes, so a standard header that extracted code starts using must be added there too; otherwise the error names a missing member, not the header (`TestFileWatcher.ps1` with `TestFileWatcherSupport.h`). Some runners cut one function into segments at marker comments and compile each alone: a local declared in one segment and used in another breaks only the harness build, so check the markers when restructuring such a function (`DialogGrepWin` in `TestDialogs.ps1`, the `GrepWinPrepare.inc` and `GrepWinIni.inc` segments).
+Extraction runners locate functions and source files by text: renaming either, changing an extracted function's return type, or moving it to another file requires updating the runner. Extracted code compiles against the runner's support header, not the source file's includes, so a standard header that extracted code starts using must be added there too; otherwise the error names a missing member, not the header (`TestDialogs.ps1` with `TestNewWindow.cpp`). Some runners cut one function into segments at marker comments and compile each alone: a local declared in one segment and used in another breaks only the harness build, so check the markers when restructuring such a function (`DialogGrepWin` in `TestDialogs.ps1`, the `GrepWinPrepare.inc` and `GrepWinIni.inc` segments).
 
 Per-runner coverage and its limits: [Native test coverage](native-test-coverage.md).

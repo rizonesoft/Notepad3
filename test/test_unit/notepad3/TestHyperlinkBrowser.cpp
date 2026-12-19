@@ -40,8 +40,8 @@ public:
         return HandleHotSpotURLClicked(1, background ? static_cast<HYPERLINK_OPS>(OPEN_WITH_BROWSER | OPEN_BACKGROUND) : OPEN_WITH_BROWSER);
     }
 
-    // Whether the timer that releases the foreground lock was set; it is killed.
-    bool LockReleasePending() const { return KillTimer(main, ID_FGLOCKRELEASETIMER) != FALSE; }
+    // Whether the timer that releases the foreground lock is set.
+    static bool LockReleasePending() { return app.timers.count(ID_FGLOCKRELEASETIMER) != 0; }
 
     std::string url;
 

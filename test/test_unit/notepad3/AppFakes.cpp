@@ -18,6 +18,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 #include <optional>
 #include <utility>
 
@@ -99,10 +100,62 @@ DWORD WINAPI AppGetTempPath(DWORD capacity, LPWSTR buffer)
     return static_cast<DWORD>(app.tempPath.size());
 }
 
-DWORD WINAPI AppWaitForMultipleObjects(DWORD, const HANDLE*, BOOL, DWORD timeout)
+DWORD WINAPI AppWaitForMultipleObjects(DWORD count, const HANDLE* handles, BOOL, DWORD timeout)
 {
     app.waitTimeouts.push_back(timeout);
-    return app.waitResult;
+    return app.onWait ? app.onWait(count, handles, timeout) : app.waitResult;
+}
+
+uintptr_t __cdecl AppBeginThread(void*, unsigned, _beginthreadex_proc_type proc, void* parameter, unsigned, unsigned*)
+{
+    if (app.threadStartFails) { return 0; }
+    app.threads.push_back({ proc, parameter });
+    return reinterpret_cast<uintptr_t>(CreateEventW(nullptr, TRUE, FALSE, nullptr)); // a handle the caller closes
+}
+
+HANDLE WINAPI AppCreateEvent(LPSECURITY_ATTRIBUTES attributes, BOOL manualReset, BOOL initialState, LPCWSTR name)
+{
+    HANDLE const event = static_cast<int>(app.events.size()) + 1 == app.failEventAt ? nullptr :
+        CreateEventW(attributes, manualReset, initialState, name);
+    app.events.push_back(event);
+    return event;
+}
+
+HANDLE WINAPI AppFindFirstChangeNotification(LPCWSTR directory, BOOL, DWORD)
+{
+    app.watchedDirectories.emplace_back(directory);
+    return app.directoryWatchFails ? INVALID_HANDLE_VALUE : CreateEventW(nullptr, FALSE, FALSE, nullptr);
+}
+
+BOOL WINAPI AppFindNextChangeNotification(HANDLE) { return !app.rearmFails; }
+
+BOOL WINAPI AppFindCloseChangeNotification(HANDLE notification) { return CloseHandle(notification); }
+
+UINT_PTR WINAPI AppSetTimer(HWND, UINT_PTR id, UINT interval, TIMERPROC proc)
+{
+    app.timers[id] = { interval, proc };
+    return id;
+}
+
+BOOL WINAPI AppKillTimer(HWND, UINT_PTR id) { return app.timers.erase(id) != 0; }
+
+BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (app.failPosts > 0) {
+        --app.failPosts;
+        return FALSE;
+    }
+    return PostMessageW(hwnd, message, wParam, lParam);
+}
+
+void* operator new(size_t size, std::nothrow_t const&) noexcept
+{
+    if (std::exchange(app.nothrowAllocationFails, false)) { return nullptr; }
+    try {
+        return ::operator new(size);
+    } catch (std::bad_alloc const&) {
+        return nullptr;
+    }
 }
 
 HANDLE AppCreateFilePath(LPCWSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES sa, DWORD disposition, DWORD flags,
@@ -356,7 +409,7 @@ DWORD AppGetKnownFolderText(REFKNOWNFOLDERID folder, std::wstring& output)
     return ERROR_SUCCESS;
 }
 
-DWORD AppQueryAttributesPath(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
+static DWORD QueryAttributes(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
 {
     if (app.queryError != ERROR_SUCCESS) { return app.queryError; }
     if (app.attributes) {
@@ -365,6 +418,13 @@ DWORD AppQueryAttributesPath(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
         return ERROR_SUCCESS;
     }
     return Path_QueryAttributesPath(path, data);
+}
+
+DWORD AppQueryAttributesPath(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
+{
+    DWORD const result = QueryAttributes(path, data);
+    if (app.onQuery) { std::exchange(app.onQuery, nullptr)(); }
+    return result;
 }
 
 bool AppCopyFilePath(LPCWSTR source, LPCWSTR destination, bool failIfExists)

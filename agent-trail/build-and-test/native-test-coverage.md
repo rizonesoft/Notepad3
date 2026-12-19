@@ -23,3 +23,5 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | Notepad3 | Expression parsing, full startup and editor UI |
 | MiniPath | `minipath.cpp`, `Dlapi.cpp`, `Dialogs.cpp` and UI: it compiles MiniPath's `Helpers.cpp` and `Config.cpp` and the shared `src\Config\IniFile.cpp` with faked module and known-folder paths (PathLib's as well), and real INI files, links and `SearchPath` |
 | TinyExpr | See [TinyExpr++ and the Notepad3 interface](../domain/tinyexpr-wrapper.md#test) |
+
+New-window behavior is split: `DialogNewWindow` in the Dialogs suite (`test\test_unit\dialogs\TestLaunch.cpp`), `LaunchNewInstance` in the Notepad3 suite (`test\test_unit\notepad3\TestNewInstance.cpp`), and File > New Window with a selected path or `file:line` only in the GUI test `test\test_gui\new-window-folder-line`.

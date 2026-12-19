@@ -3,8 +3,10 @@
 // and generated value) starts with these defaults, and the product globals are restored after it.
 #include "Fakes.h"
 #include <shellapi.h>
+#include <process.h>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,9 +23,29 @@ struct AppFakes {
     // GetTempPathW's directory, unless it fails with tempPathError.
     std::wstring tempPath;
     DWORD tempPathError = ERROR_SUCCESS;
-    // WaitForMultipleObjects' result, and the timeouts it was given.
+    // WaitForMultipleObjects' result, or onWait's, and the timeouts it was given.
     DWORD waitResult = WAIT_OBJECT_0;
     std::vector<DWORD> waitTimeouts;
+    std::function<DWORD(DWORD count, HANDLE const* handles, DWORD timeout)> onWait;
+    // The threads _beginthreadex was asked to start, which do not run; it fails if threadStartFails.
+    struct Thread { _beginthreadex_proc_type proc; void* parameter; };
+    std::vector<Thread> threads;
+    bool threadStartFails = false;
+    // The events CreateEvent made; the one at failEventAt, counted from 1, fails.
+    std::vector<HANDLE> events;
+    int failEventAt = 0;
+    // The directories FindFirstChangeNotificationW watches, each with an unsignalled event; it fails if
+    // directoryWatchFails, FindNextChangeNotification if rearmFails.
+    std::vector<std::wstring> watchedDirectories;
+    bool directoryWatchFails = false;
+    bool rearmFails = false;
+    // The timers set and not killed, by ID; none runs.
+    struct Timer { UINT interval; TIMERPROC proc; };
+    std::map<UINT_PTR, Timer> timers;
+    // The next failPosts PostMessage calls fail; the others post.
+    int failPosts = 0;
+    // The next nothrow allocation of the program fails.
+    bool nothrowAllocationFails = false;
     // Path_CreateFilePath fails with createError, else it creates the file.
     DWORD createError = ERROR_SUCCESS;
     // EditSaveFile's calls; it fails with saveError, and onSave runs during it.
@@ -75,10 +97,12 @@ struct AppFakes {
     // the drop and records how many errors were reported by then.
     std::optional<UINT> failDropReadAt;
     std::vector<size_t> dropFinishes;
-    // Path_QueryAttributesPath fails with queryError, or reports attributes without looking; Path_CopyFilePath fails
-    // with copyError; Path_ListFilesText lists the files and fails with listError.
+    // Path_QueryAttributesPath fails with queryError, or reports attributes without looking; onQuery runs once, after
+    // the next query. Path_CopyFilePath fails with copyError; Path_ListFilesText lists the files and fails with
+    // listError.
     DWORD queryError = ERROR_SUCCESS;
     std::optional<DWORD> attributes;
+    std::function<void()> onQuery;
     DWORD copyError = ERROR_SUCCESS;
     DWORD listError = ERROR_SUCCESS;
     // The local application data folder, unless its lookup fails with knownFolderError.
