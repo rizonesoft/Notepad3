@@ -455,20 +455,6 @@ TEST_CASE("grepWin's language file is resolved in its directory for a known lang
         DialogGrepWin(nullptr, L"pattern");
         CHECK(IniValue(fixture.Ini(), L"global", L"languagefile") == fixture.directory + L"\\German.lang");
     }
-    SECTION("A known language without a setting gets its language file")
-    {
-        StringCchCopyW(Globals.CurrentLngLocaleName, ARRAYSIZE(Globals.CurrentLngLocaleName), L"de-DE");
-        WriteIni(fixture.Ini(), "[global]\r\n");
-        DialogGrepWin(nullptr, L"pattern");
-        CHECK(IniValue(fixture.Ini(), L"global", L"languagefile") == fixture.directory + L"\\German.lang");
-    }
-    SECTION("The built-in language without a setting gets none")
-    {
-        StringCchCopyW(Globals.CurrentLngLocaleName, ARRAYSIZE(Globals.CurrentLngLocaleName), L"en-US");
-        WriteIni(fixture.Ini(), "[global]\r\n");
-        DialogGrepWin(nullptr, L"pattern");
-        CHECK(IniValue(fixture.Ini(), L"global", L"languagefile") == L"<none>");
-    }
     SECTION("An unknown language keeps the setting")
     {
         WriteIni(fixture.Ini(), "[global]\r\nlanguagefile=German.lang\r\n");

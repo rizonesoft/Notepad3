@@ -534,15 +534,6 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] File > Open and Save As list their file type filters; choosing one filters the view.
 - [ ] Recent Files: entries show their file icons, a shortcut shows the link overlay, a hidden file is faded unless fading is off.
 
-## Catch2-port defects: directory filter, bitmap buttons, grepWin language
-
-- [ ] With the UI language German and no `languagefile` in `grepwin.ini`: Search in Files opens grepWin in German, and `grepwin.ini` has `languagefile=<grepWin dir>\German.lang` (grepWin Portable: `<dir>\App\GrepWin\German.lang`).
-- [ ] With the UI language English (US): `grepwin.ini` gets no `languagefile` key and grepWin is in English.
-- [ ] Open With and Favorites with a filter (for example `*.txt`): matching files and all folders are listed, as before.
-- [ ] MiniPath with a filter (for example `*.txt`) and with an exclude filter (`minipath.exe /m -*.txt`): matching files and all folders are listed, as before.
-- [ ] Open With and Favorites: open and close each dialog twice; the browse button's icon shows each time.
-- [ ] MiniPath: open and close the Options dialog's Programs page (quick view and favorites browse buttons), Filter, Copy/Move and Run dialogs twice each; every browse button's icon shows each time.
-
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

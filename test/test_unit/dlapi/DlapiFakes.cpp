@@ -2,7 +2,6 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <commctrl.h>
-#include <cstring>
 
 DlapiFakes dlapi;
 
@@ -102,15 +101,6 @@ HRESULT WINAPI DlapiStrRetToBuf(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR buff
         return E_FAIL;
     }
     return StrRetToBufW(value, pidl, buffer, count);
-}
-
-HRESULT WINAPI DlapiGetDataFromIDList(IShellFolder* folder, PCUITEMID_CHILD pidl, int format, void* data, int size)
-{
-    if (dlapi.failFindData) {
-        std::memset(data, 0xFF, static_cast<size_t>(size));
-        return E_FAIL;
-    }
-    return SHGetDataFromIDListW(folder, pidl, format, data, size);
 }
 
 DWORD_PTR WINAPI DlapiGetFileInfo(LPCWSTR path, DWORD attributes, SHFILEINFOW* info, UINT size, UINT flags)
