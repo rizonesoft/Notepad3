@@ -1,7 +1,7 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
 // Run and recent-files dialogs, the clipboard, the tray icon and foreground windows go to AppFakes.cpp; its file
-// reservations, allocations, reallocations, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
+// reservations, allocations, reallocations, path conversions, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
 // folders can be made to fail there, and its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
@@ -68,6 +68,10 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define Path_CopyFilePath AppCopyFilePath
 #define Path_ListFilesText AppListFilesText
 #define OpenFileDlg AppOpenFileDlg
+#define FileOpenDlg AppFileOpenDlg
+#define Path_CanonicalizeText AppCanonicalizeText
+#define Path_RelativeToAppText AppRelativeToAppText
+#define Path_AbsoluteFromAppText AppAbsoluteFromAppText
 #define FileMRUDlg AppFileMRUDlg
 #define DialogNewWindow AppDialogNewWindow
 #define RunDlg AppRunDlg

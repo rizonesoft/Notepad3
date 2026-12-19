@@ -12,9 +12,9 @@ pwsh -NoProfile -File "$regression\TestCreateDirectory.ps1"
 pwsh -NoProfile -File "$regression\TestZoomTooltipPosition.ps1"
 pwsh -NoProfile -File "$tests\TestWebTemplates.ps1"
 # Run selected runners or suites in parallel; see test\README.md for the options.
-pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestNotepad3 -Architecture x86,x64
+pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestFileWatcher -Architecture x86,x64
 # Before a string or buffer change is done, rerun its runners with AddressSanitizer: it catches reads past a terminator that a plain build passes.
-pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestNotepad3 -Architecture x86,x64 -Sanitize
+pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestFileWatcher -Architecture x86,x64 -Sanitize
 # Run all tests of a folder sequentially, or choose an individual runner and architecture.
 pwsh -NoProfile -File "$tests\RunModuleTests.ps1"
 pwsh -NoProfile -File "$regression\RunRegressionTests.ps1"

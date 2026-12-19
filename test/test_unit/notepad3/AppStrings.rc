@@ -15,4 +15,13 @@ BEGIN
     IDS_MUI_ERR_SAVEFILE "Not saved %s"
     IDS_MUI_ASK_CREATE "Create %s"
     IDS_MUI_ERR_LOADFILE "Not loaded %s"
+    IDS_MUI_FILTER_BITMAP "Bitmap|*.bmp|"
+    IDS_MUI_ERR_BITMAP "Unsuitable %s %i %i %i"
 END
+
+IDR_MAINWNDTB     BITMAP "../../../res/Toolbar.bmp"
+IDR_MAINWNDTBHOT  BITMAP "../../../res/ToolbarHot.bmp"
+IDR_MAINWNDTBDIS  BITMAP "../../../res/ToolbarDisabled.bmp"
+IDR_MAINWNDTB2    BITMAP "../../../res/Toolbar2.bmp"
+IDR_MAINWNDTB2HOT BITMAP "../../../res/Toolbar2Hot.bmp"
+IDR_MAINWNDTB2DIS BITMAP "../../../res/Toolbar2Disabled.bmp"

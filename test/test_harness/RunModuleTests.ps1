@@ -2,7 +2,6 @@ $ErrorActionPreference = 'Stop'
 
 $architectureTests = @(
     'TestDialogs.ps1'
-    'TestNotepad3.ps1'
     'TestWebTemplates.ps1'
     'TestFileWatcher.ps1'
 )

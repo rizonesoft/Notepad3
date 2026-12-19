@@ -329,6 +329,27 @@ bool AppOpenFileDlg(HWND, std::wstring& filePath, LPCWSTR initialDir)
     return true;
 }
 
+bool AppFileOpenDlg(HWND hwnd, std::wstring& filePath, LPCWSTR initialDir, LPCWSTR, LPCWSTR, DWORD)
+{
+    REQUIRE(initialDir);
+    return AppOpenFileDlg(hwnd, filePath, initialDir);
+}
+
+DWORD AppCanonicalizeText(std::wstring& path, LPCWSTR base)
+{
+    return app.canonicalizeError != ERROR_SUCCESS ? app.canonicalizeError : Path_CanonicalizeText(path, base);
+}
+
+DWORD AppRelativeToAppText(std::wstring& path, bool sourceIsFile, bool unexpandEnv, bool unexpandMyDocs)
+{
+    return app.relativeError != ERROR_SUCCESS ? app.relativeError : Path_RelativeToAppText(path, sourceIsFile, unexpandEnv, unexpandMyDocs);
+}
+
+DWORD AppAbsoluteFromAppText(std::wstring& path, bool expand)
+{
+    return app.absoluteError != ERROR_SUCCESS ? app.absoluteError : Path_AbsoluteFromAppText(path, expand);
+}
+
 bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool) // const as in Edit.h: MSVC mangles it
 {
     app.loads.emplace_back(path);

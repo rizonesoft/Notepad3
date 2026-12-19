@@ -30,6 +30,9 @@ that checks what the product posts sets it to a message-only window and reads it
 `PeekMessage`, as `notepad3\TestEditNotifications.cpp` does.
 A fake that replaces a product function copies its parameters' top-level `const` from the
 product header: MSVC mangles it, and the link fails (LNK2019).
+In `notepad3_app_tests` only `Notepad3.cpp`'s calls reach the fakes; the other product files call
+the real functions, so `IniFile.cpp` reading a missing INI opens its real error dialog, which
+crashes without a template: a test reads an INI only once it exists.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
 per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`

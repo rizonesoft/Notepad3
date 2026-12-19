@@ -81,8 +81,12 @@ struct AppFakes {
     // The Save dialogs' initial directories; a dialog chooses saveAs, or is cancelled without one.
     std::vector<std::wstring> saveDialogs;
     std::optional<std::wstring> saveAs;
-    // The Open dialog chooses openChoice, or is cancelled without one.
+    // The Open dialogs, also of a bitmap, choose openChoice, or are cancelled without one.
     std::optional<std::wstring> openChoice;
+    // Path_CanonicalizeText, Path_RelativeToAppText and Path_AbsoluteFromAppText fail with these.
+    DWORD canonicalizeError = ERROR_SUCCESS;
+    DWORD relativeError = ERROR_SUCCESS;
+    DWORD absoluteError = ERROR_SUCCESS;
     // EditLoadFile's paths and flags; a load fails with loadFails, after onLoad set its status.
     std::vector<std::wstring> loads;
     std::vector<FileLoadFlags> loadFlags;

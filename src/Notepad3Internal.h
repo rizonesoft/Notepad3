@@ -1,7 +1,7 @@
 // encoding: UTF-8
 // Notepad3.cpp's TinyExpr formatting, elevation state, startup arguments, instance lookup, file URL tooltips, file
-// watch state, dropped files, save directories, edit failures, the selection buffer and the recovery directory, with
-// external linkage for the unit tests.
+// watch state, dropped files, save directories, edit failures, the selection buffer, the recovery directory and the
+// toolbar bitmaps, with external linkage for the unit tests.
 #pragma once
 
 #include "TypeDefs.h"
@@ -105,3 +105,9 @@ extern char* s_SelectionBuffer;
 
 // Where FatalTerminateHandler's recovery copy goes; empty until prepared.
 extern WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH];
+
+// The external toolbar bitmaps, relative to the program directory where possible.
+extern std::wstring g_tchToolbarBitmap;
+extern std::wstring g_tchToolbarBitmapHot;
+extern std::wstring g_tchToolbarBitmapDisabled;
+bool SelectExternalToolBar(HWND hwnd);
