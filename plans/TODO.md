@@ -62,6 +62,25 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - [ ] **(Q2) BUG: Accented vowels typed lowercase with Caps Lock on**
   - Issue: [#5097](https://github.com/rizonesoft/Notepad3/issues/5097)
 
+## Found during the C++ migration
+
+- [ ] **BUG: Swap with an empty selection does nothing** - the `IDM_EDIT_SWAP` handler (`src\Notepad3.cpp`) needs a selection, but the menu item is enabled whenever pasting is possible
+  - Decide: disable the command without a selection, swap at the caret (insert the clipboard, put nothing on it), or accept
+- [ ] **BUG: No error box when the INI folder cannot be created** - `CreateIniFile` (`src\Config\Config.cpp`) returns false without `ReportIniFileError` when `Path_CreateDirectoryExPath` fails (missing drive, a file in the way, access denied)
+  - A redirect to `Z:\missing-drive\Notepad3.ini` shows no box at start; Save Settings Now shows only the generic `IDS_MUI_CREATEINI_FAIL` box
+  - Fix candidate: report the directory failure with the same text and the `HRESULT`'s Win32 code; the redirect stops after one failure, so the box stays single
+- [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
+- [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
+  - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
+- [ ] **PathLib and relaunch quirks** - change only in a batch of their own
+  - `Path_IsValidUNCPath` rejects a bare `\\server\share`
+  - `RelaunchMultiInst` ignores the results of `CreateProcessW`
+- [ ] **MiniPath: share the directory-list code with Notepad3** - MiniPath's `Dlapi.cpp` keeps its own copies of 17 of Notepad3's `DirList_*` and `IL_*` functions; diff each pair for divergence before merging
+- [ ] **MiniPath: quick view through [QuickLook](https://github.com/QL-Win/QuickLook)** (requested)
+  - The default viewer `%SystemRoot%\System32\Viewers\Quikview.exe` (`SystemQuickviewPath`, `minipath\src\Helpers.cpp`) does not exist on Windows 11, so `IDM_FILE_QUICKVIEW` stays disabled unless `Quikview.exe`/`QuikviewParams` (`minipath\src\Config.cpp`) are set
+  - Decide: QuickLook as the default when installed (found through the setting only, or by probing its install location), or only documented as a value of the setting; bundling or downloading it is a new dependency
+  - Check QuickLook's command-line contract (`QuickLook.exe <path>`, behavior when not running) in its README or source first; also look at the two flags `bHasQuickview` (`minipath.cpp`) and `Settings.bHasQuickview` (`Config.cpp`)
+
 ## Testing and GitHub Actions
 
 - [ ] **Run the Catch2 unit tests in CI** - today CI builds and runs only the GUI `ci-smoke` test, so a broken or skipped unit test goes unnoticed
@@ -72,6 +91,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
   - List it under the focused checks in AGENTS.md and run it on pull requests next to the docs check (`.github/workflows/docs.yml`)
   - Limit: it sees that tests changed, not that they test anything; spot-check by breaking the product code in review
+- [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
 - [ ] **(Q1) Debug Build** - Catch debug-only assertions
 - [ ] **(Q1) PR Labeler** - Auto-label PRs based on files changed
@@ -358,6 +378,10 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Issue: [#4240](https://github.com/rizonesoft/Notepad3/issues/4240)
 
 ### Won't change
+
+- ❌ **Elevated relaunch strips an unquoted `/u` or `-u`** - `RelaunchElevated` removes `/u` and `-u` and the INI option (`f`, `f0`, `fo`, `fx` after any run of `/` and `-`) as unquoted whole arguments (`_StripElevationArgument`), so `notes -u draft.txt` loses its `-u`; quoting the name avoids it
+  - Also accepted: `ExtractFirstArgument` and `_StripElevationArgument` read a backslash before a quote as an escaped quote, as `CommandLineToArgvW` does; producers quote through `Path_AppendQuotedSpaces`, which emits no backslash before a closing quote
+  - A fix would filter only before the parser's file list or mirror the switch rules of `ParseCmdLnOption`
 
 - ❌ **(Q3) Windows Spell Checker** - Spellcheck via Windows API
   - Issue: [#5157](https://github.com/rizonesoft/Notepad3/issues/5157)
