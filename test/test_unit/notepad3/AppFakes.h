@@ -50,9 +50,30 @@ struct AppFakes {
     // The top-level windows EnumWindows walks, and how often it was called.
     std::vector<HWND> windows;
     int windowEnumerations = 0;
+    // Runs once, when the file-name control of an InstanceWindows instance is next read.
+    std::function<void()> onFileNameRead;
     // PathCreateFromUrlW fails, or fills its whole buffer without a terminator.
     bool failUrlConversion = false;
     bool unterminatedUrlConversion = false;
+    // DragQueryFileW reads a real drop, except the name at failDropReadAt, which it copies none of. DragFinish frees
+    // the drop and records how many errors were reported by then.
+    std::optional<UINT> failDropReadAt;
+    std::vector<size_t> dropFinishes;
+    // Path_QueryAttributesPath fails with queryError, or reports attributes without looking; Path_CopyFilePath fails
+    // with copyError; Path_ListFilesText lists the files and fails with listError.
+    DWORD queryError = ERROR_SUCCESS;
+    std::optional<DWORD> attributes;
+    DWORD copyError = ERROR_SUCCESS;
+    DWORD listError = ERROR_SUCCESS;
+    // The local application data folder, unless its lookup fails with knownFolderError.
+    std::optional<std::wstring> localAppData;
+    DWORD knownFolderError = ERROR_SUCCESS;
+    // The files of new windows, which succeed unless newWindowFails; the Open dialogs' directories, which are
+    // cancelled; the windows brought to the foreground.
+    std::vector<std::wstring> newWindows;
+    bool newWindowFails = false;
+    std::vector<std::wstring> openDialogs;
+    std::vector<HWND> foregroundWindows;
     // The data of every WM_COPYDATA message, which is not sent.
     std::vector<std::vector<BYTE>> copyData;
     int diagnostics = 0;
@@ -76,4 +97,20 @@ public:
     TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
 
     std::filesystem::path const path;
+};
+
+// Other instances as hidden windows of the main window class, each with its file in the file-name control;
+// EnumWindows walks only these.
+class InstanceWindows {
+public:
+    InstanceWindows();
+    ~InstanceWindows();
+    InstanceWindows(const InstanceWindows&) = delete;
+    InstanceWindows& operator=(const InstanceWindows&) = delete;
+
+    // An instance holding a file; without one it has no file-name control.
+    HWND Instance(std::wstring const& file, bool withFileName = true);
+
+private:
+    std::wstring const previousClass;
 };

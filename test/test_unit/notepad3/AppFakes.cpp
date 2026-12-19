@@ -3,6 +3,8 @@
 #include "AppFakes.h"
 #include "Dialogs.h"
 #include "MuiLanguage.h"
+#include "Notepad3.h"
+#include "Notepad3Internal.h"
 #include "PathLib.h"
 #include "Scintilla.h"
 #include "ILexer.h"
@@ -10,12 +12,14 @@
 #include "SciCall.h"
 #include "DarkMode/DarkMode.h"
 #include <catch_amalgamated.hpp>
+#include <shlobj.h>
 #include <shlwapi.h>
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <utility>
 
 AppFakes app;
 
@@ -256,6 +260,116 @@ BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context)
         if (!callback(hwnd, context)) { return FALSE; }
     }
     return TRUE;
+}
+
+UINT WINAPI AppDragQueryFile(HDROP drop, UINT index, LPWSTR file, UINT capacity)
+{
+    if (file && app.failDropReadAt == index) { return 0; }
+    return DragQueryFileW(drop, index, file, capacity);
+}
+
+void WINAPI AppDragFinish(HDROP drop)
+{
+    app.dropFinishes.push_back(app.errors.size());
+    DragFinish(drop);
+}
+
+BOOL WINAPI AppSetForegroundWindow(HWND hwnd)
+{
+    app.foregroundWindows.push_back(hwnd);
+    return TRUE;
+}
+
+DWORD AppGetKnownFolderText(REFKNOWNFOLDERID folder, std::wstring& output)
+{
+    if (folder != FOLDERID_LocalAppData || (!app.localAppData && app.knownFolderError == ERROR_SUCCESS)) {
+        return Path_GetKnownFolderText(folder, output);
+    }
+    if (app.knownFolderError != ERROR_SUCCESS) { return app.knownFolderError; }
+    output = *app.localAppData;
+    return ERROR_SUCCESS;
+}
+
+DWORD AppQueryAttributesPath(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data)
+{
+    if (app.queryError != ERROR_SUCCESS) { return app.queryError; }
+    if (app.attributes) {
+        *data = {};
+        data->dwFileAttributes = *app.attributes;
+        return ERROR_SUCCESS;
+    }
+    return Path_QueryAttributesPath(path, data);
+}
+
+bool AppCopyFilePath(LPCWSTR source, LPCWSTR destination, bool failIfExists)
+{
+    if (app.copyError != ERROR_SUCCESS) {
+        SetLastError(app.copyError);
+        return false;
+    }
+    return Path_CopyFilePath(source, destination, failIfExists);
+}
+
+DWORD AppListFilesText(LPCWSTR directory, std::vector<std::wstring>& names)
+{
+    DWORD const error = Path_ListFilesText(directory, names);
+    return app.listError != ERROR_SUCCESS ? app.listError : error;
+}
+
+bool AppOpenFileDlg(HWND, std::wstring&, LPCWSTR initialDir)
+{
+    app.openDialogs.emplace_back(initialDir ? initialDir : L"");
+    return false;
+}
+
+bool AppDialogNewWindow(HWND, bool, LPCWSTR filePath, WININFO*)
+{
+    app.newWindows.emplace_back(filePath ? filePath : L"");
+    return !app.newWindowFails;
+}
+
+namespace {
+
+WCHAR const instanceClass[] = L"Notepad3InstanceTest";
+WCHAR const fileNameClass[] = L"Notepad3InstanceTestFileName";
+
+LRESULT CALLBACK FileNameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    if (message == WM_GETTEXT && app.onFileNameRead) {
+        std::exchange(app.onFileNameRead, nullptr)();
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+}
+
+InstanceWindows::InstanceWindows() : previousClass(s_wchWndClass)
+{
+    WNDCLASSW instance{ 0, DefWindowProcW, 0, 0, GetModuleHandleW(nullptr), nullptr, nullptr, nullptr, nullptr, instanceClass };
+    WNDCLASSW fileName{ 0, FileNameProc, 0, 0, GetModuleHandleW(nullptr), nullptr, nullptr, nullptr, nullptr, fileNameClass };
+    REQUIRE(RegisterClassW(&instance));
+    REQUIRE(RegisterClassW(&fileName));
+    REQUIRE(SUCCEEDED(StringCchCopyW(s_wchWndClass, ARRAYSIZE(s_wchWndClass), instanceClass)));
+}
+
+InstanceWindows::~InstanceWindows()
+{
+    for (HWND const hwnd : app.windows) { DestroyWindow(hwnd); }
+    UnregisterClassW(fileNameClass, GetModuleHandleW(nullptr));
+    UnregisterClassW(instanceClass, GetModuleHandleW(nullptr));
+    StringCchCopyW(s_wchWndClass, ARRAYSIZE(s_wchWndClass), previousClass.c_str());
+}
+
+HWND InstanceWindows::Instance(std::wstring const& file, bool withFileName)
+{
+    HWND const hwnd = CreateWindowExW(0, instanceClass, L"", 0, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+    REQUIRE(hwnd);
+    app.windows.push_back(hwnd);
+    if (withFileName) {
+        REQUIRE(CreateWindowExW(0, fileNameClass, file.c_str(), WS_CHILD, 0, 0, 0, 0, hwnd,
+                                reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_FILENAME)), GetModuleHandleW(nullptr), nullptr));
+    }
+    return hwnd;
 }
 
 namespace {

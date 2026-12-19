@@ -23,49 +23,6 @@ try {
     $nativeFlags = "/nologo /utf-8 /O2 /Gy /MT /W4 /WX /DNDEBUG /DD_NP3_WIN10_DARK_MODE /DUNICODE /D_UNICODE $includes"
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $nativeFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj"
     if ($LASTEXITCODE -ne 0) { throw 'PathLib build failed' }
-    $dropFunctions = foreach ($signature in @(
-        'static bool _GetDropSnapshotDir(',
-        'static bool _PathHasPrefixW(', 'static bool _HasLocalAppDataPrefix(', 'static DWORD _IsEphemeralPath(',
-        'static bool _BuildSnapshotPath(', 'static bool _IsDropSnapshotPath(',
-        'static bool _RegisterDropSnapshot(', 'static void _CleanupDropSnapshots(',
-        'LRESULT MsgDropFiles('
-    )) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($signature -eq 'static bool _IsDropSnapshotPath(') {
-            $start = $source.IndexOf($signature, $source.IndexOf('static std::vector<std::wstring> s_dropSnapshots;', [StringComparison]::Ordinal), [StringComparison]::Ordinal)
-        }
-        if ($signature -eq 'static bool _RegisterDropSnapshot(' -or $signature -eq 'static void _CleanupDropSnapshots(') {
-            $start = $source.IndexOf($signature, $source.IndexOf('static std::vector<std::wstring> s_dropSnapshots;', [StringComparison]::Ordinal), [StringComparison]::Ordinal)
-        }
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    # The definition follows a forward declaration; MsgDropFiles keeps the harness's no-op prune.
-    $pruneStart = $source.LastIndexOf('static void _PruneOldDropSnapshots(', [StringComparison]::Ordinal)
-    $pruneBody = $source.IndexOf('{', $pruneStart)
-    $pruneEnd = [regex]::Match($source.Substring($pruneBody), '(?m)^}')
-    if ($pruneStart -lt 0 -or !$pruneEnd.Success) { throw 'Missing snapshot pruning' }
-    $prune = $source.Substring($pruneStart, $pruneBody + $pruneEnd.Index + 1 - $pruneStart).Replace('static void _PruneOldDropSnapshots(', 'static void TestRealPrune(')
-    $dropStateStart = $source.IndexOf('struct DropEntry {', [StringComparison]::Ordinal)
-    $dropStateEnd = $source.IndexOf('//=============================================================================', $dropStateStart, [StringComparison]::Ordinal)
-    if ($dropStateStart -lt 0 -or $dropStateEnd -lt 0) { throw 'Missing drop preparation state' }
-    Set-Content -LiteralPath (Join-Path $temp 'DropPaths.inc') -Encoding utf8 -Value @(
-        '#define DROP_SNAPSHOT_SUBDIR L"Notepad3\\drops"',
-        ($dropFunctions[0..4] -join "`n"),
-        'static std::vector<std::wstring> s_dropSnapshots;',
-        ($dropFunctions[5..7] -join "`n"),
-        $source.Substring($dropStateStart, $dropStateEnd - $dropStateStart),
-        $dropFunctions[8],
-        $prune
-    )
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $nativeFlags /std:c++20 /EHsc `"$PSScriptRoot\TestDropPaths.cpp`" PathLib.obj /Fe:TestDropPaths.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'Drop path test build failed' }
-    & (Join-Path $temp 'TestDropPaths.exe')
-    if ($LASTEXITCODE -ne 0) { throw "Drop path tests failed: $LASTEXITCODE" }
-
     if ($source.Contains('static void _RememberSaveCopyDirectory(')) {
     $saveCopyFunctions = foreach ($signature in @('static void _PrepareSaveDialogDirectory(', 'static void _RememberSaveCopyDirectory(', 'static DWORD _SetDefaultDirectoryFromFile(')) {
         $start = $source.IndexOf($signature, [StringComparison]::Ordinal)

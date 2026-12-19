@@ -432,10 +432,7 @@ static inline void _SplitUndoTransaction()
 static void _DelayClearCallTip(const LONG64 delay);
 static void _DelaySplitUndoTransaction(const LONG64 delay);
 static void _DelayUpdateVisibleIndicators(const LONG64 delay);
-static void _PruneOldDropSnapshots(DWORD maxAgeSecs);
 static bool _IsDropSnapshotPath(std::wstring_view path, bool* failed = nullptr);
-static bool _RegisterDropSnapshot(LPCWSTR path);
-static void _CleanupDropSnapshots(bool dropAll);
 static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags);
 static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM lParam);
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline);
@@ -608,20 +605,7 @@ struct FileWatchRun {
     DWORD interval;
 };
 
-static struct FileWatchState {
-    SRWLOCK lock;
-    ULONG generation;
-    ULONG baselineVersion;
-    WIN32_FILE_ATTRIBUTE_DATA baseline;
-    bool hasBaseline;
-    WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
-    bool hasSeen;
-    bool changed; // set until the change is handled (reload, save, new file)
-    bool deleted;
-    bool notified; // the current change or deletion is posted
-    bool uiPolling;
-    FileWatchRun* run;
-} s_fileWatch = { SRWLOCK_INIT };
+FileWatchState s_fileWatch = { SRWLOCK_INIT };
 
 static inline bool IsFileChangedFlagSet() {
     AcquireSRWLockShared(&s_fileWatch.lock);
@@ -4349,7 +4333,7 @@ static bool _IsProcessAlive(DWORD pid)
     return ok && (exitCode == STILL_ACTIVE);
 }
 
-static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
+void _PruneOldDropSnapshots(DWORD maxAgeSecs)
 {
     std::wstring directory;
     std::vector<std::wstring> files;
@@ -4415,7 +4399,7 @@ static void _PruneOldDropSnapshots(DWORD maxAgeSecs)
 //  Snapshots handed off to spawned child instances are NOT registered by the
 //  spawner — the child registers its own when it sees a snapshot-dir CLI arg.
 //
-static std::vector<std::wstring> s_dropSnapshots;
+std::vector<std::wstring> s_dropSnapshots;
 
 static bool _IsDropSnapshotPath(std::wstring_view const path, bool* failed)
 {
@@ -4431,7 +4415,7 @@ static bool _IsDropSnapshotPath(std::wstring_view const path, bool* failed)
     return false;
 }
 
-static bool _RegisterDropSnapshot(LPCWSTR path)
+bool _RegisterDropSnapshot(LPCWSTR path)
 {
     bool failed = false;
     if (!_IsDropSnapshotPath(path, &failed)) {
@@ -4451,7 +4435,7 @@ static bool _RegisterDropSnapshot(LPCWSTR path)
 //                      orphans after each MsgDropFiles dispatch).
 //   dropAll = true   → drop everything (called from _CleanUpResources at
 //                      process exit).
-static void _CleanupDropSnapshots(bool dropAll)
+void _CleanupDropSnapshots(bool dropAll)
 {
     size_t i = 0;
     while (i < s_dropSnapshots.size()) {
@@ -4502,16 +4486,7 @@ static LRESULT _OnDropOneFile(HWND hwnd, LPCWSTR filePath, WININFO* wi)
     return FALSE;
 }
 
-struct DropEntry {
-    std::wstring orig;
-    std::wstring eff;
-    bool isDir = false;
-    bool isOk = false;
-    bool snapshot = false;
-    DWORD error = ERROR_SUCCESS;
-};
-
-static DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry)
+DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry)
 {
     UINT const length = DragQueryFileW(drop, index, nullptr, 0);
     if (!length) { return ERROR_INVALID_DATA; }

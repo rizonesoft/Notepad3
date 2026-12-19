@@ -5,67 +5,14 @@
 #include <catch_amalgamated.hpp>
 #include <wininet.h>
 #include <fstream>
-#include <functional>
 #include <string>
-#include <utility>
-#include <vector>
 
 namespace {
 
-WCHAR const instanceClass[] = L"Notepad3LookupTest";
-WCHAR const fileNameClass[] = L"Notepad3LookupTestFileName";
-
-// Runs once, when a file-name control is next read.
-std::function<void()> onRead;
-
-LRESULT CALLBACK FileNameProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    if (message == WM_GETTEXT && onRead) {
-        std::exchange(onRead, nullptr)();
-    }
-    return DefWindowProcW(hwnd, message, wParam, lParam);
-}
-
-// Other instances as hidden windows of the main window class, each with its file in the file-name control;
-// EnumWindows walks only these.
-class InstanceFixture {
+class InstanceFixture : public InstanceWindows {
 public:
-    InstanceFixture() : previousClass(s_wchWndClass)
-    {
-        WNDCLASSW instance{ 0, DefWindowProcW, 0, 0, GetModuleHandleW(nullptr), nullptr, nullptr, nullptr, nullptr, instanceClass };
-        WNDCLASSW fileName{ 0, FileNameProc, 0, 0, GetModuleHandleW(nullptr), nullptr, nullptr, nullptr, nullptr, fileNameClass };
-        REQUIRE(RegisterClassW(&instance));
-        REQUIRE(RegisterClassW(&fileName));
-        REQUIRE(SUCCEEDED(StringCchCopyW(s_wchWndClass, ARRAYSIZE(s_wchWndClass), instanceClass)));
-        Paths.WorkingDirectory = L"C:\\lookup";
-    }
-    ~InstanceFixture()
-    {
-        for (HWND const hwnd : app.windows) { DestroyWindow(hwnd); }
-        UnregisterClassW(fileNameClass, GetModuleHandleW(nullptr));
-        UnregisterClassW(instanceClass, GetModuleHandleW(nullptr));
-        StringCchCopyW(s_wchWndClass, ARRAYSIZE(s_wchWndClass), previousClass.c_str());
-        onRead = nullptr;
-        s_argFilePath.clear();
-    }
-    InstanceFixture(const InstanceFixture&) = delete;
-    InstanceFixture& operator=(const InstanceFixture&) = delete;
-
-    // An instance holding a file; without one it has no file-name control.
-    HWND Instance(std::wstring const& file, bool withFileName = true)
-    {
-        HWND const hwnd = CreateWindowExW(0, instanceClass, L"", 0, 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
-        REQUIRE(hwnd);
-        app.windows.push_back(hwnd);
-        if (withFileName) {
-            REQUIRE(CreateWindowExW(0, fileNameClass, file.c_str(), WS_CHILD, 0, 0, 0, 0, hwnd,
-                                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_FILENAME)), GetModuleHandleW(nullptr), nullptr));
-        }
-        return hwnd;
-    }
-
-private:
-    std::wstring const previousClass;
+    InstanceFixture() { Paths.WorkingDirectory = L"C:\\lookup"; }
+    ~InstanceFixture() { s_argFilePath.clear(); }
 };
 
 }
@@ -143,7 +90,7 @@ TEST_CASE("A lookup made while another one reads an instance finds its own insta
     HWND const outer = fixture.Instance(L"C:\\lookup\\outer.txt");
     HWND nested = nullptr;
     InstanceLookupResult nestedResult = InstanceLookupResult::Failed;
-    onRead = [&] { nestedResult = FindOtherInstance(&nested, L"C:\\lookup\\inner.txt"); };
+    app.onFileNameRead = [&] { nestedResult = FindOtherInstance(&nested, L"C:\\lookup\\inner.txt"); };
     HWND found = nullptr;
     CHECK(FindOtherInstance(&found, L"C:\\lookup\\outer.txt") == InstanceLookupResult::Found);
     CHECK(found == outer);

@@ -1,12 +1,14 @@
 // encoding: UTF-8
-// Notepad3.cpp's TinyExpr formatting, elevation state, startup arguments, instance lookup and file URL tooltips, with
-// external linkage for the unit tests.
+// Notepad3.cpp's TinyExpr formatting, elevation state, startup arguments, instance lookup, file URL tooltips, file
+// watch state and dropped files, with external linkage for the unit tests.
 #pragma once
 
 #include "TypeDefs.h"
 #include "Notepad3.h"
+#include <shellapi.h>
 #include <optional>
 #include <string>
+#include <vector>
 
 // TinyExpr++ output mode (process-local, cycled by double-click on STATUS_TINYEXPR)
 enum TE_OUT_MODE_T {
@@ -54,3 +56,36 @@ InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path);
 
 bool _IsFileUrlForTooltip(const char* url, DocPos length);
 DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output);
+
+// The watched file's state, shared with the watcher thread under the lock.
+struct FileWatchRun;
+struct FileWatchState {
+    SRWLOCK lock;
+    ULONG generation;
+    ULONG baselineVersion;
+    WIN32_FILE_ATTRIBUTE_DATA baseline;
+    bool hasBaseline;
+    WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
+    bool hasSeen;
+    bool changed; // set until the change is handled (reload, save, new file)
+    bool deleted;
+    bool notified; // the current change or deletion is posted
+    bool uiPolling;
+    FileWatchRun* run;
+};
+extern FileWatchState s_fileWatch;
+
+// A dropped file, and the snapshot that stands in for an ephemeral one; the snapshots this instance deletes.
+struct DropEntry {
+    std::wstring orig;
+    std::wstring eff;
+    bool isDir = false;
+    bool isOk = false;
+    bool snapshot = false;
+    DWORD error = ERROR_SUCCESS;
+};
+DWORD _PrepareDropEntry(HDROP drop, UINT index, DropEntry& entry);
+extern std::vector<std::wstring> s_dropSnapshots;
+bool _RegisterDropSnapshot(LPCWSTR path);
+void _CleanupDropSnapshots(bool dropAll);
+void _PruneOldDropSnapshots(DWORD maxAgeSecs);
