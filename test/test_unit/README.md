@@ -1,8 +1,8 @@
 # Catch2 unit tests
 
 C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
-They replace the runners of [`test_harness`](../test_harness/README.md) and
-[`test_regression`](../test_regression/README.md) one by one. CI does not run them.
+They replace the runners of [`test_regression`](../test_regression/README.md) one by
+one. CI does not run them.
 
 `CMakeLists.txt` builds five executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`
@@ -51,7 +51,10 @@ Visual Studio. ctest runs each test case in a process of its own, in the build
 directory, and `RunUnitTests.ps1` runs one per processor in parallel: a test that
 writes files names them per process, and a directory it requires to be new gets a GUID name (`dialogs\TestToolLaunch.cpp`): a
 crashed run leaves its files, and process IDs are reused. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
-crash reports to stderr and ends the process instead of opening a dialog that blocks ctest. State that leaks between suites shows only within one process, so after
+crash reports to stderr and ends the process instead of opening a dialog that blocks ctest. It does not cover
+`FatalTerminateHandler`: a product function that installs it, such as the file watcher's observer, turns a failed
+`REQUIRE` in a test's callback into a message box; catch the failure in the callback, rethrow it after the product
+returns and restore the terminate handler (`Observe` in `notepad3\TestFileWatcher.cpp`). State that leaks between suites shows only within one process, so after
 adding a suite or a fake, also run each executable whole with several `--rng-seed`
 values.
 

@@ -31,6 +31,7 @@ Self-contained implementation plan; written 2026-12-19 in a planning-only sessio
 | E. Try the segment after the last `=` first, fall back to the whole line | Rejected: an invalid segment would silently return a comparison of something else; unpredictable. |
 | F. Apply the boundary to status-bar selection too | Rejected: a selection is explicit; `1+1=2` selected should still show the comparison. |
 | G. Decline (keep #5910 stance) | Rejected by user. |
+| H. A TinyExpr++ compile option or runtime setting | None exists. Vendored 1.2.0 is the latest release (2026-09-13; upstream master checked 2026-12-19). Lone `=` → `te_equal` is unconditional in the tokenizer. Compile options: `TE_FLOAT`, `TE_LONG_DOUBLE`, `TE_BITWISE_OPERATORS`, `TE_BRACKETS_AS_PARENS`, `TE_POW_FROM_RIGHT`, `TE_NO_BOOKKEEPING`, `TE_RAND_SEED`, `TE_RAND_SEED_TIME`, `TE_MAX_DEPTH`; Notepad3 defines none of them. Runtime setters cover only the decimal and list separators, constants, variables/functions and an unknown-symbol resolver. None changes `=`, and all of them are global to every caller. |
 
 ## Implementation
 
@@ -118,6 +119,14 @@ Manual test file `test/test_files/calculation/tiny_expr.cpp`, section 11 (~lines
 ## Follow-up after merge
 
 - Reply on #6127 (user posts): chaining restored by default; use `==` for comparisons in `=?`; status-bar selection unchanged; reference #5910.
+
+## Review angles (checked 2026-12-19)
+
+- **Chaining from formatted results:** `TinyExprToStringA` (`src/Notepad3.cpp` ~835) writes `true`/`false` for logical results, `0x…` or `0b…` in hex/binary output mode, `%.21g` for integers. All of them parse again as a segment: `true`/`false` are built-in functions, hex is native, binary goes through `te_cif_preprocess`. So `1<2=true*2=?` gives `2`, and in hex mode `3=0x3*2=?` gives `0x6`.
+- **Comma-decimal locales:** the list separator becomes `;` and `=` plays no part in it, so the boundary rule doesn't depend on the locale.
+- **`:=` or `=>` written as prose:** the `=` is lone, so the segment starts after it. That is the intended behavior.
+- **Status bar vs. `=?`:** selecting `1+2=3*2` shows `false`, while `=?` on the same text gives `6`. This inconsistency is accepted (a selection is explicit) and must be documented in `TinyExprPP.md`.
+- **Out of scope, report only:** the comment on `~5=?` in `test/test_files/calculation/tiny_expr.cpp` (line ~63) says it "requires TE_BITWISE_OPERATORS", but the tokenizer handles `~` whenever `TE_FLOAT` is not defined. Without `TE_BITWISE_OPERATORS`, a single `&` / `|` is logical AND/OR, yet `te_expression_is_logical` only classifies `&&` / `||`, so `1&1=?` shows `1`, not `true`.
 
 ## Workflow notes
 

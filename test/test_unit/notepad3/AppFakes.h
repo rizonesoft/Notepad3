@@ -135,6 +135,12 @@ struct AppFakes {
     // The recent-files dialogs; one chooses recentChoice, or is cancelled without one.
     int recentDialogs = 0;
     std::optional<std::wstring> recentChoice;
+    // The Favorites dialogs; one chooses favoriteChoice, or is cancelled without one.
+    int favoritesDialogs = 0;
+    std::optional<std::wstring> favoriteChoice;
+    // Path_ResolveShortcutText resolves to shortcutTarget, fails if shortcutFails, else resolves for real.
+    std::optional<std::wstring> shortcutTarget;
+    bool shortcutFails = false;
     // The clipboard texts and the tray icon tips.
     std::vector<std::wstring> clipboard;
     std::vector<std::wstring> trayTips;

@@ -556,6 +556,118 @@ TEST_CASE("Open Recent loads nothing without a choice", "[notepad3][filecommands
     CHECK(app.loads.empty());
 }
 
+TEST_CASE("Open Favorite loads the chosen file, a shortcut's target, or a file chosen in the chosen folder", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+    TemporaryDirectory const folder(L"np3-favorite-");
+    std::vector<std::wstring> browsed;
+    std::vector<std::wstring> loads;
+
+    SECTION("A file")
+    {
+        app.favoriteChoice = L"C:\\Favorites\\example.txt";
+        loads = { L"C:\\Favorites\\example.txt" };
+    }
+    SECTION("A shortcut")
+    {
+        app.favoriteChoice = L"C:\\Favorites\\example.lnk";
+        app.shortcutTarget = L"C:\\work\\target.txt";
+        loads = { L"C:\\work\\target.txt" };
+    }
+    SECTION("A folder")
+    {
+        app.favoriteChoice = folder.path.wstring();
+        app.openChoice = L"C:\\work\\chosen.txt";
+        browsed = { folder.path.wstring() };
+        loads = { L"C:\\work\\chosen.txt" };
+    }
+    SECTION("A folder whose Open dialog is cancelled")
+    {
+        app.favoriteChoice = folder.path.wstring();
+        browsed = { folder.path.wstring() };
+    }
+    CommandFixture::Command(IDM_FILE_OPENFAV);
+    CHECK(app.favoritesDialogs == 1);
+    CHECK(app.openDialogs == browsed);
+    CHECK(app.loads == loads);
+    CHECK(app.errors.empty());
+}
+
+TEST_CASE("Open Favorite reports a shortcut that does not resolve and loads nothing without a choice", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    app.favoriteChoice = L"C:\\Favorites\\example.lnk";
+    int dialogs = 1;
+    size_t errors = 0;
+
+    SECTION("The shortcut does not resolve")
+    {
+        app.shortcutFails = true;
+        errors = 1;
+    }
+    SECTION("The dialog is cancelled") { app.favoriteChoice.reset(); }
+    SECTION("The save question is cancelled")
+    {
+        fixture.dirty = true;
+        app.infoBoxAnswer = IDCANCEL;
+        dialogs = 0;
+    }
+    CommandFixture::Command(IDM_FILE_OPENFAV);
+    CHECK(app.favoritesDialogs == dialogs);
+    CHECK(app.loads.empty());
+    REQUIRE(app.errors.size() == errors);
+    if (errors) {
+        CHECK(app.errors[0].context == L"FavoritesDlg");
+        CHECK(app.errors[0].error == ERROR_GEN_FAILURE);
+    }
+}
+
+TEST_CASE("Saving the settings file offers a relaunch, which closes this window once the new one started", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    HWND const main = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr);
+    REQUIRE(main);
+    Globals.hwndMain = main;
+    Paths.CurrentFile = L"C:\\Settings\\Notepad3.ini";
+    Flags.bSettingsFileSoftLocked = true;
+    fixture.dirty = true;
+    app.onSave = [&fixture](AppFakes::Save const&) { fixture.dirty = false; };
+    app.infoBoxAnswer = IDYES;
+    size_t saves = 1;
+    std::vector<std::wstring> windows = { L"C:\\Settings\\Notepad3.ini" };
+    bool closes = true;
+
+    SECTION("The new window starts") {}
+    SECTION("The new window fails")
+    {
+        app.newWindowFails = true;
+        closes = false;
+    }
+    SECTION("The document is still changed, and its save fails")
+    {
+        app.onSave = [](AppFakes::Save const&) {
+            if (app.saves.size() == 2) { app.saveError = ERROR_DISK_FULL; }
+        };
+        saves = 2;
+        windows.clear();
+        closes = false;
+    }
+    SECTION("The relaunch is declined")
+    {
+        app.infoBoxAnswer = IDNO;
+        windows.clear();
+        closes = false;
+    }
+    CommandFixture::Command(IDM_FILE_SAVE);
+    CHECK(app.saves.size() == saves);
+    CHECK(app.newWindows == windows);
+    MSG msg;
+    CHECK((PeekMessageW(&msg, main, WM_CLOSE, WM_CLOSE, PM_REMOVE) != FALSE) == closes);
+    DestroyWindow(main);
+}
+
 TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecommands]")
 {
     CommandFixture fixture;

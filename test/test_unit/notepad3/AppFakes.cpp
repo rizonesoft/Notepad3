@@ -487,6 +487,22 @@ bool AppFileMRUDlg(HWND, std::wstring& filePath)
     return true;
 }
 
+bool AppFavoritesDlg(HWND, std::wstring& path)
+{
+    ++app.favoritesDialogs;
+    if (!app.favoriteChoice) { return false; }
+    path = *app.favoriteChoice;
+    return true;
+}
+
+bool AppResolveShortcutText(std::wstring& path)
+{
+    if (app.shortcutFails) { return false; }
+    if (!app.shortcutTarget) { return Path_ResolveShortcutText(path); }
+    path = *app.shortcutTarget;
+    return true;
+}
+
 bool AppDialogNewWindow(HWND, bool, LPCWSTR filePath, WININFO*)
 {
     app.newWindows.emplace_back(filePath ? filePath : L"");

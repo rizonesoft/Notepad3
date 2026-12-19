@@ -2,7 +2,7 @@
 
 When to read: Expression evaluation (`=?`, Go To, line numbering), `np3tinyexpr`
 
-Notepad3 callers use the typed interface in `src\tinyexprcpp\np3tinyexpr.h` / `np3tinyexpr.cpp`; they do not include `src\tinyexprcpp\tinyexpr.h` directly. Do not edit the vendored `tinyexpr.cpp` / `tinyexpr.h` to fix Notepad3 behavior; adapt the interface. Library version is recorded in `src\tinyexprcpp\version.txt` and `TINYEXPR_CPP_*_VERSION`.
+Notepad3 callers use the typed interface in `src\tinyexprcpp\np3tinyexpr.h` / `np3tinyexpr.cpp`; they do not include `src\tinyexprcpp\tinyexpr.h` directly. Do not edit the vendored `tinyexpr.cpp` / `tinyexpr.h` to fix Notepad3 behavior; adapt the interface. Library version is recorded in `src\tinyexprcpp\version.txt` and `TINYEXPR_CPP_*_VERSION`. The library is built without `TE_*` compile options: `^` is exponentiation, a single `&` / `|` is logical AND / OR, `~` is bitwise NOT, and a single `=` is always equality (no option or setter changes it).
 
 The typed core returns evaluation value, 1-based error and logical classification together. Its compiled expression is move-only; binding names are copied, but bound values must outlive the compiled expression. Disabling classification avoids work when it is not needed. Core operations report failure without propagating exceptions.
 

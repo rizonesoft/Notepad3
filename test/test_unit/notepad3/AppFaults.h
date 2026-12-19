@@ -1,9 +1,10 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
-// Run and recent-files dialogs, the clipboard, the tray icon, foreground windows and locks, the default browser, timers
-// and started threads go to AppFakes.cpp; its file reservations, allocations, reallocations, path conversions, URL
-// conversions, environment expansions, module lookups, system messages, dropped-file reads, attribute queries, copies,
-// listings, known folders, events, directory change notifications and posted messages can be made to fail there, and
+// Run, recent-files and Favorites dialogs, the clipboard, the tray icon, foreground windows and locks, the default
+// browser, timers and started threads go to AppFakes.cpp; its file reservations, allocations, reallocations, path
+// conversions, URL conversions, environment expansions, module lookups, system messages, dropped-file reads, attribute
+// queries, copies, listings, known folders, shortcut resolutions, events, directory change notifications and posted
+// messages can be made to fail there, and
 // its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
@@ -95,6 +96,8 @@ BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
 #define Path_RelativeToAppText AppRelativeToAppText
 #define Path_AbsoluteFromAppText AppAbsoluteFromAppText
 #define FileMRUDlg AppFileMRUDlg
+#define FavoritesDlg AppFavoritesDlg
+#define Path_ResolveShortcutText AppResolveShortcutText
 #define DialogNewWindow AppDialogNewWindow
 #define RunDlg AppRunDlg
 #define SaveFileDlg AppSaveFileDlg

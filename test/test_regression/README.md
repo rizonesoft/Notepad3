@@ -1,8 +1,7 @@
 # Local regression tests
 
-These tests pin product behavior: directory and tooltip regressions. Module
-characterization tests for refactoring live in
-[`test\test_harness`](../test_harness/README.md). CI does not run either.
+These tests pin product behavior: directory and tooltip regressions. CI does not
+run them.
 They require Windows, PowerShell and Visual C++ build tools.
 Generated harness build files use unique directories under the ignored
 `test\test_tmp` directory and are removed after each run.
