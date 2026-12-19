@@ -1,7 +1,7 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
-// window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save
-// and Run dialogs, the clipboard, the tray icon and foreground windows go to AppFakes.cpp; its file reservations,
-// allocations, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
+// window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
+// Run and recent-files dialogs, the clipboard, the tray icon and foreground windows go to AppFakes.cpp; its file
+// reservations, allocations, reallocations, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
 // folders can be made to fail there, and its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
@@ -19,6 +19,7 @@ BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info);
 DWORD WINAPI AppGetTempPath(DWORD capacity, LPWSTR buffer);
 DWORD WINAPI AppWaitForMultipleObjects(DWORD count, const HANDLE* handles, BOOL all, DWORD timeout);
 LPVOID WINAPI AppHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes);
+LPVOID WINAPI AppHeapReAlloc(HANDLE heap, DWORD flags, LPVOID memory, SIZE_T bytes);
 DWORD WINAPI AppFormatMessage(DWORD flags, LPCVOID source, DWORD id, DWORD language, LPWSTR buffer, DWORD size, va_list* args);
 int WINAPI AppMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type);
 LRESULT WINAPI AppSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
@@ -47,6 +48,7 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define ReAllocMem AppReAllocMem
 #define ReAllocGrowMem AppReAllocGrowMem
 #define HeapAlloc AppHeapAlloc
+#define HeapReAlloc AppHeapReAlloc
 #define MRU_Count AppMRUCount
 #define MRU_Enum AppMRUEnum
 #define DiagLog AppDiagLog
@@ -66,6 +68,7 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define Path_CopyFilePath AppCopyFilePath
 #define Path_ListFilesText AppListFilesText
 #define OpenFileDlg AppOpenFileDlg
+#define FileMRUDlg AppFileMRUDlg
 #define DialogNewWindow AppDialogNewWindow
 #define RunDlg AppRunDlg
 #define SaveFileDlg AppSaveFileDlg

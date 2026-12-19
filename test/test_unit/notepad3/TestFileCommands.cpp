@@ -23,6 +23,7 @@ public:
             case SCI_GETLENGTH: return 5;
             case SCI_POSITIONAFTER: return static_cast<LRESULT>(wParam) + 1;
             case SCI_MARKERNEXT: return -1; // no bookmarks
+            case SCI_SETSAVEPOINT: ++savePoints; return 0;
             default: return 0;
             }
         });
@@ -39,6 +40,7 @@ public:
     static void Command(UINT id) { MsgCommand(nullptr, WM_COMMAND, MAKEWPARAM(id, 0), 0); }
 
     bool dirty = false;
+    int savePoints = 0;
 
 private:
     FILEWATCHING_T const previousWatching;
@@ -394,7 +396,6 @@ TEST_CASE("FileIO loads and saves the given path", "[notepad3][filecommands]")
     CHECK(app.saves[0].path == L"C:\\work\\saved.txt");
 }
 
-// Every load fails: a successful one sets the lexer, which this suite stubs.
 TEST_CASE("FileLoad loads the given file or the one the Open dialog chooses", "[notepad3][filecommands]")
 {
     CommandFixture fixture;
@@ -504,4 +505,140 @@ TEST_CASE("FileLoad offers to create a missing file, not one whose query failed"
         CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\document.txt" });
         CHECK(app.errors.empty());
     }
+}
+
+TEST_CASE("Open Recent loads the chosen file with the detection settings", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    app.recentFiles = { L"C:\\long path\\recent.txt" };
+    app.recentChoice = L"C:\\long path\\recent.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+    unsigned expected = FLF_DontSave;
+
+    SECTION("Detection on") {}
+    SECTION("Detection skipped")
+    {
+        Settings.SkipUnicodeDetection = true;
+        Settings.SkipANSICodePageDetection = true;
+        expected |= FLF_SkipUnicodeDetect | FLF_SkipANSICPDetection;
+    }
+    CommandFixture::Command(IDM_FILE_RECENT);
+    CHECK(app.recentDialogs == 1);
+    CHECK(app.loads == std::vector<std::wstring>{ L"C:\\long path\\recent.txt" });
+    REQUIRE(app.loadFlags.size() == 1);
+    CHECK((static_cast<unsigned>(app.loadFlags[0]) & (FLF_DontSave | FLF_SkipUnicodeDetect | FLF_SkipANSICPDetection)) == expected);
+}
+
+TEST_CASE("Open Recent loads nothing without a choice", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    app.recentFiles = { L"C:\\work\\recent.txt" };
+    app.recentChoice = L"C:\\work\\recent.txt";
+    int dialogs = 0;
+
+    SECTION("No recent files")
+    {
+        app.recentFiles.clear();
+    }
+    SECTION("The save question is cancelled")
+    {
+        fixture.dirty = true;
+        app.infoBoxAnswer = IDCANCEL;
+    }
+    SECTION("The dialog is cancelled")
+    {
+        app.recentChoice.reset();
+        dialogs = 1;
+    }
+    CommandFixture::Command(IDM_FILE_RECENT);
+    CHECK(app.recentDialogs == dialogs);
+    CHECK(app.loads.empty());
+}
+
+TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+    EditFileIOStatus failure = {};
+    bool reported = false;
+    bool outOfMemory = false;
+
+    SECTION("A read error")
+    {
+        reported = true;
+    }
+    SECTION("A failure the size check reported")
+    {
+        failure.bSizeReported = true;
+    }
+    SECTION("A declined unknown extension")
+    {
+        failure.bUnknownExt = true;
+    }
+    SECTION("Out of memory")
+    {
+        failure.bOutOfMemory = true;
+        outOfMemory = true;
+    }
+    app.onLoad = [failure](EditFileIOStatus& status) {
+        status.bSizeReported = failure.bSizeReported;
+        status.bUnknownExt = failure.bUnknownExt;
+        status.bOutOfMemory = failure.bOutOfMemory;
+    };
+    CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
+    CHECK(app.messages.size() == (reported ? 1u : 0u));
+    if (reported) { CHECK(app.messages[0].starts_with(L"Not loaded ")); }
+    CHECK(app.errors.size() == (outOfMemory ? 1u : 0u));
+    if (outOfMemory) {
+        CHECK(app.errors[0].context == L"C:\\work\\next.txt");
+        CHECK(app.errors[0].error == ERROR_NOT_ENOUGH_MEMORY);
+    }
+    CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
+}
+
+TEST_CASE("A failed load that cleared the document detaches it from its file", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+    bool outOfMemory = false;
+
+    SECTION("Out of memory")
+    {
+        outOfMemory = true;
+    }
+    SECTION("After the size check reported it") {}
+    app.onLoad = [outOfMemory](EditFileIOStatus& status) {
+        status.bTextDiscarded = true;
+        status.bOutOfMemory = outOfMemory;
+        status.bSizeReported = !outOfMemory;
+    };
+    CHECK_FALSE(FileLoad(L"C:\\work\\huge.txt", FLF_None, 0, 0));
+    CHECK(Paths.CurrentFile.empty());
+    CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\huge.txt" });
+    CHECK(app.errors.size() == (outOfMemory ? 1u : 0u));
+    CHECK(app.messages.size() == (outOfMemory ? 0u : 1u));
+}
+
+TEST_CASE("Revert reloads the current file and keeps the save state when the reload fails", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\current.txt";
+    app.loadFails = true;
+    CHECK_FALSE(FileRevert(false));
+    CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\current.txt" });
+    CHECK(fixture.savePoints == 0);
+
+    app.loadFails = false;
+    CHECK(FileRevert(false));
+    CHECK(fixture.savePoints == 1);
+
+    Paths.CurrentFile.clear();
+    app.loads.clear();
+    CHECK_FALSE(FileRevert(false));
+    CHECK(app.loads.empty());
 }

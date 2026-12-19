@@ -34,8 +34,9 @@ struct AppFakes {
     bool loadOnlyIni = false;
     int settingsSaves = 0;
     WININFO placement = { 1, 2, 300, 400, false, 100, 96 };
-    // The allocation of Notepad3.cpp that fails, counted from 1; 0 for none.
+    // The allocation of Notepad3.cpp that fails, counted from 1; 0 for none. Its reallocations fail with failReAlloc.
     int failAllocAt = 0;
+    bool failReAlloc = false;
     // The recent files list, and how often it was read.
     std::vector<std::wstring> recentFiles;
     int recentReads = 0;
@@ -82,9 +83,14 @@ struct AppFakes {
     std::optional<std::wstring> saveAs;
     // The Open dialog chooses openChoice, or is cancelled without one.
     std::optional<std::wstring> openChoice;
-    // EditLoadFile's paths; a load fails with loadFails.
+    // EditLoadFile's paths and flags; a load fails with loadFails, after onLoad set its status.
     std::vector<std::wstring> loads;
+    std::vector<FileLoadFlags> loadFlags;
     bool loadFails = false;
+    std::function<void(EditFileIOStatus&)> onLoad;
+    // The recent-files dialogs; one chooses recentChoice, or is cancelled without one.
+    int recentDialogs = 0;
+    std::optional<std::wstring> recentChoice;
     // The clipboard texts and the tray icon tips.
     std::vector<std::wstring> clipboard;
     std::vector<std::wstring> trayTips;

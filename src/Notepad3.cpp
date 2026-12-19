@@ -236,7 +236,7 @@ TE_OUT_MODE_T s_iTinyExprOutMode = TE_OUT_DEC;
 static LPCWSTR const s_pszTinyExprModePrefixW[TE_OUT_MODE_COUNT] = { L"", L"0x", L"0b" };
 static LPCSTR  const s_pszTinyExprModePrefixA[TE_OUT_MODE_COUNT] = {  "",  "0x",  "0b" };
 
-static char*    s_SelectionBuffer = nullptr;
+char*    s_SelectionBuffer = nullptr;
 
 //~static CONST WCHAR *const s_ToolbarWndClassName = L"NP3_TOOLBAR_CLASS";
 
@@ -326,7 +326,7 @@ static inline void SetSaveNeeded(const bool bSetFlagForced)
 //
 //  Recovery copy (FatalTerminateHandler)
 //
-static WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH] = { L'\0' };
+WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH] = { L'\0' };
 
 // Without the directory FatalTerminateHandler offers no recovery copy.
 static void _PrepareRecoveryDirectory(HWND hwnd)
@@ -1368,7 +1368,7 @@ void _ReportEarlyStartupError(DWORD error)
 // Scintilla catches its own exceptions and keeps a sticky failure status: it is reported and cleared, and the
 // document stays saveable (Undo reverts a partial edit). EditLoadFile() reports and clears its own failure.
 // A failure that recurs on every repaint shows one box: the next report waits for an edit or a load (bRearm).
-static void _ReportEditFailure(bool bRearm = false)
+void _ReportEditFailure(bool bRearm)
 {
     static bool s_bReported = false;
     if (bRearm) {

@@ -45,7 +45,7 @@ int Scintilla_AdjustWindowRectForDpi(LPWRECT rect, unsigned long style, unsigned
 {
     return AdjustWindowRectEx(reinterpret_cast<RECT*>(rect), style, FALSE, exStyle);
 }
-ILexer5* LEXILLA_CALL CreateLexer(const char*) { Unexpected(__func__); }
+ILexer5* LEXILLA_CALL CreateLexer(const char*) { return nullptr; }
 extern "C" ptrdiff_t WINAPI RegExFind(const char*, const char*, const bool, int*) { Unexpected(__func__); }
 
 void SetDarkMode(bool) {}
@@ -157,6 +157,11 @@ LPVOID WINAPI AppHeapAlloc(HANDLE heap, DWORD flags, SIZE_T bytes)
 {
     if (app.failAllocAt > 0 && --app.failAllocAt == 0) { return nullptr; }
     return HeapAlloc(heap, flags, bytes);
+}
+
+LPVOID WINAPI AppHeapReAlloc(HANDLE heap, DWORD flags, LPVOID memory, SIZE_T bytes)
+{
+    return app.failReAlloc ? nullptr : HeapReAlloc(heap, flags, memory, bytes);
 }
 
 int AppMRUCount(LPMRULIST) { return static_cast<int>(app.recentFiles.size()); }
@@ -324,10 +329,20 @@ bool AppOpenFileDlg(HWND, std::wstring& filePath, LPCWSTR initialDir)
     return true;
 }
 
-bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const, FileLoadFlags, bool) // const as in Edit.h: MSVC mangles it
+bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool) // const as in Edit.h: MSVC mangles it
 {
     app.loads.emplace_back(path);
+    app.loadFlags.push_back(flags);
+    if (app.onLoad) { app.onLoad(*status); }
     return !app.loadFails;
+}
+
+bool AppFileMRUDlg(HWND, std::wstring& filePath)
+{
+    ++app.recentDialogs;
+    if (!app.recentChoice) { return false; }
+    filePath = *app.recentChoice;
+    return true;
 }
 
 bool AppDialogNewWindow(HWND, bool, LPCWSTR filePath, WININFO*)

@@ -1,9 +1,11 @@
 // encoding: UTF-8
 // Notepad3.cpp's TinyExpr formatting, elevation state, startup arguments, instance lookup, file URL tooltips, file
-// watch state, dropped files and save directories, with external linkage for the unit tests.
+// watch state, dropped files, save directories, edit failures, the selection buffer and the recovery directory, with
+// external linkage for the unit tests.
 #pragma once
 
 #include "TypeDefs.h"
+#include "Helpers.h"
 #include "Notepad3.h"
 #include <shellapi.h>
 #include <optional>
@@ -94,3 +96,12 @@ void _PruneOldDropSnapshots(DWORD maxAgeSecs);
 void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstring& lastCopyDirectory, bool saveCopy);
 void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file);
 DWORD _SetDefaultDirectoryFromFile(std::wstring& target, LPCWSTR source);
+
+// Reports Scintilla's sticky failure status once until rearmed.
+void _ReportEditFailure(bool bRearm = false);
+
+// The selection before an insertion, which a typed quote or bracket encloses.
+extern char* s_SelectionBuffer;
+
+// Where FatalTerminateHandler's recovery copy goes; empty until prepared.
+extern WCHAR s_recoveryDirectory[FATAL_RECOVERY_PATH_CCH];

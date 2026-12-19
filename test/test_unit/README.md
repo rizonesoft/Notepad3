@@ -25,10 +25,11 @@ A Scintilla handler that answers 0 can hang product loops or cut real paths shor
 `SCI_MARKERNEXT` with -1 (`EditGetBookmarkList` loops on 0) and `SCI_POSITIONAFTER` with a
 position past the text (`Sci_GetDocEndPosition` uses it; on 0 `FileSave` treats an untitled
 document as empty), as `notepad3\TestFileCommands.cpp` does.
+`SciCall_PostMsg` and `SciCall_SendMsg` go to `g_hwndEditWindow`, not to the handler: a test
+that checks what the product posts sets it to a message-only window and reads it back with
+`PeekMessage`, as `notepad3\TestEditNotifications.cpp` does.
 A fake that replaces a product function copies its parameters' top-level `const` from the
-product header: MSVC mangles it, and the link fails (LNK2019). In `notepad3_app_tests` a
-successful `FileLoad` or Save As sets the lexer, which reaches the aborting `CreateLexer`
-stub; its tests use a failing load or a Save Copy.
+product header: MSVC mangles it, and the link fails (LNK2019).
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
 per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`
