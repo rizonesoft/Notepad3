@@ -1,5 +1,6 @@
 // encoding: UTF-8
-// Notepad3.cpp's TinyExpr formatting, elevation state and startup arguments, with external linkage for the unit tests.
+// Notepad3.cpp's TinyExpr formatting, elevation state, startup arguments, instance lookup and file URL tooltips, with
+// external linkage for the unit tests.
 #pragma once
 
 #include "TypeDefs.h"
@@ -45,3 +46,11 @@ void _ReportEarlyStartupError(DWORD error);
 LPnp3params _AllocateStartupParams(size_t size, bool report);
 void _SendStartupParams(HWND hwnd, LPCWSTR filePath, bool report);
 LPnp3params _CopyStartupParams(PCOPYDATASTRUCT pcds);
+
+// The main window class, and the other instance whose window holds a file.
+extern WCHAR s_wchWndClass[64];
+enum class InstanceLookupResult { NotFound, Found, Failed };
+InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path);
+
+bool _IsFileUrlForTooltip(const char* url, DocPos length);
+DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output);

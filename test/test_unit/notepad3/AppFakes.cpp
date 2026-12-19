@@ -10,6 +10,8 @@
 #include "SciCall.h"
 #include "DarkMode/DarkMode.h"
 #include <catch_amalgamated.hpp>
+#include <shlwapi.h>
+#include <algorithm>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -212,6 +214,39 @@ BOOL WINAPI AppCreateProcess(LPCWSTR, LPWSTR command, LPSECURITY_ATTRIBUTES, LPS
     info->hProcess = CreateEventW(nullptr, TRUE, TRUE, nullptr);
     info->hThread = CreateEventW(nullptr, TRUE, TRUE, nullptr);
     return TRUE;
+}
+
+namespace {
+
+std::filesystem::path NewTemporaryDirectory(std::wstring const& prefix)
+{
+    GUID guid;
+    REQUIRE(SUCCEEDED(CoCreateGuid(&guid)));
+    WCHAR name[40];
+    REQUIRE(StringFromGUID2(guid, name, ARRAYSIZE(name)) > 0);
+    std::filesystem::path directory = std::filesystem::temp_directory_path() / (prefix + name);
+    REQUIRE(std::filesystem::create_directory(directory));
+    return directory;
+}
+
+}
+
+TemporaryDirectory::TemporaryDirectory(std::wstring const& prefix) : path(NewTemporaryDirectory(prefix)) {}
+
+TemporaryDirectory::~TemporaryDirectory()
+{
+    std::error_code ignored;
+    std::filesystem::remove_all(path, ignored);
+}
+
+HRESULT WINAPI AppPathCreateFromUrl(LPCWSTR url, LPWSTR path, DWORD* length, DWORD flags)
+{
+    if (app.failUrlConversion) { return E_FAIL; }
+    if (app.unterminatedUrlConversion) {
+        std::fill_n(path, *length, L'x');
+        return S_OK;
+    }
+    return PathCreateFromUrlW(url, path, length, flags);
 }
 
 BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context)

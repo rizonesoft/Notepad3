@@ -3,6 +3,7 @@
 // and generated value) starts with these defaults, and the product globals are restored after it.
 #include "Fakes.h"
 #include <shellapi.h>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -49,6 +50,9 @@ struct AppFakes {
     // The top-level windows EnumWindows walks, and how often it was called.
     std::vector<HWND> windows;
     int windowEnumerations = 0;
+    // PathCreateFromUrlW fails, or fills its whole buffer without a terminator.
+    bool failUrlConversion = false;
+    bool unterminatedUrlConversion = false;
     // The data of every WM_COPYDATA message, which is not sent.
     std::vector<std::vector<BYTE>> copyData;
     int diagnostics = 0;
@@ -61,3 +65,15 @@ struct AppFakes {
 };
 
 extern AppFakes app;
+
+// A new directory in the temporary folder, removed with its files: a GUID names it, because a crashed run leaves its
+// directory and process IDs are reused.
+class TemporaryDirectory {
+public:
+    explicit TemporaryDirectory(std::wstring const& prefix);
+    ~TemporaryDirectory();
+    TemporaryDirectory(const TemporaryDirectory&) = delete;
+    TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
+
+    std::filesystem::path const path;
+};

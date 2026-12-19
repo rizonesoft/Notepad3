@@ -193,7 +193,7 @@ static bool      s_flagSaveOnRelaunch = false;
 bool      s_IsThisAnElevatedRelaunch = false;
 static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot);
 
-static WCHAR     s_wchWndClass[64] = { L'\0' };
+WCHAR     s_wchWndClass[64] = { L'\0' };
 
 static HWND      s_hwndEditFrame = nullptr;
 static bool      s_bPasteBoardListening = false;
@@ -1985,8 +1985,6 @@ static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept
 //
 //  _EnumWndProc2 : find other Notepad3 window w/ same file loaded
 //
-enum class InstanceLookupResult { NotFound, Found, Failed };
-
 struct InstanceLookup {
     std::wstring path;
     std::wstring windowPath;
@@ -2032,7 +2030,7 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 }
 
 
-static InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
+InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
 {
     assert(path);
     *phwnd = nullptr;
@@ -9498,13 +9496,13 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 //
 static DocPos prevCaretPosition = -1;
 
-static bool _IsFileUrlForTooltip(const char* url, DocPos length)
+bool _IsFileUrlForTooltip(const char* url, DocPos length)
 {
     return url && length >= 5 && StrEqualsAsciiI(std::string_view(url, 5), "file:");
 }
 
 // Leaves output unchanged on failure.
-static DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output)
+DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output)
 {
     if (!url || length <= 0 || length > INT_MAX) { return ERROR_INVALID_DATA; }
 

@@ -19,73 +19,10 @@ try {
     if (!$vs) { throw 'Visual C++ build tools not found' }
     $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars$($Architecture.Replace('x86', '32').Replace('x64', '64')).bat"
 
-    $helperSource = Get-Content -LiteralPath (Join-Path $root 'src\Helpers.cpp') -Raw
     $includes = "/I`"$root\src`" /I`"$PSScriptRoot`" /I`"$temp`" /I`"$root\scintilla\include`" /I`"$root\lexilla`" /I`"$root\lexilla\include`""
     $nativeFlags = "/nologo /utf-8 /O2 /Gy /MT /W4 /WX /DNDEBUG /DD_NP3_WIN10_DARK_MODE /DUNICODE /D_UNICODE $includes"
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /c $nativeFlags /std:c++20 /EHa `"$root\src\PathLib.cpp`" /Fo:PathLib.obj"
     if ($LASTEXITCODE -ne 0) { throw 'PathLib build failed' }
-    $splitFunctions = foreach ($signature in @('static inline bool _IsAllDigitsW(', 'static inline int _ParseLineNumberW(', 'bool SplitFilePathLineNum(')) {
-        $start = $helperSource.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $helperSource.IndexOf('{', $start)
-        $end = [regex]::Match($helperSource.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $helperSource.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    $fileUrlFunctions = foreach ($signature in @('static bool _IsFileUrlForTooltip(', 'static DWORD _PrepareFileUrlTooltip(')) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if ($start -lt 0 -or !$end.Success) { throw "Missing $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    $fileUrlStart = $source.IndexOf('                if (_IsFileUrlForTooltip(pUrlBegin, length)) {', [StringComparison]::Ordinal)
-    $fileUrlEnd = $source.IndexOf('                } else { // Web URL', $fileUrlStart, [StringComparison]::Ordinal)
-    if ($fileUrlStart -lt 0 -or $fileUrlEnd -lt 0) { throw 'Missing file URL tooltip caller' }
-    Set-Content -LiteralPath (Join-Path $temp 'FileUrlTooltip.inc') -Encoding utf8 -Value @(
-        ($splitFunctions -join "`n"),
-        ($fileUrlFunctions -join "`n"),
-        'static void TestFileUrl(const char* pUrlBegin) { size_t length = strlen(pUrlBegin); char chCallTip[512] = {}; size_t cch = 0;',
-        $source.Substring($fileUrlStart, $fileUrlEnd - $fileUrlStart), '}',
-        'StringCchCopyA(lastTip, COUNTOF(lastTip), chCallTip); lastHighlight = cch; }'
-    )
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $nativeFlags /std:c++20 /EHsc `"$PSScriptRoot\TestFileUrlTooltip.cpp`" PathLib.obj /Fe:TestFileUrlTooltip.exe /link /OPT:REF shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'File URL tooltip test build failed' }
-    & (Join-Path $temp 'TestFileUrlTooltip.exe')
-    if ($LASTEXITCODE -ne 0) { throw "File URL tooltip tests failed: $LASTEXITCODE" }
-
-    $instanceState = [regex]::Match($source, '(?ms)^enum class InstanceLookupResult \{.*?^struct InstanceLookup \{.*?^};')
-    if (!$instanceState.Success) { throw 'Missing instance lookup state' }
-    $instanceFunctions = foreach ($signature in @('static BOOL CALLBACK _EnumWndProc2(', 'static InstanceLookupResult FindOtherInstance(')) {
-        $start = $source.IndexOf($signature, [StringComparison]::Ordinal)
-        if ($start -lt 0) { throw "Missing $signature" }
-        $body = $source.IndexOf('{', $start)
-        $end = [regex]::Match($source.Substring($body), '(?m)^}')
-        if (!$end.Success) { throw "Missing end of $signature" }
-        $source.Substring($start, $body + $end.Index + 1 - $start)
-    }
-    Set-Content -LiteralPath (Join-Path $temp 'InstanceLookup.inc') -Encoding utf8 -Value @($instanceState.Value, ($instanceFunctions -join "`n"))
-    $loadStart = $source.IndexOf('        InstanceLookupResult const lookup = FindOtherInstance(&hwnd, openPath.c_str());', [StringComparison]::Ordinal)
-    $loadEnd = $source.IndexOf('        if (lookup == InstanceLookupResult::Found) {', $loadStart, [StringComparison]::Ordinal)
-    $startupStart = $source.IndexOf('        InstanceLookupResult const lookup = FindOtherInstance(&hwnd, s_argFilePath.c_str());', [StringComparison]::Ordinal)
-    $startupEnd = $source.IndexOf('        if (lookup == InstanceLookupResult::Found) {', $startupStart, [StringComparison]::Ordinal)
-    $dropStart = $source.IndexOf('            HWND hwndSibling = nullptr;', $source.IndexOf('LRESULT MsgDropFiles(', [StringComparison]::Ordinal), [StringComparison]::Ordinal)
-    if ($loadStart -lt 0 -or $loadEnd -lt 0 -or $startupStart -lt 0 -or $startupEnd -lt 0 -or $dropStart -lt 0) { throw 'Missing instance lookup caller' }
-    $dropEnd = [regex]::Match($source.Substring($dropStart), '(?m)^        \}\r?\n    \}\r?\n    // Drop any registered')
-    if (!$dropEnd.Success) { throw 'Missing drop instance lookup end' }
-    Set-Content -LiteralPath (Join-Path $temp 'InstanceCallers.inc') -Encoding utf8 -Value @(
-        'static bool TestLoadLookup(LPCWSTR path) { std::wstring const openPath(path); HWND hwnd = nullptr;',
-        $source.Substring($loadStart, $loadEnd - $loadStart), 'return true; }',
-        'static bool TestStartupLookup(LPCWSTR path) { std::wstring const s_argFilePath(path); HWND hwnd = nullptr;',
-        $source.Substring($startupStart, $startupEnd - $startupStart), 'return false; }',
-        'static void TestDropLookup(const DropEntry& entry, bool bForceNew) { LPCWSTR const effective = entry.eff.c_str(); HWND hwnd = nullptr; UINT i = 0; int spawned = 0; int cap = 5; bool warned = false; int offset = 0; bool fullVis = false;',
-        $source.Substring($dropStart, $dropEnd.Index), '}'
-    )
-    & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl $nativeFlags /std:c++20 /EHsc `"$PSScriptRoot\TestInstanceLookup.cpp`" PathLib.obj /Fe:TestInstanceLookup.exe /link /OPT:REF /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib shell32.lib shlwapi.lib ole32.lib uuid.lib user32.lib advapi32.lib gdi32.lib"
-    if ($LASTEXITCODE -ne 0) { throw 'Instance lookup test build failed' }
-    & (Join-Path $temp 'TestInstanceLookup.exe')
-    if ($LASTEXITCODE -ne 0) { throw "Instance lookup tests failed: $LASTEXITCODE" }
-
     $dropFunctions = foreach ($signature in @(
         'static bool _GetDropSnapshotDir(',
         'static bool _PathHasPrefixW(', 'static bool _HasLocalAppDataPrefix(', 'static DWORD _IsEphemeralPath(',

@@ -1,6 +1,6 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, saves,
 // window placement, recent files, directories, top-level windows, message boxes and diagnostics go to AppFakes.cpp;
-// its file reservations, allocations and system messages can be made to fail there, and its WM_COPYDATA messages
+// its file reservations, allocations, URL conversions and system messages can be made to fail there, and its WM_COPYDATA messages
 // are recorded. Helpers.h's inline allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of
 // an inline function, and the other translation units' copies must stay the real ones.
 #pragma once
@@ -10,6 +10,7 @@
 #include "TargetVersion.h"
 #include <windows.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 
 LPWSTR WINAPI AppGetCommandLine();
 BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info);
@@ -20,6 +21,7 @@ DWORD WINAPI AppFormatMessage(DWORD flags, LPCVOID source, DWORD id, DWORD langu
 int WINAPI AppMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type);
 LRESULT WINAPI AppSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context);
+HRESULT WINAPI AppPathCreateFromUrl(LPCWSTR url, LPWSTR path, DWORD* length, DWORD flags);
 BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATTRIBUTES process, LPSECURITY_ATTRIBUTES thread,
                              BOOL inherit, DWORD flags, LPVOID environment, LPCWSTR directory, LPSTARTUPINFOW startup,
                              LPPROCESS_INFORMATION info);
@@ -49,3 +51,4 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define Path_GetCurrentDirectoryText AppGetCurrentDirectory
 #define CreateProcessW AppCreateProcess
 #define EnumWindows AppEnumWindows
+#define PathCreateFromUrlW AppPathCreateFromUrl

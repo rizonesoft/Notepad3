@@ -165,12 +165,6 @@ class SnapshotFixture : public RelaunchFixture {
 public:
     SnapshotFixture()
     {
-        GUID guid;
-        REQUIRE(SUCCEEDED(CoCreateGuid(&guid)));
-        WCHAR name[40];
-        REQUIRE(StringFromGUID2(guid, name, ARRAYSIZE(name)) > 0);
-        directory = std::filesystem::temp_directory_path() / (std::wstring(L"np3-relaunch-") + name);
-        REQUIRE(std::filesystem::create_directory(directory));
         app.tempPath = directory.wstring() + L"\\";
         Paths.IniFile.clear();
         Paths.CurrentFile = L"C:\\Work\\document.txt";
@@ -185,11 +179,6 @@ public:
             }
         });
     }
-    ~SnapshotFixture()
-    {
-        std::error_code ignored;
-        std::filesystem::remove_all(directory, ignored);
-    }
 
     // The files left in the temporary directory.
     size_t Files() const
@@ -202,7 +191,8 @@ public:
         return app.saves.front().path;
     }
 
-    std::filesystem::path directory;
+    TemporaryDirectory const temporary{ L"np3-relaunch-" };
+    std::filesystem::path const& directory = temporary.path;
     int savePoints = 0;
     EditFileIOStatus status{};
 };
