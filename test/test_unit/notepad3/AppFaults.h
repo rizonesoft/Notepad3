@@ -1,7 +1,8 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
-// Run and recent-files dialogs, the clipboard, the tray icon and foreground windows go to AppFakes.cpp; its file
-// reservations, allocations, reallocations, path conversions, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
+// Run and recent-files dialogs, the clipboard, the tray icon, foreground windows and locks and the default browser go
+// to AppFakes.cpp; its file reservations, allocations, reallocations, path conversions, URL conversions, environment
+// expansions, module lookups, system messages, dropped-file reads, attribute queries, copies, listings and known
 // folders can be made to fail there, and its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
@@ -25,6 +26,10 @@ int WINAPI AppMessageBox(HWND hwnd, LPCWSTR text, LPCWSTR caption, UINT type);
 LRESULT WINAPI AppSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context);
 HRESULT WINAPI AppPathCreateFromUrl(LPCWSTR url, LPWSTR path, DWORD* length, DWORD flags);
+HRESULT WINAPI AppUrlUnescape(LPWSTR url, LPWSTR output, DWORD* length, DWORD flags);
+HRESULT WINAPI AppUrlCreateFromPath(LPCWSTR path, LPWSTR url, DWORD* length, DWORD flags);
+HRESULT WINAPI AppAssocQueryString(ASSOCF flags, ASSOCSTR kind, LPCWSTR association, LPCWSTR extra, LPWSTR output, DWORD* length);
+BOOL WINAPI AppLockSetForegroundWindow(UINT code);
 UINT WINAPI AppDragQueryFile(HDROP drop, UINT index, LPWSTR file, UINT capacity);
 void WINAPI AppDragFinish(HDROP drop);
 BOOL WINAPI AppSetForegroundWindow(HWND hwnd);
@@ -60,6 +65,12 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define CreateProcessW AppCreateProcess
 #define EnumWindows AppEnumWindows
 #define PathCreateFromUrlW AppPathCreateFromUrl
+#define UrlUnescapeW AppUrlUnescape
+#define UrlCreateFromPathW AppUrlCreateFromPath
+#define AssocQueryStringW AppAssocQueryString
+#define LockSetForegroundWindow AppLockSetForegroundWindow
+#define Path_ExpandEnvironment AppExpandEnvironment
+#define Path_GetModuleFilePathText AppGetModuleFilePathText
 #define DragQueryFileW AppDragQueryFile
 #define DragFinish AppDragFinish
 #define SetForegroundWindow AppSetForegroundWindow

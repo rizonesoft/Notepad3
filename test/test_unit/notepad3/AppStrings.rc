@@ -1,4 +1,5 @@
-#include "..\..\..\language\common_res.h"
+#include <winresrc.h>
+#include "resource.h"
 
 STRINGTABLE
 BEGIN
@@ -25,3 +26,5 @@ IDR_MAINWNDTBDIS  BITMAP "../../../res/ToolbarDisabled.bmp"
 IDR_MAINWNDTB2    BITMAP "../../../res/Toolbar2.bmp"
 IDR_MAINWNDTB2HOT BITMAP "../../../res/Toolbar2Hot.bmp"
 IDR_MAINWNDTB2DIS BITMAP "../../../res/Toolbar2Disabled.bmp"
+
+#include "..\..\..\src\Accelerators.rc"

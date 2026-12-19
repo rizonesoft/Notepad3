@@ -18,13 +18,16 @@ the product globals, and `Scintilla_DirectFunction` and `InfoBoxLastError`, whic
 call the handler a suite installs, and in `notepad3_tests` the allocation functions,
 which fail on request and count live `nothrow` allocations. `notepad3_tests` links the product's
 dialog templates (`language\np3_en_us\dialogs_en_us.rc`): a dialog test opens the real dialog, which
-its suite's forced include keeps hidden by redirecting `ShowWindow`. Before each test case
+its suite's forced include keeps hidden by redirecting `ShowWindow`. `notepad3_app_tests` links the product's
+menus (`language\np3_en_us\menu_en_us.rc`) and main accelerator table (`src\Accelerators.rc`). Before each test case
 a listener clears these handlers and sets the C locale; a test case sets every other fake it relies on, and
 restores a product global that other test cases read, such as `Settings.MuteMessageBeep`.
 A Scintilla handler that answers 0 can hang product loops or cut real paths short: answer
 `SCI_MARKERNEXT` with -1 (`EditGetBookmarkList` loops on 0) and `SCI_POSITIONAFTER` with a
 position past the text (`Sci_GetDocEndPosition` uses it; on 0 `FileSave` treats an untitled
-document as empty), as `notepad3\TestFileCommands.cpp` does.
+document as empty), as `notepad3\TestFileCommands.cpp` does; a test that runs `MsgInitMenu`
+answers `SCI_GETLEXER` with `SCLEX_NULL` (0 is `SCLEX_CONTAINER`, which asserts), as
+`notepad3\TestWebTemplates.cpp` does.
 `SciCall_PostMsg` and `SciCall_SendMsg` go to `g_hwndEditWindow`, not to the handler: a test
 that checks what the product posts sets it to a message-only window and reads it back with
 `PeekMessage`, as `notepad3\TestEditNotifications.cpp` does.
@@ -35,7 +38,9 @@ the real functions, so `IniFile.cpp` reading a missing INI opens its real error 
 crashes without a template: a test reads an INI only once it exists.
 `pathlib_tests` resets its fake modes and PathLib's caches in `testCasePartialStarting`:
 Catch2 runs a test case's body once per leaf section, and `testCaseStarting` only once
-per test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`
+per test case. A `GENERATE` after a test case's first `SECTION` fails the Debug run with "vector
+subscript out of range": put generators first, and generate an index or flag, not a handle a
+fixture creates, since generated values persist across the runs of a test case. A test file that includes `<windows.h>` before `catch_amalgamated.hpp`
 needs `NOMINMAX`, or the `min`/`max` macros break Catch2 (C2589).
 
 `CMakePresets.json` has a preset per architecture and configuration, also with

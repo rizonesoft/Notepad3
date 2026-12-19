@@ -75,7 +75,9 @@ BOOL WINAPI AppShellExecuteEx(SHELLEXECUTEINFOW* info)
         auto const text = [](LPCWSTR value) { return std::wstring(value ? value : L""); };
         std::optional<std::wstring> directory;
         if (info->lpDirectory) { directory = info->lpDirectory; }
-        app.launches.push_back({ text(info->lpVerb), text(info->lpFile), text(info->lpParameters), directory, info->fMask });
+        std::wstring const className = (info->fMask & SEE_MASK_CLASSNAME) ? text(info->lpClass) : std::wstring();
+        app.launches.push_back({ text(info->lpVerb), text(info->lpFile), text(info->lpParameters), directory, info->fMask,
+                                 className, info->nShow });
     } // freed before the error is set
     if (app.launchError != ERROR_SUCCESS) {
         SetLastError(app.launchError);
@@ -121,7 +123,23 @@ bool AppSaveAllSettings(bool)
     return true;
 }
 
-WININFO AppGetMyWindowPlacement(HWND, MONITORINFO*, const int, const bool) { return app.placement; }
+WININFO AppGetMyWindowPlacement(HWND, MONITORINFO*, const int, const bool)
+{
+    if (app.onPlacement) { app.onPlacement(); }
+    return app.placement;
+}
+
+bool AppGetModuleFilePathText(std::wstring& output)
+{
+    if (app.moduleLookupFails) { return false; }
+    return Path_GetModuleFilePathText(output);
+}
+
+DWORD AppExpandEnvironment(std::wstring& text)
+{
+    if (app.expandError != ERROR_SUCCESS) { return app.expandError; }
+    return Path_ExpandEnvironment(text);
+}
 
 bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags, bool, HANDLE target)
 {
@@ -250,12 +268,49 @@ TemporaryDirectory::~TemporaryDirectory()
 
 HRESULT WINAPI AppPathCreateFromUrl(LPCWSTR url, LPWSTR path, DWORD* length, DWORD flags)
 {
-    if (app.failUrlConversion) { return E_FAIL; }
+    if (app.failUrlConversion) { return app.urlConversionError; }
     if (app.unterminatedUrlConversion) {
         std::fill_n(path, *length, L'x');
         return S_OK;
     }
     return PathCreateFromUrlW(url, path, length, flags);
+}
+
+HRESULT WINAPI AppUrlUnescape(LPWSTR url, LPWSTR output, DWORD* length, DWORD flags)
+{
+    if (app.failUrlConversion) { return app.urlConversionError; }
+    return UrlUnescapeW(url, output, length, flags);
+}
+
+HRESULT WINAPI AppUrlCreateFromPath(LPCWSTR path, LPWSTR url, DWORD* length, DWORD flags)
+{
+    if (FAILED(app.fileUrlError)) { return app.fileUrlError; }
+    return UrlCreateFromPathW(path, url, length, flags);
+}
+
+HRESULT WINAPI AppAssocQueryString(ASSOCF flags, ASSOCSTR kind, LPCWSTR association, LPCWSTR extra, LPWSTR output, DWORD* length)
+{
+    ++app.associationQueries;
+    REQUIRE((flags & ASSOCF_IS_PROTOCOL));
+    REQUIRE(kind == ASSOCSTR_PROGID);
+    REQUIRE(std::wstring(association) == L"https");
+    REQUIRE(extra == nullptr);
+    if (FAILED(app.associationError) && (output || !app.associationFailsOnRead)) {
+        if (output && *length) { output[0] = L'X'; } // a failed read may leave text behind
+        return app.associationError;
+    }
+    auto const required = static_cast<DWORD>(app.browserClass.size() + 1);
+    if (!output) {
+        *length = required;
+        return S_FALSE;
+    }
+    if (*length < required) {
+        *length = required;
+        return E_POINTER;
+    }
+    REQUIRE(SUCCEEDED(StringCchCopyW(output, *length, app.browserClass.c_str())));
+    *length = required;
+    return S_OK;
 }
 
 BOOL WINAPI AppEnumWindows(WNDENUMPROC callback, LPARAM context)
@@ -282,6 +337,12 @@ void WINAPI AppDragFinish(HDROP drop)
 BOOL WINAPI AppSetForegroundWindow(HWND hwnd)
 {
     app.foregroundWindows.push_back(hwnd);
+    return TRUE;
+}
+
+BOOL WINAPI AppLockSetForegroundWindow(UINT code)
+{
+    app.foregroundLocks.push_back(code);
     return TRUE;
 }
 

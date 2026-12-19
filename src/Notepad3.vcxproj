@@ -1219,6 +1219,7 @@
     <None Include="..\Versions\VersionEx.h.tpl" />
     <None Include=".clang-format" />
     <None Include="cpp.hint" />
+    <None Include="Accelerators.rc" />
     <None Include="Notepad3.ver" />
     <None Include="uchardet\uchardet\src\Big5Freq.tab" />
     <None Include="uchardet\uchardet\src\EUCKRFreq.tab" />

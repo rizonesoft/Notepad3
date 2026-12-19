@@ -14,7 +14,7 @@ struct AppFakes {
     std::wstring commandLine;
     // Every ShellExecuteExW launch, recorded after onLaunch ran; it fails with launchError. A launch asking for its
     // process gets a fresh event as one.
-    struct Launch { std::wstring verb, file, parameters; std::optional<std::wstring> directory; ULONG mask; };
+    struct Launch { std::wstring verb, file, parameters; std::optional<std::wstring> directory; ULONG mask; std::wstring className; int show; };
     std::vector<Launch> launches;
     DWORD launchError = ERROR_SUCCESS;
     std::function<void(SHELLEXECUTEINFOW const&)> onLaunch;
@@ -33,7 +33,11 @@ struct AppFakes {
     std::function<void(Save const&)> onSave;
     bool loadOnlyIni = false;
     int settingsSaves = 0;
+    // GetMyWindowPlacement's result; onPlacement runs during it.
     WININFO placement = { 1, 2, 300, 400, false, 100, 96 };
+    std::function<void()> onPlacement;
+    // Path_GetModuleFilePathText fails, else it looks up this program.
+    bool moduleLookupFails = false;
     // The allocation of Notepad3.cpp that fails, counted from 1; 0 for none. Its reallocations fail with failReAlloc.
     int failAllocAt = 0;
     bool failReAlloc = false;
@@ -53,8 +57,19 @@ struct AppFakes {
     int windowEnumerations = 0;
     // Runs once, when the file-name control of an InstanceWindows instance is next read.
     std::function<void()> onFileNameRead;
-    // PathCreateFromUrlW fails, or fills its whole buffer without a terminator.
+    // PathCreateFromUrlW and UrlUnescapeW fail with urlConversionError, or PathCreateFromUrlW fills its whole buffer
+    // without a terminator; UrlCreateFromPathW fails with fileUrlError.
     bool failUrlConversion = false;
+    HRESULT urlConversionError = E_FAIL;
+    HRESULT fileUrlError = S_OK;
+    // Path_ExpandEnvironment fails with expandError.
+    DWORD expandError = ERROR_SUCCESS;
+    // The https protocol's ProgID that AssocQueryStringW reports, and how often it was asked; its queries fail with
+    // associationError, only the one reading the ProgID if associationFailsOnRead.
+    std::wstring browserClass = L"NP3.TestBrowser";
+    int associationQueries = 0;
+    HRESULT associationError = S_OK;
+    bool associationFailsOnRead = false;
     bool unterminatedUrlConversion = false;
     // DragQueryFileW reads a real drop, except the name at failDropReadAt, which it copies none of. DragFinish frees
     // the drop and records how many errors were reported by then.
@@ -75,6 +90,7 @@ struct AppFakes {
     bool newWindowFails = false;
     std::vector<std::wstring> openDialogs;
     std::vector<HWND> foregroundWindows;
+    std::vector<UINT> foregroundLocks;
     // The Run dialogs' default command lines, recorded after onRun ran.
     std::vector<std::wstring> runDialogs;
     std::function<void()> onRun;

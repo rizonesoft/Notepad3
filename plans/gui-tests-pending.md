@@ -2,6 +2,11 @@
 
 Manual checks for C++ migration batches that the test runners do not cover. Tick an item when it passes; remove a batch's section once all of its items pass.
 
+## File hyperlink in the browser, main accelerators in their own file
+
+- [ ] Ctrl+click a `file:///` hyperlink to an existing file with `HyperlinkShellExURLWithApp` empty, and once with a browser set: it opens, and the launched process's working directory is the file's folder (Process Explorer), not a `file://` path.
+- [ ] A linked Release build: Ctrl+Shift+1 to 3, Ctrl+N, Ctrl+F and a few other main-window shortcuts work (the table is in `src\Accelerators.rc`).
+
 ## Sort Lines: no rectangular padding, Shuffle keeps empty lines in place
 
 - [ ] Run `suite-editing` (cases `sort-lines-options`: rectangular sort of short lines, Shuffle with the remove options checked).

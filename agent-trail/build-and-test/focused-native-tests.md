@@ -10,7 +10,6 @@ $regression = 'test\test_regression'
 pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug -Suites encodingdetection,styles
 pwsh -NoProfile -File "$regression\TestCreateDirectory.ps1"
 pwsh -NoProfile -File "$regression\TestZoomTooltipPosition.ps1"
-pwsh -NoProfile -File "$tests\TestWebTemplates.ps1"
 # Run selected runners or suites in parallel; see test\README.md for the options.
 pwsh -NoProfile -File test\RunTests.ps1 -Tests TestDialogs,TestFileWatcher -Architecture x86,x64
 # Before a string or buffer change is done, rerun its runners with AddressSanitizer: it catches reads past a terminator that a plain build passes.

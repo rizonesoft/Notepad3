@@ -664,6 +664,9 @@
     <None Include="..\res\Toolbar.bmp">
       <Filter>Resource Files</Filter>
     </None>
+    <None Include="Accelerators.rc">
+      <Filter>Resource Files</Filter>
+    </None>
     <None Include="Notepad3.ver">
       <Filter>Resource Files</Filter>
     </None>

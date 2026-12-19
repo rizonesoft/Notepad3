@@ -9961,7 +9961,7 @@ bool HandleHotSpotURLClicked(const DocPos position, const HYPERLINK_OPS operatio
                     std::wstring directory;
                     bool directoryPresent = false;
                     if (fileUrl) {
-                        directory.assign(Path_DirectoryViewText(szUnEscW));
+                        directory.assign(Path_DirectoryViewText(&szUnEscW[lenPfx]));
                         directoryPresent = true;
                     }
                     if (directory.empty() && !Paths.CurrentFile.empty()) {
