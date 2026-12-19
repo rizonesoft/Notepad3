@@ -284,3 +284,224 @@ TEST_CASE("The tray tip needs a window", "[notepad3][filecommands]")
     SetNotifyIconTitle(nullptr);
     CHECK(app.trayTips.empty());
 }
+
+TEST_CASE("The Save dialog starts in the current file's directory, a Save Copy in the last copy's", "[notepad3][filecommands]")
+{
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    std::wstring directory;
+    _PrepareSaveDialogDirectory(directory, L"", true);
+    CHECK(directory == L"C:\\work");
+    _PrepareSaveDialogDirectory(directory, L"C:\\copies", true);
+    CHECK(directory == L"C:\\copies");
+    _PrepareSaveDialogDirectory(directory, L"C:\\copies", false);
+    CHECK(directory == L"C:\\work");
+    Paths.CurrentFile = L"C:\\";
+    _PrepareSaveDialogDirectory(directory, L"", false);
+    CHECK(directory == L"C:\\");
+}
+
+TEST_CASE("A Save Copy remembers the copy's directory", "[notepad3][filecommands]")
+{
+    auto const [file, expected] = GENERATE(table<std::wstring, std::wstring>({
+        { L"C:\\copies\\copy.txt", L"C:\\copies" },
+        { L"C:\\file.txt", L"C:\\" },
+        { L"\\\\?\\C:\\folder\\file.txt", L"\\\\?\\C:\\folder" },
+        { L"\\\\server\\share\\file.txt", L"\\\\server\\share" },
+        { L"folder\\/file.txt", L"folder\\" },
+        { L"C:\\" + std::wstring(200, L'x') + L"\\file.txt", L"C:\\" + std::wstring(200, L'x') },
+        { L"", L"" },
+    }));
+    std::wstring remembered = L"previous";
+    _RememberSaveCopyDirectory(remembered, file.c_str());
+    CHECK(remembered == expected);
+}
+
+TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.saveAs = L"D:\\copies\\copy.txt";
+    CommandFixture::Command(IDM_FILE_SAVECOPY);
+    REQUIRE(app.saves.size() == 1);
+    CHECK(app.saves[0].path == L"D:\\copies\\copy.txt");
+    CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
+
+    // A failed copy is not remembered.
+    app.saveAs = L"E:\\failed\\copy.txt";
+    app.saveError = ERROR_DISK_FULL;
+    CommandFixture::Command(IDM_FILE_SAVECOPY);
+    app.saveAs.reset();
+    CommandFixture::Command(IDM_FILE_SAVECOPY);
+    CommandFixture::Command(IDM_FILE_SAVEAS);
+    CHECK(app.saveDialogs.size() == 4);
+    CHECK(app.saveDialogs[2] == L"D:\\copies");
+    CHECK(app.saveDialogs[3] == L"C:\\work");
+}
+
+TEST_CASE("The default directory command takes the current file's directory", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Settings.DefaultDirectoryOverride = L"previous";
+    auto const [file, expected] = GENERATE(table<std::wstring, std::wstring>({
+        { L"C:\\work\\document.txt", L"C:\\work" },
+        { L"C:\\file.txt", L"C:\\" },
+        { L"folder\\/file.txt", L"folder\\" },
+        { L"\\file.txt", L"" },
+    }));
+    Paths.CurrentFile = file;
+    CommandFixture::Command(IDM_SET_DEFAULTDIR);
+    CHECK(Settings.DefaultDirectoryOverride == expected);
+    CHECK(app.errors.empty());
+}
+
+TEST_CASE("The default directory command reports an untitled document", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Settings.DefaultDirectoryOverride = L"previous";
+    Paths.CurrentFile.clear();
+    CommandFixture::Command(IDM_SET_DEFAULTDIR);
+    CHECK(Settings.DefaultDirectoryOverride == L"previous");
+    REQUIRE(app.errors.size() == 1);
+    CHECK(app.errors[0].context == L"DefaultDirectoryOverride");
+    CHECK(app.errors[0].error == ERROR_INVALID_DATA);
+    CHECK(_SetDefaultDirectoryFromFile(Settings.DefaultDirectoryOverride, nullptr) == ERROR_INVALID_DATA);
+
+    CommandFixture::Command(IDM_SET_DEFAULTDIR_RESET);
+    CHECK(Settings.DefaultDirectoryOverride.empty());
+}
+
+TEST_CASE("FileIO loads and saves the given path", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    EditFileIOStatus status = {};
+    app.attributes = DWORD{ FILE_ATTRIBUTE_READONLY };
+    CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
+    CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\loaded.txt" });
+    CHECK(Flags.bDocViewOnlyFromFileAttr);
+
+    // A failed query keeps the view-only state.
+    app.queryError = ERROR_ACCESS_DENIED;
+    CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
+    CHECK(Flags.bDocViewOnlyFromFileAttr);
+    CHECK(app.diagnostics == 1);
+    app.queryError = ERROR_SUCCESS;
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
+    CHECK_FALSE(Flags.bDocViewOnlyFromFileAttr);
+
+    CHECK(FileIO(false, L"C:\\work\\saved.txt", &status, FLF_None, FSF_None, true));
+    REQUIRE(app.saves.size() == 1);
+    CHECK(app.saves[0].path == L"C:\\work\\saved.txt");
+}
+
+// Every load fails: a successful one sets the lexer, which this suite stubs.
+TEST_CASE("FileLoad loads the given file or the one the Open dialog chooses", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+    std::vector<std::wstring> loads;
+
+    SECTION("A path")
+    {
+        FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0);
+        loads = { L"C:\\work\\next.txt" };
+        CHECK(app.openDialogs.empty());
+    }
+    SECTION("No path")
+    {
+        app.openChoice = L"C:\\work\\chosen.txt";
+        FileLoad(L"", FLF_None, 0, 0);
+        loads = { L"C:\\work\\chosen.txt" };
+        CHECK(app.openDialogs == std::vector<std::wstring>{ L"" });
+    }
+    SECTION("No path, and the Open dialog is cancelled")
+    {
+        CHECK_FALSE(FileLoad(L"", FLF_None, 0, 0));
+        CHECK(app.openDialogs.size() == 1);
+    }
+    SECTION("The current file")
+    {
+        CHECK_FALSE(FileLoad(L"C:\\work\\document.txt", FLF_None, 0, 0));
+    }
+    SECTION("A reload of an untitled document")
+    {
+        Paths.CurrentFile.clear();
+        app.openChoice = L"C:\\work\\chosen.txt";
+        FileReload(FLF_None, 0, 0);
+        loads = { L"C:\\work\\chosen.txt" };
+        CHECK(app.errors.empty());
+    }
+    CHECK(app.loads == loads);
+    CHECK(app.messages.size() == loads.size());
+}
+
+TEST_CASE("FileLoad asks to save first and reads the reloaded file after the save", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    fixture.dirty = true;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    app.loadFails = true;
+
+    SECTION("Cancel loads nothing")
+    {
+        app.infoBoxAnswer = IDCANCEL;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
+        CHECK(app.loads.empty());
+    }
+    SECTION("A failed save loads nothing")
+    {
+        app.infoBoxAnswer = IDYES;
+        app.saveError = ERROR_DISK_FULL;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
+        CHECK(app.loads.empty());
+    }
+    SECTION("FLF_DontSave asks nothing")
+    {
+        FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0);
+        CHECK(app.saves.empty());
+        CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\next.txt" });
+    }
+    SECTION("A reload loads the file the save renamed")
+    {
+        app.infoBoxAnswer = IDYES;
+        app.onSave = [](AppFakes::Save const&) { Paths.CurrentFile = L"C:\\saved\\renamed.txt"; };
+        FileReload(FLF_None, 0, 0);
+        CHECK(app.saves.size() == 1);
+        CHECK(app.loads == std::vector<std::wstring>{ L"C:\\saved\\renamed.txt" });
+    }
+}
+
+TEST_CASE("FileLoad offers to create a missing file, not one whose query failed", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.loadFails = true;
+
+    SECTION("A missing file")
+    {
+        app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
+        app.infoBoxAnswer = IDNO;
+        CHECK_FALSE(FileLoad(L"C:\\missing\\np3-create.txt", FLF_None, 0, 0));
+        CHECK(app.messages == std::vector<std::wstring>{ L"Create C:\\missing\\np3-create.txt" });
+        CHECK(app.errors.empty());
+    }
+    SECTION("A failed query")
+    {
+        app.queryError = ERROR_ACCESS_DENIED;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
+        CHECK(app.messages.empty());
+        REQUIRE(app.errors.size() == 1);
+        CHECK(app.errors[0].context == L"C:\\work\\next.txt");
+        CHECK(app.errors[0].error == ERROR_ACCESS_DENIED);
+    }
+    SECTION("A reload queries nothing")
+    {
+        app.queryError = ERROR_ACCESS_DENIED;
+        FileReload(FLF_None, 0, 0);
+        CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\document.txt" });
+        CHECK(app.errors.empty());
+    }
+}

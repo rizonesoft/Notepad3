@@ -1,6 +1,6 @@
 // encoding: UTF-8
-// Edit.cpp's sort types and the steps of its sort, number and auto-complete commands,
-// with external linkage for the unit tests.
+// Edit.cpp's sort types, the steps of its sort, number and auto-complete commands, and the atomic save's temporary
+// file, with external linkage for the unit tests.
 // Not in Edit.h: <shlobj.h> defines SORT_ASCENDING and SORT_DESCENDING.
 #pragma once
 
@@ -38,3 +38,5 @@ char* _JoinSortedLines(const SORTLINE* const pLines, DocLn const iLineCount, int
                        const char* const mszEOL);
 bool  _IsBlankSortLine(const char* const pszLine);
 bool  _InsertAutoCWord(std::vector<std::string>& words, const char* word, size_t length);
+// Creates the temporary file of an atomic save in the file's directory; tempFile holds MAX_PATH characters.
+bool  _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile);

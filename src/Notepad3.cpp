@@ -7636,7 +7636,7 @@ static bool _HandleEditFind(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
 }
 
 
-static DWORD _SetDefaultDirectoryFromFile(std::wstring& target, LPCWSTR source)
+DWORD _SetDefaultDirectoryFromFile(std::wstring& target, LPCWSTR source)
 {
     if (!source || !*source) { return ERROR_INVALID_DATA; }
     std::wstring value(Path_DirectoryViewText(source));
@@ -13456,7 +13456,7 @@ static void _MRU_AddSession()
 //  FileSave()
 //
 //
-static void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstring& lastCopyDirectory, bool saveCopy)
+void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstring& lastCopyDirectory, bool saveCopy)
 {
     if (saveCopy && !lastCopyDirectory.empty()) {
         directory = lastCopyDirectory;
@@ -13465,7 +13465,7 @@ static void _PrepareSaveDialogDirectory(std::wstring& directory, const std::wstr
     }
 }
 
-static void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
+void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
 {
     assert(file);
     std::wstring_view const directory = Path_DirectoryViewText(file);

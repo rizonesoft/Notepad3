@@ -1,4 +1,4 @@
-// Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, saves,
+// Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save
 // and Run dialogs, the clipboard, the tray icon and foreground windows go to AppFakes.cpp; its file reservations,
 // allocations, URL conversions, system messages, dropped-file reads, attribute queries, copies, listings and known
@@ -69,5 +69,6 @@ BOOL WINAPI AppCreateProcess(LPCWSTR application, LPWSTR command, LPSECURITY_ATT
 #define DialogNewWindow AppDialogNewWindow
 #define RunDlg AppRunDlg
 #define SaveFileDlg AppSaveFileDlg
+#define EditLoadFile AppEditLoadFile
 #define SetClipboardText AppSetClipboardText
 #define Shell_NotifyIconW AppShellNotifyIcon

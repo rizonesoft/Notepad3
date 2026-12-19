@@ -468,3 +468,26 @@ TEST_CASE("EditGetBookmarkList lists the bookmarked line numbers", "[edit][text]
     CHECK(list.size() > 512);
     CHECK(list == expected);
 }
+
+TEST_CASE("An atomic save's temporary file is created in the target's directory", "[edit][save]")
+{
+    WCHAR temp[MAX_PATH];
+    REQUIRE(GetTempPathW(ARRAYSIZE(temp), temp) > 0);
+    WCHAR unique[MAX_PATH];
+    REQUIRE(GetTempFileNameW(temp, L"np3", 0, unique) != 0);
+    REQUIRE(DeleteFileW(unique));
+    std::wstring const directory = std::wstring(unique) + L" with a long directory name";
+    REQUIRE(CreateDirectoryW(directory.c_str(), nullptr));
+
+    WCHAR tempFile[MAX_PATH] = {};
+    std::wstring const target = directory + L"\\target file.txt";
+    CHECK(_PrepareAtomicSaveTemporaryFile(target.c_str(), tempFile));
+    std::wstring const created(tempFile);
+    CHECK(created.rfind(directory + L"\\NP3", 0) == 0);
+    CHECK(GetFileAttributesW(tempFile) != INVALID_FILE_ATTRIBUTES);
+    DeleteFileW(tempFile);
+
+    CHECK_FALSE(_PrepareAtomicSaveTemporaryFile((directory + L"\\missing\\target.txt").c_str(), tempFile));
+    CHECK_FALSE(_PrepareAtomicSaveTemporaryFile(L"", tempFile));
+    CHECK(RemoveDirectoryW(directory.c_str()));
+}

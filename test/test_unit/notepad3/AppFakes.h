@@ -68,8 +68,8 @@ struct AppFakes {
     // The local application data folder, unless its lookup fails with knownFolderError.
     std::optional<std::wstring> localAppData;
     DWORD knownFolderError = ERROR_SUCCESS;
-    // The files of new windows, which succeed unless newWindowFails; the Open dialogs' directories, which are
-    // cancelled; the windows brought to the foreground.
+    // The files of new windows, which succeed unless newWindowFails; the Open dialogs' directories; the windows
+    // brought to the foreground.
     std::vector<std::wstring> newWindows;
     bool newWindowFails = false;
     std::vector<std::wstring> openDialogs;
@@ -77,8 +77,14 @@ struct AppFakes {
     // The Run dialogs' default command lines, recorded after onRun ran.
     std::vector<std::wstring> runDialogs;
     std::function<void()> onRun;
-    // The Save dialogs' initial directories; each is cancelled.
+    // The Save dialogs' initial directories; a dialog chooses saveAs, or is cancelled without one.
     std::vector<std::wstring> saveDialogs;
+    std::optional<std::wstring> saveAs;
+    // The Open dialog chooses openChoice, or is cancelled without one.
+    std::optional<std::wstring> openChoice;
+    // EditLoadFile's paths; a load fails with loadFails.
+    std::vector<std::wstring> loads;
+    bool loadFails = false;
     // The clipboard texts and the tray icon tips.
     std::vector<std::wstring> clipboard;
     std::vector<std::wstring> trayTips;

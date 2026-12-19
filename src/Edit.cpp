@@ -1552,7 +1552,7 @@ bool EditLoadFile(
 //
 //  EditSaveFile()
 //
-static bool _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile)
+bool _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile)
 {
     std::wstring const directory(Path_DirectoryViewText(file));
     return !directory.empty() && GetTempFileNameW(directory.c_str(), L"NP3", 0, tempFile);

@@ -316,10 +316,18 @@ DWORD AppListFilesText(LPCWSTR directory, std::vector<std::wstring>& names)
     return app.listError != ERROR_SUCCESS ? app.listError : error;
 }
 
-bool AppOpenFileDlg(HWND, std::wstring&, LPCWSTR initialDir)
+bool AppOpenFileDlg(HWND, std::wstring& filePath, LPCWSTR initialDir)
 {
     app.openDialogs.emplace_back(initialDir ? initialDir : L"");
-    return false;
+    if (!app.openChoice) { return false; }
+    filePath = *app.openChoice;
+    return true;
+}
+
+bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const, FileLoadFlags, bool) // const as in Edit.h: MSVC mangles it
+{
+    app.loads.emplace_back(path);
+    return !app.loadFails;
 }
 
 bool AppDialogNewWindow(HWND, bool, LPCWSTR filePath, WININFO*)
@@ -336,10 +344,12 @@ INT_PTR AppRunDlg(HWND, LPCWSTR lpstrDefault)
     return 0;
 }
 
-bool AppSaveFileDlg(HWND, std::wstring&, const std::wstring& initialDir)
+bool AppSaveFileDlg(HWND, std::wstring& filePath, const std::wstring& initialDir)
 {
     app.saveDialogs.push_back(initialDir);
-    return false;
+    if (!app.saveAs) { return false; }
+    filePath = *app.saveAs;
+    return true;
 }
 
 bool AppSetClipboardText(HWND, LPCWSTR pszTextW, size_t cchTextW)
