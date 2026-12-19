@@ -13,6 +13,7 @@ The typed core returns evaluation value, 1-based error and logical classificatio
 | `evaluate(expr, classify)` | Parse + evaluate. NaN on error; error is `0` or the **1-based** position, clamped to the input length. Classification can be disabled. |
 | `Expression::compile` / `evaluate` | Bound variables are `{name, const double*}`; pointers must outlive the compiled expression. Compilation fails for a bad expression, null name/address, or duplicate name. |
 | `is_logical(expr)` | Lexical check (depth 0 operators, `true`/`false`, `AND`/`OR`/`NOT`/`IS*` calls); never evaluates. |
+| `chain_segment_start(text)` | Start of the text after the last lone `=` at parenthesis depth 0 (not part of `==`, `!=`, `<=`, `>=`; not in a string). Scans backwards, so unbalanced `(` or `"` in leading prose cannot hide the boundary. |
 
 ## Invariants in `np3tinyexpr.cpp`
 
@@ -25,7 +26,7 @@ The typed core returns evaluation value, 1-based error and logical classificatio
 
 ## Callers
 
-`Notepad3.cpp` `_EvalTinyExpr` (`=?` trigger), the status-bar selection evaluator and `_InterpMultiSelectionTinyExpr`, `Edit.cpp` `EditModifyNumber`, `EditModifyLinesDlg` (compile once, evaluate per line with `L`, `I`, `N`), Go To dialog, `Dialogs.cpp` autosave interval, `Styles.cpp` dark-mode highlight contrast. Results converted to line/column numbers go through `d2lnc()` (`Helpers.h`; NaN -> 0, out-of-range and Inf clamped, unlike `d2ln`) in `EditModifyLinesDlg` and the Go To dialog; `EditModifyNumber` evaluates `"(%s\n)%s"` with `+1` or `-1`, so a trailing `//` comment cannot swallow the closing parenthesis. Inline input is converted with codepage 1252 and `#` as the replacement character.
+`Notepad3.cpp` `_EvalTinyExpr` (`=?` trigger; evaluates only from `chain_segment_start`, so `1+2=3*2=?` gives `6`, while every other caller reads a lone `=` as equality), the status-bar selection evaluator and `_InterpMultiSelectionTinyExpr`, `Edit.cpp` `EditModifyNumber`, `EditModifyLinesDlg` (compile once, evaluate per line with `L`, `I`, `N`), Go To dialog, `Dialogs.cpp` autosave interval, `Styles.cpp` dark-mode highlight contrast. Results converted to line/column numbers go through `d2lnc()` (`Helpers.h`; NaN -> 0, out-of-range and Inf clamped, unlike `d2ln`) in `EditModifyLinesDlg` and the Go To dialog; `EditModifyNumber` evaluates `"(%s\n)%s"` with `+1` or `-1`, so a trailing `//` comment cannot swallow the closing parenthesis. Inline input is converted with codepage 1252 and `#` as the replacement character.
 
 ## Test
 

@@ -27,6 +27,9 @@ inline bool is_expression_start(const char* text) noexcept
     }
 }
 
+// Start of the last chained segment: just past the last lone '=' at parenthesis depth 0, else `text`.
+const char* chain_segment_start(const char* text) noexcept;
+
 struct Evaluation {
     double value;
     // Zero on success; otherwise a 1-based position in the original input.

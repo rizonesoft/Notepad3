@@ -202,10 +202,10 @@ NAN=?                          // nan
 
 1==1=?                         // true
 1==2=?                         // false
-1=1=?                          // true            (lone '=' parses as '==')
-1=2=?                          // false           (lone '=' parses as '==')
-1+1=2+2=?                      // false           ((1+1) == (2+2) -> 2 == 4)
-1+1=2=?                        // true            (parser-side, the surprising bit)
+1=1=?                          // 1               (lone '=' separates chained results)
+1=2=?                          // 2               (lone '=' separates chained results)
+1+1=2+2=?                      // 4               (evaluates 2+2 only)
+1+1=2=?                        // 2               (comparison in '=?' needs '==')
 1!=2=?                         // true
 1!=1=?                         // false
 1<>2=?                         // true            (<> is alternative inequality)
@@ -216,6 +216,14 @@ NAN=?                          // nan
 5>=5=?                         // true
 5<5=?                          // false
 5>5=?                          // false
+
+// Chained results: '=?' evaluates the part after the last lone top-level '='.
+// A selection in the status bar still reads a lone '=' as equality.
+1+2=3*2=?                      // 6
+(1+2)=3*2=?                    // 6
+if(1=1,5,6)=?                  // 5               ('=' inside parens is equality)
+1+2=-3*2=?                     // -6
+(see 1+2=3*2=?                 // 6               (unclosed '(' in leading prose)
 
 
 // ============================================================
@@ -383,7 +391,7 @@ ABS(SIN(PI))<1e-10=?           // true                      (PI is approximate -
 4096=?                         // dec: 4096     hex: 0x1000     bin: 0b1000000000000
 -1=?                           // dec: -1       hex: 0xFFFFFFFF bin: 0b11111111111111111111111111111111
 1==1=?                         // true   (mode ignored)
-1+1=2+2=?                      // false  (mode ignored)
+1+1==2+2=?                     // false  (mode ignored)
 
 
 // ============================================================

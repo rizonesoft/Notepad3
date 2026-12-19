@@ -485,4 +485,43 @@ bool supports_64bit() noexcept
     return te_parser::supports_64bit();
 }
 
+// Scans backwards, so an unclosed '(' or a stray '"' in leading prose cannot hide the boundary.
+const char* chain_segment_start(const char* text) noexcept
+{
+    if (!text) {
+        return nullptr;
+    }
+    int  depth    = 0;
+    bool inString = false;
+    for (size_t i = std::strlen(text); i > 0; --i) {
+        const char c = text[i - 1];
+        if (c == '"') {
+            inString = !inString;
+            continue;
+        }
+        if (inString) {
+            continue;
+        }
+        if (c == ')') {
+            ++depth;
+            continue;
+        }
+        if (c == '(') {
+            if (depth > 0) {
+                --depth;
+            }
+            continue;
+        }
+        if (c != '=' || depth > 0) {
+            continue;
+        }
+        const char prev = (i > 1) ? text[i - 2] : '\0';
+        if (text[i] == '=' || prev == '=' || prev == '!' || prev == '<' || prev == '>') {
+            continue; // part of `==`, `!=`, `<=` or `>=`
+        }
+        return text + i;
+    }
+    return text;
+}
+
 } // namespace np3::tinyexpr

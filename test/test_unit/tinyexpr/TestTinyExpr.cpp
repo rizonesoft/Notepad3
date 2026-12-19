@@ -105,6 +105,30 @@ TEST_CASE("An expression starts at a digit, an operator, a blank or the end", "[
     }
 }
 
+TEST_CASE("A chain segment starts after the last lone top-level '='", "[tinyexpr]")
+{
+    CHECK(expr::chain_segment_start(nullptr) == nullptr);
+    const auto offset = [](const char* text) {
+        CAPTURE(text);
+        return expr::chain_segment_start(text) - text;
+    };
+    CHECK(offset("") == 0);
+    CHECK(offset("1+2") == 0);
+    CHECK(offset("1+2=3*2") == 4);
+    CHECK(offset("1=2=3") == 4);
+    CHECK(offset("1==1") == 0);
+    CHECK(offset("1!=2") == 0);
+    CHECK(offset("5<=5") == 0);
+    CHECK(offset("5>=5") == 0);
+    CHECK(offset("if(1=1,5,6)") == 0);
+    CHECK(offset("(1+2)=3") == 6);
+    CHECK(offset("\"a=b\"") == 0);
+    CHECK(offset("=1") == 1);
+    CHECK(offset(")1=2") == 3);
+    CHECK(offset("(see 1+2=3*2") == 9);
+    CHECK(offset("2\" x=3") == 5);
+}
+
 TEST_CASE("Expressions evaluate to values or report the error position", "[tinyexpr]")
 {
     REQUIRE(std::setlocale(LC_ALL, "C"));
