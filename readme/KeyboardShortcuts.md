@@ -531,4 +531,4 @@ If the document has no bookmarks (or none ahead of the caret in the search direc
 - [`cmdln/CmdLnOptions.md`](cmdln/CmdLnOptions.md) — full command-line reference.
 - [`config/Configuration.md`](config/Configuration.md) — `[Settings2]` keys that affect editor behaviour.
 - [`minipath/KeyboardShortcuts.md`](minipath/KeyboardShortcuts.md) — keyboard shortcuts for the bundled MiniPath file browser.
-- `Build/Docs/KeyboardShortcuts.txt` — the plain-text version that ships with releases (auto-derived; this Markdown is the canonical edited copy).
+- `Build/Docs/KeyboardShortcuts.txt` — the plain-text file that ships with releases; it links to this Markdown, the canonical copy.

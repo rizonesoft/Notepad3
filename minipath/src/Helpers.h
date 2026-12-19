@@ -15,12 +15,10 @@
 *******************************************************************************/
 #pragma once
 
-#include <VersionHelpers.h>
 #include <string>
 
 extern HINSTANCE g_hInstance;
 extern HMODULE   g_hLngResContainer;
-extern UINT16    g_uWinVer;
 
 #define COUNTOF(ar) ARRAYSIZE(ar)   //#define COUNTOF(ar) (sizeof(ar)/sizeof(ar[0]))
 #define CSTRLEN(s)  (COUNTOF(s)-1)

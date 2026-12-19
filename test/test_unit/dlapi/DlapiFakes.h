@@ -17,6 +17,8 @@ struct DlapiFakes {
     HANDLE property = nullptr;
     bool failProperty = false;
     bool failDisplayConversion = false;
+    // The find data query fails and leaves the buffer filled with 0xFF, a directory's attributes.
+    bool failFindData = false;
     bool failInsert = false;
     int failedInserts = 0;
     void* failedItem = nullptr;

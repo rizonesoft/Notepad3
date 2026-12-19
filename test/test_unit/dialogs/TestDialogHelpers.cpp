@@ -187,5 +187,18 @@ TEST_CASE("Bitmap controls and buttons delete the bitmaps and image lists they r
         DeleteBitmapButton(window.hwnd, BitmapWindow::idButton);
         CHECK(dialogs.imageLists == 0);
     }
+    SECTION("A bitmap button made again after its deletion")
+    {
+        MakeBitmapButton(window.hwnd, BitmapWindow::idButton, IDB_OPEN, -1, -1);
+        DeleteBitmapButton(window.hwnd, BitmapWindow::idButton);
+        BUTTON_IMAGELIST list = {};
+        SendDlgItemMessageW(window.hwnd, BitmapWindow::idButton, BCM_GETIMAGELIST, 0, reinterpret_cast<LPARAM>(&list));
+        // A kept handle would be destroyed again by the next MakeBitmapButton, whichever list reuses it.
+        CHECK(list.himl == nullptr);
+        MakeBitmapButton(window.hwnd, BitmapWindow::idButton, IDB_OPEN, -1, -1);
+        CHECK(dialogs.imageLists == 1);
+        DeleteBitmapButton(window.hwnd, BitmapWindow::idButton);
+        CHECK(dialogs.imageLists == 0);
+    }
     CHECK(GdiObjects() == before);
 }

@@ -439,9 +439,12 @@ void MakeBitmapButton(HWND hwnd, int nCtlId, HINSTANCE hInstance, WORD uBmpId)
 void DeleteBitmapButton(HWND hwnd,int nCtlId)
 {
     HWND hwndCtl = GetDlgItem(hwnd,nCtlId);
-    BUTTON_IMAGELIST bi;
-    if (SendMessage(hwndCtl,BCM_GETIMAGELIST,0,reinterpret_cast<LPARAM>(&bi))) {
-        ImageList_Destroy(bi.himl);
+    BUTTON_IMAGELIST bi = {};
+    if (SendMessage(hwndCtl,BCM_GETIMAGELIST,0,reinterpret_cast<LPARAM>(&bi)) && bi.himl) {
+        HIMAGELIST const himl = bi.himl;
+        bi.himl = nullptr;
+        SendMessage(hwndCtl,BCM_SETIMAGELIST,0,reinterpret_cast<LPARAM>(&bi));
+        ImageList_Destroy(himl);
     }
 }
 
