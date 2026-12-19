@@ -40,7 +40,7 @@ extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT message, WPARAM 
 int Scintilla_RegisterClasses(void*) { Unexpected(__func__); }
 int Scintilla_ReleaseResources() { Unexpected(__func__); }
 int Scintilla_InputCodePage() { Unexpected(__func__); }
-unsigned Scintilla_GetWindowDPI(void*) { return USER_DEFAULT_SCREEN_DPI; }
+unsigned Scintilla_GetWindowDPI(void*) { return app.dpi; }
 int Scintilla_GetSystemMetricsForDpi(int index, unsigned dpi) { return GetSystemMetricsForDpi(index, dpi); }
 int Scintilla_AdjustWindowRectForDpi(LPWRECT rect, unsigned long style, unsigned long exStyle, unsigned)
 {
@@ -146,6 +146,29 @@ BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
         return FALSE;
     }
     return PostMessageW(hwnd, message, wParam, lParam);
+}
+
+BOOL WINAPI AppGetCursorPos(LPPOINT point)
+{
+    ++app.cursorQueries;
+    *point = app.cursor;
+    return !app.cursorFails;
+}
+
+BOOL WINAPI AppScreenToClient(HWND hwnd, LPPOINT point)
+{
+    return !app.screenToClientFails && ScreenToClient(hwnd, point);
+}
+
+BOOL WINAPI AppGetMonitorInfo(HMONITOR monitor, LPMONITORINFO info)
+{
+    if (app.monitorInfoFails || !GetMonitorInfoW(monitor, info)) {
+        return FALSE;
+    }
+    if (app.workArea) {
+        info->rcWork = *app.workArea;
+    }
+    return TRUE;
 }
 
 void* operator new(size_t size, std::nothrow_t const&) noexcept

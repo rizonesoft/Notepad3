@@ -1,12 +1,12 @@
 # Native Test Coverage
 
-When to read: Interpreting what a native regression runner covers and does not cover
+When to read: Interpreting what a native test suite covers and does not cover
 
 Commands, runner selection and safety boundaries: [Focused native tests](focused-native-tests.md).
 
-Every runner compiles production code (a whole unit or extracted functions) into a temporary harness with stubbed neighbours. None exercises visible dialogs, real Scintilla rendering or a linked Notepad3 build. The limits that are easy to over-read:
+Every suite links production code with faked neighbours. None exercises visible dialogs, real Scintilla rendering or a linked Notepad3 build. The limits that are easy to over-read:
 
-| Runner | Not covered |
+| Suite | Not covered |
 |---|---|
 | Encoding detection | The editor load path and the real UCHARDET models; see [Encoding diagnostics and tests](../domain/encoding-diagnostics-and-tests.md#regression-coverage) |
 | Create directory | Failures other than a file in the way, such as access denied: the tests use the real file system |
@@ -21,6 +21,7 @@ Every runner compiles production code (a whole unit or extracted functions) into
 | Edit | Real search, replace-all and file I/O: replace-all calls are recorded, and a Scintilla fake holds one view's text, selection, target and bookmarks |
 | Dialogs | Explorer, launches, path searches, the clipboard, shell file dialogs and grepWin execution: they are recorded or faked; modal dialogs run hidden, driven by messages |
 | Notepad3 | Expression parsing, full startup and editor UI |
+| Zoom call-tip | The clear after the timeout: `ShowZoomCallTip` queues it where only the main window's timer counts it down |
 | MiniPath | `minipath.cpp`, `Dlapi.cpp`, `Dialogs.cpp` and UI: it compiles MiniPath's `Helpers.cpp` and `Config.cpp` and the shared `src\Config\IniFile.cpp` with faked module and known-folder paths (PathLib's as well), and real INI files, links and `SearchPath` |
 | TinyExpr | See [TinyExpr++ and the Notepad3 interface](../domain/tinyexpr-wrapper.md#test) |
 

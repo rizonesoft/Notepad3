@@ -55,8 +55,8 @@ See [Verification metadata pilot](playbooks/verification-metadata.md) for metada
 | Scintilla message replacements, zoom call-tip positioning, or Scintilla upgrades | [Scintilla API usage](architecture/scintilla-api-usage.md) |
 | Build, MSBuild, platforms, Python scripting | [Windows build and test](build-and-test/windows-build-and-test.md) |
 | Test scripts, CI, GUI tests, static analysis | [Tests, CI and static analysis](build-and-test/tests-ci-and-analysis.md) |
-| Selecting and running native regression runners | [Focused native tests](build-and-test/focused-native-tests.md) |
-| Interpreting what a native regression runner covers and does not cover | [Native test coverage](build-and-test/native-test-coverage.md) |
+| Selecting and running native tests | [Focused native tests](build-and-test/focused-native-tests.md) |
+| Interpreting what a native test suite covers and does not cover | [Native test coverage](build-and-test/native-test-coverage.md) |
 | `Edit.cpp` load/save, atomic save, file watching, Open/MRU dialogs | [File I/O](domain/file-io.md) |
 | Any Win32 or `<filesystem>` file/path call on path text | [Long paths and Win32 wrappers](domain/long-paths.md) |
 | Comparing, canonicalizing, normalizing or appending path text, or the cached directories | [PathLib path text](domain/pathlib.md) |

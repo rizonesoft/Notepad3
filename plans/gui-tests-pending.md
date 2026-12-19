@@ -284,7 +284,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 
 ## Zoom pair: limits and the calltip at 1000 % (GUI-test failures open point)
 
-- [ ] `pwsh -NoProfile -File test\RunTests.ps1 -Tests TestZoomTooltipPosition -IncludeWindowTests` (hidden windows, never shown): passes on x86 and x64.
+- [x] The hidden-window placement checks are unit tests (`test\test_unit\notepad3\TestZoomCallTip.cpp`, `[zoom]`) and pass on x86 and x64.
 - [ ] Linked build: `pwsh -NoProfile -File test\test_gui\RunGuiTests.ps1 -Tests zoom-tooltip-limits,menu-toolbar-states -Baseline` (`mode N - zoom level stays at the ... limit` and `mode N at 1000 % - calltip ...` pass), with the window on the monitor that has another monitor to its right, as in the recorded run.
 - [ ] By hand: Ctrl+wheel and View > Zoom In/Out to both limits; the status bar and calltip show 1000 % / 10 % and another step changes nothing; at 1000 % with line numbers on, the calltip appears over the editor for each `ZoomTooltipPosition`; at 100 % the calltip placement is unchanged.
 

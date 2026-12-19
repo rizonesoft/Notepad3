@@ -1,10 +1,10 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
 // window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
 // Run, recent-files and Favorites dialogs, the clipboard, the tray icon, foreground windows and locks, the default
-// browser, timers and started threads go to AppFakes.cpp; its file reservations, allocations, reallocations, path
-// conversions, URL conversions, environment expansions, module lookups, system messages, dropped-file reads, attribute
-// queries, copies, listings, known folders, shortcut resolutions, events, directory change notifications and posted
-// messages can be made to fail there, and
+// browser, timers, started threads, the pointer and monitor work areas go to AppFakes.cpp; its file reservations,
+// allocations, reallocations, path conversions, URL conversions, environment expansions, module lookups, system
+// messages, dropped-file reads, attribute queries, copies, listings, known folders, shortcut resolutions, events,
+// directory change notifications, posted messages and screen-to-client conversions can be made to fail there, and
 // its WM_COPYDATA messages and finished drops are recorded. Helpers.h's inline
 // allocators call HeapAlloc, so they are renamed here: the linker keeps one copy of an inline function, and the other
 // translation units' copies must stay the real ones.
@@ -49,6 +49,9 @@ BOOL WINAPI AppFindCloseChangeNotification(HANDLE notification);
 UINT_PTR WINAPI AppSetTimer(HWND hwnd, UINT_PTR id, UINT interval, TIMERPROC proc);
 BOOL WINAPI AppKillTimer(HWND hwnd, UINT_PTR id);
 BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+BOOL WINAPI AppGetCursorPos(LPPOINT point);
+BOOL WINAPI AppScreenToClient(HWND hwnd, LPPOINT point);
+BOOL WINAPI AppGetMonitorInfo(HMONITOR monitor, LPMONITORINFO info);
 
 #define GetCommandLineW AppGetCommandLine
 #define ShellExecuteExW AppShellExecuteEx
@@ -114,3 +117,6 @@ BOOL WINAPI AppPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam
 #define KillTimer AppKillTimer
 #undef PostMessage
 #define PostMessage AppPostMessage
+#define GetCursorPos AppGetCursorPos
+#define ScreenToClient AppScreenToClient
+#define GetMonitorInfoW AppGetMonitorInfo

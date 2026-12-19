@@ -1,8 +1,7 @@
 # Catch2 unit tests
 
 C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
-They replace the runners of [`test_regression`](../test_regression/README.md) one by
-one. CI does not run them.
+CI does not run them.
 
 `CMakeLists.txt` builds five executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`

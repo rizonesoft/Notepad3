@@ -155,6 +155,16 @@ struct AppFakes {
     std::vector<std::wstring> messages;
     struct Error { std::wstring context; DWORD error; };
     std::vector<Error> errors;
+    // The pointer GetCursorPos reports, unless cursorFails; cursorQueries counts its calls. ScreenToClient fails if
+    // screenToClientFails. GetMonitorInfoW reports workArea as the work area while it is set, or fails if
+    // monitorInfoFails. Scintilla_GetWindowDPI reports dpi.
+    POINT cursor = {};
+    bool cursorFails = false;
+    int cursorQueries = 0;
+    bool screenToClientFails = false;
+    std::optional<RECT> workArea;
+    bool monitorInfoFails = false;
+    UINT dpi = USER_DEFAULT_SCREEN_DPI;
 };
 
 extern AppFakes app;
