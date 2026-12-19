@@ -30,7 +30,8 @@ AddressSanitizer (`x64-asan-debug`); the build directories are under the ignored
 Developer Command Prompt of the preset's architecture, or open the folder in
 Visual Studio. ctest runs each test case in a process of its own, in the build
 directory, and `RunUnitTests.ps1` runs one per processor in parallel: a test that
-writes files names them per process. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
+writes files names them per process, and a directory it requires to be new gets a GUID name (`dialogs\TestToolLaunch.cpp`): a
+crashed run leaves its files, and process IDs are reused. Every executable links `NoErrorDialogs.cpp`: a failed assert, `abort()` or
 crash reports to stderr and ends the process instead of opening a dialog that blocks ctest. State that leaks between suites shows only within one process, so after
 adding a suite or a fake, also run each executable whole with several `--rng-seed`
 values.

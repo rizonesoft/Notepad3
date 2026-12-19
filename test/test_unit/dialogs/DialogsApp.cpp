@@ -4,10 +4,18 @@
 #include "DarkMode/DarkMode.h"
 #include "Notepad3.h"
 #include "Scintilla.h"
+#include <catch_amalgamated.hpp>
 
 FILEWATCHING_T FileWatching{};
 
-bool CreateIniFile(LPCWSTR, DWORD*) { Unexpected(__func__); }
+bool CreateIniFile(LPCWSTR path, DWORD*)
+{
+    if (!dialogs.createIni) { return false; }
+    HANDLE const file = CreateFileW(path, GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(file != INVALID_HANDLE_VALUE);
+    CloseHandle(file);
+    return true;
+}
 bool IsLoadOnlyIniFile() { return dialogs.loadOnlyIni; }
 bool MRU_Delete(LPMRULIST, int index)
 {

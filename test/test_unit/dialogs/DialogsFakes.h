@@ -13,14 +13,23 @@ struct DialogsFakes {
     std::wstring failQueryPath;
     DWORD failQueryError = ERROR_SUCCESS;
     std::wstring documents = L"C:\\Documents";
+    // The roaming AppData folder, unless finding it fails with appDataError.
+    std::wstring appData;
+    DWORD appDataError = ERROR_FILE_NOT_FOUND;
+    // Whether Path_GetModuleFilePathText fails, and whether CreateIniFile creates the file.
+    bool moduleMissing = false;
+    bool createIni = true;
     // FileSave's calls and result, and whether the INI file is load-only.
     int saves = 0;
     bool saveResult = true;
     bool loadOnlyIni = false;
     // Every ShellExecuteExW launch, and whether launching succeeds.
-    struct Launch { std::wstring file, parameters, directory; ULONG mask; int show; };
+    struct Launch { std::wstring file, parameters; std::optional<std::wstring> directory; ULONG mask; int show; };
     std::vector<Launch> launches;
     bool launchSucceeds = true;
+    // What SearchPathW finds (none: nothing), or whether every result outgrows its buffer.
+    std::optional<std::wstring> searchPathResult;
+    bool searchPathGrows = false;
     // The file MRU list, the current file's entry (-1: none) and the entries MRU_Delete removed.
     std::vector<std::wstring> mru;
     int currentEntry = -1;
@@ -34,7 +43,8 @@ struct DialogsFakes {
     // The selected item of the directory list: its path and type (DLE_NONE: none selected).
     std::wstring dirListItem;
     int dirListItemType = DLE_NONE;
-    // Path_BrowseDirectoryText selects browsed unless it fails with browseError.
+    // Path_BrowseDirectoryText starts at the directories in browseStarts and selects browsed unless it fails with browseError.
+    std::vector<std::wstring> browseStarts;
     DWORD browseError = ERROR_SUCCESS;
     std::wstring browsed = L"C:\\Selected";
     std::vector<INT_PTR> ended;

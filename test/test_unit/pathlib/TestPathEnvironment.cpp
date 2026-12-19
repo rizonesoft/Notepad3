@@ -3,6 +3,7 @@
 #include <catch_amalgamated.hpp>
 #include <shlobj.h>
 #include <string>
+#include <utility>
 
 TEST_CASE("Environment variables expand in paths, tool settings and command lines", "[pathlib][environment]")
 {
@@ -61,5 +62,45 @@ TEST_CASE("Path_UnExpandEnvStringsText replaces a leading value that ends a comp
         path = L"D:\\fixture\\file";
         Path_UnExpandEnvStringsText(path);
         CHECK(path == L"%APPDATA%\\file");
+    }
+}
+
+TEST_CASE("A command line keeps its text when expanding fails, and a missing folder falls back", "[pathlib][environment]")
+{
+    auto const expand = [](std::wstring text) {
+        DWORD const error = Path_ExpandCommandLine(text);
+        return std::pair{ error, text };
+    };
+    SECTION("A failed expansion")
+    {
+        TestSetExpandMode(GENERATE(1, 2));
+        auto const [error, text] = expand(L"notepad.exe /test");
+        CHECK(error != ERROR_SUCCESS);
+        CHECK(text == L"notepad.exe /test");
+    }
+    SECTION("An expansion that outgrows its buffer once is read again")
+    {
+        TestSetExpandMode(3);
+        CHECK(expand(L"notepad.exe /retry") == std::pair{ DWORD{ ERROR_SUCCESS }, std::wstring(L"notepad.exe /retry") });
+    }
+    SECTION("A known folder without memory")
+    {
+        TestSetPersistenceMode(3);
+        CHECK(expand(L"%CSIDL:DESKTOP%\\app.exe") == std::pair{ DWORD{ ERROR_OUTOFMEMORY }, std::wstring(L"%CSIDL:DESKTOP%\\app.exe") });
+    }
+    SECTION("Failed known folders: documents fall back to the working directory, the desktop to the program's")
+    {
+        TestSetPersistenceMode(2);
+        TestSetCacheMode(1);
+        CHECK(expand(L"%CSIDL:MYDOCUMENTS%\\app.exe") == std::pair{ DWORD{ ERROR_SUCCESS }, std::wstring(L"D:\\first\\working\\app.exe") });
+        CHECK(expand(L"%CSIDL:DESKTOP%\\app.exe") == std::pair{ DWORD{ ERROR_SUCCESS }, std::wstring(L"D:\\first\\app.exe") });
+    }
+    SECTION("Without those either")
+    {
+        TestSetPersistenceMode(2);
+        TestSetCacheMode(3);
+        auto const [error, text] = expand(L"%CSIDL:MYDOCUMENTS%\\app.exe");
+        CHECK(error != ERROR_SUCCESS);
+        CHECK(text == L"%CSIDL:MYDOCUMENTS%\\app.exe");
     }
 }

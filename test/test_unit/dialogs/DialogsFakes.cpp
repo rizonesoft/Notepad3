@@ -266,13 +266,23 @@ bool DialogsIsDirectoryWritable(LPCWSTR path)
 
 DWORD DialogsGetKnownFolder(REFKNOWNFOLDERID folder, std::wstring& output)
 {
+    if (folder == FOLDERID_RoamingAppData) {
+        output = dialogs.appData;
+        return dialogs.appDataError;
+    }
     if (folder != FOLDERID_Documents) { Unexpected(__func__); }
     output = dialogs.documents;
     return ERROR_SUCCESS;
 }
 
+bool DialogsModuleFilePath(std::wstring& output)
+{
+    return !dialogs.moduleMissing && Path_GetModuleFilePathText(output);
+}
+
 DWORD DialogsBrowseDirectory(HWND, LPCWSTR, std::wstring& directory)
 {
+    dialogs.browseStarts.push_back(directory);
     if (dialogs.browseError == ERROR_SUCCESS) { directory = dialogs.browsed; }
     return dialogs.browseError;
 }
@@ -308,6 +318,23 @@ int DialogsDirListGetItem(HWND, int, LPDLITEM item)
 BOOL WINAPI DialogsShellExecuteEx(SHELLEXECUTEINFOW* info)
 {
     auto const text = [](LPCWSTR value) { return std::wstring(value ? value : L""); };
-    dialogs.launches.push_back({ text(info->lpFile), text(info->lpParameters), text(info->lpDirectory), info->fMask, info->nShow });
+    std::optional<std::wstring> directory;
+    if (info->lpDirectory) { directory = info->lpDirectory; }
+    dialogs.launches.push_back({ text(info->lpFile), text(info->lpParameters), directory, info->fMask, info->nShow });
+    info->hInstApp = reinterpret_cast<HINSTANCE>(static_cast<INT_PTR>(dialogs.launchSucceeds ? 33 : SE_ERR_NOASSOC));
+    if (!dialogs.launchSucceeds) { SetLastError(ERROR_NO_ASSOCIATION); }
     return dialogs.launchSucceeds;
+}
+
+DWORD WINAPI DialogsSearchPath(LPCWSTR, LPCWSTR, LPCWSTR, DWORD capacity, LPWSTR buffer, LPWSTR*)
+{
+    if (dialogs.searchPathGrows) { return capacity + 1; }
+    if (!dialogs.searchPathResult) {
+        SetLastError(ERROR_FILE_NOT_FOUND);
+        return 0;
+    }
+    std::wstring const& found = *dialogs.searchPathResult;
+    if (found.size() >= capacity) { return static_cast<DWORD>(found.size() + 1); }
+    REQUIRE(SUCCEEDED(StringCchCopyW(buffer, capacity, found.c_str())));
+    return static_cast<DWORD>(found.size());
 }

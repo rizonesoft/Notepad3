@@ -6,6 +6,11 @@ STRINGTABLE
 BEGIN
     IDS_MUI_ERR_DLG_FORMAT "%s|%s|%d"
     IDS_MUI_ERR_MRUDLG "Remove the entry?"
+    IDS_MUI_ERR_BROWSE "No file browser"
+    IDS_MUI_ERR_ADMINEXE "No administration tool"
+    IDS_MUI_ERR_GREPWIN "No grepWin"
+    IDS_MUI_ERR_GREPWIN_PORTAPPS "No grepWin Portable"
     IDS_MUI_UNTITLED "Untitled"
+    IDS_MUI_LOADFILE "Load %s"
     IDS_MUI_FILELOCKED "<Exclusive>"
 END

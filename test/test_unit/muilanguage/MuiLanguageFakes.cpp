@@ -1,7 +1,9 @@
 #include "MuiLanguageFakes.h"
 #include "Fakes.h"
 
-CONSTANTS_T const Constants = { 0 };
+// notepad3_tests' constants: the product's names, without its suppression keys.
+CONSTANTS_T const Constants = { 2, L"minipath.exe", L"grepWin.exe", L"Settings", L"Settings2", L"Window", L"Styles",
+                                L"Suppressed Messages" };
 WCHAR Default_PreferredLanguageLocaleName[] = L"en-US";
 sectors_t<prefix_t> g_mxSBPrefix;
 sectors_t<prefix_t> g_mxSBPostfix;

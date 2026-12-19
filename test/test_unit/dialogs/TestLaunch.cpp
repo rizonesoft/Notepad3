@@ -169,7 +169,7 @@ TEST_CASE("Open With starts the chosen program on the quoted file in the current
         Paths.CurrentFile.clear();
         CHECK(openWith(L"file.txt"));
         REQUIRE(dialogs.launches.size() == 1);
-        CHECK(dialogs.launches[0].directory.empty());
+        CHECK_FALSE(dialogs.launches[0].directory);
     }
     SECTION("Cancelled, nothing starts")
     {

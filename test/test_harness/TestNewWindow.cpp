@@ -171,36 +171,6 @@ static void RunFavoriteCommand(HWND hwnd) {
     }
 }
 
-static bool StrIsEmpty(LPCWSTR text) { return !text || !*text; }
-static bool TrimSpcW(LPWSTR text) {
-    return text && *text && StrTrimW(text, L" \t\v");
-}
-#include "RunHelpers.inc"
-static LPCWSTR runText;
-static bool runEnabled;
-static int runTextCapacity;
-static HWND TestRunGetDlgItem(HWND, int) { return nullptr; }
-static int TestRunGetWindowTextLength(HWND) { return static_cast<int>(wcslen(runText)); }
-#undef GetDlgItem
-#undef GetWindowTextLength
-#define GetDlgItem TestRunGetDlgItem
-#define GetWindowTextLength TestRunGetWindowTextLength
-static UINT TestRunGetDlgItemText(HWND, int, LPWSTR buffer, int capacity) {
-    runTextCapacity = capacity;
-    StringCchCopyW(buffer, capacity, runText);
-    return static_cast<UINT>(wcslen(buffer));
-}
-static void DialogEnableControl(HWND, int, bool enabled) { runEnabled = enabled; }
-#undef GetDlgItemText
-#define GetDlgItemText TestRunGetDlgItemText
-#define IDC_COMMANDLINE 1
-static void ValidateRunCommandLine(HWND hwnd) {
-    switch (IDC_COMMANDLINE) {
-#include "RunCommandLine.inc"
-    }
-}
-#undef GetDlgItemText
-
 void CloseApplication() { ++closes; }
 void RunNewWindowReload() {
 #include "NewWindowReload.inc"
@@ -276,40 +246,6 @@ int main()
     RunFavoriteCommand(nullptr);
     CHECK(favoriteLoads == 3 && loadedFavorite == L"C:\\target.txt");
     favoriteIsShortcut = false;
-
-    runText = L"";
-    ValidateRunCommandLine(nullptr);
-    CHECK(!runEnabled);
-    runText = L" \t ";
-    ValidateRunCommandLine(nullptr);
-    CHECK(!runEnabled);
-    runText = L"\"\" --argument";
-    ValidateRunCommandLine(nullptr);
-    CHECK(!runEnabled);
-    runText = L"\"C:\\Program Files\\app.exe\" /argument";
-    ValidateRunCommandLine(nullptr);
-    CHECK(runEnabled);
-    runText = L"notepad.exe file.txt";
-    ValidateRunCommandLine(nullptr);
-    CHECK(runEnabled);
-    std::wstring longRunText(CMDLN_LENGTH_LIMIT, L'x');
-    runText = longRunText.c_str();
-    ValidateRunCommandLine(nullptr);
-    CHECK(runEnabled && runTextCapacity == CMDLN_LENGTH_LIMIT + 1);
-    longRunText.push_back(L'x');
-    runText = longRunText.c_str();
-    ValidateRunCommandLine(nullptr);
-    CHECK(!runEnabled);
-    longRunText.assign(CMDLN_LENGTH_LIMIT, L' ');
-    longRunText.push_back(L'x');
-    runText = longRunText.c_str();
-    ValidateRunCommandLine(nullptr);
-    CHECK(!runEnabled);
-    runText = L"notepad.exe";
-    ValidateRunCommandLine(nullptr);
-    CHECK(runEnabled);
-    ValidateRunCommandLine(nullptr);
-    CHECK(runEnabled);
 
     std::printf("New window checks: %d failures\n", failures);
     return failures ? 1 : 0;
