@@ -138,6 +138,7 @@ SUITE_ROW
 | `ini-values-clamped` | Zoom, long-line limit, opacity, `FileCheckInterval`, `IMEInteraction` in and out of range. | – |
 | `ini-webtemplate-filters` | `WebTemplate1`, `FileDlgFilters` and `BitmapDefault` load. | Toolbar bitmap look. |
 | `lexer-encoding-list-language` | Select Scheme and encoding lists order linguistically in en-US and de-DE. | Non-Latin languages. |
+| `log-monitor` | `/l` starts Monitoring Log: read-only, the document follows single appends and a 100-line burst to the end; the menu turns it off (the INI's watching mode applies) and on; a deleted log re-created within the retry time is followed, one that stays deleted ends monitoring. | – |
 | `long-and-short-path` | A path over 260 characters and an 8.3 name open with the long name in the title. | – |
 SUITE_ROW
 SUITE_ROW
@@ -214,6 +215,9 @@ Start from the closest fixture. The library's functions are documented in
   result arrives zero-extended, so `-1` reads as `4294967295` (`Sci()` corrects
   it through `Np3Result`), and a structure written into Notepad3's memory needs
   the x86 layout (`Np3Is32`).
+- **Writing a watched file:** append with `FileOpen(path, "a")`, not
+  `FileAppend`: a reload during a `FileAppend` failed with a sharing violation
+  and an error box (`log-monitor`).
 - **Syntax check without running:** `AutoHotkey64.exe /ErrorStdOut /Validate test.ahk`.
 - Mark what cannot be automated with `Manual` and give it an item in
   [`manual-checklist.md`](manual-checklist.md), environment limits with `Warn`,
