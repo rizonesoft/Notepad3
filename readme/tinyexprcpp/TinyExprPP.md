@@ -14,7 +14,9 @@ Type a math expression followed by `=?` (or `=` then press **Enter**) to evaluat
 ```
 (3+4)*5=?
 ```
-The `=?` and the expression are replaced with the result: `35`
+The `=?` is replaced with the result: `(3+4)*5=35`
+
+Results chain: typing `*2=?` after `(3+4)*5=35` gives `(3+4)*5=35*2=70`, because a lone `=` ends the previous result (see the note on `=` below).
 
 This also works with selected text — select a math expression, and its result appears in the **status bar**.
 
@@ -134,8 +136,8 @@ From highest to lowest precedence:
 | 6 | `<<` `>>` `<<<` `>>>` | Bit shift, bit rotate |
 | 7 | `<` `>` `<=` `>=` | Relational comparison |
 | 8 | `=` `==` `<>` `!=` | Equality / inequality |
-| 9 | `&&` | Logical AND |
-| 10 | `\|\|` | Logical OR |
+| 9 | `&&` `&` | Logical AND |
+| 10 | `\|\|` `\|` | Logical OR |
 
 > **Note:** `%` is the **modulus** operator (remainder), not a percentage sign.
 
@@ -148,21 +150,23 @@ From highest to lowest precedence:
 10 % 3        → 1      (remainder of 10÷3)
 ```
 
-> **Important — a single `=` inside an expression means equality, not assignment.**
-> TinyExpr++ has no assignment operator, so within an expression a lone `=` is
-> treated exactly like `==`. That means:
+> **Important — a lone `=` ends a chained result in inline evaluation.**
+> With `=?` or `=` + **Enter**, Notepad3 evaluates only the part after the
+> last lone `=` outside parentheses, so earlier results can be chained:
 > ```
-> 1+1=2+2    → 0     (parses as (1+1) == (2+2), i.e. 2 == 4 → false)
-> 1+1=2      → 1     (parses as (1+1) == 2,     i.e. 2 == 2 → true)
+> 1+2=3*2=?      → 6      (evaluates 3*2)
+> 1+1=2=?        → 2      (evaluates 2; write 1+1==2=? to compare → true)
+> if(1=1,5,6)=?  → 5      (inside parentheses, = is equality)
 > ```
-> Use `==` explicitly when you want the equality intent to be obvious, and
-> parenthesize freely. Note the distinction from the inline-evaluation
-> *suffix* `=?` and the "type `=` then press **Enter**" trigger described
-> above — those are UI markers that ask Notepad3 to evaluate the expression,
-> not part of the expression itself. A *leading* `=` at the very start is
-> stripped by the parser to tolerate spreadsheet-style input like
-> `=SUM(1,2)`; equality semantics only apply to a `=` that appears between
-> two operands.
+> Comparisons in inline evaluation therefore need `==` (or `!=`, `<=`, `>=`,
+> `<>`). Everywhere else, including a selection shown in the status bar,
+> TinyExpr++ reads a lone `=` as `==`: selecting `1+1=2+2` shows `false`.
+> A *leading* `=` at the very start is ignored, to tolerate spreadsheet-style
+> input like `=SUM(1,2)`.
+>
+> In hex / binary output mode a negative result is written in two's
+> complement (`-1` → `0xFFFFFFFF`), so chaining on it reads the unsigned
+> value 4294967295, not `-1`.
 
 ### Constants
 
@@ -396,7 +400,7 @@ Classification requires **both** of the following to hold:
 1. **Lexical hit** at parenthesis depth 0 (one fully-enclosing outer
    pair is stripped first, so `(1==1)` is treated like `1==1`):
    - a relational / equality / logical operator: `==`, `=`, `!=`, `<>`,
-     `<=`, `>=`, `<`, `>`, `&&`, `||`, leading `!`
+     `<=`, `>=`, `<`, `>`, `&&`, `||`, `&`, `|`, leading `!`
    - the bare keywords `true` / `false`
    - an outermost call to `AND`, `OR`, `NOT`, `ISERR`, `ISERROR`,
      `ISNA`, `ISNAN`, `ISEVEN`, or `ISODD` (case-insensitive)
@@ -414,8 +418,8 @@ boolean.
 
 | Expression | Returns | Reason |
 |------------|---------|--------|
-| `1+1=2+2` | `"false"` | Parses as `(1+1) == (2+2)`; lone `=` is equality. |
-| `1+1=2` | `"true"` | Same path; `2 == 2` is true. |
+| `1+1==2+2` | `"false"` | Parses as `(1+1) == (2+2)`. |
+| `1+1==2` | `"true"` | Same path; `2 == 2` is true. |
 | `(1==1)` | `"true"` | Outer parens stripped before the lexical scan. |
 | `ISEVEN(4)` | `"true"` | Top-level call to a predicate function. |
 | `1 && 0` | `"false"` | Logical AND at depth 0. |

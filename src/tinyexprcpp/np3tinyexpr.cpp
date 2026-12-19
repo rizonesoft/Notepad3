@@ -18,6 +18,7 @@
 #include <new>
 #include <set>
 #include <string>
+#include <string_view>
 
 // ---------------------------------------------------------------------------
 // Compatibility: old tinyexpr C library provided log(x) = log10(x).
@@ -168,7 +169,8 @@ static std::string te_cif_preprocess(const char *expression)
 // An expression is classified as "logical" when, at parenthesis depth 0,
 // it contains any of:
 //   - relational / equality / logical operators:
-//     `==` `=` `!=` `<>` `<=` `>=` `<` `>` `&&` `||` `!`  (unary or `!=`)
+//     `==` `=` `!=` `<>` `<=` `>=` `<` `>` `&&` `||` `!`  (unary or `!=`),
+//     and a single `&` / `|` unless TE_BITWISE_OPERATORS makes them bitwise
 //   - the bare keywords `true` / `false`
 //   - an outermost call to AND, OR, NOT, ISERR, ISERROR, ISNA, ISNAN,
 //     ISEVEN, ISODD
@@ -331,9 +333,16 @@ bool te_expression_is_logical(const std::string &raw)
             if (c == '=' || c == '<' || c == '>' || c == '!') {
                 return true;
             }
+#if !(defined(TE_BITWISE_OPERATORS) && !defined(TE_FLOAT))
+            // Without bitwise operators the parser reads a single '&' / '|' as logical AND / OR.
+            if (c == '&' || c == '|') {
+                return true;
+            }
+#else
             if ((c == '&' && nxt == '&') || (c == '|' && nxt == '|')) {
                 return true;
             }
+#endif
 
             // Identifier start: check for boolean keyword / boolean function call.
             if (!after_ident && te_is_ident_char(static_cast<unsigned char>(c)) &&
@@ -483,6 +492,69 @@ bool is_logical(const char* expression) noexcept
 bool supports_64bit() noexcept
 {
     return te_parser::supports_64bit();
+}
+
+// Start of the block comment that ends at `close` (the '*' of "*/"), else npos. Pairs each "/*" with the
+// first "*/" after it, as te_cif_preprocess does; unlike it, ignores strings (see chain_segment_start).
+static size_t te_block_comment_open(std::string_view text, size_t close) noexcept
+{
+    size_t open = text.find("/*");
+    while (open < close) {
+        size_t const end = text.find("*/", open);
+        if (end == close) {
+            return open;
+        }
+        open = text.find("/*", end + 2);
+    }
+    return std::string_view::npos;
+}
+
+// Scans backwards, so an unclosed '(' or a stray '"' in leading prose cannot hide the boundary.
+const char* chain_segment_start(const char* text) noexcept
+{
+    if (!text) {
+        return nullptr;
+    }
+    std::string_view const line(text);
+    int  depth    = 0;
+    bool inString = false;
+    for (size_t i = line.size(); i > 0; --i) {
+        const char c = text[i - 1];
+        if (c == '"') {
+            inString = !inString;
+            continue;
+        }
+        if (inString) {
+            continue;
+        }
+        // te_cif_preprocess blanks a terminated block comment; a line comment may hold the calculation itself
+        if (c == '/' && i >= 2 && text[i - 2] == '*') {
+            size_t const open = te_block_comment_open(line, i - 2);
+            if (open != std::string_view::npos) {
+                i = open + 1; // the loop's decrement continues before the comment
+                continue;
+            }
+        }
+        if (c == ')') {
+            ++depth;
+            continue;
+        }
+        if (c == '(') {
+            if (depth > 0) {
+                --depth;
+            }
+            continue;
+        }
+        if (c != '=' || depth > 0) {
+            continue;
+        }
+        const char prev = (i > 1) ? text[i - 2] : '\0';
+        if (text[i] == '=' || prev == '=' || prev == '!' || prev == '<' || prev == '>') {
+            continue; // part of `==`, `!=`, `<=` or `>=`
+        }
+        return text + i;
+    }
+    return text;
 }
 
 } // namespace np3::tinyexpr

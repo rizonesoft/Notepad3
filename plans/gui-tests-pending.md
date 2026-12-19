@@ -311,14 +311,6 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [ ] Same start, switch back to the message-box mode: no box at once; the next external change asks.
 - [ ] With a kept change, toggle the exclusive lock off and on: no box or reload at once.
 
-## Mark Occurrences highlight (GUI-test failures open point)
-
-No cause in the code; these checks settle it. Copy `Bin\Release_x64_v145\Notepad3.ini` beside both exes, default Mark Occurrences settings, "Use bookmarks too" off.
-
-- [ ] Baseline exe and current build: double-click a word that occurs several times. Does each draw the blue round box on the matches (the status bar counts them in both)?
-- [ ] Current build without the box: scroll a page down and back, or resize the window. Does the box appear (a redraw problem) or not (indicator not set or invisible)?
-- [ ] Customize Schemes, Common Base, "Mark Occurrences (Indicator)": does the value read `fore:#3399FF; alpha:60; alpha2:60; indic_roundbox`?
-- [ ] Turn "Use bookmarks too" on, then off again: does the box stay after it is off?
 ## Final review, layer 1: foundations
 
 1. Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by the `suite-editing` case `codec-commands` (passed as a fixture).
@@ -542,6 +534,13 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] MiniPath with a filter (for example `*.txt`) and with an exclude filter (`minipath.exe /m -*.txt`): matching files and all folders are listed, as before.
 - [ ] Open With and Favorites: open and close each dialog twice; the browse button's icon shows each time.
 - [ ] MiniPath: open and close the Options dialog's Programs page (quick view and favorites browse buttons), Filter, Copy/Move and Run dialogs twice each; every browse button's icon shows each time.
+
+## Chained `=?` results, single `&` / `|` shown as logical
+
+- [ ] Open `test\test_files\calculation\tiny_expr.cpp`: section 11 and its "Chained results" block give the commented values, each with `?` and with `=` + Enter (delete the `?` first).
+- [ ] Type `1+2=?` (gives `1+2=3`), then `*2=?`: the line reads `1+2=3*2=6`.
+- [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
+- [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

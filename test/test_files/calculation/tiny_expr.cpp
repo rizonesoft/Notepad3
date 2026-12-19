@@ -16,7 +16,7 @@
  *   * Non-finite values render as 'nan' / 'inf' / '-inf' (lowercase).
  *   * Boolean-detected expressions render as 'true' / 'false':
  *       - Lexical hit at parenthesis depth 0 on one of:
- *         == = != <> <= >= < > && || !  (or top-level call to
+ *         == = != <> <= >= < > && || & | !  (or top-level call to
  *         AND / OR / NOT / ISERR / ISERROR / ISNA / ISNAN / ISEVEN / ISODD,
  *         or the bare keywords true / false)
  *       AND
@@ -60,7 +60,7 @@
 (2+5)^2=?                      // 49
 2*3+4=?                        // 10
 2*(3+4)=?                      // 14
-~5=?                           // -6    (bitwise NOT - requires TE_BITWISE_OPERATORS)
+~5=?                           // -6    (bitwise NOT)
 
 
 // ============================================================
@@ -202,10 +202,10 @@ NAN=?                          // nan
 
 1==1=?                         // true
 1==2=?                         // false
-1=1=?                          // true            (lone '=' parses as '==')
-1=2=?                          // false           (lone '=' parses as '==')
-1+1=2+2=?                      // false           ((1+1) == (2+2) -> 2 == 4)
-1+1=2=?                        // true            (parser-side, the surprising bit)
+1=1=?                          // 1               (lone '=' separates chained results)
+1=2=?                          // 2               (lone '=' separates chained results)
+1+1=2+2=?                      // 4               (evaluates 2+2 only)
+1+1=2=?                        // 2               (comparison in '=?' needs '==')
 1!=2=?                         // true
 1!=1=?                         // false
 1<>2=?                         // true            (<> is alternative inequality)
@@ -217,6 +217,15 @@ NAN=?                          // nan
 5<5=?                          // false
 5>5=?                          // false
 
+// Chained results: '=?' evaluates the part after the last lone top-level '='.
+// A selection in the status bar still reads a lone '=' as equality.
+1+2=3*2=?                      // 6
+(1+2)=3*2=?                    // 6
+if(1=1,5,6)=?                  // 5               ('=' inside parens is equality)
+1+2=-3*2=?                     // -6
+(see 1+2=3*2=?                 // 6               (unclosed '(' in leading prose)
+1+2 /* a=b */ =?               // 3               ('=' in a block comment is ignored)
+
 
 // ============================================================
 // 12. NEW: Boolean detection - logical operators / functions
@@ -227,6 +236,9 @@ NAN=?                          // nan
 0 && 0=?                       // false
 1 || 0=?                       // true
 0 || 0=?                       // false
+1 & 1=?                        // true            (single '&' is logical AND)
+1 | 0=?                        // true            (single '|' is logical OR)
+0 & 1=?                        // false
 !0=?                           // true
 !1=?                           // false
 AND(1, 1, 1)=?                 // true
@@ -383,7 +395,7 @@ ABS(SIN(PI))<1e-10=?           // true                      (PI is approximate -
 4096=?                         // dec: 4096     hex: 0x1000     bin: 0b1000000000000
 -1=?                           // dec: -1       hex: 0xFFFFFFFF bin: 0b11111111111111111111111111111111
 1==1=?                         // true   (mode ignored)
-1+1=2+2=?                      // false  (mode ignored)
+1+1==2+2=?                     // false  (mode ignored)
 
 
 // ============================================================

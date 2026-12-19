@@ -105,6 +105,39 @@ TEST_CASE("An expression starts at a digit, an operator, a blank or the end", "[
     }
 }
 
+TEST_CASE("A chain segment starts after the last lone top-level '='", "[tinyexpr]")
+{
+    CHECK(expr::chain_segment_start(nullptr) == nullptr);
+    const auto offset = [](const char* text) {
+        CAPTURE(text);
+        return expr::chain_segment_start(text) - text;
+    };
+    CHECK(offset("") == 0);
+    CHECK(offset("1+2") == 0);
+    CHECK(offset("1+2=3*2") == 4);
+    CHECK(offset("1=2=3") == 4);
+    CHECK(offset("1==1") == 0);
+    CHECK(offset("1!=2") == 0);
+    CHECK(offset("5<=5") == 0);
+    CHECK(offset("5>=5") == 0);
+    CHECK(offset("if(1=1,5,6)") == 0);
+    CHECK(offset("(1+2)=3") == 6);
+    CHECK(offset("\"a=b\"") == 0);
+    CHECK(offset("=1") == 1);
+    CHECK(offset(")1=2") == 3);
+    CHECK(offset("(see 1+2=3*2") == 9);
+    CHECK(offset("2\" x=3") == 5);
+    CHECK(offset("1+2 /* a=b */ ") == 0);
+    CHECK(offset("x=1 /* a=b */") == 2);
+    CHECK(offset("x=1 /* 5\" */") == 2);
+    CHECK(offset("/* a=b */ 1+2") == 0);
+    CHECK(offset("/* x=1 /* c */ 2") == 0);
+    CHECK(offset("/* a */ b=1 */") == 10);
+    CHECK(offset("x=1 /*/") == 2);
+    CHECK(offset("a=1*/2") == 2);
+    CHECK(offset("note // 1+2=3") == 12);
+}
+
 TEST_CASE("Expressions evaluate to values or report the error position", "[tinyexpr]")
 {
     REQUIRE(std::setlocale(LC_ALL, "C"));
@@ -121,6 +154,9 @@ TEST_CASE("Expressions evaluate to values or report the error position", "[tinye
     CheckValue("3 <<< 4", 48.0, false);
     CheckValue("1 >>> 1", std::ldexp(1.0, 31), false);
     CheckValue("bitlrotate8(129, 1)", 3.0, false);
+    CheckValue("1 & 1", 1.0, true);
+    CheckValue("1 | 0", 1.0, true);
+    CheckValue("0 & 1", 0.0, true);
     CheckInvalid(nullptr, 1);
     CheckInvalid("", 1);
     CheckInvalid("0b1111111111 + * 2", 16);
@@ -133,6 +169,7 @@ TEST_CASE("Expressions evaluate to values or report the error position", "[tinye
 
     CHECK(expr::is_logical("((1 < 2))"));
     CHECK_FALSE(expr::is_logical("if(1 < 2, 5, 6)"));
+    CHECK_FALSE(expr::is_logical("if(1 & 1, 5, 6)"));
     CHECK_FALSE(expr::is_logical("1 << 2"));
     CHECK_FALSE(expr::is_logical("1/* > */+2"));
     CHECK_FALSE(expr::is_logical("truevalue"));

@@ -3304,7 +3304,8 @@ static bool _EvalTinyExpr(bool qmark)
 
         // canonicalize fetched line
         StrDelChrA(lineBuf, chr_currency);
-        const char *p = lineBuf;
+        // a lone '=' ends the previous result of a chain: "1+2=3*2=?" evaluates "3*2"
+        const char *p = np3::tinyexpr::chain_segment_start(lineBuf);
         while (IsBlankCharA(*p)) {
             ++p;
         }
