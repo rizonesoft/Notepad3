@@ -620,6 +620,10 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
         hr = Path_CreateDirectoryExPath(directory.c_str());
     }
     if (FAILED(hr) && (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))) {
+        WCHAR dirName[MAX_PATH_EXPLICIT] = { L'\0' };
+        Path_GetDisplayNamePath(dirName, COUNTOF(dirName), directory.c_str(), nullptr, true);
+        DWORD const error = (HRESULT_FACILITY(hr) == FACILITY_WIN32) ? HRESULT_CODE(hr) : static_cast<DWORD>(hr);
+        ReportIniFileError(L"CreateIniFile", dirName, L"FAILED TO CREATE INI FILE DIRECTORY!", error);
         return false;
     }
 

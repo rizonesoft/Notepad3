@@ -98,8 +98,11 @@ TEST_CASE("A redirect whose target cannot be created makes the INI load-only unt
     std::wstring const blocker = root.File(L"user", "");
     std::wstring const target = root.File(L"user\\Notepad3.ini");
     Redirect(admin, target);
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
 
     REQUIRE(HandleRedirect(admin, 1));
+    CHECK(errors == std::vector<DWORD>{ ERROR_FILE_EXISTS });
     CHECK(admin == root.File(L"admin.ini"));
     CHECK(Paths.IniFileDefault == target);
 
@@ -112,6 +115,7 @@ TEST_CASE("A redirect whose target cannot be created makes the INI load-only unt
 
     // Save Settings Now saves into the target, never into the redirecting INI.
     CmdSaveSettingsNow();
+    CHECK(errors == std::vector<DWORD>{ ERROR_FILE_EXISTS, ERROR_FILE_EXISTS });
     CHECK(Shown(IDS_MUI_CREATEINI_FAIL));
     CHECK(config.cacheSaves == 0);
     CHECK(Paths.IniFile == admin);
@@ -151,8 +155,11 @@ TEST_CASE("Without an INI Save Settings Now creates the retained one", "[config]
     std::wstring const blocker = root.File(L"user", "");
     std::wstring const target = root.File(L"user\\Notepad3.ini");
     Paths.IniFileDefault = target;
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
 
     CmdSaveSettingsNow();
+    CHECK(errors == std::vector<DWORD>{ ERROR_FILE_EXISTS });
     CHECK(Shown(IDS_MUI_CREATEINI_FAIL));
     CHECK(Paths.IniFile.empty());
     CHECK(Paths.IniFileDefault == target);
@@ -204,6 +211,8 @@ TEST_CASE("A redirect that cannot be prepared changes nothing", "[config][ini]")
     std::wstring const original = root.File(L"admin.ini", "");
     std::wstring admin = original;
     Paths.IniFileDefault = L"C:\\existing-fallback.ini";
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
 
     SECTION("the longest path is tried once, and not again at the next level") {
         // outside the root: its creation fails
@@ -212,6 +221,7 @@ TEST_CASE("A redirect that cannot be prepared changes nothing", "[config][ini]")
         Redirect(admin, longest);
         CHECK(HandleRedirect(admin, 2));
         CHECK(config.refused == std::vector<std::wstring>{ L"Z:\\" });
+        CHECK(errors == std::vector<DWORD>{ ERROR_ACCESS_DENIED });
         CHECK(Paths.IniFileDefault == longest);
         CHECK(admin == original);
     }
@@ -241,6 +251,7 @@ TEST_CASE("A redirect that cannot be prepared changes nothing", "[config][ini]")
     CHECK(admin == original);
     if (config.refused.empty()) {
         CHECK(Paths.IniFileDefault == L"C:\\existing-fallback.ini");
+        CHECK(errors.empty());
     }
 }
 
@@ -259,8 +270,11 @@ TEST_CASE("A relative INI or redirect is relative to the program directory", "[c
     SECTION("a redirect target, which is created there") {
         std::wstring admin = root.File(L"admin.ini", "");
         Redirect(admin, relative);
+        std::vector<DWORD> errors;
+        infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
         CHECK(HandleRedirect(admin, 1));
         CHECK(config.refused == std::vector<std::wstring>{ L"D:\\first\\sub" });
+        CHECK(errors == std::vector<DWORD>{ ERROR_ACCESS_DENIED });
         CHECK(Paths.IniFileDefault == L"D:\\first\\sub\\np3.ini");
     }
     SECTION("a path that fails to expand is not looked up; the alternates are") {
@@ -321,11 +335,9 @@ TEST_CASE("A failed attribute query keeps the INI and its redirect, and stops th
     }
 }
 
-TEST_CASE("CreateIniFile creates the INI's folder, and stops at a folder it cannot have before creating the file", "[config][ini]")
+TEST_CASE("CreateIniFile creates the INI's folder", "[config][ini]")
 {
     TempRoot root;
-    std::vector<DWORD> errors;
-    infoBoxLastError.Install([&errors](LPCWSTR, DWORD error) { errors.push_back(error); return error; });
     DWORD size = 123;
 
     SECTION("A new folder")
@@ -342,20 +354,40 @@ TEST_CASE("CreateIniFile creates the INI's folder, and stops at a folder it cann
         CHECK(CreateIniFile(ini.c_str(), &size));
         CHECK(std::filesystem::exists(ini));
     }
+}
+
+TEST_CASE("CreateIniFile reports a folder it cannot have once, before creating the file", "[config][ini]")
+{
+    TempRoot root;
+    std::vector<std::wstring> messages;
+    std::vector<DWORD> errors;
+    infoBoxLastError.Install([&](LPCWSTR message, DWORD error) {
+        messages.emplace_back(message);
+        errors.push_back(error);
+        return error;
+    });
+    DWORD size = 123;
+    std::wstring directory;
+
     SECTION("A file in place of the folder")
     {
-        std::wstring const ini = root.File(L"conflict", "x") + L"\\Notepad3.ini";
-        CHECK_FALSE(CreateIniFile(ini.c_str(), &size));
-        CHECK(size == 0);
-        CHECK(config.queried.empty());
+        directory = root.File(L"conflict", "x");
+        CHECK_FALSE(CreateIniFile((directory + L"\\Notepad3.ini").c_str(), &size));
+        CHECK(errors == std::vector<DWORD>{ ERROR_FILE_EXISTS });
     }
     SECTION("A folder that cannot be created")
     {
+        directory = L"C:\\np3-refused";
         CHECK_FALSE(CreateIniFile(L"C:\\np3-refused\\Notepad3.ini", &size));
-        CHECK(size == 0);
         CHECK(config.refused == std::vector<std::wstring>{ L"C:\\np3-refused" });
+        CHECK(errors == std::vector<DWORD>{ ERROR_ACCESS_DENIED });
     }
-    CHECK(errors.empty());
+    CHECK(size == 0);
+    CHECK(config.queried.empty());
+    REQUIRE(messages.size() == 1);
+    CHECK(messages[0].starts_with(L"CreateIniFile("));
+    CHECK(messages[0].find(Path_FindFileNamePath(directory.c_str())) != std::wstring::npos);
+    CHECK(EndsWith(messages[0], L"): FAILED TO CREATE INI FILE DIRECTORY!"));
 }
 
 TEST_CASE("CreateIniFile reports a failed creation or size read with the open's error", "[config][ini]")

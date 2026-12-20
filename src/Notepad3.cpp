@@ -5655,7 +5655,7 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
     EnableCmd(hmenu, IDM_EDIT_COPYRTF, !te);
 
     EnableCmd(hmenu, IDM_EDIT_PASTE, pst && !ro);
-    EnableCmd(hmenu, IDM_EDIT_SWAP, (!se || pst) && !ro);
+    EnableCmd(hmenu, IDM_EDIT_SWAP, !se && pst && !ro);
     EnableCmd(hmenu, IDM_EDIT_CLEAR, !se && !ro);
 
     EnableCmd(hmenu, IDM_EDIT_SELECTALL, !te);

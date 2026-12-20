@@ -71,11 +71,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Found during the C++ migration
 
-- [ ] **BUG: Swap with an empty selection does nothing** - the `IDM_EDIT_SWAP` handler (`src\Notepad3.cpp`) needs a selection, but the menu item is enabled whenever pasting is possible
-  - Decide: disable the command without a selection, swap at the caret (insert the clipboard, put nothing on it), or accept
-- [ ] **BUG: No error box when the INI folder cannot be created** - `CreateIniFile` (`src\Config\Config.cpp`) returns false without `ReportIniFileError` when `Path_CreateDirectoryExPath` fails (missing drive, a file in the way, access denied)
-  - A redirect to `Z:\missing-drive\Notepad3.ini` shows no box at start; Save Settings Now shows only the generic `IDS_MUI_CREATEINI_FAIL` box
-  - Fix candidate: report the directory failure with the same text and the `HRESULT`'s Win32 code; the redirect stops after one failure, so the box stays single
 - [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
 - [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
   - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
@@ -105,6 +100,9 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - [ ] **Code review (high) of `Build\scripts\`** - `/code-review high Build/scripts` over the build, check and maintenance scripts and their tests in `Build\scripts\tests\`
   - Start from the known defects in `Build\scripts\README.md`: `Clean.ps1` deletes nothing, `BuildAll.ps1` prefers VS2022 while the projects need v145, `AVX2.props` is unused
   - Fix the findings in batches of their own; each changed check keeps or gains its `*.Tests.ps1` case
+- [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
+  - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
+  - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
 - [ ] **(Q1) Debug Build** - Catch debug-only assertions
@@ -296,6 +294,8 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Bugs
 
+- ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
+- ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)
