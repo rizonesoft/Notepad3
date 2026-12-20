@@ -91,9 +91,9 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
   - List it under the focused checks in AGENTS.md and run it on pull requests next to the docs check (`.github/workflows/docs.yml`)
   - Limit: it sees that tests changed, not that they test anything; spot-check by breaking the product code in review
-- [ ] **Check the import tables of the release artifacts** - `Build\scripts\Test-Imports.ps1`, run in CI on the artifacts of Win32, x64, AVX2 and ARM64 for Notepad3, MiniPath and np3encrypt
-  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on delayed DLLs other than `uxtheme.dll`, and on a direct DLL import missing from a committed allowlist
-  - Allowlist from Release x64 `Notepad3.exe` (7.26.1218.1): `advapi32`, `api-ms-win-core-path-l1-1-0`, `bcrypt` (`BCryptGenRandom` for encryption; accepted as a direct import), `comctl32`, `comdlg32`, `gdi32`, `imm32`, `kernel32`, `ntdll`, `ole32`, `oleaut32`, `shell32`, `shlwapi`, `user32`; extend it per binary and architecture when the script is written
+- [ ] **Run the import-table check in CI** - `Build\scripts\Test-Imports.ps1` exists (tests: `Build\scripts\tests\Test-Imports.Tests.ps1`) and runs by hand; wire it to the artifacts of Win32, x64, AVX2 and ARM64 for Notepad3, MiniPath and np3encrypt
+  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on delayed DLLs other than `uxtheme.dll`, and on a direct DLL import missing from the binary's allowlist in the script
+  - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
   - Checks DLLs only, not functions: the function list changes with nearly every change of the code
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
