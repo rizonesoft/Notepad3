@@ -378,9 +378,7 @@ int WINAPI wWinMain(HINSTANCE hInstance,HINSTANCE hPrevInst,LPWSTR lpCmdLine,int
     CreateIniFile();
     LoadFlags();
 
-#ifdef D_NP3_WIN10_DARK_MODE
     SetDarkMode(IsDarkModeSupported() /* && Settings.WinThemeDarkMode*/); // settings
-#endif
 
     g_hbrDarkModeBkgBrush = CreateSolidBrush(GetModeBkColor(UseDarkMode()));
     g_hbrDarkModeBtnFcBrush = CreateSolidBrush(GetModeBtnfaceColor(UseDarkMode()));
@@ -793,12 +791,10 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
 
     case WM_CREATE: {
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (IsDarkModeSupported()) {
             AllowDarkModeForWindowEx(hwnd, CheckDarkModeEnabled());
             RefreshTitleBarThemeColor(hwnd);
         }
-#endif
 
         // Init directory watching
         // iAutoRefreshRate is in 1/10 sec
@@ -1255,11 +1251,9 @@ LRESULT MsgCreate(HWND hwnd,WPARAM wParam,LPARAM lParam)
     // Window Initialization
     InitWindowCommon(hwndDirList, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwndDirList, CheckDarkModeEnabled());
     }
-#endif
 
     // DirList
     InitListView(hwndDirList);
@@ -1301,11 +1295,9 @@ LRESULT MsgCreate(HWND hwnd,WPARAM wParam,LPARAM lParam)
     // Window Initialization
     InitWindowCommon(hwndDriveBox, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwndDriveBox, CheckDarkModeEnabled());
     }
-#endif
 
     // DriveBox
     DriveBox_Init(hwndDriveBox);
@@ -1414,11 +1406,9 @@ void CreateBars(HWND hwnd,HINSTANCE hInstance)
 
     InitWindowCommon(hwndToolbar, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwndToolbar, CheckDarkModeEnabled());
     }
-#endif
 
     SendMessage(hwndToolbar,TB_BUTTONSTRUCTSIZE,static_cast<WPARAM>(sizeof(TBBUTTON)),0);
 
@@ -1549,11 +1539,9 @@ void CreateBars(HWND hwnd,HINSTANCE hInstance)
 
     InitWindowCommon(hwndStatus, true); // (!) themed = true : resize grip
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwndStatus, CheckDarkModeEnabled());
     }
-#endif
 
 
     // Create ReBar and add Toolbar
@@ -1564,11 +1552,9 @@ void CreateBars(HWND hwnd,HINSTANCE hInstance)
     // Theme = false (!) ~ you cannot change a toolbar's color when a visual style is active
     InitWindowCommon(hwndReBar, !IsDarkModeSupported());
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwndReBar, CheckDarkModeEnabled());
     }
-#endif
 
     REBARINFO rbi;
     rbi.cbSize = sizeof(REBARINFO);
@@ -1633,8 +1619,6 @@ LRESULT MsgDrawItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
         SetModeBtnFaceColor(hdc, UseDarkMode());
         SetModeTextColor(hdc, UseDarkMode());
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
         if (UseDarkMode()) {
             // overpaint part frames
             HWND const hWndItem = pDIS->hwndItem;
@@ -1651,8 +1635,6 @@ LRESULT MsgDrawItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
             FrameRect(hdcFrm, &rcf, GetSysColorBrush(COLOR_3DDKSHADOW));
             ReleaseDC(hWndItem, hdcFrm);
         }
-
-#endif
 
         auto const text = reinterpret_cast<LPCWSTR>(pDIS->itemData);
         ExtTextOut(hdc, rc.left + 1, rc.top + 1, ETO_OPAQUE | ETO_NUMERICSLOCAL, &rc, text, lstrlen(text), nullptr);

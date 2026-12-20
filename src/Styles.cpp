@@ -5073,7 +5073,6 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
 
         _UpdateTitleText(hwnd);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
@@ -5092,7 +5091,6 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             SetWindowTheme(GetDlgItem(hwnd, IDC_STATIC), L"", L"");
             SetWindowTheme(GetDlgItem(hwnd, IDC_INFO_GROUPBOX), L"", L"");
         }
-#endif
         UINT const dpi = Scintilla_GetWindowDPI(hwnd);
 
         GetLngString(IDS_MUI_STYLEEDIT_HELP, tchTmpBuffer, COUNTOF(tchTmpBuffer));
@@ -5224,8 +5222,6 @@ INT_PTR CALLBACK Style_CustomizeSchemesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
     }
     return 0;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 CASE_WM_CTLCOLOR_SET:
     return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
     break;
@@ -5250,7 +5246,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-#endif
 
     case WM_ENABLE:
         // modal child dialog should disable main window too
@@ -5752,7 +5747,6 @@ INT_PTR CALLBACK Style_SelectLexerDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPAR
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
@@ -5762,7 +5756,6 @@ INT_PTR CALLBACK Style_SelectLexerDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPAR
                 SetWindowTheme(GetDlgItem(hwnd, ctlId), L"", L""); // remove theme for BS_AUTORADIOBUTTON
             }
         }
-#endif
 
         UINT const dpi = Scintilla_GetWindowDPI(hwnd);
 
@@ -5846,8 +5839,6 @@ INT_PTR CALLBACK Style_SelectLexerDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPAR
         return TRUE;
 
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
         break;
@@ -5868,9 +5859,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
-
 
     case WM_NOTIFY: {
         if ((reinterpret_cast<LPNMHDR>(lParam))->idFrom == IDC_STYLELIST) {

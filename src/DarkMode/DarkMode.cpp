@@ -27,31 +27,19 @@
 #include <Windows.h>
 #include <VersionHelpers.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 
-#ifdef D_NP3_WIN10_DARK_MODE
 #include <CommCtrl.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <Uxtheme.h>
 #include <WindowsX.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <Vssym32.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
-#endif
 #include <cstdint> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 
-#define USE_DWMAPI 0
 #include "DarkMode.h"
 
-#ifdef D_NP3_WIN10_DARK_MODE
 #include "IatHook.hpp"
-#endif
 
 #include "ListViewUtil.hpp" // IWYU pragma: keep (defines InitListView and InitTreeView)
 
-#if USE_DWMAPI
-#include <Dwmapi.h>
-#pragma comment(lib, "Dwmapi.lib")
-#endif // USE_DWMAPI
-
 // ----------------------------------------------------------------------------
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 #define kSystemLibraryLoadFlags LOAD_LIBRARY_SEARCH_SYSTEM32
 
@@ -274,12 +262,6 @@ void RefreshTitleBarThemeColor(HWND hWnd)
             !IsHighContrast()) {
         dark = TRUE;
     }
-#if USE_DWMAPI
-    if (SUCCEEDED(DwmSetWindowAttribute(hWnd, 20, &dark, sizeof(dark)))) {
-        return;
-    }
-    DwmSetWindowAttribute(hWnd, 19, &dark, sizeof(dark));
-#else  // USE_DWMAPI
     DWORD const buildNum = GetWindowsBuildNumber(nullptr, nullptr);
     if (buildNum < 18362) {
         SetPropW(hWnd, L"UseImmersiveDarkModeColors", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(dark)));
@@ -287,7 +269,6 @@ void RefreshTitleBarThemeColor(HWND hWnd)
         WINDOWCOMPOSITIONATTRIBDATA data = { WCA_USEDARKMODECOLORS, &dark, sizeof(dark) };
         s_pfnSetWindowCompositionAttribute(hWnd, &data);
     }
-#endif // USE_DWMAPI
 }
 // ============================================================================
 
@@ -377,15 +358,6 @@ void SetDarkMode(bool bEnableDarkMode)
 }
 // ============================================================================
 
-#else // NO DarkMode support
-
-void SetDarkMode(bool bEnableDarkMode)
-{
-    (void)(bEnableDarkMode);
-}
-
-#endif
-
 void ReleaseDarkMode() { }
 
 // ============================================================================
@@ -414,7 +386,6 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     HDC const hdc = pDIS->hDC;
 
-#ifdef D_NP3_WIN10_DARK_MODE
     //HTHEME const hTheme = OpenThemeData(hWndSB, L"BUTTON");
     //if (hTheme) {
     SetBkColor(hdc, UseDarkMode() ? Settings2.DarkModeBkgColor : GetSysColor(COLOR_BTNFACE));
@@ -423,10 +394,6 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
     SetTextColor(hdc, UseDarkMode() ? Settings2.DarkModeTxtColor : GetSysColor(COLOR_BTNTEXT));
     //  CloseThemeData(hTheme);
     //}
-#else
-    SetBkColor(hdc, GetSysColor(COLOR_BTNFACE));
-    SetTextColor(hdc, GetSysColor(COLOR_BTNTEXT));
-#endif
 
     WCHAR text[256] = { L'\0' };
     HWND const hWndItem = pDIS->hwndItem;

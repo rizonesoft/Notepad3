@@ -925,7 +925,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             int const ctlx[] = { IDOK, IDCANCEL, IDC_FINDPREV, IDC_REPLACE, IDC_REPLACEALL,
                                  IDC_REPLACEINSEL, IDC_SWAPSTRG, IDC_TOGGLE_VISIBILITY
@@ -942,7 +941,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             }
             //SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
-#endif
 
         pTimerIdentifier = SetTimer(hwnd, 0, _MQ_TIMER_CYCLE, MQ_ExecuteNext);
 
@@ -1206,8 +1204,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         return TRUE; // further processing
 
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
     case WM_CTLCOLORDLG:
     case WM_CTLCOLORBTN:
     //~case WM_CTLCOLOREDIT:
@@ -1232,8 +1228,6 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORLISTBOX: {
@@ -1272,11 +1266,7 @@ static INT_PTR CALLBACK EditFindReplaceDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             return hBrush;
         }
     }
-#ifdef D_NP3_WIN10_DARK_MODE
     return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
-#else
-    return FALSE;
-#endif
 
 
     case WM_ACTIVATE: {

@@ -467,7 +467,6 @@ static UINT_PTR CALLBACK _LPSetupHookProc(HWND hwnd, UINT uiMsg, WPARAM wParam, 
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
@@ -482,7 +481,6 @@ static UINT_PTR CALLBACK _LPSetupHookProc(HWND hwnd, UINT uiMsg, WPARAM wParam, 
                 SetWindowTheme(GetDlgItem(hwnd, i), L"", L""); // remove theme for BS_AUTORADIOBUTTON
             }
         }
-#endif
 
         UDACCEL const acc[1] = { { 0, 10 } };
         SendDlgItemMessage(hwnd, 30, EM_LIMITTEXT, 4, 0);
@@ -550,8 +548,6 @@ static UINT_PTR CALLBACK _LPSetupHookProc(HWND hwnd, UINT uiMsg, WPARAM wParam, 
         UpdateWindowLayoutForDPI(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
         break;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
         break;
@@ -582,7 +578,6 @@ CASE_WM_CTLCOLOR_SET:
         }
         break;
 
-#endif
     case WM_COMMAND:
         if (IsYesOkay(wParam)) {
             BOOL bError = FALSE;

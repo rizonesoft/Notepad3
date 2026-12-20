@@ -1140,8 +1140,6 @@ void LoadSettings()
         }
     }
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
     unsigned int iValue = 0;
     WCHAR color[32] = { L'\0' };
 
@@ -1180,8 +1178,6 @@ void LoadSettings()
 
     Globals.hbrDarkModeBkgHotBrush = CreateSolidBrush(Settings2.DarkModeBtnFaceColor);
     Globals.hbrDarkModeBkgSelBrush = CreateSolidBrush(Settings2.DarkModeBtnFaceColor);
-
-#endif
 
     // --------------------------------------------------------------------------
     // Settings: IniSecSettings
@@ -1335,9 +1331,7 @@ void LoadSettings()
     LOAD_SETTING(ViewEOLs, false);
     LOAD_SETTING(ViewNonPrintingChars, false);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     LOAD_SETTING(WinThemeDarkMode, 0, 0, 2);
-#endif
 
     LOAD_ENCODING_SETTING(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
     Globals.fvCurFile.iEncoding = Settings.DefaultEncoding;
@@ -1875,9 +1869,7 @@ static bool _SaveSettings(bool bForceSaveSettings)
     SAVE_SETTING(ResolveToUNCPaths);
     SAVE_SETTING(DarkModeHiglightContrast);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     SAVE_SETTING(WinThemeDarkMode);
-#endif
 
     ///~IniSectionSetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction);
 

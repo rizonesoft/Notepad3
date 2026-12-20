@@ -23,7 +23,7 @@ $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $tidy = Join-Path $vs 'VC\Tools\Llvm\x64\bin\clang-tidy.exe'
 if (!(Test-Path -LiteralPath $tidy)) { Write-Host "ERROR  clang-tidy not found: $tidy (Visual Studio component 'C++ Clang tools')"; exit 1 }
 
-$common = @('UNICODE', '_UNICODE', 'MUI_BASE_LNG_EN_US', 'D_NP3_WIN10_DARK_MODE', 'STRICT_TYPED_ITEMIDS',
+$common = @('UNICODE', '_UNICODE', 'MUI_BASE_LNG_EN_US', 'STRICT_TYPED_ITEMIDS',
     '_WIN32_WINNT=0x0A00', 'WINVER=0x0A00', 'NTDDI_VERSION=0x0A000006')
 $projects = @(
     @{ Dir = 'src'; Defines = @('STATIC_BUILD'); Include = @('src', 'scintilla\include', 'lexilla', 'lexilla\include')

@@ -22,8 +22,6 @@ void InitTreeView(HWND hTreeView);
 //LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam);
 DWORD GetWindowsBuildNumber(LPDWORD major, LPDWORD minor);
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 bool IsDarkModeSupported();
 bool CheckDarkModeEnabled();
 bool ShouldAppsUseDarkModeEx();
@@ -43,17 +41,6 @@ bool IsColorSchemeChangeMessageMsg(UINT message, LPARAM lParam);
            case WM_CTLCOLOREDIT:    \
            case WM_CTLCOLORLISTBOX: \
            case WM_CTLCOLORSTATIC
-
-#else
-inline bool IsDarkModeSupported()
-{
-    return false;
-}
-inline bool CheckDarkModeEnabled()
-{
-    return false;
-}
-#endif
 
 inline bool UseDarkMode() { return IsDarkModeSupported() && CheckDarkModeEnabled(); }
 

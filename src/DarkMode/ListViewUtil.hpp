@@ -1,7 +1,5 @@
 #pragma once
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 #define UINT_NM_CUSTOMDRAW (0xFFFFFFF4) // NM_CUSTOMDRAW = (0U - 12)
 
 struct SubclassInfo {
@@ -148,17 +146,3 @@ void InitTreeView(HWND hTreeView)
     SetWindowTheme(hTreeView, L"ItemsView", nullptr); // DarkMode
 }
 
-
-#else
-
-void InitListView(HWND hListView)
-{
-    (void)(hListView);
-}
-
-void InitTreeView(HWND hToolbar)
-{
-    (void)(hToolbar);
-}
-
-#endif

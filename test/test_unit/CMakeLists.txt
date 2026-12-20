@@ -29,7 +29,7 @@ function(np3_options target exceptions)
     list(TRANSFORM arg_FORCED_INCLUDE PREPEND /FI)
     target_compile_options(${target} PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${exceptions};/utf-8;/Zc:__cplusplus;/Gy;/W4;/WX;${arg_FORCED_INCLUDE}>")
-    target_compile_definitions(${target} PRIVATE D_NP3_WIN10_DARK_MODE UNICODE _UNICODE MUI_BASE_LNG_EN_US
+    target_compile_definitions(${target} PRIVATE UNICODE _UNICODE MUI_BASE_LNG_EN_US
         $<$<CONFIG:Debug>:DEBUG> ${arg_DEFINES})
     target_include_directories(${target} PRIVATE ${arg_INCLUDES}
         ${root}/src ${root}/scintilla/include ${root}/lexilla ${root}/lexilla/include)

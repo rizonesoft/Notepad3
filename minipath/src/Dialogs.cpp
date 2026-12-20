@@ -2831,16 +2831,12 @@ static bool _MsgBoxIsYesNo(UINT type)
 
 static void _MsgBoxApplyDarkMode(HWND hwnd)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         bool const darkModeEnabled = CheckDarkModeEnabled();
         AllowDarkModeForWindowEx(hwnd, darkModeEnabled);
         RefreshTitleBarThemeColor(hwnd);
         AllowDarkModeForButtons(hwnd, darkModeEnabled, { IDOK, IDYES, IDNO });
     }
-#else
-    (void)hwnd;
-#endif
 }
 
 static INT_PTR CALLBACK _MsgBoxDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept
@@ -2926,7 +2922,6 @@ static INT_PTR CALLBACK _MsgBoxDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPAR
         return FALSE;
     }
 
-#ifdef D_NP3_WIN10_DARK_MODE
     CASE_WM_CTLCOLOR_SET:
         if (UseDarkMode()) {
             return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam));
@@ -2943,7 +2938,6 @@ static INT_PTR CALLBACK _MsgBoxDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPAR
         _MsgBoxApplyDarkMode(hwnd);
         InvalidateRect(hwnd, nullptr, TRUE);
         break;
-#endif
 
     case WM_COMMAND:
         switch (LOWORD(wParam)) {

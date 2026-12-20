@@ -608,12 +608,10 @@ struct GLOBALS_T {
     unsigned  uCurrentThemeIndex;
     char *    pStdDarkModeIniStyles;
 
-#ifdef D_NP3_WIN10_DARK_MODE
     HBRUSH hbrDarkModeBkgBrush;
     HBRUSH hbrDarkModeBtnFcBrush;
     HBRUSH hbrDarkModeBkgHotBrush;
     HBRUSH hbrDarkModeBkgSelBrush;
-#endif
 
     FR_STATES FindReplaceMatchFoundState;
 
@@ -758,9 +756,7 @@ struct SETTINGS_T {
 
     AutoSaveBackupOptions AutoSaveOptions;
 
-#ifdef D_NP3_WIN10_DARK_MODE
     WIN_DISPL_MODE WinThemeDarkMode; // auto(0), true(1), false(2)
-#endif
 
     RECT PrintMargin;
     EDITFINDREPLACE EFR_Data;
@@ -782,7 +778,6 @@ inline bool IsMarkOccurrencesEnabled() { return Settings.MarkOccurrences; }
 inline bool IsFocusedViewAllowed() { return IsMarkOccurrencesEnabled() && !Settings.MarkOccurrencesMatchVisible; }
 inline bool IsColorDefHotspotEnabled() { return Settings.ColorDefHotspot != 0; }
 
-#ifdef D_NP3_WIN10_DARK_MODE
 bool IsDarkModeSupported();     // DarkMode\DarkMode.h
 bool ShouldAppsUseDarkModeEx(); // DarkMode\DarkMode.h
 
@@ -792,7 +787,6 @@ inline bool IsSettingDarkMode()
                                                                                     : (Settings.WinThemeDarkMode == WIN_DISPL_MODE::WINDSPMOD_DARK);
     return bDark && IsDarkModeSupported();
 }
-#endif
 
 //=============================================================================
 
@@ -867,11 +861,9 @@ struct SETTINGS2_T {
 
     float   LocaleAnsiCodePageAnalysisBonus;
 
-#ifdef D_NP3_WIN10_DARK_MODE
     COLORREF DarkModeBkgColor;
     COLORREF DarkModeBtnFaceColor;
     COLORREF DarkModeTxtColor;
-#endif
 
     std::wstring DefaultDirectory;
     std::wstring FileBrowserPath;
