@@ -292,8 +292,6 @@ inline COLORREF GetModeTextColor(const bool bDarkMode)
 extern HBRUSH  g_hbrDarkModeBkgBrush;
 extern HBRUSH  g_hbrDarkModeBtnFcBrush;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 inline INT_PTR SetDarkModeCtlColors(const HDC hdc)
 {
     SetBkColor(hdc, rgbDarkBkgColorRef); // (!) non-button static controls
@@ -307,8 +305,5 @@ inline INT_PTR SetDarkModeCtlColors(const HDC hdc)
 // std::terminate handler: names the failure and fails fast, keeping the crash report.
 // std::set_terminate is per thread, so wWinMain and each thread entry install it.
 void FatalTerminateHandler() noexcept;
-
-#endif
-
 
 ///   End of Helpers.h   \\\

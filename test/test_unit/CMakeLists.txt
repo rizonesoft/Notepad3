@@ -29,18 +29,17 @@ function(np3_options target exceptions)
     list(TRANSFORM arg_FORCED_INCLUDE PREPEND /FI)
     target_compile_options(${target} PRIVATE
         "$<$<COMPILE_LANGUAGE:CXX>:${exceptions};/utf-8;/Zc:__cplusplus;/Gy;/W4;/WX;${arg_FORCED_INCLUDE}>")
-    target_compile_definitions(${target} PRIVATE D_NP3_WIN10_DARK_MODE UNICODE _UNICODE MUI_BASE_LNG_EN_US
+    target_compile_definitions(${target} PRIVATE UNICODE _UNICODE MUI_BASE_LNG_EN_US
         $<$<CONFIG:Debug>:DEBUG> ${arg_DEFINES})
     target_include_directories(${target} PRIVATE ${arg_INCLUDES}
         ${root}/src ${root}/scintilla/include ${root}/lexilla ${root}/lexilla/include)
 endfunction()
 
-# Links what the suites need; src\DarkMode\DarkMode.h asks for import stubs only the product solution builds.
+# Links what the suites need.
 function(np3_test_executable target)
     cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "LIBRARIES")
     target_sources(${target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/NoErrorDialogs.cpp)
     target_link_libraries(${target} PRIVATE catch2 ${arg_LIBRARIES})
-    target_link_options(${target} PRIVATE /NODEFAULTLIB:user32-stub.lib /NODEFAULTLIB:uxtheme-stub.lib)
     catch_discover_tests(${target} ADD_TAGS_AS_LABELS DISCOVERY_MODE PRE_TEST
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 endfunction()

@@ -3,10 +3,42 @@
 #include <shlwapi.h>
 #include <commctrl.h>
 #include <cstring>
+#include <mutex>
+#include <process.h>
+#include <vector>
 
 DlapiFakes dlapi;
 
 void ResetDlapiFakes() { dlapi = DlapiFakes{}; }
+
+static std::mutex iconThreadsLock;
+static std::vector<HANDLE> iconThreads;
+
+uintptr_t __cdecl DlapiBeginThread(void* security, unsigned stackSize, _beginthreadex_proc_type start, void* argument,
+                                   unsigned flags, unsigned* threadId)
+{
+    uintptr_t const thread = _beginthreadex(security, stackSize, start, argument, flags, threadId);
+    HANDLE copy = nullptr;
+    if (thread && DuplicateHandle(GetCurrentProcess(), reinterpret_cast<HANDLE>(thread), GetCurrentProcess(), &copy,
+                                  SYNCHRONIZE, FALSE, 0)) {
+        std::scoped_lock const lock(iconThreadsLock);
+        iconThreads.push_back(copy);
+    }
+    return thread;
+}
+
+void WaitForIconThreads()
+{
+    std::vector<HANDLE> threads;
+    {
+        std::scoped_lock const lock(iconThreadsLock);
+        threads.swap(iconThreads);
+    }
+    for (HANDLE const thread : threads) {
+        WaitForSingleObject(thread, INFINITE);
+        CloseHandle(thread);
+    }
+}
 
 HANDLE WINAPI DlapiGetProp(HWND hwnd, LPCWSTR name)
 {

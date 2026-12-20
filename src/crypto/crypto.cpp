@@ -119,7 +119,6 @@ INT_PTR CALLBACK SetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
         SetDialogIconNP3(hDlg);
         InitWindowCommon(hDlg, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode())
         {
             SetExplorerTheme(GetDlgItem(hDlg, IDOK));
@@ -133,7 +132,6 @@ INT_PTR CALLBACK SetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
                 SetWindowTheme(GetDlgItem(hDlg, ctlId), L"", L""); // remove theme for BS_AUTORADIOBUTTON
             }
         }
-#endif
 
         SetDlgItemText(hDlg, IDC_PWD_EDIT1, unicodeFileKey);
         SetDlgItemText(hDlg, IDC_PWD_EDIT2, unicodeMasterKey);
@@ -160,8 +158,6 @@ INT_PTR CALLBACK SetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
 //#define WM_CTLCOLORSTATIC               0x0138
 //#define MN_GETHMENU                     0x01E1
 
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 CASE_WM_CTLCOLOR_SET :
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
@@ -191,8 +187,6 @@ CASE_WM_CTLCOLOR_SET :
             UpdateWindowEx(hDlg);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
 
@@ -317,7 +311,6 @@ INT_PTR CALLBACK GetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
         SetDialogIconNP3(hDlg);
         InitWindowCommon(hDlg, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode())
         {
             SetExplorerTheme(GetDlgItem(hDlg, IDOK));
@@ -329,7 +322,6 @@ INT_PTR CALLBACK GetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
                 SetWindowTheme(GetDlgItem(hDlg, ctlId), L"", L""); // remove theme for static controls
             }
         }
-#endif
 
         int const vis = masterKeyAvailable ? SW_SHOW : SW_HIDE;
         ShowWindow(GetDlgItem(hDlg, IDC_PWD_STATMPW), vis);
@@ -346,8 +338,6 @@ INT_PTR CALLBACK GetKeysDlgProc(HWND hDlg, UINT umsg, WPARAM wParam, LPARAM lPar
     case WM_DPICHANGED:
         UpdateWindowLayoutForDPI(hDlg, reinterpret_cast<RECT*>(lParam), static_cast<UINT>(HIWORD(wParam)));
         return TRUE;
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
@@ -377,8 +367,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hDlg);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
 

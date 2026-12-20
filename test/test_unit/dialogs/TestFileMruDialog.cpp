@@ -31,6 +31,8 @@ public:
     }
     ~MruDialogFixture()
     {
+        // The icon thread writes to the fakes; the next test resets them, and process exit destroys them.
+        WaitForIconThreads();
         Settings = settings;
         Globals.bCanSaveIniFile = canSaveIniFile;
     }

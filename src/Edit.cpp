@@ -6619,13 +6619,11 @@ static INT_PTR CALLBACK EditLinenumDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPA
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
             //SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
-#endif
 
         DocLn const  iCurLine = Sci_GetCurrentLineNumber() + 1;
         DocLn const iMaxLnNum = SciCall_GetLineCount();
@@ -6660,8 +6658,6 @@ static INT_PTR CALLBACK EditLinenumDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPA
         return TRUE;
 
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 CASE_WM_CTLCOLOR_SET:
     return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
     break;
@@ -6682,9 +6678,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
-
 
     case WM_COMMAND: {
         switch (LOWORD(wParam)) {
@@ -6800,13 +6793,11 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
             //SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
-#endif
 
         auto const hFont = reinterpret_cast<HFONT>(SendDlgItemMessage(hwnd, IDC_MODLNS_DOCLN_CANONIC, WM_GETFONT, 0, 0));
         if (hFont) {
@@ -6866,8 +6857,6 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
         }
         return FALSE;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
     CASE_WM_CTLCOLOR_SET: {
             DWORD const dwId = GetWindowLong(reinterpret_cast<HWND>(lParam), GWL_ID);
             auto const hdc = reinterpret_cast<HDC>(wParam);
@@ -6902,8 +6891,6 @@ static INT_PTR CALLBACK EditModifyLinesDlgProc(HWND hwnd, UINT umsg, WPARAM wPar
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_MOUSEMOVE: {
         POINT pt = { 0, 0 };
@@ -7032,7 +7019,6 @@ static INT_PTR CALLBACK EditAlignDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARA
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
@@ -7042,7 +7028,6 @@ static INT_PTR CALLBACK EditAlignDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARA
                 SetWindowTheme(GetDlgItem(hwnd, ctlId), L"", L""); // remove theme for BS_AUTORADIOBUTTON
             }
         }
-#endif
         CheckRadioButton(hwnd,100,104,*piAlignMode+100);
         CenterDlgInParent(hwnd, false);
     }
@@ -7051,8 +7036,6 @@ static INT_PTR CALLBACK EditAlignDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARA
     case WM_DPICHANGED:
         UpdateWindowLayoutForDPI(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
         return TRUE;
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
@@ -7074,8 +7057,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
         switch(LOWORD(wParam)) {
@@ -7140,13 +7121,11 @@ static INT_PTR CALLBACK EditEncloseSelectionDlgProc(HWND hwnd, UINT umsg, WPARAM
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
             //SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
-#endif
         SendDlgItemMessage(hwnd, 100, EM_LIMITTEXT, ENCLDATA_SIZE - 1, 0);
         SetDlgItemTextW(hwnd, 100, pData->pwsz1);
         SendDlgItemMessage(hwnd, 101, EM_LIMITTEXT, ENCLDATA_SIZE - 1, 0);
@@ -7158,8 +7137,6 @@ static INT_PTR CALLBACK EditEncloseSelectionDlgProc(HWND hwnd, UINT umsg, WPARAM
     case WM_DPICHANGED:
         UpdateWindowLayoutForDPI(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
         return TRUE;
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
@@ -7181,8 +7158,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
         switch(LOWORD(wParam)) {
@@ -7245,13 +7220,11 @@ static INT_PTR CALLBACK EditInsertTagDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,L
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
             //SetExplorerTheme(GetDlgItem(hwnd, IDC_RESIZEGRIP));
         }
-#endif
         if (StrIsEmpty(pData->pwsz1)) {
             StringCchCopy(pData->pwsz1, ENCLDATA_SIZE, L"<tag>");
         }
@@ -7274,8 +7247,6 @@ static INT_PTR CALLBACK EditInsertTagDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,L
         UpdateWindowLayoutForDPI(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
         return TRUE;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
 CASE_WM_CTLCOLOR_SET:
         return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
         break;
@@ -7296,8 +7267,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
         switch(LOWORD(wParam)) {
@@ -7424,7 +7393,6 @@ static INT_PTR CALLBACK EditSortDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
         SetDialogIconNP3(hwnd);
         InitWindowCommon(hwnd, true);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         if (UseDarkMode()) {
             SetExplorerTheme(GetDlgItem(hwnd, IDOK));
             SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL));
@@ -7434,7 +7402,6 @@ static INT_PTR CALLBACK EditSortDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
                 SetWindowTheme(GetDlgItem(hwnd, ctlId), L"", L""); // remove theme for BS_AUTORADIOBUTTON
             }
         }
-#endif
 
         if (*piSortFlags & SORT_DESCENDING) {
             CheckRadioButton(hwnd, 100, 102, 101);
@@ -7490,8 +7457,6 @@ static INT_PTR CALLBACK EditSortDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM
         UpdateWindowLayoutForDPI(hwnd, reinterpret_cast<RECT*>(lParam), LOWORD(wParam));
         return TRUE;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
         //case WM_DRAWITEM: {
         //  // needs .rc: BS_OWNERDRAW flag
         //  const DRAWITEMSTRUCT *const pDIS = (const DRAWITEMSTRUCT *const)lParam;
@@ -7524,8 +7489,6 @@ CASE_WM_CTLCOLOR_SET:
             UpdateWindowEx(hwnd);
         }
         break;
-
-#endif
 
     case WM_COMMAND:
         switch(LOWORD(wParam)) {

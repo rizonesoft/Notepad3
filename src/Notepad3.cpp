@@ -1536,14 +1536,12 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, 
 
     Scintilla_RegisterClasses(hInstance);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     // Always probe for dark mode OS support (loads UxTheme undocumented APIs)
     // — needed so menu item stays enabled regardless of user's current preference
     SetDarkMode(true);
     if (!IsSettingDarkMode()) {
         SetDarkMode(false); // OS or user says light mode
     }
-#endif
     ApplyPrintColorModeDefault();
 
     HRSRC const hRes = FindResourceEx(hInstance, RT_RCDATA, MAKEINTRESOURCE(IDR_STD_DARKMODE_THEME), 
@@ -2072,11 +2070,7 @@ bool InitApplication(const HINSTANCE hInstance)
     wc.hInstance = hInstance;
     wc.hIcon = Globals.hDlgIcon256;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-#ifdef D_NP3_WIN10_DARK_MODE
     wc.hbrBackground = UseDarkMode() ? Globals.hbrDarkModeBkgBrush : reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-#else
-    wc.hbrBackground = static_cast<HBRUSH>(COLOR_WINDOW + 1);
-#endif
     wc.lpszMenuName = MAKEINTRESOURCE(IDR_MUI_MAINMENU);
     wc.lpszClassName = s_wchWndClass;
 
@@ -2623,7 +2617,6 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
     case WM_SIZE:
         return MsgSize(hwnd, wParam, lParam);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     case WM_SETTINGCHANGE: {
         if (IsColorSchemeChangeMessage(lParam)) {
             RefreshTitleBarThemeColor(hwnd);
@@ -2633,7 +2626,6 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         SendMessage(Globals.hwndEdit, WM_SETTINGCHANGE, wParam, lParam);
     }
     break;
-#endif
 
     case WM_DRAWITEM:
         return MsgDrawItem(hwnd, wParam, lParam);
@@ -3380,12 +3372,10 @@ LRESULT MsgCreate(HWND hwnd, WPARAM wParam,LPARAM lParam)
 {
     UNREFERENCED_PARAMETER(wParam);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(hwnd, CheckDarkModeEnabled());
         RefreshTitleBarThemeColor(hwnd);
     }
-#endif
 
     HINSTANCE const hInstance = (reinterpret_cast<LPCREATESTRUCT>(lParam))->hInstance;
 
@@ -3706,11 +3696,9 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance)
 
     InitWindowCommon(Globals.hwndToolbar, true); // (!) themed = true : glow effects
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(Globals.hwndToolbar, CheckDarkModeEnabled());
     }
-#endif
 
     SendMessage(Globals.hwndToolbar,TB_BUTTONSTRUCTSIZE,static_cast<WPARAM>(sizeof(TBBUTTON)),0);
 
@@ -3847,11 +3835,9 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance)
     // Theme = false (!) ~ you cannot change a toolbar's color when a visual style is active
     InitWindowCommon(Globals.hwndRebar, !IsDarkModeSupported());
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(Globals.hwndRebar, CheckDarkModeEnabled());
     }
-#endif
 
     REBARINFO rbi = { sizeof(REBARINFO) };
     //rbi.fMask  = 0;
@@ -3917,7 +3903,6 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance)
         SendMessage(Globals.hwndStatus, SB_SIMPLE, FALSE, 0);
     }
 
-#ifdef D_NP3_WIN10_DARK_MODE
     if (IsDarkModeSupported()) {
         AllowDarkModeForWindowEx(Globals.hwndStatus, CheckDarkModeEnabled());
     }
@@ -3925,7 +3910,6 @@ void CreateBars(HWND hwnd, HINSTANCE hInstance)
     //~SetBkColor(hdc, GetModeBtnfaceColor(UseDarkMode()));
     //~SetTextColor(hdc, GetModeTextColor(UseDarkMode()));
     //~ReleaseDC(Globals.hwndStatus, hdc);
-#endif
 
     ShowWindow(Globals.hwndStatus, Settings.ShowStatusbar ? SW_SHOWDEFAULT : SW_HIDE);
 }
@@ -4027,18 +4011,14 @@ LRESULT MsgThemeChanged(HWND hwnd, WPARAM wParam,LPARAM lParam)
     UNREFERENCED_PARAMETER(lParam);
     UNREFERENCED_PARAMETER(wParam);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     AllowDarkModeForWindowEx(hwnd, UseDarkMode());
-#endif
 
     if (Globals.hwndMain) {
 
         // suppress intermediate redraws during heavy theme update to prevent flickering
         SendMessage(hwnd, WM_SETREDRAW, FALSE, 0);
 
-#ifdef D_NP3_WIN10_DARK_MODE
         RefreshTitleBarThemeColor(hwnd);
-#endif
 
         // reinitialize edit frame
         _InitEditWndFrame();
@@ -4180,8 +4160,6 @@ LRESULT MsgDrawItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
         SetModeBtnFaceColor(hdc, UseDarkMode());
         SetModeTextColor(hdc, UseDarkMode());
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
         if (UseDarkMode()) {
             // overpaint part frames
             HWND const hWndItem = pDIS->hwndItem;
@@ -4198,8 +4176,6 @@ LRESULT MsgDrawItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
             FrameRect(hdcFrm, &rcf, GetSysColorBrush(COLOR_3DDKSHADOW));
             ReleaseDC(hWndItem, hdcFrm);
         }
-
-#endif
 
         auto const text = reinterpret_cast<LPCWSTR>(pDIS->itemData);
         ExtTextOut(hdc, rc.left + 1, rc.top + 1, ETO_OPAQUE | ETO_NUMERICSLOCAL, &rc, text, static_cast<int>(wcslen(text)), nullptr);
@@ -5679,7 +5655,7 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
     EnableCmd(hmenu, IDM_EDIT_COPYRTF, !te);
 
     EnableCmd(hmenu, IDM_EDIT_PASTE, pst && !ro);
-    EnableCmd(hmenu, IDM_EDIT_SWAP, (!se || pst) && !ro);
+    EnableCmd(hmenu, IDM_EDIT_SWAP, !se && pst && !ro);
     EnableCmd(hmenu, IDM_EDIT_CLEAR, !se && !ro);
 
     EnableCmd(hmenu, IDM_EDIT_SELECTALL, !te);
@@ -5898,12 +5874,8 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
     CheckMenuRadioItem(hmenu, IDM_VIEW_HILITCURLN_NONE, IDM_VIEW_HILITCURLN_FRAME, i, MF_BYCOMMAND);
     CheckCmdPos(hViewMenu, GetSubMenuPosByChildCmd(hViewMenu, IDM_VIEW_HILITCURLN_NONE), (i != IDM_VIEW_HILITCURLN_NONE));
 
-#ifdef D_NP3_WIN10_DARK_MODE
     EnableCmd(hmenu, IDM_VIEW_WIN_DARK_MODE, IsDarkModeSupported());
     CheckCmd(hmenu, IDM_VIEW_WIN_DARK_MODE, IsSettingDarkMode());
-#else
-    RemoveMenu(hmenu, IDM_VIEW_WIN_DARK_MODE, 0);
-#endif
 
     // --------------------------------------------------------------------------
 
@@ -8327,8 +8299,6 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
     }
     break;
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
     case IDM_VIEW_WIN_DARK_MODE: {
 
         if (!IsYesOkay(InfoBoxLng(MB_OKCANCEL | MB_ICONWARNING, Constants.SuppressKey.MsgResetScheme, IDS_MUI_WARN_STYLE_RESET))) {
@@ -8360,8 +8330,6 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
         PostMessage(hwnd, WM_THEMECHANGED, 0, 0);
     }
     break;
-
-#endif
 
     case IDM_SET_MUTE_MESSAGEBEEP:
         Settings.MuteMessageBeep = !Settings.MuteMessageBeep;

@@ -295,69 +295,37 @@ inline bool StrIsNotEmpty(LPCWSTR s) { return !StrIsEmpty(s); }
 
 inline int SetModeBkColor(const HDC hdc, const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     return SetBkColor(hdc, bDarkMode ? NP3_DARK_BKG_COLOR : GetSysColor(COLOR_WINDOW));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return SetBkColor(hdc, GetSysColor(COLOR_WINDOW));
-#endif
 }
 
 inline int SetModeBtnFaceColor(const HDC hdc, const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     return SetBkColor(hdc, bDarkMode ? NP3_DARK_BUTTON_COLOR : GetSysColor(COLOR_BTNFACE));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return SetBkColor(hdc, GetSysColor(COLOR_BTNFACE));
-#endif
 }
 
 inline COLORREF GetModeBkColor(const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     return bDarkMode ? NP3_DARK_BKG_COLOR : static_cast<COLORREF>(GetSysColor(COLOR_WINDOW));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return static_cast<COLORREF>(GetSysColor(COLOR_WINDOW));
-#endif
 }
 
 inline COLORREF GetModeBtnfaceColor(const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     return bDarkMode ? NP3_DARK_BUTTON_COLOR : static_cast<COLORREF>(GetSysColor(COLOR_BTNFACE));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return static_cast<COLORREF>(GetSysColor(COLOR_BTNFACE));
-#endif
 }
 
 
 inline int SetModeTextColor(const HDC hdc, const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     //return SetTextColor(hdc, bDarkMode ? Settings2.DarkModeTxtColor : GetSysColor(COLOR_WINDOWTEXT));
     return SetTextColor(hdc, bDarkMode ? ContrastColor(NP3_DARK_TEXT_COLOR, (static_cast<float>(NP3_DARK_CONTRAST) / 100.0f)) : GetSysColor(COLOR_WINDOWTEXT));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return SetTextColor(hdc, GetSysColor(COLOR_WINDOWTEXT));
-#endif
 }
 
 inline COLORREF GetModeTextColor(const bool bDarkMode)
 {
-#ifdef D_NP3_WIN10_DARK_MODE
     //return bDarkMode ? Settings2.DarkModeTxtColor : (COLORREF)GetSysColor(COLOR_WINDOWTEXT);
     return bDarkMode ? ContrastColor(NP3_DARK_TEXT_COLOR, (static_cast<float>(NP3_DARK_CONTRAST) / 100.0f)) : static_cast<COLORREF>(GetSysColor(COLOR_WINDOWTEXT));
-#else
-    UNREFERENCED_PARAMETER(bDarkMode);
-    return static_cast<COLORREF>(GetSysColor(COLOR_WINDOWTEXT));
-#endif
 }
 
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 inline INT_PTR SetDarkModeCtlColors(const HDC hdc, const bool bDarkMode)
 {
@@ -367,8 +335,6 @@ inline INT_PTR SetDarkModeCtlColors(const HDC hdc, const bool bDarkMode)
     }
     return reinterpret_cast<INT_PTR>(bDarkMode ? Globals.hbrDarkModeBkgBrush : FALSE);
 }
-
-#endif
 
 #undef NP3_DARK_BKG_COLOR
 #undef NP3_DARK_BUTTON_COLOR

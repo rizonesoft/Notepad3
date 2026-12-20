@@ -61,14 +61,16 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Issue: [#4940](https://github.com/rizonesoft/Notepad3/issues/4940)
 - [ ] **(Q2) BUG: Accented vowels typed lowercase with Caps Lock on**
   - Issue: [#5097](https://github.com/rizonesoft/Notepad3/issues/5097)
+- [ ] **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) rewrites comctl32's delay-load entry for `OpenNcThemeData` in memory (`VirtualProtect`, vendored `IatHook.hpp`)
+  - Notepad4 sets `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` on each window with scroll bars instead, the editor included (`..\Notepad4\src\DarkMode.h`, `DarkMode_UseDarkScrollBar`), and patches nothing
+  - Apply it to the Scintilla window, list views, tree views and multi-line edit controls in Notepad3 and MiniPath; then remove `FixDarkScrollBar` and `IatHook.hpp`
+  - Check by hand that every scroll bar turns dark and light again with the dark-mode toggle
+- [ ] ⚠ **Detect system dark mode without ordinal 132** - `ShouldAppsUseDarkModeEx` and `s_bDarkModeSupported` (`src\DarkMode\DarkMode.cpp`) use `uxtheme.dll` ordinal 132 (`ShouldAppsUseDarkMode`); the `WinThemeDarkMode` auto mode (`IsSettingDarkMode` in `src\TypeDefs.h`) and `src\Dialogs.cpp` depend on it
+  - Unverified: from Windows 10 1903 on, 132 may return true whatever the system setting is (win32-darkmode's notes, repeated in the removed stub source; Notepad4's comment "not reliable on 1903+?"). Verify first: Windows set to light, `WinThemeDarkMode` auto, start Notepad3; a dark window confirms the bug
+  - Fix candidate, as in Notepad4 (`DarkMode_AppsUseDarkMode`): read `AppsUseLightTheme` under `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize` with `RegGetValueW`; 0 means dark
 
 ## Found during the C++ migration
 
-- [ ] **BUG: Swap with an empty selection does nothing** - the `IDM_EDIT_SWAP` handler (`src\Notepad3.cpp`) needs a selection, but the menu item is enabled whenever pasting is possible
-  - Decide: disable the command without a selection, swap at the caret (insert the clipboard, put nothing on it), or accept
-- [ ] **BUG: No error box when the INI folder cannot be created** - `CreateIniFile` (`src\Config\Config.cpp`) returns false without `ReportIniFileError` when `Path_CreateDirectoryExPath` fails (missing drive, a file in the way, access denied)
-  - A redirect to `Z:\missing-drive\Notepad3.ini` shows no box at start; Save Settings Now shows only the generic `IDS_MUI_CREATEINI_FAIL` box
-  - Fix candidate: report the directory failure with the same text and the `HRESULT`'s Win32 code; the redirect stops after one failure, so the box stays single
 - [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
 - [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
   - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
@@ -91,6 +93,16 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
   - List it under the focused checks in AGENTS.md and run it on pull requests next to the docs check (`.github/workflows/docs.yml`)
   - Limit: it sees that tests changed, not that they test anything; spot-check by breaking the product code in review
+- [ ] **Run the import-table check in CI** - `Build\scripts\Test-Imports.ps1` exists (tests: `Build\scripts\tests\Test-Imports.Tests.ps1`) and runs by hand; wire it to the artifacts of Win32, x64, AVX2 and ARM64 for Notepad3, MiniPath and np3encrypt
+  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
+  - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
+  - Checks DLLs only, not functions: the function list changes with nearly every change of the code
+- [ ] **Code review (high) of `Build\scripts\`** - `/code-review high Build/scripts` over the build, check and maintenance scripts and their tests in `Build\scripts\tests\`
+  - Start from the known defects in `Build\scripts\README.md`: `Clean.ps1` deletes nothing, `BuildAll.ps1` prefers VS2022 while the projects need v145, `AVX2.props` is unused
+  - Fix the findings in batches of their own; each changed check keeps or gains its `*.Tests.ps1` case
+- [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
+  - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
+  - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
 - [ ] **(Q1) Debug Build** - Catch debug-only assertions
@@ -282,6 +294,9 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Bugs
 
+- ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
+- ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
+- ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)
   - Code: `Notepad3.c:4788` - nested `FileSave()` returns bool, passed as FileSaveFlags

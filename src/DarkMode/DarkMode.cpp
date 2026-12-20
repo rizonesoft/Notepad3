@@ -27,32 +27,19 @@
 #include <Windows.h>
 #include <VersionHelpers.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 
-#ifdef D_NP3_WIN10_DARK_MODE
 #include <CommCtrl.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <Uxtheme.h>
 #include <WindowsX.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
 #include <Vssym32.h> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
-#endif
 #include <cstdint> // IWYU pragma: keep (the vendored IatHook.hpp and ListViewUtil.hpp use it)
-#include <delayimp.h>
 
-#define USE_DWMAPI 0
 #include "DarkMode.h"
 
-#ifdef D_NP3_WIN10_DARK_MODE
 #include "IatHook.hpp"
-#endif
 
 #include "ListViewUtil.hpp" // IWYU pragma: keep (defines InitListView and InitTreeView)
 
-#if USE_DWMAPI
-#include <Dwmapi.h>
-#pragma comment(lib, "Dwmapi.lib")
-#endif // USE_DWMAPI
-
 // ----------------------------------------------------------------------------
-
-#ifdef D_NP3_WIN10_DARK_MODE
 
 #define kSystemLibraryLoadFlags LOAD_LIBRARY_SEARCH_SYSTEM32
 
@@ -60,31 +47,6 @@
 
 // https://docs.microsoft.com/en-us/windows-insider/flight-hub/
 // https://docs.microsoft.com/en-US/windows-insider/active-dev-branch
-
-// ----------------------------------------------------------------------------
-
-static bool CheckLoadLibrary(DWORD major, DWORD minor, DWORD buildNumber)
-{
-    // ignore "minor" build number
-    UNREFERENCED_PARAMETER(minor);
-
-    if (major < 10 || buildNumber < 17763) // Win10 v1809 (released)
-        return false;        // NOT WORKING
-
-    // keep reentrant for (!)
-    static bool bUxThemeDllLoaded = false;
-
-    if (!bUxThemeDllLoaded) {
-        __try {
-            HRESULT const res = __HrLoadAllImportsForDll("UxTheme.dll"); // Case sensitive
-            bUxThemeDllLoaded = (res == NO_ERROR);
-        }
-        __except (GetExceptionCode() == VcppException(ERROR_SEVERITY_ERROR, ERROR_PROC_NOT_FOUND) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
-            bUxThemeDllLoaded = false;
-        }
-    }
-    return bUxThemeDllLoaded;
-}
 
 // ============================================================================
 
@@ -170,31 +132,66 @@ struct WINDOWCOMPOSITIONATTRIBDATA {
 
 
 
-extern "C" {
+// Undocumented exports, looked up at run time: a direct import of a missing ordinal would stop the loader.
+// --- User32.dll ---
+using fnSetWindowCompositionAttribute = BOOL(WINAPI *)(HWND hWnd, WINDOWCOMPOSITIONATTRIBDATA *data);
+// --- UxTheme.dll, by ordinal (1809 17763) ---
+using fnShouldAppsUseDarkMode = bool(WINAPI *)(); // ordinal 132
+using fnAllowDarkModeForWindow = bool(WINAPI *)(HWND hWnd, bool allow); // ordinal 133
+using fnAllowDarkModeForApp = bool(WINAPI *)(bool allow); // ordinal 135, before 1903 18362
+using fnSetPreferredAppMode = PreferredAppMode(WINAPI *)(PreferredAppMode appMode); // ordinal 135, from 1903 18362
+using fnFlushMenuThemes = void(WINAPI *)(); // ordinal 136
+using fnRefreshImmersiveColorPolicyState = void(WINAPI *)(); // ordinal 104
+using fnIsDarkModeAllowedForWindow = bool(WINAPI *)(HWND hWnd); // ordinal 137
+using fnGetIsImmersiveColorUsingHighContrast = bool(WINAPI *)(IMMERSIVE_HC_CACHE_MODE mode); // ordinal 106
+using fnOpenNcThemeData = HTHEME(WINAPI *)(HWND hWnd, LPCWSTR pszClassList); // ordinal 49
 
-// --- User32.dll
-    WINUSERAPI BOOL WINAPI SetWindowCompositionAttribute(_In_ HWND hWnd, _In_ WINDOWCOMPOSITIONATTRIBDATA *);
+static fnSetWindowCompositionAttribute s_pfnSetWindowCompositionAttribute = nullptr;
+static fnShouldAppsUseDarkMode s_pfnShouldAppsUseDarkMode = nullptr;
+static fnAllowDarkModeForWindow s_pfnAllowDarkModeForWindow = nullptr;
+static FARPROC s_pfnOrdinal135 = nullptr; // AllowDarkModeForApp or SetPreferredAppMode, by build
+static fnFlushMenuThemes s_pfnFlushMenuThemes = nullptr;
+static fnRefreshImmersiveColorPolicyState s_pfnRefreshImmersiveColorPolicyState = nullptr;
+static fnIsDarkModeAllowedForWindow s_pfnIsDarkModeAllowedForWindow = nullptr;
+static fnGetIsImmersiveColorUsingHighContrast s_pfnGetIsImmersiveColorUsingHighContrast = nullptr;
+static fnOpenNcThemeData s_pfnOpenNcThemeData = nullptr;
 
-// --- UxTheme.dll ---
-// 1809 17763
-    THEMEAPI_(bool) ShouldAppsUseDarkMode(); // ordinal 132
-    THEMEAPI_(bool) AllowDarkModeForWindow(HWND hWnd, bool allow); // ordinal 133
-    THEMEAPI_(bool) AllowDarkModeForApp(bool allow); // ordinal 135, in 1809
-    THEMEAPI_(VOID) FlushMenuThemes(); // ordinal 136
-    THEMEAPI_(VOID) RefreshImmersiveColorPolicyState(); // ordinal 104
-    THEMEAPI_(bool) IsDarkModeAllowedForWindow(HWND hWnd); // ordinal 137
-    THEMEAPI_(bool) GetIsImmersiveColorUsingHighContrast(IMMERSIVE_HC_CACHE_MODE mode); // ordinal 106
-    THEMEAPI_(HTHEME) OpenNcThemeData(HWND hWnd, LPCWSTR pszClassList); // ordinal 49
-
-// 1903 18362
-    THEMEAPI_(bool) ShouldSystemUseDarkMode(); // ordinal 138
-//THEMEAPI_(PreferredAppMode) SetPreferredAppMode(PreferredAppMode appMode); // ordinal 135, in 1903
-    THEMEAPI_(bool) IsDarkModeAllowedForApp(); // ordinal 139
-
+// The ordinals are only valid from this build on; all of them must resolve.
+static bool _LoadDarkModeApi(DWORD major, DWORD buildNumber)
+{
+    if (major < 10 || buildNumber < 17763) { // Win10 v1809
+        return false;
+    }
+    HMODULE const hUser32 = GetModuleHandleW(L"user32.dll");
+    HMODULE const hUxTheme = LoadLibraryExW(L"uxtheme.dll", nullptr, kSystemLibraryLoadFlags); // kept for the process lifetime
+    if (!hUser32 || !hUxTheme) {
+        return false;
+    }
+    auto const ordinal = [hUxTheme](WORD n) { return GetProcAddress(hUxTheme, MAKEINTRESOURCEA(n)); };
+    s_pfnSetWindowCompositionAttribute = reinterpret_cast<fnSetWindowCompositionAttribute>(GetProcAddress(hUser32, "SetWindowCompositionAttribute"));
+    s_pfnShouldAppsUseDarkMode = reinterpret_cast<fnShouldAppsUseDarkMode>(ordinal(132));
+    s_pfnAllowDarkModeForWindow = reinterpret_cast<fnAllowDarkModeForWindow>(ordinal(133));
+    s_pfnOrdinal135 = ordinal(135);
+    s_pfnFlushMenuThemes = reinterpret_cast<fnFlushMenuThemes>(ordinal(136));
+    s_pfnRefreshImmersiveColorPolicyState = reinterpret_cast<fnRefreshImmersiveColorPolicyState>(ordinal(104));
+    s_pfnIsDarkModeAllowedForWindow = reinterpret_cast<fnIsDarkModeAllowedForWindow>(ordinal(137));
+    s_pfnGetIsImmersiveColorUsingHighContrast = reinterpret_cast<fnGetIsImmersiveColorUsingHighContrast>(ordinal(106));
+    s_pfnOpenNcThemeData = reinterpret_cast<fnOpenNcThemeData>(ordinal(49));
+    return s_pfnSetWindowCompositionAttribute && s_pfnShouldAppsUseDarkMode && s_pfnAllowDarkModeForWindow && s_pfnOrdinal135 &&
+           s_pfnFlushMenuThemes && s_pfnRefreshImmersiveColorPolicyState && s_pfnIsDarkModeAllowedForWindow &&
+           s_pfnGetIsImmersiveColorUsingHighContrast && s_pfnOpenNcThemeData;
 }
+// ============================================================================
 
-using fnSetPreferredAppMode = PreferredAppMode(WINAPI *)(PreferredAppMode appMode); // ordinal 135, in 1903
-
+// Requires a successful _LoadDarkModeApi().
+static void _AllowDarkModeForApp(bool allow)
+{
+    if (GetWindowsBuildNumber(nullptr, nullptr) < 18362) {
+        reinterpret_cast<fnAllowDarkModeForApp>(s_pfnOrdinal135)(allow);
+    } else {
+        reinterpret_cast<fnSetPreferredAppMode>(s_pfnOrdinal135)(allow ? PreferredAppMode::AllowDark : PreferredAppMode::Default);
+    }
+}
 // ============================================================================
 
 
@@ -227,14 +224,14 @@ bool CheckDarkModeEnabled()
 
 bool ShouldAppsUseDarkModeEx()
 {
-    return s_bDarkModeSupported ? (ShouldAppsUseDarkMode() && !IsHighContrast()) : false;
+    return s_bDarkModeSupported ? (s_pfnShouldAppsUseDarkMode() && !IsHighContrast()) : false;
 }
 // ============================================================================
 
 
 bool AllowDarkModeForWindowEx(HWND hWnd, bool allow)
 {
-    return s_bDarkModeSupported ? AllowDarkModeForWindow(hWnd, allow) : false;
+    return s_bDarkModeSupported ? s_pfnAllowDarkModeForWindow(hWnd, allow) : false;
 }
 // ============================================================================
 
@@ -260,25 +257,18 @@ void RefreshTitleBarThemeColor(HWND hWnd)
     }
 
     BOOL dark = FALSE;
-    if (IsDarkModeAllowedForWindow(hWnd) &&
-            ShouldAppsUseDarkMode() &&
+    if (s_pfnIsDarkModeAllowedForWindow(hWnd) &&
+            s_pfnShouldAppsUseDarkMode() &&
             !IsHighContrast()) {
         dark = TRUE;
     }
-#if USE_DWMAPI
-    if (SUCCEEDED(DwmSetWindowAttribute(hWnd, 20, &dark, sizeof(dark)))) {
-        return;
-    }
-    DwmSetWindowAttribute(hWnd, 19, &dark, sizeof(dark));
-#else  // USE_DWMAPI
     DWORD const buildNum = GetWindowsBuildNumber(nullptr, nullptr);
     if (buildNum < 18362) {
         SetPropW(hWnd, L"UseImmersiveDarkModeColors", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(dark)));
     } else {
         WINDOWCOMPOSITIONATTRIBDATA data = { WCA_USEDARKMODECOLORS, &dark, sizeof(dark) };
-        SetWindowCompositionAttribute(hWnd, &data);
+        s_pfnSetWindowCompositionAttribute(hWnd, &data);
     }
-#endif // USE_DWMAPI
 }
 // ============================================================================
 
@@ -288,10 +278,10 @@ bool IsColorSchemeChangeMessage(LPARAM lParam)
     bool is = false;
     if (s_bDarkModeSupported) {
         if (lParam && CompareStringOrdinal(reinterpret_cast<LPCWCH>(lParam), -1, L"ImmersiveColorSet", -1, TRUE) == CSTR_EQUAL) {
-            RefreshImmersiveColorPolicyState();
+            s_pfnRefreshImmersiveColorPolicyState();
             is = true;
         }
-        GetIsImmersiveColorUsingHighContrast(IMMERSIVE_HC_CACHE_MODE::IHCM_REFRESH);
+        s_pfnGetIsImmersiveColorUsingHighContrast(IMMERSIVE_HC_CACHE_MODE::IHCM_REFRESH);
     }
     return is;
 }
@@ -308,12 +298,7 @@ bool IsColorSchemeChangeMessageMsg(UINT message, LPARAM lParam)
 void AllowDarkModeForAppEx(bool allow)
 {
     if (s_bDarkModeSupported) {
-        DWORD const buildNum = GetWindowsBuildNumber(nullptr, nullptr);
-        if (buildNum < 18362) {
-            AllowDarkModeForApp(allow);
-        } else {
-            reinterpret_cast<fnSetPreferredAppMode>(AllowDarkModeForApp)(allow ? PreferredAppMode::AllowDark : PreferredAppMode::Default);
-        }
+        _AllowDarkModeForApp(allow);
     }
 }
 // ============================================================================
@@ -333,13 +318,12 @@ static void FixDarkScrollBar(bool bDarkMode)
                         hWnd = nullptr;
                         classList = L"Explorer::ScrollBar";
                     }
-                    //return _FnOpenNcThemeData(hWnd, classList);
-                    return OpenNcThemeData(hWnd, classList);
+                    return s_pfnOpenNcThemeData(hWnd, classList);
                 };
                 if (bDarkMode) {
-                    addr->u1.Function = reinterpret_cast<ULONG_PTR>(static_cast<decltype(OpenNcThemeData)*>(MyOpenThemeData));
+                    addr->u1.Function = reinterpret_cast<ULONG_PTR>(static_cast<fnOpenNcThemeData>(MyOpenThemeData));
                 } else {
-                    addr->u1.Function = reinterpret_cast<ULONG_PTR>(OpenNcThemeData);
+                    addr->u1.Function = reinterpret_cast<ULONG_PTR>(s_pfnOpenNcThemeData);
                 }
                 VirtualProtect(addr, sizeof(IMAGE_THUNK_DATA), oldProtect, &oldProtect);
             }
@@ -354,34 +338,25 @@ void SetDarkMode(bool bEnableDarkMode)
 {
     s_UserSetDarkMode = bEnableDarkMode;
 
-    DWORD major = 0, minor = 0;
-    DWORD const buildNumber = GetWindowsBuildNumber(&major, &minor);
+    DWORD major = 0;
+    DWORD const buildNumber = GetWindowsBuildNumber(&major, nullptr);
     if (buildNumber) {
-        // undocumented function addresses are only valid for this WinVer build numbers
-        if (CheckLoadLibrary(major, minor, buildNumber)) {
+        static bool const s_bApiLoaded = _LoadDarkModeApi(major, buildNumber);
+        if (s_bApiLoaded) {
 
-            AllowDarkModeForApp(s_UserSetDarkMode);
+            _AllowDarkModeForApp(s_UserSetDarkMode);
 
-            RefreshImmersiveColorPolicyState();
+            s_pfnRefreshImmersiveColorPolicyState();
 
-            s_bDarkModeSupported = ShouldAppsUseDarkMode() && !IsHighContrast(); // (!) after RefreshImmersiveColorPolicyState()
+            s_bDarkModeSupported = s_pfnShouldAppsUseDarkMode() && !IsHighContrast(); // (!) after RefreshImmersiveColorPolicyState()
 
-            FlushMenuThemes();
+            s_pfnFlushMenuThemes();
 
             FixDarkScrollBar(s_UserSetDarkMode);
         }
     }
 }
 // ============================================================================
-
-#else // NO DarkMode support
-
-void SetDarkMode(bool bEnableDarkMode)
-{
-    (void)(bEnableDarkMode);
-}
-
-#endif
 
 void ReleaseDarkMode() { }
 
@@ -411,7 +386,6 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     HDC const hdc = pDIS->hDC;
 
-#ifdef D_NP3_WIN10_DARK_MODE
     //HTHEME const hTheme = OpenThemeData(hWndSB, L"BUTTON");
     //if (hTheme) {
     SetBkColor(hdc, UseDarkMode() ? Settings2.DarkModeBkgColor : GetSysColor(COLOR_BTNFACE));
@@ -420,10 +394,6 @@ extern "C" LRESULT OwnerDrawTextItem(HWND hwnd, WPARAM wParam, LPARAM lParam)
     SetTextColor(hdc, UseDarkMode() ? Settings2.DarkModeTxtColor : GetSysColor(COLOR_BTNTEXT));
     //  CloseThemeData(hTheme);
     //}
-#else
-    SetBkColor(hdc, GetSysColor(COLOR_BTNFACE));
-    SetTextColor(hdc, GetSysColor(COLOR_BTNTEXT));
-#endif
 
     WCHAR text[256] = { L'\0' };
     HWND const hWndItem = pDIS->hwndItem;

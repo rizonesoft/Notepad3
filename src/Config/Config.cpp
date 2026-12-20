@@ -620,6 +620,10 @@ bool CreateIniFile(LPCWSTR iniPath, DWORD* pdwFileSize_out)
         hr = Path_CreateDirectoryExPath(directory.c_str());
     }
     if (FAILED(hr) && (hr != HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS))) {
+        WCHAR dirName[MAX_PATH_EXPLICIT] = { L'\0' };
+        Path_GetDisplayNamePath(dirName, COUNTOF(dirName), directory.c_str(), nullptr, true);
+        DWORD const error = (HRESULT_FACILITY(hr) == FACILITY_WIN32) ? HRESULT_CODE(hr) : static_cast<DWORD>(hr);
+        ReportIniFileError(L"CreateIniFile", dirName, L"FAILED TO CREATE INI FILE DIRECTORY!", error);
         return false;
     }
 
@@ -1140,8 +1144,6 @@ void LoadSettings()
         }
     }
 
-#ifdef D_NP3_WIN10_DARK_MODE
-
     unsigned int iValue = 0;
     WCHAR color[32] = { L'\0' };
 
@@ -1180,8 +1182,6 @@ void LoadSettings()
 
     Globals.hbrDarkModeBkgHotBrush = CreateSolidBrush(Settings2.DarkModeBtnFaceColor);
     Globals.hbrDarkModeBkgSelBrush = CreateSolidBrush(Settings2.DarkModeBtnFaceColor);
-
-#endif
 
     // --------------------------------------------------------------------------
     // Settings: IniSecSettings
@@ -1335,9 +1335,7 @@ void LoadSettings()
     LOAD_SETTING(ViewEOLs, false);
     LOAD_SETTING(ViewNonPrintingChars, false);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     LOAD_SETTING(WinThemeDarkMode, 0, 0, 2);
-#endif
 
     LOAD_ENCODING_SETTING(DefaultEncoding, CPI_UTF8, CPI_NONE, INT_MAX);
     Globals.fvCurFile.iEncoding = Settings.DefaultEncoding;
@@ -1875,9 +1873,7 @@ static bool _SaveSettings(bool bForceSaveSettings)
     SAVE_SETTING(ResolveToUNCPaths);
     SAVE_SETTING(DarkModeHiglightContrast);
 
-#ifdef D_NP3_WIN10_DARK_MODE
     SAVE_SETTING(WinThemeDarkMode);
-#endif
 
     ///~IniSectionSetInt(IniSecSettings, L"IMEInteraction", Settings2.IMEInteraction);
 
