@@ -1,10 +1,11 @@
-// Forced include of src\Dlapi.cpp: redirects its window property, list view message, shell, COM and COM memory calls to
+// Forced include of src\Dlapi.cpp: redirects its window property, list view message, shell, COM, COM memory and thread calls to
 // DlapiFakes.cpp, which pass them on except for the fake list windows and the failures a test case asks for.
 #include "TargetVersion.h"
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shlwapi.h>
+#include <process.h>
 
 DWORD_PTR WINAPI DlapiGetFileInfo(LPCWSTR path, DWORD attributes, SHFILEINFOW* info, UINT size, UINT flags);
 HRESULT WINAPI DlapiBindToParent(PCIDLIST_ABSOLUTE pidl, REFIID iid, void** parent, PCUITEMID_CHILD* child);
@@ -17,6 +18,8 @@ void WINAPI DlapiCoTaskMemFree(LPVOID value);
 HRESULT WINAPI DlapiCoInitializeEx(LPVOID reserved, DWORD model);
 LRESULT WINAPI DlapiSendMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 BOOL WINAPI DlapiPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+uintptr_t __cdecl DlapiBeginThread(void* security, unsigned stackSize, _beginthreadex_proc_type start, void* argument,
+                                   unsigned flags, unsigned* threadId);
 
 #define SHGetFileInfoW DlapiGetFileInfo
 #define SHBindToParent DlapiBindToParent
@@ -31,3 +34,4 @@ BOOL WINAPI DlapiPostMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPar
 #define SendMessage DlapiSendMessage
 #undef PostMessage
 #define PostMessage DlapiPostMessage
+#define _beginthreadex DlapiBeginThread

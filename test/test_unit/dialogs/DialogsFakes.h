@@ -85,6 +85,9 @@ struct DialogsFakes {
 };
 extern DialogsFakes dialogs;
 
+// Waits until every thread Dlapi.cpp started has ended (DlapiFakes.cpp): a detached icon thread would outlive its test.
+void WaitForIconThreads();
+
 // Dialogs.cpp's own InfoBoxLastError, FileOpenDlg and FileSaveDlg, renamed by DialogsFaults.h.
 DWORD DialogsInfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
 bool DialogsFileOpenDlg(HWND hwnd, std::wstring& filePath, LPCWSTR lpInitialDir, LPCWSTR lpFilter, LPCWSTR lpDefExt, DWORD dwFosOptions);
