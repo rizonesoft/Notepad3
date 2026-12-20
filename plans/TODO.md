@@ -69,6 +69,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - [ ] **BUG: No error box when the INI folder cannot be created** - `CreateIniFile` (`src\Config\Config.cpp`) returns false without `ReportIniFileError` when `Path_CreateDirectoryExPath` fails (missing drive, a file in the way, access denied)
   - A redirect to `Z:\missing-drive\Notepad3.ini` shows no box at start; Save Settings Now shows only the generic `IDS_MUI_CREATEINI_FAIL` box
   - Fix candidate: report the directory failure with the same text and the `HRESULT`'s Win32 code; the redirect stops after one failure, so the box stays single
+- [ ] **Flaky unit case** - "The recent-files dialog removes a missing file after confirmation, never the current one" (`test\test_unit`'s MRU dialog suite) fails now and then in a full sweep (2026-12-20: x86 Debug, and x64 Debug under `-Sanitize`; before: `-Sanitize` on both architectures); it passes alone and in reruns. In the failed run all 49 assertions passed and ctest still reported a failure after 7 s, so the process fails at or after its exit (a dialog or worker outliving the test?)
 - [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
 - [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
   - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
@@ -92,7 +93,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - List it under the focused checks in AGENTS.md and run it on pull requests next to the docs check (`.github/workflows/docs.yml`)
   - Limit: it sees that tests changed, not that they test anything; spot-check by breaking the product code in review
 - [ ] **Run the import-table check in CI** - `Build\scripts\Test-Imports.ps1` exists (tests: `Build\scripts\tests\Test-Imports.Tests.ps1`) and runs by hand; wire it to the artifacts of Win32, x64, AVX2 and ARM64 for Notepad3, MiniPath and np3encrypt
-  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on delayed DLLs other than `uxtheme.dll`, and on a direct DLL import missing from the binary's allowlist in the script
+  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
   - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
   - Checks DLLs only, not functions: the function list changes with nearly every change of the code
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)

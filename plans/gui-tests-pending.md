@@ -542,6 +542,15 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
 - [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
 
+## Dark mode by GetProcAddress, no stub projects
+
+- [ ] Linked build of every platform: the solution builds without the stub projects; `pwsh -NoProfile -File Build\scripts\Test-Imports.ps1` passes (no delay-loaded DLL).
+- [ ] Notepad3 with Windows in dark mode, View > Windows Dark Mode on: dark title bar, menus, editor and list-view scroll bars (Open With, Favorites, Recent Files), and dark dialog buttons (Find/Replace, Encrypt).
+- [ ] Toggle Windows Dark Mode off and on while running: every element above follows; the scroll bars turn light again when it is off.
+- [ ] Switch Windows between light and dark mode while Notepad3 runs with dark mode on: the title bar and menus follow.
+- [ ] High Contrast on: Notepad3 shows no dark mode; off again: dark mode comes back.
+- [ ] MiniPath with Windows in dark mode: dark title bar, list view and scroll bar, and the Options dialog.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

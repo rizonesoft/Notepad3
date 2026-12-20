@@ -18,7 +18,7 @@ try {
         'runtime-dll'   = @{ Exe = 'np3encrypt.exe'; Code = 'GetTickCount();'; Options = '/MD' }
         'not-allowed'   = @{ Exe = 'np3encrypt.exe'; Code = 'MessageBoxW(0, 0, 0, 0);'; Options = '/MT'; Libs = 'user32.lib' }
         'delay-other'   = @{ Exe = 'np3encrypt.exe'; Code = 'BCryptGenRandom(0, 0, 0, 0);'; Options = '/MT'; Libs = 'bcrypt.lib delayimp.lib /DELAYLOAD:bcrypt.dll' }
-        'delay-uxtheme' = @{ Exe = 'Notepad3.exe'; Code = 'IsAppThemed();'; Options = '/MT'; Libs = 'uxtheme.lib delayimp.lib /DELAYLOAD:uxtheme.dll' }
+        'uxtheme'       = @{ Exe = 'Notepad3.exe'; Code = 'IsAppThemed();'; Options = '/MT'; Libs = 'uxtheme.lib' }
         'unknown-name'  = @{ Exe = 'other.exe'; Code = 'GetTickCount();'; Options = '/MT' }
     }
     $script = foreach ($key in $fixtures.Keys) {
@@ -39,7 +39,7 @@ try {
     Run 'runtime-dll' @('-Path', (Fixture 'runtime-dll')) 1 'imports the C/C++ runtime DLL vcruntime140.dll'
     Run 'not-allowed' @('-Path', (Fixture 'not-allowed')) 1 'imports user32.dll, which is not on the allowlist of np3encrypt.exe'
     Run 'delay-other' @('-Path', (Fixture 'delay-other')) 1 'delay-loads bcrypt.dll'
-    Run 'delay-uxtheme' @('-Path', (Fixture 'delay-uxtheme')) 0 'Imports OK'
+    Run 'uxtheme' @('-Path', (Fixture 'uxtheme')) 0 'Imports OK'
     Run 'unknown-name' @('-Path', (Fixture 'unknown-name')) 1 'no allowlist for other.exe'
     Run 'no-match' @('-Path', (Join-Path $temp 'missing\*.exe')) 1 'no file matches'
     Run 'several' @((Fixture 'clean'), (Fixture 'not-allowed')) 1 'FAILED  1 findings in 2 binaries'

@@ -3,8 +3,8 @@
     Checks the DLL import tables of the Notepad3, MiniPath and np3encrypt release binaries.
 .DESCRIPTION
     Reads each binary's imports with Visual Studio's dumpbin and fails on a C/C++ runtime DLL (the
-    binaries link the static runtime, /MT), on a delay-loaded DLL other than uxtheme.dll, and on a
-    direct import missing from the binary's allowlist below. Checks DLLs only, not functions: the
+    binaries link the static runtime, /MT), on any delay-loaded DLL, and on a direct import
+    missing from the binary's allowlist below. Checks DLLs only, not functions: the
     function list changes with nearly every code change. A DLL loaded with LoadLibrary is not seen.
     Exit 1 on any finding.
 .PARAMETER Path
@@ -24,12 +24,11 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $allowed = @{
     'notepad3.exe'   = @('advapi32.dll', 'api-ms-win-core-path-l1-1-0.dll', 'bcrypt.dll', 'comctl32.dll', 'comdlg32.dll',
                          'gdi32.dll', 'imm32.dll', 'kernel32.dll', 'ntdll.dll', 'ole32.dll', 'oleaut32.dll', 'shell32.dll',
-                         'shlwapi.dll', 'user32.dll')
+                         'shlwapi.dll', 'user32.dll', 'uxtheme.dll')
     'minipath.exe'   = @('advapi32.dll', 'comctl32.dll', 'comdlg32.dll', 'gdi32.dll', 'kernel32.dll', 'ntdll.dll', 'ole32.dll',
-                         'psapi.dll', 'shell32.dll', 'shlwapi.dll', 'user32.dll')
+                         'psapi.dll', 'shell32.dll', 'shlwapi.dll', 'user32.dll', 'uxtheme.dll')
     'np3encrypt.exe' = @('bcrypt.dll', 'kernel32.dll')
 }
-$allowedDelayed = @('uxtheme.dll')
 $runtime = '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)'
 
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
@@ -64,8 +63,8 @@ $findings = foreach ($file in $files | Sort-Object FullName -Unique) {
     foreach ($dll in $direct + $delayed | Sort-Object -Unique) {
         if ($dll -match $runtime) { "ERROR  $($file.FullName): imports the C/C++ runtime DLL $dll (link /MT)" }
     }
-    foreach ($dll in $delayed | Where-Object { $_ -notmatch $runtime -and $_ -notin $allowedDelayed }) {
-        "ERROR  $($file.FullName): delay-loads $dll (only $($allowedDelayed -join ', ') may be delay-loaded)"
+    foreach ($dll in $delayed | Where-Object { $_ -notmatch $runtime }) {
+        "ERROR  $($file.FullName): delay-loads $dll (a missing export fails at the first call, not at startup)"
     }
     foreach ($dll in $direct | Where-Object { $_ -notmatch $runtime -and $_ -notin $allowed[$name] }) {
         "ERROR  $($file.FullName): imports $dll, which is not on the allowlist of $name"
