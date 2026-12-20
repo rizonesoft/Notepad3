@@ -35,13 +35,14 @@ TIN - (TIN)yExpr++ is an engine for math expressions
 UCH - (UCH)ARDET is an Encoding Detector Library
 
 
-Current BETA Version 7.26.1218.(build_#) (2026-12-18)
+Current BETA Version 7.26.1219.(build_#) (2026-12-19)
 ========================================================
 
 --------------------------------------------------------
 NEW:
 --------------------------------------------------------
 [.xxx.1]- .
+[1219.1]- Chained calculations via =? (#6150).
 [1116.1]- Add configurable zoom tooltip positioning (#6104).
 [1116.1]- Add WebTemplate3 for current-file browser preview (#6103).
 [1109.1]- Add ANSYS APDL using the upstream Lexilla lexer (#6078).
@@ -52,6 +53,7 @@ NEW:
 CHANGES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1219.1]- Unit-Test reorganization (#6148).
 [1218.1]- Code tidy/clean/inspect/analyze/ (#6142).
 [1218.1]- Sort Lines: keep the text of lines when removing blank lines (#6141).
 [1218.1]- Update grepWin to Notepad3's special Version (lacks of origin grepWin Release) (GRE) (#6138).
@@ -90,6 +92,7 @@ CHANGES:
 FIXES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1219.1]- Findings seen during Unit-Test-Migration (#6149).
 [1218.1]- Minor review fixes for finalizing C++ Migration (#6134).
 [1218.1]- Protect the relaunch snapshot by handle, no autosave warning at shutdown (#6134).
 [1218.1]- Fixed the directory list use-after-free and closed the three INI open points (#6132).

@@ -553,6 +553,13 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] High Contrast on: Notepad3 shows no dark mode; off again: dark mode comes back.
 - [ ] MiniPath with Windows in dark mode: dark title bar, list view and scroll bar, and the Options dialog.
 
+## Chained `=?` results, single `&` / `|` shown as logical
+
+- [ ] Open `test\test_files\calculation\tiny_expr.cpp`: section 11 and its "Chained results" block give the commented values, each with `?` and with `=` + Enter (delete the `?` first).
+- [ ] Type `1+2=?` (gives `1+2=3`), then `*2=?`: the line reads `1+2=3*2=6`.
+- [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
+- [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).
