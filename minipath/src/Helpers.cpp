@@ -37,7 +37,7 @@
 #include <exception>
 #include <new>
 #include "minipath.h"
-#include "dlapi.h"
+#include "..\..\src\Dlapi.h"
 #include "config.h"
 #include "resource.h"
 #include "..\..\src\PathLib.h"
@@ -1861,6 +1861,25 @@ void FatalTerminateHandler() noexcept
     catch (...) {}
     MessageBoxW(nullptr, text, L"MiniPath", MB_OK | MB_ICONERROR | MB_TASKMODAL | MB_SETFOREGROUND);
     RaiseFailFastException(nullptr, nullptr, 0);
+}
+
+
+//=============================================================================
+//
+//  DiagLog()
+//
+void DiagLog(const wchar_t* fmt, ...)
+{
+    DWORD const lastError = GetLastError();
+    constexpr WCHAR prefix[] = L"MiniPath: ";
+    WCHAR line[2048];
+    StringCchCopyW(line, ARRAYSIZE(line), prefix);
+    va_list va = nullptr;
+    va_start(va, fmt);
+    StringCchVPrintfW(line + ARRAYSIZE(prefix) - 1, ARRAYSIZE(line) - (ARRAYSIZE(prefix) - 1), fmt, va); // a cut line is still logged
+    va_end(va);
+    OutputDebugStringW(line);
+    SetLastError(lastError);
 }
 
 

@@ -306,4 +306,7 @@ inline INT_PTR SetDarkModeCtlColors(const HDC hdc)
 // std::set_terminate is per thread, so wWinMain and each thread entry install it.
 void FatalTerminateHandler() noexcept;
 
+// A diagnostic line on the debugger output; keeps the last error.
+void DiagLog(const wchar_t* fmt, ...);
+
 ///   End of Helpers.h   \\\

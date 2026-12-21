@@ -10,6 +10,7 @@
 DWORD_PTR WINAPI DlapiGetFileInfo(LPCWSTR path, DWORD attributes, SHFILEINFOW* info, UINT size, UINT flags);
 HRESULT WINAPI DlapiBindToParent(PCIDLIST_ABSOLUTE pidl, REFIID iid, void** parent, PCUITEMID_CHILD* child);
 HRESULT WINAPI DlapiStrRetToBuf(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR buffer, UINT count);
+HRESULT WINAPI DlapiStrRetToStr(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR* text);
 HRESULT WINAPI DlapiGetDataFromIDList(IShellFolder* folder, PCUITEMID_CHILD pidl, int format, void* data, int size);
 HANDLE WINAPI DlapiGetProp(HWND hwnd, LPCWSTR name);
 BOOL WINAPI DlapiSetProp(HWND hwnd, LPCWSTR name, HANDLE value);
@@ -24,6 +25,7 @@ uintptr_t __cdecl DlapiBeginThread(void* security, unsigned stackSize, _beginthr
 #define SHGetFileInfoW DlapiGetFileInfo
 #define SHBindToParent DlapiBindToParent
 #define StrRetToBufW DlapiStrRetToBuf
+#define StrRetToStrW DlapiStrRetToStr
 #define SHGetDataFromIDListW DlapiGetDataFromIDList
 #define GetPropW DlapiGetProp
 #define SetPropW DlapiSetProp

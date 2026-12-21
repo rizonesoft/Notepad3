@@ -563,6 +563,15 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 - [ ] [AHK todo: mru-absent-volume] With `AutoLoadMRUFile=1`, open a file on a removable or `subst` drive, exit, remove the drive (`subst X: /d` or unplug), start Notepad3 and answer No to the create question: the file is still first in Recent Files, and opens from there once the drive is back.
 
+## MiniPath shares the directory list with Notepad3
+
+- [ ] MiniPath: browse a folder with many files (`C:\Windows\System32`): icons appear while the list stays responsive; switch folders quickly several times and close MiniPath during icon loading: no hang, no crash.
+- [ ] MiniPath: hidden and system files look faded (unless the no-fade option is on); a shortcut shows the link overlay; a shared folder shows the share overlay.
+- [ ] MiniPath: filters (`*.txt;*.ini`, an exclude filter, `*.*`) list the same files as before; Properties, drag and drop to Explorer, the drive box and its Properties work.
+- [ ] MiniPath: a folder with a path longer than 260 characters: the window title and the current directory show the long path; selecting a file there and opening it in Notepad3 works.
+- [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
+- [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

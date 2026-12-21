@@ -33,7 +33,7 @@
 #include <exception>
 #include <vector>
 
-#include "dlapi.h"
+#include "MpDlapi.h"
 #include "dialogs.h"
 #include "config.h"
 #include "..\..\src\DarkMode\DarkMode.h"
@@ -1257,7 +1257,9 @@ LRESULT MsgCreate(HWND hwnd,WPARAM wParam,LPARAM lParam)
 
     // DirList
     InitListView(hwndDirList);
-    DirList_Init(hwndDirList, nullptr);
+    if (!DirList_Init(hwndDirList, nullptr)) {
+        return -1; // the window is not created
+    }
     ListView_SetExtendedListViewStyle(hwndDirList, LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     ListView_InsertColumn(hwndDirList, 0, &lvc);
     if (Settings.bTrackSelect)

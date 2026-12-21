@@ -45,10 +45,11 @@ Top rule: vendored third-party code is outside the migration; the [plan's scope]
 
 No migration work is left in code: the continuation plan's items, MiniPath's phases, the GUI-test failures, the [final step](cpp-migration-done.md#final-step-overall-code-review-simplification-and-cross-cutting-audit) and the survey follow-ups are done in code ([record](cpp-migration-done.md#continuation-plan-modernization-after-the-migration)). The Catch2 port of `test\test_harness` and `test\test_regression` is done and both folders are retired. The remaining open points are in [TODO.md](TODO.md). Next is the [close-out](#close-out); while the user's manual checks are open, the candidates for "next in plan" are, recommended first:
 
-1. **Code review (high) of `Build\scripts\`** (TODO "Testing and GitHub Actions"): the user runs `/code-review high Build/scripts`; Claude then fixes the findings in batches, starting from the README's known defects.
-2. **MiniPath shares the directory-list code with Notepad3** (TODO "Found during the C++ migration"): diff the 17 `DirList_*`/`IL_*` pairs for divergence first, then merge.
-3. **Dark scroll bars by theme name** (TODO "Medium Priority"): `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` instead of patching comctl32 in `FixDarkScrollBar`; needs the user's GUI check.
-4. **Automate the `[AHK todo]` items** (TODO "Testing and GitHub Actions"): coordinate with the other session that added the markers before starting.
+1. **Dark scroll bars by theme name** (TODO "Medium Priority"): `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` instead of patching comctl32 in `FixDarkScrollBar`; needs the user's GUI check.
+2. **Absent-volume GUI fixture** (TODO appendix): `test\test_gui\mru-absent-volume` with a `subst` drive.
+3. **Automate the `[AHK todo]` items** (TODO "Testing and GitHub Actions"): coordinate with the other session that added the markers before starting.
+
+The code review of `Build\scripts\` runs in a separate session (2026-12-21). MiniPath compiles Notepad3's `src\Dlapi.cpp` (TODO Done, 2026-12-21).
 
 The ⚠ items that waited for the user's GUI check are closed (2026-12-21, TODO Done): the ordinal 132 and find-box-length suspicions were not bugs, the deleted most-recent file was fixed.
 
@@ -90,7 +91,7 @@ Scripts are in the ignored `workspace\cpp-migration\` (recreate them from these 
 
 Steps:
 
-1. **Select runners:** grep `test\test_unit` for every changed signature and newly called PathLib function. `src\EditRTF.cpp` has no runner; only the `minipath` suite of `test\test_unit` compiles MiniPath code (`Helpers.cpp`, `Config.cpp` and `src\PathLib.cpp`, with `MiniPathFaults.h` faking `GetModuleFileNameW` and `SHGetKnownFolderPath`); `minipath.cpp`, `Dlapi.cpp` and `Dialogs.cpp` have no runner (`TestPathPersistence` and `TestRunDialog` mention `minipath.exe` only as a string Notepad3 handles).
+1. **Select runners:** grep `test\test_unit` for every changed signature and newly called PathLib function. `src\EditRTF.cpp` has no runner; only the `minipath` suite of `test\test_unit` compiles MiniPath code (`Helpers.cpp`, `Config.cpp` and `src\PathLib.cpp`, with `MiniPathFaults.h` faking `GetModuleFileNameW` and `SHGetKnownFolderPath`); its directory list is `src\Dlapi.cpp` (the `dlapi` suite); `minipath.cpp`, `MpDlapi.cpp` and `Dialogs.cpp` have no runner (`TestPathPersistence` and `TestRunDialog` mention `minipath.exe` only as a string Notepad3 handles).
 2. **Run in parallel** (one message, separate calls): `pwsh -NoProfile -File test\RunTests.ps1 -Tests <names> -Architecture x86,x64`, `np3symcheck.ps1` and `mpcompile.ps1`.
 3. **Full sweep** after those pass: `pwsh -NoProfile -File test\RunTests.ps1 -Suite all -Architecture x86,x64`, then again with `-Sanitize`. Baseline at HEAD: 2 passed (`RunUnitTests` on x86 and x64), both ways.
 4. **Code size** (fatal out-of-memory style batches): compile the changed `.cpp` files from HEAD and from the working tree with the Release flags plus `/GL-`, sum the `.text*` lines of `dumpbin /summary` per object, compute the deltas in Python. Put copies under `workspace\cpp-migration\build\size\` and delete them afterwards: copied `AGENTS.md` files make the docs check fail.

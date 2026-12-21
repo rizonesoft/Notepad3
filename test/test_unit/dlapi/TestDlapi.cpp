@@ -200,15 +200,18 @@ void CheckShellItem(const std::wstring& path, bool directory)
     dlapi.failDisplayConversion = false;
 
     LV_ITEMDATA listItem = { const_cast<PITEMID_CHILD>(child), parent };
-    WCHAR filename[PATHLONG_MAX_CCH] = L"";
-    DLITEM selected = { DLI_FILENAME | DLI_TYPE, filename, nullptr, DLE_NONE };
+    DLITEM selected = { DLI_ALL, {}, {}, DLE_NONE };
     dlapi.item = &listItem;
     CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
-    CHECK(filename == path);
+    CHECK(selected.szFileName == path);
+    CHECK_FALSE(selected.szDisplayName.empty());
     CHECK(selected.ntype == (directory ? DLE_DIR : DLE_FILE));
     dlapi.failDisplayConversion = true;
     CHECK(DirList_GetItem(itemList, 0, &selected) == -1);
     CHECK(selected.ntype == DLE_NONE);
+    selected.mask = DLI_DISPNAME;
+    CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
+    CHECK(selected.szDisplayName.empty());
     dlapi.failDisplayConversion = false;
     dlapi.item = nullptr;
 
@@ -240,25 +243,46 @@ void CheckShellItem(const std::wstring& path, bool directory)
     DirList_CreateFilter(&filter, L"*.*", true);
     CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
     dlapi.failFindData = false;
+    DirList_CreateFilter(&filter, nullptr, false);
+    CHECK(DirList_MatchFilter(parent, child, &filter));
+    DirList_CreateFilter(&filter, nullptr, true);
+    CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
     parent->Release();
     CoTaskMemFree(absolute);
 }
 
 }
 
-TEST_CASE("A display name fails with its folder and is limited to the longest path", "[dlapi][items]")
+TEST_CASE("A display name fails with its folder; an item's name is not cut to a buffer", "[dlapi][items]")
 {
     ResetDlapiFakes();
     FakeFolder failing(false);
     WCHAR name[16] = L"";
     CHECK_FALSE(IL_GetDisplayName(&failing, nullptr, SHGDN_FORPARSING, name, ARRAYSIZE(name)));
+    std::wstring text;
+    CHECK_FALSE(IL_GetDisplayName(&failing, nullptr, SHGDN_FORPARSING, text));
 
     FakeFolder oversized(true);
     LV_ITEMDATA item = { nullptr, &oversized };
-    WCHAR filename[PATHLONG_MAX_CCH] = L"";
-    DLITEM selected = { DLI_FILENAME, filename, nullptr, DLE_NONE };
+    DLITEM selected = { DLI_FILENAME, {}, {}, DLE_NONE };
     dlapi.item = &item;
-    CHECK(DirList_GetItem(itemList, 0, &selected) == -1);
+    CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
+    CHECK(selected.szFileName == std::wstring(PATHLONG_MAX_CCH, L'x'));
+}
+
+TEST_CASE("A filter spec is cut to its buffer, and no spec leaves no filter", "[dlapi][items]")
+{
+    DL_FILTER filter;
+    std::wstring const spec = L"*.a;" + std::wstring(DL_FILTER_BUFSIZE, L'b');
+    DirList_CreateFilter(&filter, spec.c_str(), false);
+    REQUIRE(filter.nCount == 2);
+    CHECK(std::wstring(filter.pFilter[0]) == L"*.a");
+    CHECK(std::wstring(filter.pFilter[1]) == std::wstring(DL_FILTER_BUFSIZE - 1 - 4, L'b'));
+
+    DirList_CreateFilter(&filter, nullptr, true);
+    CHECK(filter.nCount == 0);
+    CHECK(filter.bExcludeFilter);
+    CHECK(filter.tFilterBuf[0] == L'\0');
 }
 
 TEST_CASE("Item ID lists are measured and combined", "[dlapi][items]")
@@ -358,6 +382,17 @@ TEST_CASE("A directory list window keeps its folder and looks up icons by item I
     CHECK(data->cbidl == IL_GetSize(data->pidl));
     CHECK(_wcsicmp(PidlPath(data->pidl).c_str(), directory.c_str()) == 0);
     CHECK(ListView_GetItemCount(window.list) > 0);
+
+    std::wstring longPath;
+    CHECK(DirList_GetLongPathName(window.list, longPath));
+    CHECK(_wcsicmp(longPath.c_str(), directory.c_str()) == 0);
+    std::wstring const executable = ExecutablePath();
+    CHECK(DirList_SelectItem(window.list, nullptr, executable.c_str()));
+    DLITEM selected = { DLI_FILENAME, {}, {}, DLE_NONE };
+    CHECK(DirList_GetItem(window.list, -1, &selected) >= 0);
+    CHECK(_wcsicmp(selected.szFileName.c_str(), executable.c_str()) == 0);
+    CHECK_FALSE(DirList_SelectItem(window.list, nullptr, L""));
+    CHECK_FALSE(DirList_SelectItem(window.list, nullptr, (directory + L"\\notepad3-no-such-file.txt").c_str()));
 
     DirList_StartIconThread(window.list);
     CHECK(PumpUntil([] { return InterlockedCompareExchange(&dlapi.pidlIconCalls, 0, 0) > 0; }));
