@@ -1,6 +1,6 @@
 # Notepad3 TODO
 
-Open work comes first, by priority and area; finished and declined items are in [Done](#done) at the end.
+Open work comes first, by priority and area; finished and declined items are in [Done](#done), followed by the implementation plans the items link as appendices.
 
 Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ needs validation
 
@@ -61,23 +61,9 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Issue: [#4940](https://github.com/rizonesoft/Notepad3/issues/4940)
 - [ ] **(Q2) BUG: Accented vowels typed lowercase with Caps Lock on**
   - Issue: [#5097](https://github.com/rizonesoft/Notepad3/issues/5097)
-- [ ] **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) rewrites comctl32's delay-load entry for `OpenNcThemeData` in memory (`VirtualProtect`, vendored `IatHook.hpp`)
-  - Notepad4 sets `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` on each window with scroll bars instead, the editor included (`..\Notepad4\src\DarkMode.h`, `DarkMode_UseDarkScrollBar`), and patches nothing
-  - Apply it to the Scintilla window, list views, tree views and multi-line edit controls in Notepad3 and MiniPath; then remove `FixDarkScrollBar` and `IatHook.hpp`
-  - Check by hand that every scroll bar turns dark and light again with the dark-mode toggle
-- [ ] ⚠ **Detect system dark mode without ordinal 132** - `ShouldAppsUseDarkModeEx` and `s_bDarkModeSupported` (`src\DarkMode\DarkMode.cpp`) use `uxtheme.dll` ordinal 132 (`ShouldAppsUseDarkMode`); the `WinThemeDarkMode` auto mode (`IsSettingDarkMode` in `src\TypeDefs.h`) and `src\Dialogs.cpp` depend on it
-  - Unverified: from Windows 10 1903 on, 132 may return true whatever the system setting is (win32-darkmode's notes, repeated in the removed stub source; Notepad4's comment "not reliable on 1903+?"). Verify first: Windows set to light, `WinThemeDarkMode` auto, start Notepad3; a dark window confirms the bug
-  - Fix candidate, as in Notepad4 (`DarkMode_AppsUseDarkMode`): read `AppsUseLightTheme` under `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize` with `RegGetValueW`; 0 means dark
 
 ## Found during the C++ migration
 
-- [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
-- [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
-  - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
-- [ ] **PathLib and relaunch quirks** - change only in a batch of their own
-  - `Path_IsValidUNCPath` rejects a bare `\\server\share`
-  - `RelaunchMultiInst` ignores the results of `CreateProcessW`
-- [ ] **MiniPath: share the directory-list code with Notepad3** - MiniPath's `Dlapi.cpp` keeps its own copies of 17 of Notepad3's `DirList_*` and `IL_*` functions; diff each pair for divergence before merging
 - [ ] **MiniPath: quick view through [QuickLook](https://github.com/QL-Win/QuickLook)** (requested)
   - The default viewer `%SystemRoot%\System32\Viewers\Quikview.exe` (`SystemQuickviewPath`, `minipath\src\Helpers.cpp`) does not exist on Windows 11, so `IDM_FILE_QUICKVIEW` stays disabled unless `Quikview.exe`/`QuikviewParams` (`minipath\src\Config.cpp`) are set
   - Decide: QuickLook as the default when installed (found through the setting only, or by probing its install location), or only documented as a value of the setting; bundling or downloading it is a new dependency
@@ -85,9 +71,8 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Testing and GitHub Actions
 
-- [ ] **Run the Catch2 unit tests in CI** - today CI builds and runs only the GUI `ci-smoke` test, so a broken or skipped unit test goes unnoticed
-  - Add `pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug` to `.github/workflows/build.yml` or a workflow of its own; Visual Studio on the runner brings CMake and Ninja
-  - Cost: build time on every push, and a red build from any flaky test; the suites have not yet run on a CI image
+- [ ] ⚠ **Confirm the unit tests on the CI image** - the x64 job of `.github/workflows/build.yml` runs `RunUnitTests.ps1 -Architecture x64 -Configuration Release` (Release x64 only, user decision); the suites have not yet run on a runner
+  - Open until a push or `workflow_dispatch` run shows the step green; a failure there that does not reproduce locally points at the runner image
 - [ ] **Check that a change of behavior comes with a test** - `Build\scripts\Test-TestTouch.ps1`, next to `Test-SettingsDrift.ps1`
   - Fails when first-party sources (`src\`, `minipath\`; not `scintilla\`, `lexilla\`, `language\`, `res\`) changed against the merge base but nothing under `test\test_unit` or `test\test_gui` did
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
@@ -97,12 +82,10 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
   - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
   - Checks DLLs only, not functions: the function list changes with nearly every change of the code
-- [ ] **Code review (high) of `Build\scripts\`** - `/code-review high Build/scripts` over the build, check and maintenance scripts and their tests in `Build\scripts\tests\`
-  - Start from the known defects in `Build\scripts\README.md`: `Clean.ps1` deletes nothing, `BuildAll.ps1` prefers VS2022 while the projects need v145, `AVX2.props` is unused
-  - Fix the findings in batches of their own; each changed check keeps or gains its `*.Tests.ps1` case
 - [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
   - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
   - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
+  - "Deleted most-recent file at start: absent volume": plan in [Appendix: absent-volume fixture](#appendix-absent-volume-fixture)
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
 - [ ] **(Q1) Debug Build** - Catch debug-only assertions
@@ -294,9 +277,14 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Bugs
 
+- ✅ **PathLib and relaunch quirks** - both were already fixed when checked: `Path_IsValidUNCPath` accepts a bare `\\server\share` (`7da3b7312`, case in `test\test_unit\pathlib\TestPathText.cpp`), and `RelaunchMultiInst` reports the first failed `CreateProcessW` and starts the remaining files (case in `test\test_unit\notepad3\TestStartupPaths.cpp`)
 - ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
 - ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
+- ✅ **BUG: A deleted most-recent file asked to be created at every start** - with `AutoLoadMRUFile`, answering No left it first in the recent files; `ForgetMissingMostRecent` removes it when the autoload failed and the file is still missing on a present volume (user decision: keep the question, No removes the entry; a file on an absent volume keeps its entry)
+- ✅ **MiniPath shares the directory-list code with Notepad3** - MiniPath compiles `src\Dlapi.cpp`; its own `minipath\src\MpDlapi.cpp` keeps drag and drop and the drive box. User decisions: Notepad3's icon worker (`ListIconTask`; MiniPath's thread wrote list items from the worker and showed overlay 3 for a link on a share), `DLITEM` names as `std::wstring` (not cut to a buffer), a MiniPath `DiagLog`, Notepad3's `DirList_Init`/`DirList_Fill`/`DirList_DeleteItem`, MiniPath's always-zeroed `DirList_CreateFilter` with a 256-character buffer
+- ✅ **Not a bug: find/replace box text set by code beyond `FNDRPL_BUFFER`** - `CB_LIMITTEXT` does not limit `WM_SETTEXT`; checked by hand with a selected line of 10,000 characters: Ctrl+F3 finds its next occurrence, and the Find dialog stays usable with the whole text, so it is not cut. With line wrap on, Home and Shift+End select one wrapped row (`SCI_VCHOMEWRAP`/`SCI_LINEENDWRAPEXTEND`, by design)
+- ✅ **Not a bug: system dark mode through uxtheme ordinal 132** - suspected to report dark whatever the Windows setting (win32-darkmode, Notepad4); checked by hand on Windows 11 build 26200 with `WinThemeDarkMode` auto: the main window and dialogs follow the Windows app mode, light and dark, so the `AppsUseLightTheme` registry read is not needed
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)
   - Code: `Notepad3.c:4788` - nested `FileSave()` returns bool, passed as FileSaveFlags
@@ -387,6 +375,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Build and CI
 
+- ✅ **Code review (high) of `Build\scripts\`** - 10 of 11 findings fixed in `1ba67e3d3` (`Clean.ps1`, `Build.ps1`, `BuildAll.ps1`, `FixARM64OutDir.ps1`, `rc_to_utf8.ps1`, `Test-CppIdioms.ps1`); `AVX2.props` removed and the Docs workflow without a paths filter (user decisions); the `Test-*.ps1` checks and their tests require PowerShell 7. The last finding fixed after it: `Test-CppIdioms.ps1`, `Test-Imports.ps1` and `tests\Test-Imports.Tests.ps1` call vswhere with `-products *`, as `Build.ps1` does, so Build Tools next to Visual Studio are found too
 - ✅ **CI Workflow** - MSVC builds (Win32/x64 Release); runs on push/PR to master
 - ✅ **ARM64 Build** - Added to CI matrix (Win32/x64/ARM64)
 - ✅ **AVX2 Build** - Added x64_AVX2 to CI matrix
@@ -394,6 +383,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Won't change
 
+- ❌ **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) stays (user decision): its process-wide `OpenNcThemeData` redirect darkens every scroll bar, and does nothing when comctl32 has no such delay-load entry. A per-window `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` (Notepad4) cannot reach Scintilla's autocomplete list (created on demand in vendored `scintilla\win32\ListBox.cxx`) or the file dialogs, needs the common dialogs' children themed in their hooks, and would move the list views from `ItemsView` to `DarkMode_Explorer`, which changes their selection look
 - ❌ **Elevated relaunch strips an unquoted `/u` or `-u`** - `RelaunchElevated` removes `/u` and `-u` and the INI option (`f`, `f0`, `fo`, `fx` after any run of `/` and `-`) as unquoted whole arguments (`_StripElevationArgument`), so `notes -u draft.txt` loses its `-u`; quoting the name avoids it
   - Also accepted: `ExtractFirstArgument` and `_StripElevationArgument` read a backslash before a quote as an escaped quote, as `CommandLineToArgvW` does; producers quote through `Path_AppendQuotedSpaces`, which emits no backslash before a closing quote
   - A fix would filter only before the parser's file list or mirror the switch rules of `ParseCmdLnOption`
@@ -407,3 +397,20 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - A discussion about the limited line-highlight rule language in schema definitions
 - ❌ **(Q2) Optimize Syntax Scheme Dialog** - Show detected scheme at top of list
   - Issue: [#5302](https://github.com/rizonesoft/Notepad3/issues/5302)
+
+## Appendix: absent-volume fixture
+
+Implementation plan for the `[AHK todo]` item "Deleted most-recent file at start: absent volume" in [gui-tests-pending.md](gui-tests-pending.md). A `subst` drive stands in for a USB stick: `subst X: /d` makes the drive and its root disappear as unplugging does, without admin rights. Template: `test\test_gui\mru-long-path` (`settings.ini`, `setup.ps1`, `teardown.ps1`, Recent Files read with `IniRead`).
+
+- **Fixture** `test\test_gui\mru-absent-volume`; `settings.ini` with `AutoLoadMRUFile=1`
+- **`setup.ps1`:** pick a free drive letter, `subst <X>: <RunDir>\volume`, write `<X>:\recent.txt` and the letter to a file the test reads
+- **`test.ahk`:**
+  1. Start Notepad3 with `<X>:\recent.txt`, exit: Recent Files entry `01` is that file
+  2. `RunWait('subst <X>: /d')`; start without arguments: the create question names `<X>:\recent.txt`; answer No: Untitled; exit: entry `01` is still the file
+  3. Control: map the drive again, delete the file, start without arguments, answer No, exit: entry `01` is gone (the present-volume case of `ForgetMissingMostRecent`)
+- **`teardown.ps1`:** `subst <X>: /d` when the mapping still exists; the runner calls it after a failed run too, so no drive letter stays behind
+- **Traps:**
+  - The mapping belongs to the logon session: an elevated process does not see a mapping made non-elevated, so the runner and Notepad3 run at the same level (CI runs only `ci-smoke`)
+  - The case needs an absent root, not a missing folder: unmap the drive, never delete `volume`
+  - A real card reader without a card fails with `ERROR_NOT_READY` instead; a VHD (`Mount-DiskImage`/`Dismount-DiskImage`) would cover that but needs admin rights, so that part stays a manual check
+- **Afterwards:** change the item's marker to `[AHK: mru-absent-volume]`, keep the card-reader remainder as its manual part

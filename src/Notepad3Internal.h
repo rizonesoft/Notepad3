@@ -40,6 +40,7 @@ extern std::optional<std::wstring> s_schemeArg;
 extern WCHAR s_wchTitleExcerpt[MIDSZ_BUFFER];
 extern FILE_WATCHING_MODE s_flagChangeNotify;
 extern bool s_flagQuietCreate;
+extern bool s_bAutoLoadedMostRecent;
 extern int s_iInitialLexer;
 
 DWORD _PrepareStartupArgument(LPCWSTR text);

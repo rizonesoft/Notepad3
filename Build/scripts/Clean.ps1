@@ -3,7 +3,7 @@
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$RepoRoot = Split-Path -Parent $ScriptDir
+$RepoRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 $BinDir = Join-Path $RepoRoot "Bin"
 
 Write-Host "Cleaning build outputs..." -ForegroundColor Yellow
@@ -13,7 +13,7 @@ if (Test-Path $BinDir) {
     $dirs = Get-ChildItem -Path $BinDir -Directory
     foreach ($dir in $dirs) {
         Write-Host "  Removing: $($dir.Name)" -ForegroundColor Gray
-        Remove-Item -Path $dir.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item -Path $dir.FullName -Recurse -Force
     }
     Write-Host "Clean completed!" -ForegroundColor Green
 }

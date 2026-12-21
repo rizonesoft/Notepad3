@@ -266,6 +266,13 @@ std::wstring AppMRUEnum(LPMRULIST, int index)
     return (index >= 0 && static_cast<size_t>(index) < app.recentFiles.size()) ? app.recentFiles[index] : std::wstring();
 }
 
+bool AppMRUDelete(LPMRULIST, int index)
+{
+    if (index < 0 || static_cast<size_t>(index) >= app.recentFiles.size()) { return false; }
+    app.recentFiles.erase(app.recentFiles.begin() + index);
+    return true;
+}
+
 void AppDiagLog(const wchar_t*, ...) { ++app.diagnostics; }
 
 DWORD WINAPI AppFormatMessage(DWORD, LPCVOID, DWORD, DWORD, LPWSTR buffer, DWORD size, va_list*)

@@ -4,7 +4,7 @@
 # the script, vendored headers by ExcludeHeaderFilterRegex.
 Checks: '-*,google-readability-casting,modernize-use-auto,modernize-use-nullptr,modernize-use-using,modernize-use-starts-ends-with,modernize-use-ranges,readability-use-anyofallof,misc-include-cleaner'
 WarningsAsErrors: '*'
-HeaderFilterRegex: 'src.([A-Za-z0-9_]+|Config.Config|crypto.crypto|DarkMode.DarkMode|tinyexprcpp.np3tinyexpr|StyleLexers.[A-Za-z0-9_]+)\.h$'
+HeaderFilterRegex: 'src.([A-Za-z0-9_]+|Config.(Config|IniFile)|crypto.crypto|DarkMode.DarkMode|tinyexprcpp.np3tinyexpr|StyleLexers.[A-Za-z0-9_]+)\.h$'
 ExcludeHeaderFilterRegex: '(uchardet|win|scintilla|lexilla)[\\/]|tinyexprcpp[\\/]tinyexpr\.h$|SimpleIni\.h$|ConvertUTF\.h$'
 FormatStyle: none
 CheckOptions:

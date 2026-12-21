@@ -1,20 +1,11 @@
 name: Docs
 
 on:
+  # No paths filter: the check also fails when a cited source file is renamed or deleted.
   push:
     branches: [master]
-    paths:
-      - '**/*.md'
-      - 'Build/scripts/Test-Docs.ps1'
-      - 'Build/scripts/tests/Test-Docs.Tests.ps1'
-      - '.github/workflows/docs.yml'
   pull_request:
     branches: [master]
-    paths:
-      - '**/*.md'
-      - 'Build/scripts/Test-Docs.ps1'
-      - 'Build/scripts/tests/Test-Docs.Tests.ps1'
-      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 permissions:

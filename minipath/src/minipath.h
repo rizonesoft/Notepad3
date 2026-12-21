@@ -16,7 +16,7 @@
 
 #include <string>
 #include "resource.h"
-#include "Dlapi.h"
+#include "MpDlapi.h"
 
 //==== Main Window ============================================================
 #define WC_MINIPATH L"MiniPath"

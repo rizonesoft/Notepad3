@@ -308,9 +308,7 @@ void DialogsDirListStartIconThread(HWND) { ++dialogs.iconThreads; }
 int DialogsDirListGetItem(HWND, int, LPDLITEM item)
 {
     if (dialogs.dirListItemType == DLE_NONE) { return -1; }
-    if (item->mask & DLI_FILENAME) {
-        REQUIRE(SUCCEEDED(StringCchCopyW(item->pthFileName, PATHLONG_MAX_CCH, dialogs.dirListItem.c_str())));
-    }
+    if (item->mask & DLI_FILENAME) { item->szFileName = dialogs.dirListItem; }
     if (item->mask & DLI_TYPE) { item->ntype = dialogs.dirListItemType; }
     return 0;
 }

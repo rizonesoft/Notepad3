@@ -1,3 +1,4 @@
+#requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 $checker = (Resolve-Path (Join-Path $PSScriptRoot '..\Test-Docs.ps1')).Path
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('np3-docs-tests-' + [guid]::NewGuid())

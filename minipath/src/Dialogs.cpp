@@ -30,7 +30,7 @@
 #include <strsafe.h>
 #include <algorithm>
 #include "minipath.h"
-#include "dlapi.h"
+#include "..\..\src\Dlapi.h"
 #include "config.h"
 #include "..\..\src\DarkMode\DarkMode.h"
 #include "..\..\src\PathLib.h"
@@ -2002,7 +2002,10 @@ INT_PTR CALLBACK OpenWithDlgProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam
         //SetExplorerTheme(GetDlgItem(hwnd,IDC_OPENWITHDIR));
         ListView_SetExtendedListViewStyle(GetDlgItem(hwnd,IDC_OPENWITHDIR),/*LVS_EX_FULLROWSELECT|*/LVS_EX_DOUBLEBUFFER|LVS_EX_LABELTIP);
         ListView_InsertColumn(GetDlgItem(hwnd,IDC_OPENWITHDIR),0,&lvc);
-        DirList_Init(GetDlgItem(hwnd,IDC_OPENWITHDIR),nullptr);
+        if (!DirList_Init(GetDlgItem(hwnd,IDC_OPENWITHDIR),nullptr)) {
+            EndDialog(hwnd,IDCANCEL);
+            return TRUE;
+        }
         DirList_Fill(GetDlgItem(hwnd,IDC_OPENWITHDIR), Settings.tchOpenWithDir.c_str(),DL_ALLOBJECTS,nullptr,false, flagNoFadeHidden,DS_NAME,false);
         DirList_StartIconThread(GetDlgItem(hwnd,IDC_OPENWITHDIR));
         ListView_SetItemState(GetDlgItem(hwnd,IDC_OPENWITHDIR),0,LVIS_FOCUSED,LVIS_FOCUSED);

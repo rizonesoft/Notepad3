@@ -1,3 +1,5 @@
+#requires -Version 7.0
+
 <#
 .SYNOPSIS
     Validates the agent-trail\ tree: index completeness, relative links, anchors, page size.

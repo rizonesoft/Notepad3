@@ -1929,13 +1929,8 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
 {
     std::wstring params(lpstrFile ? lpstrFile : L"");
     std::wstring const currentFile(!Paths.CurrentFile.empty() ? Paths.CurrentFile.c_str() : L"");
-    std::wstring filename(PATHLONG_MAX_CCH, L'\0');
     DLITEM dliOpenWith = {};
     dliOpenWith.mask = DLI_FILENAME;
-    dliOpenWith.pthFileName = filename.data();
-    WCHAR chDispayName[MAX_PATH_EXPLICIT] = { L'\0' };
-    Path_GetDisplayNamePath(chDispayName, COUNTOF(chDispayName), params.c_str(), nullptr, true);
-    dliOpenWith.strDisplayName = chDispayName;
     DirListDialog dialog = { &dliOpenWith, &Settings.OpenWithDir, &Settings.OpenWithDlgSizeX, &Settings.OpenWithDlgSizeY,
                              IDC_OPENWITHDIR, IDC_GETOPENWITHDIR, IDC_OPENWITHDESCR, IDS_MUI_OPENWITH, L"OpenWithDlg", nullptr };
 
@@ -1943,7 +1938,7 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
                                        hwnd,DirListDlgProc,reinterpret_cast<LPARAM>(&dialog)))) {
         return false;
     }
-    filename.resize(wcslen(filename.c_str()));
+    std::wstring& filename = dliOpenWith.szFileName;
     if (!Path_ResolveShortcutText(filename) || !Path_ResolveShortcutText(params)) {
         InfoBoxLastError(L"OpenWithDlg", ERROR_GEN_FAILURE);
         return false;
@@ -1970,16 +1965,13 @@ bool OpenWithDlg(HWND hwnd, LPCWSTR lpstrFile)
 //
 bool FavoritesDlg(HWND hwnd, std::wstring& path)
 {
-    std::wstring filename(PATHLONG_MAX_CCH, L'\0');
     DLITEM dliFavorite = {};
     dliFavorite.mask = DLI_FILENAME;
-    dliFavorite.pthFileName = filename.data();
     DirListDialog dialog = { &dliFavorite, &Settings.FavoritesDir, &Settings.FavoritesDlgSizeX, &Settings.FavoritesDlgSizeY,
                              IDC_FAVORITESDIR, IDC_GETFAVORITESDIR, IDC_FAVORITESDESCR, IDS_MUI_FAVORITES, L"FavoritesDlg", nullptr };
     if (IsYesOkay(ThemedDialogBoxParam(Globals.hLngResContainer,MAKEINTRESOURCE(IDD_MUI_FAVORITES),
                                        hwnd,DirListDlgProc,reinterpret_cast<LPARAM>(&dialog)))) {
-        filename.resize(wcslen(filename.c_str()));
-        path.swap(filename);
+        path.swap(dliFavorite.szFileName);
         return true;
     }
     return false;

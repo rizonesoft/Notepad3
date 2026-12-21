@@ -361,10 +361,9 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 2. [AHK: suite-find/mark-occurrences-long-word] With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked. Automated by the `suite-find` case `mark-occurrences-long-word` (passed as a fixture).
 3. [AHK: suite-find/find-box-patterns] Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
 4. [AHK: suite-find/find-box-patterns] Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
-5. [AHK todo: suite-find/find-box-patterns] Select a line of 10,000 characters and press Ctrl+F3: its next occurrence is found. Then open Find: note whether the find box freezes or stays usable (decides the programmatic-text-limit open point).
-6. [AHK todo: suite-find/regex-replace] Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
-7. [AHK todo: open-at-caret-nonascii] Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
-8. [AHK todo: suite-find/find-box-patterns] Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
+5. [AHK todo: suite-find/regex-replace] Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
+6. [AHK todo: open-at-caret-nonascii] Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
+7. [AHK todo: suite-find/find-box-patterns] Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
 
 ## Final review, layer 6: styles and lexers
 
@@ -559,6 +558,20 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Type `1+2=?` (gives `1+2=3`), then `*2=?`: the line reads `1+2=3*2=6`.
 - [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
 - [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
+
+## Deleted most-recent file at start: absent volume
+
+- [ ] [AHK todo: mru-absent-volume] With `AutoLoadMRUFile=1`, open a file on a removable or `subst` drive, exit, remove the drive (`subst X: /d` or unplug), start Notepad3 and answer No to the create question: the file is still first in Recent Files, and opens from there once the drive is back.
+
+## MiniPath shares the directory list with Notepad3
+
+- [ ] MiniPath: browse a folder with many files (`C:\Windows\System32`): icons appear while the list stays responsive; switch folders quickly several times and close MiniPath during icon loading: no hang, no crash.
+- [ ] MiniPath: in a folder with many files, change the sort order (name, size, type, date, reverse) while the icons still load: every row shows its own icon.
+- [ ] MiniPath: hidden and system files look faded (unless the no-fade option is on); a shortcut shows the link overlay; a shared folder shows the share overlay.
+- [ ] MiniPath: filters (`*.txt;*.ini`, an exclude filter, `*.*`) list the same files as before; Properties, drag and drop to Explorer, the drive box and its Properties work.
+- [ ] MiniPath: a folder with a path longer than 260 characters: the window title and the current directory show the long path; selecting a file there and opening it in Notepad3 works.
+- [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
+- [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

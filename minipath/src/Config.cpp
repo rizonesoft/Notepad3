@@ -21,7 +21,7 @@
 
 // ----------------------------------------------------------------------------
 
-#include "Dlapi.h"
+#include "..\..\src\Dlapi.h"
 #include "Dialogs.h"
 #include "minipath.h"
 #include "resource.h"

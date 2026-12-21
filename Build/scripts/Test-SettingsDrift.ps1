@@ -1,3 +1,5 @@
+#requires -Version 7.0
+
 <#
 .SYNOPSIS
     Checks that LoadSettings() and _SaveSettings() in src\Config\Config.cpp cover the same [Settings] keys.

@@ -33,7 +33,7 @@
 #include <exception>
 #include <vector>
 
-#include "dlapi.h"
+#include "MpDlapi.h"
 #include "dialogs.h"
 #include "config.h"
 #include "..\..\src\DarkMode\DarkMode.h"
@@ -802,7 +802,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
         if (iAutoRefreshRate) {
             SetTimer(hwnd,ID_TIMER,(iAutoRefreshRate * 100),nullptr);
         }
-        return MsgCreate(hwnd,wParam,lParam);
+        LRESULT const created = MsgCreate(hwnd,wParam,lParam);
+        if (created == -1) {
+            bShutdownOK = true; // WM_DESTROY of the failed window saves no settings: no directory is current yet
+        }
+        return created;
     }
 
 
@@ -1257,7 +1261,9 @@ LRESULT MsgCreate(HWND hwnd,WPARAM wParam,LPARAM lParam)
 
     // DirList
     InitListView(hwndDirList);
-    DirList_Init(hwndDirList, nullptr);
+    if (!DirList_Init(hwndDirList, nullptr)) {
+        return -1; // the window is not created
+    }
     ListView_SetExtendedListViewStyle(hwndDirList, LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     ListView_InsertColumn(hwndDirList, 0, &lvc);
     if (Settings.bTrackSelect)

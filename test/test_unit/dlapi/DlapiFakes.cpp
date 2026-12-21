@@ -136,6 +136,16 @@ HRESULT WINAPI DlapiStrRetToBuf(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR buff
     return StrRetToBufW(value, pidl, buffer, count);
 }
 
+HRESULT WINAPI DlapiStrRetToStr(STRRET* value, PCUITEMID_CHILD pidl, LPWSTR* text)
+{
+    if (dlapi.failDisplayConversion) {
+        if (value->uType == STRRET_WSTR) { CoTaskMemFree(value->pOleStr); }
+        *text = nullptr;
+        return E_FAIL;
+    }
+    return StrRetToStrW(value, pidl, text);
+}
+
 HRESULT WINAPI DlapiGetDataFromIDList(IShellFolder* folder, PCUITEMID_CHILD pidl, int format, void* data, int size)
 {
     if (dlapi.failFindData) {

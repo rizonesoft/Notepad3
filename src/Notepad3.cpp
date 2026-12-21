@@ -970,6 +970,7 @@ static bool                  s_flagJumpTo = false;
 FILE_WATCHING_MODE    s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
 bool                  s_flagQuietCreate = false;
 bool                  s_flagLexerSpecified = false;
+bool                  s_bAutoLoadedMostRecent = false;
 static bool                  s_flagDisplayHelp = false;
 static int                   s_iCaretPolicyV = CARET_EVEN;
 
@@ -2381,6 +2382,9 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
             else if (s_IsThisAnElevatedRelaunch) {
                 // the relaunching window keeps the document and removes the snapshot once this process ends
                 CloseApplication();
+            }
+            else {
+                ForgetMissingMostRecent(loadPath);
             }
         }
 
@@ -11574,12 +11578,36 @@ bool CheckAutoLoadMostRecent()
             std::wstring path(Path_UnQuoteSpacesView(MRU_Enum(Globals.pFileMRU, 0)));
             if (Path_AbsoluteFromAppText(path, true) == ERROR_SUCCESS) {
                 s_argFilePath.swap(path);
+                s_bAutoLoadedMostRecent = true;
                 return true;
             }
             DiagLog(L"Startup: unable to prepare recent file path\n");
         }
     }
     return false;
+}
+
+
+//=============================================================================
+//
+//  ForgetMissingMostRecent()
+//
+// After a failed autoload, a most recent file that is still missing (its creation declined) leaves the list:
+// otherwise every start would offer to create it again. A file on an absent volume also reads as missing; it stays.
+void ForgetMissingMostRecent(LPCWSTR path)
+{
+    assert(path);
+    if (!s_bAutoLoadedMostRecent) {
+        return;
+    }
+    WIN32_FILE_ATTRIBUTE_DATA attributes;
+    if ((Path_QueryAttributesPath(path, &attributes) != ERROR_SUCCESS) || IsExistingFile(attributes.dwFileAttributes)) {
+        return;
+    }
+    std::wstring const root(Path_RootViewText(path));
+    if ((Path_QueryAttributesPath(root.c_str(), &attributes) == ERROR_SUCCESS) && IsExistingDirectory(attributes.dwFileAttributes)) {
+        MRU_Delete(Globals.pFileMRU, 0);
+    }
 }
 
 

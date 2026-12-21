@@ -171,6 +171,25 @@ int IconAt(HWND list, int index)
     return ListView_GetItem(list, &item) ? item.iImage : -1;
 }
 
+// The fake SHBindToParent leaves the worker the lookup by item ID list, which this repeats for each row.
+bool EveryRowHasItsIcon(HWND list, const DirListData* data)
+{
+    int const count = ListView_GetItemCount(list);
+    for (int row = 0; row < count; ++row) {
+        LVITEMW item = {};
+        item.mask = LVIF_PARAM | LVIF_IMAGE;
+        item.iItem = row;
+        if (!ListView_GetItem(list, &item)) { return false; }
+        PIDLIST_ABSOLUTE const absolute = IL_Create(data->pidl, data->cbidl, reinterpret_cast<LV_ITEMDATA*>(item.lParam)->pidl, 0);
+        SHFILEINFOW info = {};
+        bool const found = SHGetFileInfoW(reinterpret_cast<LPCWSTR>(absolute), 0, &info, sizeof(info),
+                                          SHGFI_PIDL | SHGFI_SYSICONINDEX | SHGFI_SMALLICON) != 0;
+        CoTaskMemFree(absolute);
+        if (found && item.iImage != info.iIcon) { return false; }
+    }
+    return true;
+}
+
 LRESULT CALLBACK CancelWhileApplying(HWND list, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR data)
 {
     if (message == LVM_SETITEMW) {
@@ -200,15 +219,18 @@ void CheckShellItem(const std::wstring& path, bool directory)
     dlapi.failDisplayConversion = false;
 
     LV_ITEMDATA listItem = { const_cast<PITEMID_CHILD>(child), parent };
-    WCHAR filename[PATHLONG_MAX_CCH] = L"";
-    DLITEM selected = { DLI_FILENAME | DLI_TYPE, filename, nullptr, DLE_NONE };
+    DLITEM selected = { DLI_ALL, {}, {}, DLE_NONE };
     dlapi.item = &listItem;
     CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
-    CHECK(filename == path);
+    CHECK(selected.szFileName == path);
+    CHECK_FALSE(selected.szDisplayName.empty());
     CHECK(selected.ntype == (directory ? DLE_DIR : DLE_FILE));
     dlapi.failDisplayConversion = true;
     CHECK(DirList_GetItem(itemList, 0, &selected) == -1);
     CHECK(selected.ntype == DLE_NONE);
+    selected.mask = DLI_DISPNAME;
+    CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
+    CHECK(selected.szDisplayName.empty());
     dlapi.failDisplayConversion = false;
     dlapi.item = nullptr;
 
@@ -240,25 +262,46 @@ void CheckShellItem(const std::wstring& path, bool directory)
     DirList_CreateFilter(&filter, L"*.*", true);
     CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
     dlapi.failFindData = false;
+    DirList_CreateFilter(&filter, nullptr, false);
+    CHECK(DirList_MatchFilter(parent, child, &filter));
+    DirList_CreateFilter(&filter, nullptr, true);
+    CHECK(DirList_MatchFilter(parent, child, &filter) == directory);
     parent->Release();
     CoTaskMemFree(absolute);
 }
 
 }
 
-TEST_CASE("A display name fails with its folder and is limited to the longest path", "[dlapi][items]")
+TEST_CASE("A display name fails with its folder; an item's name is not cut to a buffer", "[dlapi][items]")
 {
     ResetDlapiFakes();
     FakeFolder failing(false);
     WCHAR name[16] = L"";
     CHECK_FALSE(IL_GetDisplayName(&failing, nullptr, SHGDN_FORPARSING, name, ARRAYSIZE(name)));
+    std::wstring text;
+    CHECK_FALSE(IL_GetDisplayName(&failing, nullptr, SHGDN_FORPARSING, text));
 
     FakeFolder oversized(true);
     LV_ITEMDATA item = { nullptr, &oversized };
-    WCHAR filename[PATHLONG_MAX_CCH] = L"";
-    DLITEM selected = { DLI_FILENAME, filename, nullptr, DLE_NONE };
+    DLITEM selected = { DLI_FILENAME, {}, {}, DLE_NONE };
     dlapi.item = &item;
-    CHECK(DirList_GetItem(itemList, 0, &selected) == -1);
+    CHECK(DirList_GetItem(itemList, 0, &selected) == 0);
+    CHECK(selected.szFileName == std::wstring(PATHLONG_MAX_CCH, L'x'));
+}
+
+TEST_CASE("A filter spec is cut to its buffer, and no spec leaves no filter", "[dlapi][items]")
+{
+    DL_FILTER filter;
+    std::wstring const spec = L"*.a;" + std::wstring(DL_FILTER_BUFSIZE, L'b');
+    DirList_CreateFilter(&filter, spec.c_str(), false);
+    REQUIRE(filter.nCount == 2);
+    CHECK(std::wstring(filter.pFilter[0]) == L"*.a");
+    CHECK(std::wstring(filter.pFilter[1]) == std::wstring(DL_FILTER_BUFSIZE - 1 - 4, L'b'));
+
+    DirList_CreateFilter(&filter, nullptr, true);
+    CHECK(filter.nCount == 0);
+    CHECK(filter.bExcludeFilter);
+    CHECK(filter.tFilterBuf[0] == L'\0');
 }
 
 TEST_CASE("Item ID lists are measured and combined", "[dlapi][items]")
@@ -359,9 +402,38 @@ TEST_CASE("A directory list window keeps its folder and looks up icons by item I
     CHECK(_wcsicmp(PidlPath(data->pidl).c_str(), directory.c_str()) == 0);
     CHECK(ListView_GetItemCount(window.list) > 0);
 
+    std::wstring longPath;
+    CHECK(DirList_GetLongPathName(window.list, longPath));
+    CHECK(_wcsicmp(longPath.c_str(), directory.c_str()) == 0);
+    std::wstring const executable = ExecutablePath();
+    CHECK(DirList_SelectItem(window.list, nullptr, executable.c_str()));
+    DLITEM selected = { DLI_FILENAME, {}, {}, DLE_NONE };
+    CHECK(DirList_GetItem(window.list, -1, &selected) >= 0);
+    CHECK(_wcsicmp(selected.szFileName.c_str(), executable.c_str()) == 0);
+    CHECK_FALSE(DirList_SelectItem(window.list, nullptr, L""));
+    CHECK_FALSE(DirList_SelectItem(window.list, nullptr, (directory + L"\\notepad3-no-such-file.txt").c_str()));
+
     DirList_StartIconThread(window.list);
     CHECK(PumpUntil([] { return InterlockedCompareExchange(&dlapi.pidlIconCalls, 0, 0) > 0; }));
     CHECK_FALSE(InterlockedCompareExchange(&dlapi.invalidPidlFlags, 0, 0));
+    ListView_DeleteAllItems(window.list);
+    DirList_Destroy(window.list);
+}
+
+TEST_CASE("Rows sorted while their icons load get their own icons", "[dlapi][list]")
+{
+    ResetDlapiFakes();
+    Com com;
+    ListWindow window;
+    REQUIRE(DirList_Init(window.list, L""));
+    REQUIRE(DirList_Fill(window.list, ExecutableDirectory().c_str(), SHCONTF_FOLDERS | SHCONTF_NONFOLDERS, nullptr, false, false,
+                         DS_NAME, false) > 1);
+    auto* const data = static_cast<DirListData*>(GetPropW(window.list, L"DirListData"));
+    REQUIRE(data);
+
+    DirList_StartIconThread(window.list);
+    CHECK(DirList_Sort(window.list, DS_NAME, true)); // no message was pumped: no icon is applied yet
+    CHECK(PumpUntil([&] { return EveryRowHasItsIcon(window.list, data); }));
     ListView_DeleteAllItems(window.list);
     DirList_Destroy(window.list);
 }

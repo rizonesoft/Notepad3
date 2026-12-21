@@ -22,7 +22,10 @@
     <ClCompile Include="src\Dialogs.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Dlapi.cpp">
+    <ClCompile Include="..\src\Dlapi.cpp">
+      <Filter>C/C++ Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\MpDlapi.cpp">
       <Filter>C/C++ Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Helpers.cpp">
@@ -51,7 +54,10 @@
     <ClInclude Include="src\Dialogs.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\Dlapi.h">
+    <ClInclude Include="..\src\Dlapi.h">
+      <Filter>H Source Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\MpDlapi.h">
       <Filter>H Source Files</Filter>
     </ClInclude>
     <ClInclude Include="src\Helpers.h">

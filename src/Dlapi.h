@@ -5,7 +5,7 @@
 * Notepad3                                                                    *
 *                                                                             *
 * Dlapi.h                                                                     *
-*   Definitions for Directory Listing APIs                                    *
+*   Definitions for Directory Listing APIs, shared with MiniPath              *
 *   Based on code from Notepad2, (c) Florian Balmer 1996-2011                 *
 *                                                                             *
 *                                                  (c) Rizonesoft 2008-2026   *
@@ -21,6 +21,7 @@
 #include "TargetVersion.h"
 #include <windows.h>
 #include <shlobj.h>
+#include <string>
 
 
 
@@ -53,10 +54,10 @@ void DirList_StartIconThread(HWND hwnd);
 
 //==== DlFill() ===============================================================
 
-#define DL_FOLDERS      32
-#define DL_NONFOLDERS   64
-#define DL_INCLHIDDEN  128
-#define DL_ALLOBJECTS  (32|64|128)
+inline constexpr DWORD DL_FOLDERS    = 32;
+inline constexpr DWORD DL_NONFOLDERS = 64;
+inline constexpr DWORD DL_INCLHIDDEN = 128;
+inline constexpr DWORD DL_ALLOBJECTS = DL_FOLDERS | DL_NONFOLDERS | DL_INCLHIDDEN;
 
 int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,bool,bool,int iSortFlags,bool);
 
@@ -83,30 +84,30 @@ bool DirList_DeleteItem(HWND hwnd,LPARAM lParam);
 
 //==== DlSort() ===============================================================
 
-#define DS_NAME     0
-#define DS_SIZE     1
-#define DS_TYPE     2
-#define DS_LASTMOD  3
+inline constexpr int DS_NAME    = 0;
+inline constexpr int DS_SIZE    = 1;
+inline constexpr int DS_TYPE    = 2;
+inline constexpr int DS_LASTMOD = 3;
 
 bool DirList_Sort(HWND hwnd,int lFlags,bool);
 
 
 //==== DlGetItem() ============================================================
 
-#define DLE_NONE 0
-#define DLE_DIR  1
-#define DLE_FILE 2
+inline constexpr int DLE_NONE = 0;
+inline constexpr int DLE_DIR  = 1;
+inline constexpr int DLE_FILE = 2;
 
-#define DLI_FILENAME 1
-#define DLI_DISPNAME 2
-#define DLI_TYPE     4
-#define DLI_ALL (1|2|4)
+inline constexpr UINT DLI_FILENAME = 1;
+inline constexpr UINT DLI_DISPNAME = 2;
+inline constexpr UINT DLI_TYPE     = 4;
+inline constexpr UINT DLI_ALL      = DLI_FILENAME | DLI_DISPNAME | DLI_TYPE;
 
 struct DLITEM { // dli
 
     UINT mask;
-    wchar_t* pthFileName;
-    wchar_t* strDisplayName;
+    std::wstring szFileName;
+    std::wstring szDisplayName;
     int  ntype;
 
 };
@@ -115,7 +116,6 @@ using LPDLITEM = DLITEM*;
 int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli);
 
 
-#if 0 // unused
 //==== DlGetItemEx() ==========================================================
 
 int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
@@ -124,12 +124,21 @@ int DirList_GetItemEx(HWND hwnd,int iItem,LPWIN32_FIND_DATA pfd);
 //==== DlPropertyDlg() ========================================================
 
 bool DirList_PropertyDlg(HWND hwnd,int iItem);
-#endif
+
+
+//==== DlGetLongPathName() ====================================================
+
+bool DirList_GetLongPathName(HWND hwnd,std::wstring& longPath);
+
+
+//==== DlSelectItem() =========================================================
+
+bool DirList_SelectItem(HWND hwnd,LPCWSTR lpszDisplayName,LPCWSTR lpszFullPath);
 
 
 //==== DlCreateFilter() and DlMatchFilter() ===================================
 
-#define DL_FILTER_BUFSIZE 128
+inline constexpr int DL_FILTER_BUFSIZE = 256;
 
 struct DL_FILTER { //dlf
     int   nCount;
@@ -161,6 +170,7 @@ UINT IL_GetSize(LPCITEMIDLIST pidl);
 bool IL_GetDisplayName(LPSHELLFOLDER lpsf,
                        PCUITEMID_CHILD pidl,
                        DWORD dwFlags,LPWSTR lpszDisplayName,int nDisplayName);
+bool IL_GetDisplayName(LPSHELLFOLDER lpsf,PCUITEMID_CHILD pidl,DWORD dwFlags,std::wstring& displayName);
 
 
 

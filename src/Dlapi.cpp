@@ -5,7 +5,7 @@
 * Notepad3                                                                    *
 *                                                                             *
 * Dlapi.c                                                                     *
-*   Directory Listing APIs used in Notepad3                                   *
+*   Directory Listing APIs used in Notepad3 and MiniPath                      *
 *   Based on code from Notepad2, (c) Florian Balmer 1996-2011                 *
 *                                                                             *
 *                                                  (c) Rizonesoft 2008-2026   *
@@ -14,21 +14,29 @@
 *                                                                             *
 *******************************************************************************/
 #include "TargetVersion.h"
-#include "Helpers.h"
 
+#include <windows.h>
 #include <commctrl.h>
+#include <process.h>
 #include <shlobj.h>
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <strsafe.h>
 #pragma comment(lib, "pathcch")
 #include <atomic>
 #include <cstring>
+#include <exception>
+#include <memory>
 #include <new>
 #include <string>
 
 
 #include "PathLib.h"
 #include "Dlapi.h"
+
+// MiniPath compiles this file too, so it includes no program's Helpers.h: each program's Helpers.cpp defines these.
+void DiagLog(const wchar_t* fmt, ...);
+void FatalTerminateHandler() noexcept;
 
 
 struct ListIconEntry {
@@ -343,7 +351,7 @@ int DirList_Fill(HWND hwnd,LPCWSTR lpszDir,DWORD grfFlags,LPCWSTR lpszFileSpec,
     lvi.iItem = 0;
     lvi.iSubItem = 0;
     lvi.pszText = LPSTR_TEXTCALLBACK;
-    lvi.cchTextMax = MAX_PATH_EXPLICIT;
+    lvi.cchTextMax = MAX_PATH;
     lvi.iImage = I_IMAGECALLBACK;
 
     // Get Desktop Folder
@@ -662,10 +670,13 @@ int CALLBACK DirList_CompareProcRw(LPARAM lp1,LPARAM lp2,LPARAM lFlags) noexcept
 //
 bool DirList_Sort(HWND hwnd,int lFlags,bool fRev)
 {
-    if (fRev) {
-        return ListView_SortItems(hwnd, DirList_CompareProcRw, lFlags);
+    // A running icon task applies its results by row index, so it starts over on the moved rows.
+    bool const iconsLoading = ListIconTask_Current(hwnd) != nullptr;
+    bool const sorted = ListView_SortItems(hwnd, fRev ? DirList_CompareProcRw : DirList_CompareProcFw, lFlags) != FALSE;
+    if (iconsLoading) {
+        DirList_StartIconThread(hwnd);
     }
-    return ListView_SortItems(hwnd,DirList_CompareProcFw,lFlags);
+    return sorted;
 }
 
 
@@ -705,16 +716,15 @@ int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli)
 
     // Filename
     if ((lpdli->mask & DLI_FILENAME) &&
-        !IL_GetDisplayName(lplvid->lpsf,lplvid->pidl,SHGDN_FORPARSING,
-            lpdli->pthFileName, PATHLONG_MAX_CCH)) {
+        !IL_GetDisplayName(lplvid->lpsf,lplvid->pidl,SHGDN_FORPARSING,lpdli->szFileName)) {
         return -1;
     }
 
     // Displayname
-    if (lpdli->mask & DLI_DISPNAME)
-
-        IL_GetDisplayName(lplvid->lpsf,lplvid->pidl,SHGDN_INFOLDER,
-            lpdli->strDisplayName, INTERNET_MAX_URL_LENGTH);
+    if ((lpdli->mask & DLI_DISPNAME) &&
+        !IL_GetDisplayName(lplvid->lpsf,lplvid->pidl,SHGDN_INFOLDER,lpdli->szDisplayName)) {
+        lpdli->szDisplayName.clear();
+    }
 
     // Type (File / Directory)
     if (lpdli->mask & DLI_TYPE) {
@@ -744,7 +754,6 @@ int DirList_GetItem(HWND hwnd,int iItem,LPDLITEM lpdli)
 }
 
 
-#if 0 // unused
 //=============================================================================
 //
 //  DirList_GetItemEx()
@@ -849,7 +858,76 @@ bool DirList_PropertyDlg(HWND hwnd,int iItem)
     }
     return(bSuccess);
 }
-#endif
+
+
+//=============================================================================
+//
+//  DirList_GetLongPathName()
+//
+//  Get long pathname for currently displayed directory
+//
+bool DirList_GetLongPathName(HWND hwnd,std::wstring& longPath)
+{
+    auto lpdl = static_cast<LPDLDATA>(GetProp(hwnd,pDirListProp));
+    if (!lpdl) {
+        return(false);
+    }
+    std::wstring path(PATHLONG_MAX_CCH, L'\0');
+    if (!SHGetPathFromIDListEx(lpdl->pidl, path.data(), static_cast<DWORD>(path.size()), GPFIDL_DEFAULT)) {
+        return(false);
+    }
+    path.resize(wcslen(path.c_str()));
+    longPath.swap(path);
+    return(true);
+}
+
+
+//=============================================================================
+//
+//  DirList_SelectItem()
+//
+//  Select specified item in the list
+//
+bool DirList_SelectItem(HWND hwnd,LPCWSTR lpszDisplayName,LPCWSTR lpszFullPath)
+{
+    constexpr UINT selectedFocused = LVIS_SELECTED | LVIS_FOCUSED;
+
+    if (!lpszFullPath || !*lpszFullPath) {
+        return(false);
+    }
+
+    SHFILEINFO shfi = {};
+    if (!lpszDisplayName || !*lpszDisplayName) {
+        SHGetFileInfo(lpszFullPath,0,&shfi,sizeof(SHFILEINFO),SHGFI_DISPLAYNAME);
+    } else {
+        StringCchCopyN(shfi.szDisplayName, ARRAYSIZE(shfi.szDisplayName), lpszDisplayName, MAX_PATH);
+    }
+
+    LV_FINDINFO lvfi = {};
+    lvfi.flags = LVFI_STRING;
+    lvfi.psz   = shfi.szDisplayName;
+
+    DLITEM dli;
+    dli.mask = DLI_FILENAME;
+
+    int i = -1;
+    while ((i = ListView_FindItem(hwnd,i,&lvfi)) != -1) {
+
+        if (DirList_GetItem(hwnd,i,&dli) == -1) {
+            continue;
+        }
+
+        if (Path_IsSameFileText(dli.szFileName.c_str(),lpszFullPath)) {
+            ListView_SetItemState(hwnd,i,selectedFocused,selectedFocused);
+            ListView_EnsureVisible(hwnd,i,FALSE);
+
+            return(true);
+        }
+
+    }
+
+    return(false);
+}
 
 
 //=============================================================================
@@ -861,17 +939,13 @@ bool DirList_PropertyDlg(HWND hwnd,int iItem)
 void DirList_CreateFilter(PDL_FILTER pdlf,LPCWSTR lpszFileSpec,
                           bool bExcludeFilter)
 {
-    if (!lpszFileSpec) {
-        return;
-    }
-
     ZeroMemory(pdlf,sizeof(DL_FILTER));
-    StringCchCopyN(pdlf->tFilterBuf,COUNTOF(pdlf->tFilterBuf),lpszFileSpec,DL_FILTER_BUFSIZE);
     pdlf->bExcludeFilter = bExcludeFilter;
 
-    if ((wcscmp(lpszFileSpec, L"*.*") == 0) || StrIsEmpty(lpszFileSpec)) {
+    if (!lpszFileSpec || !*lpszFileSpec || (wcscmp(lpszFileSpec, L"*.*") == 0)) {
         return;
     }
+    StringCchCopyN(pdlf->tFilterBuf, ARRAYSIZE(pdlf->tFilterBuf), lpszFileSpec, DL_FILTER_BUFSIZE - 1);
 
     pdlf->nCount = 1;
     pdlf->pFilter[0] = &pdlf->tFilterBuf[0];    // Zeile zum Ausprobieren
@@ -1039,6 +1113,19 @@ bool IL_GetDisplayName(LPSHELLFOLDER lpsf,
         return SUCCEEDED(StrRetToBuf(&str,pidl,lpszDisplayName,nDisplayName));
     }
     return false;
+}
+
+// The whole name, without the length limit of a caller buffer.
+bool IL_GetDisplayName(LPSHELLFOLDER lpsf, PCUITEMID_CHILD pidl, DWORD dwFlags, std::wstring& displayName)
+{
+    STRRET str;
+    LPWSTR name = nullptr;
+    if (FAILED(lpsf->GetDisplayNameOf(pidl, dwFlags, &str)) || FAILED(StrRetToStrW(&str, pidl, &name))) {
+        return false;
+    }
+    displayName.assign(name);
+    CoTaskMemFree(name);
+    return true;
 }
 
 
