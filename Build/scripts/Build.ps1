@@ -1,7 +1,7 @@
 # Build Single Platform for Notepad3
-# Usage: .\Build.ps1 -Platform x64 [-Configuration Release|Debug] [-Clean]
+# Usage: .\Build.ps1 -Platform x64 [-Configuration Release|Debug] [-Clean] [-WhatIf]
 #
-# Platforms: Win32, x64, x64_AVX2, ARM64
+# Platforms: Win32, x64, x64_AVX2 (Release only), ARM64
 
 param(
     [Parameter(Mandatory = $true)]
@@ -11,25 +11,29 @@ param(
     [ValidateSet("Release", "Debug")]
     [string]$Configuration = "Release",
     
-    [switch]$Clean = $false
+    [switch]$Clean = $false,
+
+    [switch]$WhatIf = $false
 )
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 
-# Find MSBuild via vswhere (prefers VS 2022, falls back to latest)
+if ($Platform -eq "x64_AVX2" -and $Configuration -ne "Release") {
+    throw "x64_AVX2 builds Release only: the solution has no ${Configuration}_AVX2 configuration."
+}
+
+# Find MSBuild via vswhere (latest 17.x or 18.x, falls back to latest); "-products *" includes the Build Tools
 function Find-MSBuild {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     if (Test-Path $vswhere) {
-        # Try latest VS in range 17.x-18.x
-        $vsPath = & $vswhere -version "[17.0,19.0)" -latest -property installationPath 2>$null
+        $vsPath = & $vswhere -products * -version "[17.0,19.0)" -latest -property installationPath 2>$null
         if (-not $vsPath) {
-            # Fallback to latest
-            $vsPath = & $vswhere -latest -property installationPath
+            $vsPath = & $vswhere -products * -latest -property installationPath
         }
-        $msbuild = Join-Path $vsPath "MSBuild\Current\Bin\MSBuild.exe"
-        if (Test-Path $msbuild) {
+        $msbuild = if ($vsPath) { Join-Path $vsPath "MSBuild\Current\Bin\MSBuild.exe" }
+        if ($msbuild -and (Test-Path $msbuild)) {
             $vsEdition = & $vswhere -path $vsPath -property catalog_productDisplayName 2>$null
             if ([string]::IsNullOrWhiteSpace($vsEdition)) {
                 $vsVersion = & $vswhere -path $vsPath -property installationVersion 2>$null
@@ -60,15 +64,14 @@ $actualPlatform = $Platform
 $actualConfig = $Configuration
 
 if ($Platform -eq "x64_AVX2") {
-    # Use native Release_AVX2 configuration
     $actualPlatform = "x64"
-    $actualConfig = "${Configuration}_AVX2"
+    $actualConfig = "Release_AVX2"
     Write-Host "AVX2 Mode: Using $actualConfig configuration" -ForegroundColor Yellow
 }
 
-# Build arguments
+# Build arguments; PowerShell quotes a path with spaces itself
 $buildArgs = @(
-    "`"$sln`"",
+    $sln,
     "/m",
     "/p:Configuration=$actualConfig",
     "/p:Platform=$actualPlatform",
@@ -78,6 +81,11 @@ $buildArgs = @(
 if ($Clean) {
     $buildArgs += "/t:Clean"
     Write-Host "Mode: Clean" -ForegroundColor Yellow
+}
+
+if ($WhatIf) {
+    Write-Host "[WhatIf] `"$msbuild`" $($buildArgs -join ' ')" -ForegroundColor Gray
+    exit 0
 }
 
 Write-Host "Building..." -ForegroundColor Yellow

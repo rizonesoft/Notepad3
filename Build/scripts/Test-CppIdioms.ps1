@@ -1,3 +1,5 @@
+#requires -Version 7.0
+
 <#
 .SYNOPSIS
     Checks the first-party C++ idioms of Notepad3 and MiniPath with clang-tidy.
@@ -27,7 +29,7 @@ $common = @('UNICODE', '_UNICODE', 'MUI_BASE_LNG_EN_US', 'STRICT_TYPED_ITEMIDS',
     '_WIN32_WINNT=0x0A00', 'WINVER=0x0A00', 'NTDDI_VERSION=0x0A000006')
 $projects = @(
     @{ Dir = 'src'; Defines = @('STATIC_BUILD'); Include = @('src', 'scintilla\include', 'lexilla', 'lexilla\include')
-       Files = @('src\*.cpp', 'src\StyleLexers\*.cpp', 'src\Config\Config.cpp', 'src\crypto\crypto.cpp', 'src\DarkMode\DarkMode.cpp',
+       Files = @('src\*.cpp', 'src\StyleLexers\*.cpp', 'src\Config\Config.cpp', 'src\Config\IniFile.cpp', 'src\crypto\crypto.cpp', 'src\DarkMode\DarkMode.cpp',
                    'src\tinyexprcpp\np3tinyexpr.cpp', 'src\uchardet\EncodingDetection.cpp',
                    'src\uchardet\UchardetAdapter.cpp') },
     @{ Dir = 'minipath'; Defines = @('_WINDOWS'); Include = @('minipath\src'); Files = @('minipath\src\*.cpp') }

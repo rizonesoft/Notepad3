@@ -1,3 +1,5 @@
+#requires -Version 7.0
+
 <#
 .SYNOPSIS
     Checks the DLL import tables of the Notepad3, MiniPath and np3encrypt release binaries.

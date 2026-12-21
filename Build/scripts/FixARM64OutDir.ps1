@@ -35,13 +35,6 @@ foreach ($file in $files) {
         continue
     }
     
-    # Check if Release|ARM64 PropertyGroup already has OutDir
-    # Pattern: PropertyGroup with Release|ARM64 condition that contains OutDir
-    if ($content -match "<PropertyGroup[^>]*Release\|ARM64[^>]*>[\s\S]*?<OutDir>") {
-        Write-Host "[OK] $($file.Name) - Already has Release|ARM64 OutDir" -ForegroundColor Green
-        continue
-    }
-    
     # Find the Release|x64 OutDir pattern to copy
     $x64Match = [regex]::Match($content, "<PropertyGroup Condition=`"'\`$\(Configuration\)\|\`$\(Platform\)'=='Release\|x64'`">\s*(?:<[^>]+>[^<]*</[^>]+>\s*)*<OutDir>([^<]+)</OutDir>\s*<IntDir>([^<]+)</IntDir>")
     
@@ -85,6 +78,9 @@ foreach ($file in $files) {
             Set-Content -Path $file.FullName -Value $content -NoNewline
         }
         $modifiedCount++
+    }
+    else {
+        Write-Host "[OK] $($file.Name) - Already has Release|ARM64 OutDir" -ForegroundColor Green
     }
 }
 

@@ -9,10 +9,9 @@ Scripts for building, checking and maintaining the repository. Run them from any
 
 | Script | Purpose and usage |
 |---|---|
-| `Build.ps1` | Builds `Notepad3.sln` for one platform with MSBuild: `Build.ps1 -Platform Win32\|x64\|x64_AVX2\|ARM64 [-Configuration Release\|Debug] [-Clean]`. `x64_AVX2` builds platform `x64` with configuration `Release_AVX2`/`Debug_AVX2`. `-Clean` runs the `Clean` target only and does not build. Wrappers: `Build\Build_Win32.cmd`, `Build_x64.cmd`, `Build_x64_AVX2.cmd`, `Build_ARM64.cmd`, each taking `[Release\|Debug]`. Outputs and prerequisites: [Windows build and test](../../agent-trail/build-and-test/windows-build-and-test.md). |
-| `BuildAll.ps1` | Builds all four platforms in turn and prints a summary: `BuildAll.ps1 [-Configuration Release\|Debug] [-Clean] [-WhatIf]`. `-WhatIf` prints the MSBuild commands without running them. Wrapper: `Build\BuildAll.cmd [Release\|Debug]`. It prefers a Visual Studio 2022 installation (`vswhere -version [17.0,18.0)`), while the projects use the `v145` toolset; `Build.ps1` takes the latest 17.x or 18.x. |
-| `Clean.ps1` | Meant to delete every folder under `Bin`. Wrapper: `Build\Clean.cmd`. It resolves the folder as `Build\Bin`, which does not exist, so it deletes nothing. |
-| `AVX2.props` | Property sheet that enables `/arch:AVX2` and defines `NP3_AVX2_BUILD`. No project imports it; the `Release_AVX2` configurations set the option themselves. |
+| `Build.ps1` | Builds `Notepad3.sln` for one platform with MSBuild: `Build.ps1 -Platform Win32\|x64\|x64_AVX2\|ARM64 [-Configuration Release\|Debug] [-Clean] [-WhatIf]`. `x64_AVX2` builds platform `x64` with configuration `Release_AVX2` and rejects `Debug`: the solution has no `Debug_AVX2`. `-Clean` runs the `Clean` target only and does not build; `-WhatIf` prints the MSBuild command without running it. It takes the latest Visual Studio 17.x or 18.x, Build Tools included. Wrappers: `Build\Build_Win32.cmd`, `Build_x64.cmd`, `Build_x64_AVX2.cmd`, `Build_ARM64.cmd`, each taking `[Release\|Debug]`. Outputs and prerequisites: [Windows build and test](../../agent-trail/build-and-test/windows-build-and-test.md). |
+| `BuildAll.ps1` | Runs `Build.ps1` for each platform in turn (`Debug` without `x64_AVX2`) and prints a summary: `BuildAll.ps1 [-Configuration Release\|Debug] [-Clean] [-WhatIf]`. Wrapper: `Build\BuildAll.cmd [Release\|Debug]`. |
+| `Clean.ps1` | Deletes every folder under `Bin` and stops with an error at the first one it cannot delete (a running binary, an open log). Wrapper: `Build\Clean.cmd`. |
 
 ## Checks
 
@@ -30,7 +29,7 @@ These scripts edit tracked files. Run them with `-WhatIf` first and review the d
 
 | Script | Purpose and usage |
 |---|---|
-| `rc_to_utf8.ps1` | Removes a UTF-8 BOM from every `.rc` file under `language\` (the files must be UTF-8 without BOM, see [Localization](../../agent-trail/domain/localization.md)). No `-WhatIf`. Wrapper: `Build\rc_to_utf8.cmd`. |
+| `rc_to_utf8.ps1` | Removes a UTF-8 BOM from every `.rc` file under `language\` and `minipath\language\` (the files must be UTF-8 without BOM, see [Localization](../../agent-trail/domain/localization.md)). No `-WhatIf`. Wrapper: `Build\rc_to_utf8.cmd`. |
 | `FixARM64CETCompat.ps1` | Sets `<CETCompat>` to `false` in the ARM64 configurations of every `.vcxproj`; CET exists only on x86 and x64. `FixARM64CETCompat.ps1 [-RootPath <repo>] [-WhatIf]`. |
 | `FixARM64CrossCompile.ps1` | Makes the post-build steps of the language projects (`language\`, `minipath\language\`) call the x64 `muirct.exe`, which runs on an x64 build host for every target. `[-RootPath <repo>] [-WhatIf]`. |
 | `FixARM64OutDir.ps1` | Adds the missing `OutDir`/`IntDir` to the `Release\|ARM64` configurations of every `.vcxproj`. `[-RootPath <repo>] [-WhatIf]`. |
