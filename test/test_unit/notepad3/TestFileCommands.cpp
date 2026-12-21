@@ -34,7 +34,7 @@ public:
     {
         FileWatching = previousWatching;
         s_wchTitleExcerpt[0] = L'\0';
-        s_fileWatch.changed = s_fileWatch.deleted = false;
+        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.readOnly = false;
     }
     CommandFixture(const CommandFixture&) = delete;
     CommandFixture& operator=(const CommandFixture&) = delete;
@@ -507,6 +507,42 @@ TEST_CASE("FileLoad offers to create a missing file, not one whose query failed"
         CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\document.txt" });
         CHECK(app.errors.empty());
     }
+}
+
+TEST_CASE("A created file is writable, whatever the file before it was", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    TemporaryDirectory const directory(L"np3-create-");
+    Paths.CurrentFile = L"C:\\work\\read-only.txt";
+    Flags.bDocViewOnlyFromFileAttr = true;
+    s_fileWatch.readOnly = true;
+    app.infoBoxAnswer = IDYES;
+    REQUIRE(FileLoad((directory.path / L"created.txt").c_str(), FLF_None, 0, 0));
+    CHECK(std::filesystem::exists(directory.path / L"created.txt"));
+    CHECK_FALSE(Flags.bDocViewOnlyFromFileAttr);
+    CHECK_FALSE(s_fileWatch.readOnly);
+}
+
+TEST_CASE("A save takes the read-only attribute it finds as the known state", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    fixture.dirty = true;
+    app.infoBoxAnswer = IDNO; // no Save As for a read-only file
+    bool readOnly = false;
+
+    SECTION("Read-only")
+    {
+        readOnly = true;
+    }
+    SECTION("Writable")
+    {
+        s_fileWatch.readOnly = true;
+    }
+    app.attributes = static_cast<DWORD>(readOnly ? FILE_ATTRIBUTE_READONLY : FILE_ATTRIBUTE_NORMAL);
+    CommandFixture::Command(IDM_FILE_SAVE);
+    CHECK(s_fileWatch.readOnly == readOnly);
+    CHECK(app.saves.size() == (readOnly ? 0u : 1u));
 }
 
 TEST_CASE("Open Recent loads the chosen file with the detection settings", "[notepad3][filecommands]")

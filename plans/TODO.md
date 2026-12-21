@@ -16,6 +16,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - ✅ Options: Periodic save, Save on Suspend, Save on Shutdown
   - ✅ Backup options: Enable backup, On AutoSave, Side-by-side
   - ✅ Configurable interval (minimum 2 seconds)
+  - ⚠ Auto-save writes the document's own file on the window's thread: with the file on an offline share the window blocks once per `AutoSaveInterval` after an edit ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050)); kept as is, the feature is in use
   - [ ] Recovery folder (`%APPDATA%\Notepad3\recovery\`)
   - [ ] Versioned backups (`.bak_1`, `.bak_2`)
   - Issues: [#1665](https://github.com/rizonesoft/Notepad3/issues/1665), [#370](https://github.com/rizonesoft/Notepad3/issues/370), [#512](https://github.com/rizonesoft/Notepad3/issues/512), [#4331](https://github.com/rizonesoft/Notepad3/issues/4331), [#3652](https://github.com/rizonesoft/Notepad3/issues/3652), [#5399](https://github.com/rizonesoft/Notepad3/issues/5399)
@@ -43,10 +44,12 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 - [ ] ⚠ **Validate the IFileOpenDialog file dialogs on Windows Server 2022 and higher** (the replacement itself is done)
   - Issues: [#5066](https://github.com/rizonesoft/Notepad3/issues/5066), [#5080](https://github.com/rizonesoft/Notepad3/issues/5080)
-- [ ] **(Q2) BUG: Minipath options don't save** - FullRowSelect/TrackSelect broken
-  - Issue: [#4116](https://github.com/rizonesoft/Notepad3/issues/4116)
-- [ ] **(Q3) BUG: LAN file freeze** - Freezes when network host offline
-  - Issue: [#5050](https://github.com/rizonesoft/Notepad3/issues/5050)
+- [/] **BUG: LAN file freeze** - Freezes when network host offline ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050))
+  - Done: no query of the current file runs on the window's thread per edit, caret move, resize or menu open. `FileWatchingMethod=1` (poll only) polls on the watch thread, without a directory notification; a failed query is read as unknown, not as a deletion; stopping the watch does not wait for a blocked query. The title bar and `MsgInitMenu` show the read-only attribute as last known (`s_fileWatch.readOnly`, set by each successful query) (cases in `TestFileWatcher.cpp`, `TestEditMenu.cpp` and `TestFileCommands.cpp`)
+  - Done: no handler repeats a blocking query while the file does not answer. A change whose query failed on the window's thread is posted again only after a probe's query succeeded (`RearmFileWatchNotification`); a log-rotation check that blocks uses up the retries of the time it took (`LogRotateTimerProc`); a wait that fails with the directory notification goes on polling on the watch thread (`FileChangeObserver`)
+  - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
+  - Open, on the window's thread: load and save, including the periodic auto-save (see "Autosave / Backup"); one query per posted change (`MsgFileChangeNotify`, `AtomicSaveTimerProc`); `WatchTimerProc`, one probe per `FileCheckInterval` after the watch thread could not start or its wait failed without a directory notification; `UpdateSaveSettingsCmds` on each menu open, which queries the INI file (`CanAccessPath`) and blocks when the INI is on the offline share
+  - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
 
@@ -76,10 +79,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
   - List it under the focused checks in AGENTS.md and run it on pull requests next to the docs check (`.github/workflows/docs.yml`)
   - Limit: it sees that tests changed, not that they test anything; spot-check by breaking the product code in review
-- [ ] **Run the import-table check in CI** - `Build\scripts\Test-Imports.ps1` exists (tests: `Build\scripts\tests\Test-Imports.Tests.ps1`) and runs by hand; wire it to the artifacts of Win32, x64, AVX2 and ARM64 for Notepad3, MiniPath and np3encrypt
-  - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
-  - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
-  - Checks DLLs only, not functions: the function list changes with nearly every change of the code
 - [ ] **Deferred GUI checks of the C++ migration** (user decision: not needed to close the migration) - the open sections of [gui-tests-pending.md](gui-tests-pending.md); a full `test\test_gui\RunGuiTests.ps1 -Tests '*' -Baseline` run over every fixture (only the suites ran, 2026-12-17); stage 9's GUI smoke list on x86 and AVX2 (`plans\archive\cpp-migration.md`, gate checklist item 6)
   - Older and not in that file: the recovery copy's terminate path (no command provokes a fatal error); find/replace history, the recent-files dialog, MiniPath history and Copy/Move list; the `src\Edit.cpp` text commands (URL encode/decode, char/hex, tabs/spaces, align, pad, merge duplicates, wrap, join, find-dialog excerpt); load/save in UTF-32 and 8-bit, encoding conversion, Base64, clipboard append, TinyExpr; Copy as RTF; the autocomplete list order
   - Report a failure by section title; it becomes a fix of its own
@@ -376,6 +375,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Build and CI
 
+- ✅ **Import-table check in CI** - every Build job runs `Build\scripts\Test-Imports.ps1` on its platform's `Notepad3.exe`, `minipath.exe` and `np3encrypt.exe` after the build: no CRT DLL, no delay-loaded DLL, only the allowlisted direct imports (DLLs only, not functions)
 - ✅ **Catch2 unit tests in CI** - the x64 job of `.github/workflows/build.yml` runs `RunUnitTests.ps1 -Architecture x64 -Configuration Release` (Release x64 only, user decision); confirmed on the runner image in rizonesoft/Notepad3 run 50803433627 (432 tests passed)
 - ✅ **Code review (high) of `Build\scripts\`** - 10 of 11 findings fixed in `1ba67e3d3` (`Clean.ps1`, `Build.ps1`, `BuildAll.ps1`, `FixARM64OutDir.ps1`, `rc_to_utf8.ps1`, `Test-CppIdioms.ps1`); `AVX2.props` removed and the Docs workflow without a paths filter (user decisions); the `Test-*.ps1` checks and their tests require PowerShell 7. The last finding fixed after it: `Test-CppIdioms.ps1`, `Test-Imports.ps1` and `tests\Test-Imports.Tests.ps1` call vswhere with `-products *`, as `Build.ps1` does, so Build Tools next to Visual Studio are found too
 - ✅ **CI Workflow** - MSVC builds (Win32/x64 Release); runs on push/PR to master
@@ -385,6 +385,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Won't change
 
+- ❌ **BUG: Minipath options don't save** ([#4116](https://github.com/rizonesoft/Notepad3/issues/4116)) - not reproducible: with `TrackSelect=false` and `FullRowSelect=false` the list view starts without `LVS_EX_TRACKSELECT`, `LVS_EX_ONECLICKACTIVATE` and `LVS_EX_FULLROWSELECT` and shows no hover highlight, with both `true` it has them (Release x64, dark mode, window-message probe); the code is unchanged since the report. A value equal to its default is deleted from the INI on save, and without `SaveSettings` MiniPath still writes that flag and the MRU directory at exit (unit case in `test\test_unit\minipath\TestSettings.cpp`)
 - ❌ **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) stays (user decision): its process-wide `OpenNcThemeData` redirect darkens every scroll bar, and does nothing when comctl32 has no such delay-load entry. A per-window `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` (Notepad4) cannot reach Scintilla's autocomplete list (created on demand in vendored `scintilla\win32\ListBox.cxx`) or the file dialogs, needs the common dialogs' children themed in their hooks, and would move the list views from `ItemsView` to `DarkMode_Explorer`, which changes their selection look
 - ❌ **Elevated relaunch strips an unquoted `/u` or `-u`** - `RelaunchElevated` removes `/u` and `-u` and the INI option (`f`, `f0`, `fo`, `fx` after any run of `/` and `-`) as unquoted whole arguments (`_StripElevationArgument`), so `notes -u draft.txt` loses its `-u`; quoting the name avoids it
   - Also accepted: `ExtractFirstArgument` and `_StripElevationArgument` read a backslash before a quote as an escaped quote, as `CommandLineToArgvW` does; producers quote through `Path_AppendQuotedSpaces`, which emits no backslash before a closing quote

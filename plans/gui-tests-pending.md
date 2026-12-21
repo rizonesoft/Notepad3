@@ -573,6 +573,14 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
 - [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
 
+## LAN file freeze: watch and read-only state off the window's thread
+
+- [ ] Open a file on an SMB share of another computer, then take that computer offline (or disconnect its network): with `[Settings2] FileWatchingMethod=0` and `=1`, typing, scrolling and opening the menus stay responsive past several `FileCheckInterval`s, the title bar and File > Read-only Attribute keep the file's read-only state, and no change or deletion is reported while it is offline (keep the INI on a local drive). Note whether a disconnected mapped drive is reported as deleted.
+- [ ] Same share, with a change saved from another computer just before it goes offline (so a change is posted while the query fails): the window blocks at most once, not once per `FileCheckInterval`; when the share is back, the change is reported.
+- [ ] Follow a log on the share (Monitoring Log), delete it from another computer, then take the share offline: the window blocks for about 10 seconds in total (at most one query longer), then leaves the monitoring mode.
+- [ ] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
+- [ ] Set the read-only attribute of the open file in Explorer: after the next edit the title bar shows it, and File > Read-only Attribute is checked; clear it again: after the next edit both are reset. With `[Settings] FileWatchingMode=0` both follow only at the next save or reload.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

@@ -137,6 +137,10 @@ jobs:
 
           msbuild Notepad3.sln /m /p:Configuration=$config /p:Platform=$platform /v:minimal
 
+      - name: Check DLL imports
+        shell: pwsh
+        run: pwsh -NoProfile -File Build\scripts\Test-Imports.ps1
+
       # Needs the src\VersionEx.h of "Generate version".
       - name: Run unit tests
         if: matrix.platform == 'x64'
