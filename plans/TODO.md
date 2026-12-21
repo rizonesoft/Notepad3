@@ -64,9 +64,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Found during the C++ migration
 
-- [ ] **PathLib and relaunch quirks** - change only in a batch of their own
-  - `Path_IsValidUNCPath` rejects a bare `\\server\share`
-  - `RelaunchMultiInst` ignores the results of `CreateProcessW`
 - [ ] **MiniPath: quick view through [QuickLook](https://github.com/QL-Win/QuickLook)** (requested)
   - The default viewer `%SystemRoot%\System32\Viewers\Quikview.exe` (`SystemQuickviewPath`, `minipath\src\Helpers.cpp`) does not exist on Windows 11, so `IDM_FILE_QUICKVIEW` stays disabled unless `Quikview.exe`/`QuikviewParams` (`minipath\src\Config.cpp`) are set
   - Decide: QuickLook as the default when installed (found through the setting only, or by probing its install location), or only documented as a value of the setting; bundling or downloading it is a new dependency
@@ -86,7 +83,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
   - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
   - Checks DLLs only, not functions: the function list changes with nearly every change of the code
-- [ ] **vswhere finds every product in the checks** - `Test-CppIdioms.ps1`, `Test-Imports.ps1` and `tests\Test-Imports.Tests.ps1` (`Build\scripts\`) call vswhere with `-latest` but without `-products *`; with Build Tools next to Visual Studio, `-latest` can pick an installation without the Clang tools (`Build.ps1` passes `-products *`)
 - [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
   - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
   - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
@@ -282,6 +278,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Bugs
 
+- ✅ **PathLib and relaunch quirks** - both were already fixed when checked: `Path_IsValidUNCPath` accepts a bare `\\server\share` (`7da3b7312`, case in `test\test_unit\pathlib\TestPathText.cpp`), and `RelaunchMultiInst` reports the first failed `CreateProcessW` and starts the remaining files (case in `test\test_unit\notepad3\TestStartupPaths.cpp`)
 - ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
 - ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
@@ -379,7 +376,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Build and CI
 
-- ✅ **Code review (high) of `Build\scripts\`** - 10 of 11 findings fixed in `1ba67e3d3` (`Clean.ps1`, `Build.ps1`, `BuildAll.ps1`, `FixARM64OutDir.ps1`, `rc_to_utf8.ps1`, `Test-CppIdioms.ps1`); `AVX2.props` removed and the Docs workflow without a paths filter (user decisions); the `Test-*.ps1` checks and their tests require PowerShell 7. Open: "vswhere finds every product in the checks"
+- ✅ **Code review (high) of `Build\scripts\`** - 10 of 11 findings fixed in `1ba67e3d3` (`Clean.ps1`, `Build.ps1`, `BuildAll.ps1`, `FixARM64OutDir.ps1`, `rc_to_utf8.ps1`, `Test-CppIdioms.ps1`); `AVX2.props` removed and the Docs workflow without a paths filter (user decisions); the `Test-*.ps1` checks and their tests require PowerShell 7. The last finding fixed after it: `Test-CppIdioms.ps1`, `Test-Imports.ps1` and `tests\Test-Imports.Tests.ps1` call vswhere with `-products *`, as `Build.ps1` does, so Build Tools next to Visual Studio are found too
 - ✅ **CI Workflow** - MSVC builds (Win32/x64 Release); runs on push/PR to master
 - ✅ **ARM64 Build** - Added to CI matrix (Win32/x64/ARM64)
 - ✅ **AVX2 Build** - Added x64_AVX2 to CI matrix

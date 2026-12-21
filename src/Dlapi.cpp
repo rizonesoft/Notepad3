@@ -670,10 +670,13 @@ int CALLBACK DirList_CompareProcRw(LPARAM lp1,LPARAM lp2,LPARAM lFlags) noexcept
 //
 bool DirList_Sort(HWND hwnd,int lFlags,bool fRev)
 {
-    if (fRev) {
-        return ListView_SortItems(hwnd, DirList_CompareProcRw, lFlags);
+    // A running icon task applies its results by row index, so it starts over on the moved rows.
+    bool const iconsLoading = ListIconTask_Current(hwnd) != nullptr;
+    bool const sorted = ListView_SortItems(hwnd, fRev ? DirList_CompareProcRw : DirList_CompareProcFw, lFlags) != FALSE;
+    if (iconsLoading) {
+        DirList_StartIconThread(hwnd);
     }
-    return ListView_SortItems(hwnd,DirList_CompareProcFw,lFlags);
+    return sorted;
 }
 
 
@@ -905,7 +908,7 @@ bool DirList_SelectItem(HWND hwnd,LPCWSTR lpszDisplayName,LPCWSTR lpszFullPath)
     lvfi.psz   = shfi.szDisplayName;
 
     DLITEM dli;
-    dli.mask = DLI_ALL;
+    dli.mask = DLI_FILENAME;
 
     int i = -1;
     while ((i = ListView_FindItem(hwnd,i,&lvfi)) != -1) {

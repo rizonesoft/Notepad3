@@ -802,7 +802,11 @@ LRESULT CALLBACK MainWndProc(HWND hwnd,UINT umsg,WPARAM wParam,LPARAM lParam) no
         if (iAutoRefreshRate) {
             SetTimer(hwnd,ID_TIMER,(iAutoRefreshRate * 100),nullptr);
         }
-        return MsgCreate(hwnd,wParam,lParam);
+        LRESULT const created = MsgCreate(hwnd,wParam,lParam);
+        if (created == -1) {
+            bShutdownOK = true; // WM_DESTROY of the failed window saves no settings: no directory is current yet
+        }
+        return created;
     }
 
 

@@ -171,6 +171,25 @@ int IconAt(HWND list, int index)
     return ListView_GetItem(list, &item) ? item.iImage : -1;
 }
 
+// The fake SHBindToParent leaves the worker the lookup by item ID list, which this repeats for each row.
+bool EveryRowHasItsIcon(HWND list, const DirListData* data)
+{
+    int const count = ListView_GetItemCount(list);
+    for (int row = 0; row < count; ++row) {
+        LVITEMW item = {};
+        item.mask = LVIF_PARAM | LVIF_IMAGE;
+        item.iItem = row;
+        if (!ListView_GetItem(list, &item)) { return false; }
+        PIDLIST_ABSOLUTE const absolute = IL_Create(data->pidl, data->cbidl, reinterpret_cast<LV_ITEMDATA*>(item.lParam)->pidl, 0);
+        SHFILEINFOW info = {};
+        bool const found = SHGetFileInfoW(reinterpret_cast<LPCWSTR>(absolute), 0, &info, sizeof(info),
+                                          SHGFI_PIDL | SHGFI_SYSICONINDEX | SHGFI_SMALLICON) != 0;
+        CoTaskMemFree(absolute);
+        if (found && item.iImage != info.iIcon) { return false; }
+    }
+    return true;
+}
+
 LRESULT CALLBACK CancelWhileApplying(HWND list, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR data)
 {
     if (message == LVM_SETITEMW) {
@@ -397,6 +416,24 @@ TEST_CASE("A directory list window keeps its folder and looks up icons by item I
     DirList_StartIconThread(window.list);
     CHECK(PumpUntil([] { return InterlockedCompareExchange(&dlapi.pidlIconCalls, 0, 0) > 0; }));
     CHECK_FALSE(InterlockedCompareExchange(&dlapi.invalidPidlFlags, 0, 0));
+    ListView_DeleteAllItems(window.list);
+    DirList_Destroy(window.list);
+}
+
+TEST_CASE("Rows sorted while their icons load get their own icons", "[dlapi][list]")
+{
+    ResetDlapiFakes();
+    Com com;
+    ListWindow window;
+    REQUIRE(DirList_Init(window.list, L""));
+    REQUIRE(DirList_Fill(window.list, ExecutableDirectory().c_str(), SHCONTF_FOLDERS | SHCONTF_NONFOLDERS, nullptr, false, false,
+                         DS_NAME, false) > 1);
+    auto* const data = static_cast<DirListData*>(GetPropW(window.list, L"DirListData"));
+    REQUIRE(data);
+
+    DirList_StartIconThread(window.list);
+    CHECK(DirList_Sort(window.list, DS_NAME, true)); // no message was pumped: no icon is applied yet
+    CHECK(PumpUntil([&] { return EveryRowHasItsIcon(window.list, data); }));
     ListView_DeleteAllItems(window.list);
     DirList_Destroy(window.list);
 }

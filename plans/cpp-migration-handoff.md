@@ -45,11 +45,11 @@ Top rule: vendored third-party code is outside the migration; the [plan's scope]
 
 No migration work is left in code: the continuation plan's items, MiniPath's phases, the GUI-test failures, the [final step](cpp-migration-done.md#final-step-overall-code-review-simplification-and-cross-cutting-audit) and the survey follow-ups are done in code ([record](cpp-migration-done.md#continuation-plan-modernization-after-the-migration)). The Catch2 port of `test\test_harness` and `test\test_regression` is done and both folders are retired. The remaining open points are in [TODO.md](TODO.md). Next is the [close-out](#close-out); while the user's manual checks are open, the candidates for "next in plan" are, recommended first:
 
-1. **PathLib quirks and vswhere** (TODO "Found during the C++ migration" and "Testing and GitHub Actions"): `Path_IsValidUNCPath` and a bare `\\server\share` (behavior change, needs approval), `RelaunchMultiInst` and the results of `CreateProcessW`, `-products *` in the checks.
+1. **Run the Catch2 unit tests in CI** (TODO "Testing and GitHub Actions"): `test\test_unit\RunUnitTests.ps1` in a workflow; workflow changes need the user's approval and a CI run.
 2. **Absent-volume GUI fixture** (TODO appendix): `test\test_gui\mru-absent-volume` with a `subst` drive.
 3. **Automate the `[AHK todo]` items** (TODO "Testing and GitHub Actions"): coordinate with the other session that added the markers before starting.
 
-Done or decided on 2026-12-21: the code review of `Build\scripts\` (commit `1ba67e3d3`), MiniPath compiling Notepad3's `src\Dlapi.cpp`, and `FixDarkScrollBar` kept (TODO "Won't change").
+Done or decided on 2026-12-21: the code review of `Build\scripts\` (commit `1ba67e3d3`), MiniPath compiling Notepad3's `src\Dlapi.cpp`, `FixDarkScrollBar` kept (TODO "Won't change"), `-products *` in the checks' vswhere calls, and the PathLib and relaunch quirks found already fixed.
 
 The ⚠ items that waited for the user's GUI check are closed (2026-12-21, TODO Done): the ordinal 132 and find-box-length suspicions were not bugs, the deleted most-recent file was fixed.
 

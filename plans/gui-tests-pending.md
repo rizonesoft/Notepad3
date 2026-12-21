@@ -566,6 +566,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 ## MiniPath shares the directory list with Notepad3
 
 - [ ] MiniPath: browse a folder with many files (`C:\Windows\System32`): icons appear while the list stays responsive; switch folders quickly several times and close MiniPath during icon loading: no hang, no crash.
+- [ ] MiniPath: in a folder with many files, change the sort order (name, size, type, date, reverse) while the icons still load: every row shows its own icon.
 - [ ] MiniPath: hidden and system files look faded (unless the no-fade option is on); a shortcut shows the link overlay; a shared folder shows the share overlay.
 - [ ] MiniPath: filters (`*.txt;*.ini`, an exclude filter, `*.*`) list the same files as before; Properties, drag and drop to Explorer, the drive box and its Properties work.
 - [ ] MiniPath: a folder with a path longer than 260 characters: the window title and the current directory show the long path; selecting a file there and opening it in Notepad3 works.
