@@ -1,6 +1,6 @@
 # Pending GUI tests
 
-Manual checks for C++ migration batches that the test runners do not cover. Tick an item when it passes; remove a batch's section once all of its items pass.
+Manual checks for C++ migration batches that the test runners do not cover, deferred after the migration closed (TODO.md, "Deferred GUI checks of the C++ migration"). Tick an item when it passes; remove a batch's section once all of its items pass.
 
 Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipath/…` in `minipath\test\test_gui`, `suite/case` for a suite case) covers the item, or its automatable part; what is left needs a person (a second monitor, real mouse input, a beep, the look). `[AHK todo]` — the item, or its open part, can be automated; a named fixture is the one to extend. Unmarked open items need a person, a special build or machine, or are not GUI checks.
 
@@ -244,7 +244,7 @@ Automated on x64 by `minipath\test\test_gui` after the linked build; by hand, ea
 
 ## GUI-test failures characterized: confirm the causes (continuation open point)
 
-No code changed; each check confirms a cause read from the code (then in the continuation plan's "Proposed bug fixes"; the causes are recorded with their fixes in `plans\cpp-migration-done.md`). On the current build:
+No code changed; each check confirms a cause read from the code (then in the continuation plan's "Proposed bug fixes"; the causes are recorded with their fixes in `plans\archive\cpp-migration-done.md`). On the current build:
 
 - [x] [AHK: suite-dialogs/customize-schemes-font] `customize-schemes-font` with Windows in light mode: both failing checks pass (the failure needs dark mode).
 - [x] [AHK: suite-find/mark-occurrences-large] `mark-occurrences-large` with `FileLoadWarningMB=2048` in its `settings.ini` (temporary edit): whole-word marks pass (100 marks); `last match marked` fails on a fixture defect (it probes column 13, the match on line 119400 starts at 16).
