@@ -61,10 +61,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Issue: [#4940](https://github.com/rizonesoft/Notepad3/issues/4940)
 - [ ] **(Q2) BUG: Accented vowels typed lowercase with Caps Lock on**
   - Issue: [#5097](https://github.com/rizonesoft/Notepad3/issues/5097)
-- [ ] **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) rewrites comctl32's delay-load entry for `OpenNcThemeData` in memory (`VirtualProtect`, vendored `IatHook.hpp`)
-  - Notepad4 sets `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` on each window with scroll bars instead, the editor included (`..\Notepad4\src\DarkMode.h`, `DarkMode_UseDarkScrollBar`), and patches nothing
-  - Apply it to the Scintilla window, list views, tree views and multi-line edit controls in Notepad3 and MiniPath; then remove `FixDarkScrollBar` and `IatHook.hpp`
-  - Check by hand that every scroll bar turns dark and light again with the dark-mode toggle
 
 ## Found during the C++ migration
 
@@ -391,6 +387,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Won't change
 
+- ❌ **Dark scroll bars by theme name instead of patching comctl32** - `FixDarkScrollBar` (`src\DarkMode\DarkMode.cpp`) stays (user decision): its process-wide `OpenNcThemeData` redirect darkens every scroll bar, and does nothing when comctl32 has no such delay-load entry. A per-window `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` (Notepad4) cannot reach Scintilla's autocomplete list (created on demand in vendored `scintilla\win32\ListBox.cxx`) or the file dialogs, needs the common dialogs' children themed in their hooks, and would move the list views from `ItemsView` to `DarkMode_Explorer`, which changes their selection look
 - ❌ **Elevated relaunch strips an unquoted `/u` or `-u`** - `RelaunchElevated` removes `/u` and `-u` and the INI option (`f`, `f0`, `fo`, `fx` after any run of `/` and `-`) as unquoted whole arguments (`_StripElevationArgument`), so `notes -u draft.txt` loses its `-u`; quoting the name avoids it
   - Also accepted: `ExtractFirstArgument` and `_StripElevationArgument` read a backslash before a quote as an escaped quote, as `CommandLineToArgvW` does; producers quote through `Path_AppendQuotedSpaces`, which emits no backslash before a closing quote
   - A fix would filter only before the parser's file list or mirror the switch rules of `ParseCmdLnOption`
