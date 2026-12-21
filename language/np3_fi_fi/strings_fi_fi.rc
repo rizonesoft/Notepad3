@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Määritystiedosto on vain luettavissa - sivuutetaanko ja ohitetaan asetukset?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "Määritystiedostossa ""%s"" on jo asetuksia. Korvataanko ne nykyisillä asetuksilla?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "Korotettu Notepad3 ei ole vahvistanut asiakirjan lataamista. Asiakirja pysyy auki tässä; sen kopio on edelleen tiedostossa ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Olemassa olevaa määritystiedostoa ei löytynyt\nJos haluat säilyttää tyylimuutoksesi, tallenna asetukset nyt (F7) tai palaa järjestelmämääritykseen (Ctrl+F12) ja vie tyylisi"
 END
@@ -204,11 +204,11 @@ BEGIN
     IDS_MUI_REGEX_INVALID    "Virhe säännöllisen lausekkeen käytössä. Lauseke on virheellinen!"
     IDS_MUI_DROP_NO_FILE     "Kelvollista tiedostonimeä ei saatu\nJos pudotat tiedoston 32-bittisestä sovelluksesta, vedä ja pudota se Notepad3:n työkalupalkkiin"
     IDS_MUI_DROP_CAP_EXCEEDED "Tiedostoja pudotettu enemmän kuin määritetty raja (%i). Lisää tarvittaessa asetusta Asetukset2. MaxFileDropInstances"
-    IDS_MUI_MRU_OPEN_FOLDER  "Open Containing &Folder"
-    IDS_MUI_MRU_BROWSE_RENAMED "&Browse for Renamed or Moved File..."
-    IDS_MUI_MRU_COPY_FULLPATH "Copy Full &Path"
-    IDS_MUI_MRU_COPY_DIRPATH "Copy &Directory Path"
-    IDS_MUI_MRU_COPY_FILENAME "Copy File &Name"
+    IDS_MUI_MRU_OPEN_FOLDER  "Avaa sisältävä &kansio"
+    IDS_MUI_MRU_BROWSE_RENAMED "&Etsi uudelleennimettyjä tai siirrettyjä tiedostoja..."
+    IDS_MUI_MRU_COPY_FULLPATH "Kopioi koko &polku"
+    IDS_MUI_MRU_COPY_DIRPATH "Kopioi ja &hakemistopolku"
+    IDS_MUI_MRU_COPY_FILENAME "Kopioi tiedosto&nimi"
     IDS_MUI_URL_DIR_EXISTS   "URL-osoitteessa määritetty hakemisto on olemassa!"
     IDS_MUI_URL_FILE_EXISTS  "URL-osoitteessa määritetty tiedosto on olemassa!"
     IDS_MUI_URL_PATH_NOT_FOUND
@@ -338,7 +338,7 @@ Vaihtoehdot:\r\n\
 /t\tAseta ikkunan otsikko\r\n\
 /i\tKäynnistä ilmoitusalueen kuvakkeella\r\n\
 /o\tPidä ikkuna päällimmäisenä\r\n\
-/f\tMääritä ini-tiedosto (/fx exe-relative, /f0 ei ini-tiedosto)\r\n\
+/f\tMääritä ini-tiedosto (/fx exe-vastaava, /f0 ei ini-tiedosto)\r\n\
 /u\tKäynnistä korotetuilla oikeuksilla\r\n\
 /v\tTulosta tiedosto välittömästi ja lopeta\r\n\
 /vd\tTulosta tiedosto (avaa tulostindialogi)\r\n\

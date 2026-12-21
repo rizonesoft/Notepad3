@@ -189,9 +189,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Konfiguračný súbor je iba na čítanie - ignorovať a prepísať nastavenia?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "Konfiguračný súbor ""%s"" už obsahuje nastavenia. Nahradiť ich aktuálnymi nastaveniami?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "Notepad3 so zvýšeným oprávnením nepotvrdil načítanie dokumentu. Dokument tu zostane otvorený; jeho kópia zostáva v ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Nebol nájdený žiadny existujúci konfiguračný súbor\nAk chcete zachovať svoje úpravy štýlov, uložte nastavenia teraz (F7), alebo sa vráťte do konfigurácie schémy (Ctrl+F12) a exportujte svoje štýly"
 END
@@ -338,7 +338,7 @@ Možnosti:\r\n\
 /t\tNastavenie titulku okna\r\n\
 /i\tZačať ako ikona na paneli úloh\r\n\
 /o\tPonechanie okna vždy na vrchu\r\n\
-/f\tUrčenie ini-súboru (/fx exe-relative, /f0 bez ini-súboru)\r\n\
+/f\tUrčenie ini-súboru (/fx exe-relatívny, /f0 bez ini-súboru)\r\n\
 /u\tSpustenie so zvýšenými oprávneniami\r\n\
 /v\tOkamžité vytlačenie súboru a ukončenie\r\n\
 /vd\tTlač súboru cez dialógové okno tlačiarne\r\n\
