@@ -73,6 +73,8 @@ struct FileWatchState {
     bool changed; // set until the change is handled (reload, save, new file)
     bool deleted;
     bool notified; // the current change or deletion is posted
+    bool rearm; // the window's query of a posted change failed: the next successful probe posts it again
+    bool readOnly; // the file's read-only attribute at the last successful query
     bool uiPolling;
     FileWatchRun* run;
 };

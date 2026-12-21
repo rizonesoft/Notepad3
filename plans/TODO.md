@@ -16,6 +16,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - ✅ Options: Periodic save, Save on Suspend, Save on Shutdown
   - ✅ Backup options: Enable backup, On AutoSave, Side-by-side
   - ✅ Configurable interval (minimum 2 seconds)
+  - ⚠ Auto-save writes the document's own file on the window's thread: with the file on an offline share the window blocks once per `AutoSaveInterval` after an edit ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050)); kept as is, the feature is in use
   - [ ] Recovery folder (`%APPDATA%\Notepad3\recovery\`)
   - [ ] Versioned backups (`.bak_1`, `.bak_2`)
   - Issues: [#1665](https://github.com/rizonesoft/Notepad3/issues/1665), [#370](https://github.com/rizonesoft/Notepad3/issues/370), [#512](https://github.com/rizonesoft/Notepad3/issues/512), [#4331](https://github.com/rizonesoft/Notepad3/issues/4331), [#3652](https://github.com/rizonesoft/Notepad3/issues/3652), [#5399](https://github.com/rizonesoft/Notepad3/issues/5399)
@@ -44,9 +45,10 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - [ ] ⚠ **Validate the IFileOpenDialog file dialogs on Windows Server 2022 and higher** (the replacement itself is done)
   - Issues: [#5066](https://github.com/rizonesoft/Notepad3/issues/5066), [#5080](https://github.com/rizonesoft/Notepad3/issues/5080)
 - [/] **BUG: LAN file freeze** - Freezes when network host offline ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050))
-  - Done: `FileWatchingMethod=1` (poll only) polls on the watch thread, without a directory notification, instead of on the window's timer; the other methods already did. A failed query is read as unknown, not as a deletion, and stopping the watch does not wait for a blocked query (cases in `test\test_unit\notepad3\TestFileWatcher.cpp`)
-  - Open: the window's thread still queries the current file, which blocks for as long as an offline share does not answer. `_UpdateTitlebarDelayed` (after every `UpdateToolbar` or `UpdateTitlebar`, so also after each typed change) and `MsgInitMenu` call `IsFileReadOnly`; `MsgFileChangeNotify`, `AtomicSaveTimerProc` and `LogRotateTimerProc` query after a posted change; `WatchTimerProc` queries as the fallback after the watch thread failed (all in `src\Notepad3.cpp`)
-  - Fix idea: take the read-only state and the attributes from the file watch's last probe instead of querying
+  - Done: no query of the current file runs on the window's thread per edit, caret move, resize or menu open. `FileWatchingMethod=1` (poll only) polls on the watch thread, without a directory notification; a failed query is read as unknown, not as a deletion; stopping the watch does not wait for a blocked query. The title bar and `MsgInitMenu` show the read-only attribute as last known (`s_fileWatch.readOnly`, set by each successful query) (cases in `TestFileWatcher.cpp`, `TestEditMenu.cpp` and `TestFileCommands.cpp`)
+  - Done: no handler repeats a blocking query while the file does not answer. A change whose query failed on the window's thread is posted again only after a probe's query succeeded (`RearmFileWatchNotification`); a log-rotation check that blocks uses up the retries of the time it took (`LogRotateTimerProc`); a wait that fails with the directory notification goes on polling on the watch thread (`FileChangeObserver`)
+  - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
+  - Open, on the window's thread: load and save, including the periodic auto-save (see "Autosave / Backup"); one query per posted change (`MsgFileChangeNotify`, `AtomicSaveTimerProc`); `WatchTimerProc`, one probe per `FileCheckInterval` after the watch thread could not start or its wait failed without a directory notification; `UpdateSaveSettingsCmds` on each menu open, which queries the INI file (`CanAccessPath`) and blocks when the INI is on the offline share
   - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
