@@ -1,7 +1,7 @@
 # Catch2 unit tests
 
 C++ unit tests of first-party modules on [Catch2](../external/catch2/README.md).
-CI does not run them.
+CI runs them as Release x64 in the x64 build job (`.github/workflows/build.yml`).
 
 `CMakeLists.txt` builds five executables: `notepad3_tests` with the Notepad3 suites;
 `encoding_detection_tests`, which links the real encoding table that the `encoding`

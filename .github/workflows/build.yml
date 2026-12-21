@@ -137,6 +137,12 @@ jobs:
 
           msbuild Notepad3.sln /m /p:Configuration=$config /p:Platform=$platform /v:minimal
 
+      # Needs the src\VersionEx.h of "Generate version".
+      - name: Run unit tests
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Release
+
       - name: Install AutoHotkey V2
         if: matrix.platform == 'Win32' || matrix.platform == 'x64'
         run: choco install autohotkey.install --no-progress -y

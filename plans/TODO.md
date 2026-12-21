@@ -71,9 +71,8 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Testing and GitHub Actions
 
-- [ ] **Run the Catch2 unit tests in CI** - today CI builds and runs only the GUI `ci-smoke` test, so a broken or skipped unit test goes unnoticed
-  - Add `pwsh -NoProfile -File test\test_unit\RunUnitTests.ps1 -Architecture x64 -Configuration Debug` to `.github/workflows/build.yml` or a workflow of its own; Visual Studio on the runner brings CMake and Ninja
-  - Cost: build time on every push, and a red build from any flaky test; the suites have not yet run on a CI image
+- [ ] ⚠ **Confirm the unit tests on the CI image** - the x64 job of `.github/workflows/build.yml` runs `RunUnitTests.ps1 -Architecture x64 -Configuration Release` (Release x64 only, user decision); the suites have not yet run on a runner
+  - Open until a push or `workflow_dispatch` run shows the step green; a failure there that does not reproduce locally points at the runner image
 - [ ] **Check that a change of behavior comes with a test** - `Build\scripts\Test-TestTouch.ps1`, next to `Test-SettingsDrift.ps1`
   - Fails when first-party sources (`src\`, `minipath\`; not `scintilla\`, `lexilla\`, `language\`, `res\`) changed against the merge base but nothing under `test\test_unit` or `test\test_gui` did
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
