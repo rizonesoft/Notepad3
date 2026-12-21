@@ -21,7 +21,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -latest -property installationPath
 $tidy = Join-Path $vs 'VC\Tools\Llvm\x64\bin\clang-tidy.exe'
 if (!(Test-Path -LiteralPath $tidy)) { Write-Host "ERROR  clang-tidy not found: $tidy (Visual Studio component 'C++ Clang tools')"; exit 1 }
 

@@ -33,7 +33,7 @@ $allowed = @{
 }
 $runtime = '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt-)'
 
-$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -latest -property installationPath
 $dumpbin = Get-ChildItem -Path (Join-Path $vs 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') | Sort-Object FullName | Select-Object -Last 1
 if (!$dumpbin) { Write-Host "ERROR  dumpbin not found under $vs (Visual Studio component 'MSVC build tools')"; exit 1 }
 

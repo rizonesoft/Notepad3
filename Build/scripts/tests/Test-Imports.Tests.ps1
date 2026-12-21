@@ -29,7 +29,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $dir 'main.c'), "#include <windows.h>`r`n#include <bcrypt.h>`r`n#include <uxtheme.h>`r`nint main(void) { $($f.Code) return 0; }`r`n")
         "cd /d `"$dir`" && cl /nologo $($f.Options) main.c /Fe:$($f.Exe) /link $($f.Libs) >build.log || exit /b 1"
     }
-    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -products * -latest -property installationPath
     $batch = Join-Path $temp 'build.cmd'
     [IO.File]::WriteAllText($batch, "@call `"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul || exit /b 1`r`n" + ($script -join "`r`n") + "`r`n")
     & cmd /c $batch
