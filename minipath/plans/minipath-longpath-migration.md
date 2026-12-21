@@ -18,7 +18,7 @@ MiniPath, Notepad3's companion file browser (`Ctrl+M`), handled paths only up to
 
 ## Decisions before implementation
 
-1. **Share PathLib or not.** Linking `src\PathLib.cpp` into MiniPath gives the tested long-path layer. What it needs from Notepad3's headers, and the recommendation to share it, are in the [MiniPath C++ migration](../../plans/cpp-migration-done.md#pathlib-sharing) plan record.
+1. **Share PathLib or not.** Linking `src\PathLib.cpp` into MiniPath gives the tested long-path layer. What it needs from Notepad3's headers, and the recommendation to share it, are in the [MiniPath C++ migration](../../plans/archive/cpp-migration-done.md#pathlib-sharing) plan record.
 2. **Replacements for MAX_PATH-bound Shell calls:**
    - `SHGetPathFromIDListW` requires a `MAX_PATH` buffer; `SHGetPathFromIDListEx` takes a length.
    - `SHGetSpecialFolderLocation` becomes `SHGetKnownFolderIDList` or `SHGetKnownFolderPath`.

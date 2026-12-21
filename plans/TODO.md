@@ -71,8 +71,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Testing and GitHub Actions
 
-- [ ] ⚠ **Confirm the unit tests on the CI image** - the x64 job of `.github/workflows/build.yml` runs `RunUnitTests.ps1 -Architecture x64 -Configuration Release` (Release x64 only, user decision); the suites have not yet run on a runner
-  - Open until a push or `workflow_dispatch` run shows the step green; a failure there that does not reproduce locally points at the runner image
 - [ ] **Check that a change of behavior comes with a test** - `Build\scripts\Test-TestTouch.ps1`, next to `Test-SettingsDrift.ps1`
   - Fails when first-party sources (`src\`, `minipath\`; not `scintilla\`, `lexilla\`, `language\`, `res\`) changed against the merge base but nothing under `test\test_unit` or `test\test_gui` did
   - Exception: a `No-Test: <reason>` trailer in a commit message (the `No test:` reason that AGENTS.md asks agents to report)
@@ -82,6 +80,9 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Fails on any CRT DLL import (`vcruntime*`, `msvcp*`, `ucrtbase`, `api-ms-win-crt-*`), on any delay-loaded DLL, and on a direct DLL import missing from the binary's allowlist in the script
   - The allowlists match all Release platforms of the 2026-12-19 builds (one per binary; the platforms import the same DLLs); `bcrypt` (`BCryptGenRandom` for the encryption IVs) is accepted as a direct import of a system DLL (user decision, 2026-12-20)
   - Checks DLLs only, not functions: the function list changes with nearly every change of the code
+- [ ] **Deferred GUI checks of the C++ migration** (user decision: not needed to close the migration) - the open sections of [gui-tests-pending.md](gui-tests-pending.md); a full `test\test_gui\RunGuiTests.ps1 -Tests '*' -Baseline` run over every fixture (only the suites ran, 2026-12-17); stage 9's GUI smoke list on x86 and AVX2 (`plans\archive\cpp-migration.md`, gate checklist item 6)
+  - Older and not in that file: the recovery copy's terminate path (no command provokes a fatal error); find/replace history, the recent-files dialog, MiniPath history and Copy/Move list; the `src\Edit.cpp` text commands (URL encode/decode, char/hex, tabs/spaces, align, pad, merge duplicates, wrap, join, find-dialog excerpt); load/save in UTF-32 and 8-bit, encoding conversion, Base64, clipboard append, TinyExpr; Copy as RTF; the autocomplete list order
+  - Report a failure by section title; it becomes a fix of its own
 - [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
   - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
   - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
@@ -375,6 +376,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ### Build and CI
 
+- ✅ **Catch2 unit tests in CI** - the x64 job of `.github/workflows/build.yml` runs `RunUnitTests.ps1 -Architecture x64 -Configuration Release` (Release x64 only, user decision); confirmed on the runner image in rizonesoft/Notepad3 run 50803433627 (432 tests passed)
 - ✅ **Code review (high) of `Build\scripts\`** - 10 of 11 findings fixed in `1ba67e3d3` (`Clean.ps1`, `Build.ps1`, `BuildAll.ps1`, `FixARM64OutDir.ps1`, `rc_to_utf8.ps1`, `Test-CppIdioms.ps1`); `AVX2.props` removed and the Docs workflow without a paths filter (user decisions); the `Test-*.ps1` checks and their tests require PowerShell 7. The last finding fixed after it: `Test-CppIdioms.ps1`, `Test-Imports.ps1` and `tests\Test-Imports.Tests.ps1` call vswhere with `-products *`, as `Build.ps1` does, so Build Tools next to Visual Studio are found too
 - ✅ **CI Workflow** - MSVC builds (Win32/x64 Release); runs on push/PR to master
 - ✅ **ARM64 Build** - Added to CI matrix (Win32/x64/ARM64)
