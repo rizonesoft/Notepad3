@@ -43,8 +43,11 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 - [ ] ⚠ **Validate the IFileOpenDialog file dialogs on Windows Server 2022 and higher** (the replacement itself is done)
   - Issues: [#5066](https://github.com/rizonesoft/Notepad3/issues/5066), [#5080](https://github.com/rizonesoft/Notepad3/issues/5080)
-- [ ] **(Q3) BUG: LAN file freeze** - Freezes when network host offline
-  - Issue: [#5050](https://github.com/rizonesoft/Notepad3/issues/5050)
+- [/] **BUG: LAN file freeze** - Freezes when network host offline ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050))
+  - Done: `FileWatchingMethod=1` (poll only) polls on the watch thread, without a directory notification, instead of on the window's timer; the other methods already did. A failed query is read as unknown, not as a deletion, and stopping the watch does not wait for a blocked query (cases in `test\test_unit\notepad3\TestFileWatcher.cpp`)
+  - Open: the window's thread still queries the current file, which blocks for as long as an offline share does not answer. `_UpdateTitlebarDelayed` (after every `UpdateToolbar` or `UpdateTitlebar`, so also after each typed change) and `MsgInitMenu` call `IsFileReadOnly`; `MsgFileChangeNotify`, `AtomicSaveTimerProc` and `LogRotateTimerProc` query after a posted change; `WatchTimerProc` queries as the fallback after the watch thread failed (all in `src\Notepad3.cpp`)
+  - Fix idea: take the read-only state and the attributes from the file watch's last probe instead of querying
+  - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
 

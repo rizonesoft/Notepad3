@@ -573,6 +573,11 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
 - [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
 
+## LAN file freeze: poll-only watch on its own thread
+
+- [ ] Open a file on an SMB share of another computer, then take that computer offline (or disconnect its network): with `[Settings2] FileWatchingMethod=0` and `=1`, scrolling and moving the caret stay responsive past several `FileCheckInterval`s, and no change or deletion is reported while it is offline. Typing and opening a menu can block (open part of "BUG: LAN file freeze" in `plans\TODO.md`). Note whether a disconnected mapped drive is reported as deleted.
+- [ ] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

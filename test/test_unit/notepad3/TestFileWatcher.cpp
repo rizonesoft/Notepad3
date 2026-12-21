@@ -311,12 +311,15 @@ TEST_CASE("A query that outlives its watch reports nothing", "[notepad3][filewat
     bool const blocked = WaitForSingleObject(started, 5000) == WAIT_OBJECT_0;
     ULONG const generation = s_fileWatch.generation;
     ULONG const version = s_fileWatch.baselineVersion;
+    ULONGLONG const stopStart = GetTickCount64();
     InstallFileWatching(false);
+    bool const stoppedWhileBlocked = GetTickCount64() - stopStart < 2000;
     SetEvent(release);
     worker.join();
     CloseHandle(started);
     CloseHandle(release);
     REQUIRE(blocked);
+    CHECK(stoppedWhileBlocked); // a stop that waited for the query would wait out its 5 s
     CHECK_FALSE(s_fileWatch.changed);
     CHECK_FALSE(s_fileWatch.deleted);
     CHECK(fixture.Posted().empty());
@@ -330,6 +333,7 @@ TEST_CASE("A watch polls on its thread without directory notifications", "[notep
     FileWatching.FileCheckInterval = 10;
     std::vector<WatchFixture::Step> steps;
     SECTION("Both methods") { Settings2.FileWatchingMethod = FILE_WATCHING_METHOD::FWMTH_BOTH; }
+    SECTION("Poll only") { Settings2.FileWatchingMethod = FILE_WATCHING_METHOD::FWMTH_POLL; }
     SECTION("The directory is not watched") { app.directoryWatchFails = true; }
     SECTION("The directory watch is not re-armed")
     {
@@ -344,6 +348,7 @@ TEST_CASE("A watch polls on its thread without directory notifications", "[notep
     fixture.Observe(steps);
     CHECK(IsCurrentChange(fixture.PostedOnce()));
     CHECK(app.timers.count(ID_WATCHTIMER) == 0);
+    CHECK(app.watchedDirectories.empty() == (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL));
 }
 
 TEST_CASE("A failed wait hands the watch to the window's timer once its message is posted", "[notepad3][filewatcher]")

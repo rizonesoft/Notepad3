@@ -14792,8 +14792,7 @@ static inline bool PostFileWatchChange(HWND hwnd, ULONG generation)
 }
 // ----------------------------------------------------------------------------
 
-// FWM_MSGBOX (polling: FileWatching.FileCheckInterval)
-// FWM_AUTORELOAD (also FileWatching.MonitoringLog)
+// Fallback poll on the window's thread after the watch thread failed to start or to wait.
 static void CALLBACK WatchTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept {
 
     UNREFERENCED_PARAMETER(dwTime);
@@ -14980,7 +14979,10 @@ static bool StartFileWatch()
     if (!Paths.CurrentFile.empty()) {
         run->file.assign(Paths.CurrentFile);
     }
-    run->directory.assign(Path_DirectoryViewText(run->file.c_str()));
+    // Poll-only watches no directory: the observer polls, so a query that blocks (an offline share) stalls it, not the window.
+    if (Settings2.FileWatchingMethod != FILE_WATCHING_METHOD::FWMTH_POLL) {
+        run->directory.assign(Path_DirectoryViewText(run->file.c_str()));
+    }
     run->periodic = Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_BOTH;
     run->immediate = !run->periodic || FileWatching.FileCheckInterval <= MIN_FC_POLL_INTERVAL;
     run->interval = static_cast<DWORD>(FileWatching.FileCheckInterval);
@@ -15027,7 +15029,7 @@ static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_F
          IsExistingFile(attributes.dwFileAttributes));
     if (!Paths.CurrentFile.empty()) {
         if (bWatchFile) {
-            if (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL || !StartFileWatch()) {
+            if (!StartFileWatch()) {
                 s_fileWatch.uiPolling = SetTimer(Globals.hwndMain, ID_WATCHTIMER,
                     static_cast<UINT>(FileWatching.FileCheckInterval), WatchTimerProc) != 0;
             }

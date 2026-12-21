@@ -24,7 +24,7 @@ Route persistent main-editor read-only changes through `UpdateDocumentReadOnlySt
 
 ## File watching
 
-`InstallFileWatching()` uses `FindFirstChangeNotificationW` on the parent directory. Stop watching with `InstallFileWatching(false)` before saving, then reinstall it with `InstallFileWatching(true)` afterward.
+`InstallFileWatching()` starts a watch thread for every `FileWatchingMethod`; methods 0 and 2 register `FindFirstChangeNotificationW` on the parent directory, method 1 only polls. Stop watching with `InstallFileWatching(false)` before saving, then reinstall it with `InstallFileWatching(true)` afterward.
 
 `FileWatchRun` owns its file and directory until the last UI/worker reference is released; cancellation does not join the worker. Failed notification registration or rearming falls back to worker polling; startup or wait failure attempts UI polling. See `src\Notepad3.cpp` (`StartFileWatch`, `StopFileWatch`, `FileChangeObserver`, `HandleFileWatchFailure`) and `test\test_unit\notepad3\TestFileWatcher.cpp`.
 
