@@ -103,6 +103,7 @@ void SetSaveDone();
 
 DWORD ParseCommandLine();
 bool CheckAutoLoadMostRecent();
+void ForgetMissingMostRecent(LPCWSTR path);
 void ShowZoomCallTip();
 void ShowWrapAroundCallTip(bool forwardSearch);
 void ShowBraceMatchCallTip(DocPos pos, UINT idsMsg);

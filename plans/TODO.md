@@ -68,7 +68,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Found during the C++ migration
 
-- [ ] ⚠ **Deleted most-recent file at start** - with `AutoLoadMRUFile`, a deleted most-recent file asks to be created at every start; check the behavior in the GUI before changing it
 - [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
   - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
 - [ ] **PathLib and relaunch quirks** - change only in a batch of their own
@@ -294,6 +293,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
 - ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
+- ✅ **BUG: A deleted most-recent file asked to be created at every start** - with `AutoLoadMRUFile`, answering No left it first in the recent files; `ForgetMissingMostRecent` removes it when the autoload failed and the file is still missing on a present volume (user decision: keep the question, No removes the entry; a file on an absent volume keeps its entry)
 - ✅ **Not a bug: system dark mode through uxtheme ordinal 132** - suspected to report dark whatever the Windows setting (win32-darkmode, Notepad4); checked by hand on Windows 11 build 26200 with `WinThemeDarkMode` auto: the main window and dialogs follow the Windows app mode, light and dark, so the `AppsUseLightTheme` registry read is not needed
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)

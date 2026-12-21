@@ -560,6 +560,10 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
 - [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
 
+## Deleted most-recent file at start: absent volume
+
+- [ ] With `AutoLoadMRUFile=1`, open a file on a removable or `subst` drive, exit, remove the drive (`subst X: /d` or unplug), start Notepad3 and answer No to the create question: the file is still first in Recent Files, and opens from there once the drive is back.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

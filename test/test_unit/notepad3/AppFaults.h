@@ -71,6 +71,7 @@ BOOL WINAPI AppGetMonitorInfo(HMONITOR monitor, LPMONITORINFO info);
 #define HeapReAlloc AppHeapReAlloc
 #define MRU_Count AppMRUCount
 #define MRU_Enum AppMRUEnum
+#define MRU_Delete AppMRUDelete
 #define DiagLog AppDiagLog
 #define FormatMessageW AppFormatMessage
 #define MessageBoxW AppMessageBox

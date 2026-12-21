@@ -38,6 +38,7 @@ private:
         s_wchTitleExcerpt[0] = L'\0';
         s_flagChangeNotify = FILE_WATCHING_MODE::FWM_NO_INIT;
         s_flagQuietCreate = false;
+        s_bAutoLoadedMostRecent = false;
         s_iInitialLexer = 0;
         g_flagMatchText = 0;
         SetFindPattern(L"");
@@ -185,6 +186,49 @@ TEST_CASE("Without a file the most recent one opens, once, unquoted and not for 
         CHECK_FALSE(CheckAutoLoadMostRecent());
         CHECK(s_argFilePath.empty());
     }
+}
+
+TEST_CASE("A most recent file that failed to autoload leaves the list only while it is missing", "[notepad3][startup]")
+{
+    StartupFixture const fixture;
+    Settings.AutoLoadMRUFile = true;
+    app.recentFiles = { L"C:\\startup\\recent.txt", L"C:\\startup\\older.txt" };
+    REQUIRE(CheckAutoLoadMostRecent());
+
+    SECTION("Missing on a present volume: removed")
+    {
+        app.attributes = INVALID_FILE_ATTRIBUTES;
+        app.onQuery = [] { app.attributes = FILE_ATTRIBUTE_DIRECTORY; }; // the root, queried second
+        ForgetMissingMostRecent(s_argFilePath.c_str());
+        CHECK(app.recentFiles == std::vector<std::wstring>{ L"C:\\startup\\older.txt" });
+    }
+    SECTION("Missing on an absent volume: kept")
+    {
+        app.attributes = INVALID_FILE_ATTRIBUTES;
+        ForgetMissingMostRecent(s_argFilePath.c_str());
+        CHECK(app.recentFiles.size() == 2);
+    }
+    SECTION("Existing: kept")
+    {
+        app.attributes = FILE_ATTRIBUTE_NORMAL;
+        ForgetMissingMostRecent(s_argFilePath.c_str());
+        CHECK(app.recentFiles.size() == 2);
+    }
+    SECTION("Failed query: kept")
+    {
+        app.queryError = ERROR_ACCESS_DENIED;
+        ForgetMissingMostRecent(s_argFilePath.c_str());
+        CHECK(app.recentFiles.size() == 2);
+    }
+}
+
+TEST_CASE("A missing file that was not autoloaded keeps the recent files", "[notepad3][startup]")
+{
+    StartupFixture const fixture;
+    app.recentFiles = { L"C:\\startup\\recent.txt" };
+    app.attributes = INVALID_FILE_ATTRIBUTES;
+    ForgetMissingMostRecent(L"C:\\startup\\recent.txt");
+    CHECK(app.recentFiles.size() == 1);
 }
 
 TEST_CASE("A startup file argument gets the working directory's drive when root-relative, else stays", "[notepad3][startup]")
