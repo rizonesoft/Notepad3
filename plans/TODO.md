@@ -65,9 +65,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Notepad4 sets `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` on each window with scroll bars instead, the editor included (`..\Notepad4\src\DarkMode.h`, `DarkMode_UseDarkScrollBar`), and patches nothing
   - Apply it to the Scintilla window, list views, tree views and multi-line edit controls in Notepad3 and MiniPath; then remove `FixDarkScrollBar` and `IatHook.hpp`
   - Check by hand that every scroll bar turns dark and light again with the dark-mode toggle
-- [ ] ⚠ **Detect system dark mode without ordinal 132** - `ShouldAppsUseDarkModeEx` and `s_bDarkModeSupported` (`src\DarkMode\DarkMode.cpp`) use `uxtheme.dll` ordinal 132 (`ShouldAppsUseDarkMode`); the `WinThemeDarkMode` auto mode (`IsSettingDarkMode` in `src\TypeDefs.h`) and `src\Dialogs.cpp` depend on it
-  - Unverified: from Windows 10 1903 on, 132 may return true whatever the system setting is (win32-darkmode's notes, repeated in the removed stub source; Notepad4's comment "not reliable on 1903+?"). Verify first: Windows set to light, `WinThemeDarkMode` auto, start Notepad3; a dark window confirms the bug
-  - Fix candidate, as in Notepad4 (`DarkMode_AppsUseDarkMode`): read `AppsUseLightTheme` under `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize` with `RegGetValueW`; 0 means dark
 
 ## Found during the C++ migration
 
@@ -297,6 +294,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - ✅ **BUG: Swap with an empty selection did nothing** - Edit > Swap is disabled without a selection, as its handler needs one (user decision)
 - ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
+- ✅ **Not a bug: system dark mode through uxtheme ordinal 132** - suspected to report dark whatever the Windows setting (win32-darkmode, Notepad4); checked by hand on Windows 11 build 26200 with `WinThemeDarkMode` auto: the main window and dialogs follow the Windows app mode, light and dark, so the `AppsUseLightTheme` registry read is not needed
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)
   - Code: `Notepad3.c:4788` - nested `FileSave()` returns bool, passed as FileSaveFlags
