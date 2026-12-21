@@ -361,10 +361,9 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 2. [AHK: suite-find/mark-occurrences-long-word] With Mark Occurrences and "current word" on, put the caret in a single word of 5000 letters: nothing is marked and Notepad3 keeps running; a short word is still marked. Automated by the `suite-find` case `mark-occurrences-long-word` (passed as a fixture).
 3. [AHK: suite-find/find-box-patterns] Find dialog with wildcard search, pattern `*.txt`; close it, clear the selection and reopen it several times: the box keeps `*.txt`. The same with "Transform backslashes" and `C:\\temp`. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
 4. [AHK: suite-find/find-box-patterns] Search once with wildcard search on, close the dialog, select `x?` in a text containing `xy` and `x?`, press Ctrl+F3: only `x?` is found. Automated by the `suite-find` case `find-box-patterns` (passed as a fixture).
-5. [AHK todo: suite-find/find-box-patterns] Select a line of 10,000 characters and press Ctrl+F3: its next occurrence is found. Then open Find: note whether the find box freezes or stays usable (decides the programmatic-text-limit open point).
-6. [AHK todo: suite-find/regex-replace] Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
-7. [AHK todo: open-at-caret-nonascii] Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
-8. [AHK todo: suite-find/find-box-patterns] Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
+5. [AHK todo: suite-find/regex-replace] Replace dialog with replacement `^c` and clipboard text that needs recoding (a character outside the file's ANSI code page): answer the encoding question while Mark All is on; the replacement works and Notepad3 keeps running.
+6. [AHK todo: open-at-caret-nonascii] Ctrl+click a malformed `file://` link (for example `file://///`): an error box appears; a valid `file://` link opens the file.
+7. [AHK todo: suite-find/find-box-patterns] Find dialog: the Save Find accelerator on a selection while regex is checked: the box shows the selection, regex is unchecked, and the box is not briefly red.
 
 ## Final review, layer 6: styles and lexers
 
@@ -562,7 +561,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Deleted most-recent file at start: absent volume
 
-- [ ] With `AutoLoadMRUFile=1`, open a file on a removable or `subst` drive, exit, remove the drive (`subst X: /d` or unplug), start Notepad3 and answer No to the create question: the file is still first in Recent Files, and opens from there once the drive is back.
+- [ ] [AHK todo: mru-absent-volume] With `AutoLoadMRUFile=1`, open a file on a removable or `subst` drive, exit, remove the drive (`subst X: /d` or unplug), start Notepad3 and answer No to the create question: the file is still first in Recent Files, and opens from there once the drive is back.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

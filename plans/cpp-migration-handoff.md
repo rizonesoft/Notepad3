@@ -50,7 +50,7 @@ No migration work is left in code: the continuation plan's items, MiniPath's pha
 3. **Dark scroll bars by theme name** (TODO "Medium Priority"): `SetWindowTheme(hwnd, L"DarkMode_Explorer", nullptr)` instead of patching comctl32 in `FixDarkScrollBar`; needs the user's GUI check.
 4. **Automate the `[AHK todo]` items** (TODO "Testing and GitHub Actions"): coordinate with the other session that added the markers before starting.
 
-The ⚠ item "Length of find/replace box text set by code" waits for the user's GUI check.
+The ⚠ items that waited for the user's GUI check are closed (2026-12-21, TODO Done): the ordinal 132 and find-box-length suspicions were not bugs, the deleted most-recent file was fixed.
 
 `modernize-use-auto` on casts is applied below clang-tidy's `MinTypeNameLength` too (`ListView_*` macros included), but `src\.clang-tidy` does not enforce that. `readability-redundant-string-cstr` is cleared: a padded Win32 buffer is cut explicitly where it is filled (`resize(wcslen(x.c_str()))`, `assign(data, length)` or `substr(0, find(L'\0'))`), not by a `c_str()` the linter calls redundant. The remaining Visual Assist findings in `workspace\_inbox` are accepted nits: `misc-include-cleaner` on headers that later headers or SDK umbrella headers need.
 

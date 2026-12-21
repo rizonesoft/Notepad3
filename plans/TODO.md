@@ -1,6 +1,6 @@
 # Notepad3 TODO
 
-Open work comes first, by priority and area; finished and declined items are in [Done](#done) at the end.
+Open work comes first, by priority and area; finished and declined items are in [Done](#done), followed by the implementation plans the items link as appendices.
 
 Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ needs validation
 
@@ -68,8 +68,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Found during the C++ migration
 
-- [ ] ⚠ **Length of find/replace box text set by code** - dialog initialization and the selection/clipboard fallback set combo text from patterns of any length; `CB_LIMITTEXT` does not limit `WM_SETTEXT`
-  - Check 5 of "Final review, layer 5" in [gui-tests-pending.md](gui-tests-pending.md#final-review-layer-5-find-regex-and-urls) decides whether that text is cut to `FNDRPL_BUFFER`
 - [ ] **PathLib and relaunch quirks** - change only in a batch of their own
   - `Path_IsValidUNCPath` rejects a bare `\\server\share`
   - `RelaunchMultiInst` ignores the results of `CreateProcessW`
@@ -99,6 +97,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - [ ] **Automate the `[AHK todo]` items of `plans\gui-tests-pending.md`** - each item so marked, or its open part, can become an AutoHotkey GUI test; where the marker names a fixture, extend it, else add one in `test\test_gui` or `minipath\test\test_gui`
   - Simulated input only, as the existing fixtures do: posted messages (`WM_QUERYENDSESSION`/`WM_ENDSESSION` and `WM_POWERBROADCAST` for sign-out and sleep, `MK_CONTROL` clicks), files locked or denied by `setup.ps1`, launch targets as recorder scripts
   - Once a fixture passes, tick the item (or change the marker to `[AHK: <fixture>]` when a manual part stays)
+  - "Deleted most-recent file at start: absent volume": plan in [Appendix: absent-volume fixture](#appendix-absent-volume-fixture)
 - [ ] ⚠ **Verify the GUI test runner's untested paths** - the timeout and AutoHotkey-dialog kill through `taskkill`, and the first GitHub Actions run of `ci-smoke` (desktop guards on the hosted runner, `de-DE` language pack in the CI build)
 - [ ] **(Q1) Clang-cl Build** - Alternative compiler for better warnings
 - [ ] **(Q1) Debug Build** - Catch debug-only assertions
@@ -294,6 +293,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 - ✅ **BUG: No error box when the INI folder could not be created** - `CreateIniFile` reports the folder with `ReportIniFileError` and the Win32 code; at start the redirect stops after the one box, Save Settings Now adds its generic box as for a file that cannot be created
 - ✅ **Flaky recent-files dialog unit cases** - crashed after all assertions passed under parallel load: the dialog's detached icon thread outlived the test and wrote to fakes that the next reset or process exit destroyed; the fixture waits for the thread
 - ✅ **BUG: A deleted most-recent file asked to be created at every start** - with `AutoLoadMRUFile`, answering No left it first in the recent files; `ForgetMissingMostRecent` removes it when the autoload failed and the file is still missing on a present volume (user decision: keep the question, No removes the entry; a file on an absent volume keeps its entry)
+- ✅ **Not a bug: find/replace box text set by code beyond `FNDRPL_BUFFER`** - `CB_LIMITTEXT` does not limit `WM_SETTEXT`; checked by hand with a selected line of 10,000 characters: Ctrl+F3 finds its next occurrence, and the Find dialog stays usable with the whole text, so it is not cut. With line wrap on, Home and Shift+End select one wrapped row (`SCI_VCHOMEWRAP`/`SCI_LINEENDWRAPEXTEND`, by design)
 - ✅ **Not a bug: system dark mode through uxtheme ordinal 132** - suspected to report dark whatever the Windows setting (win32-darkmode, Notepad4); checked by hand on Windows 11 build 26200 with `WinThemeDarkMode` auto: the main window and dialogs follow the Windows app mode, light and dark, so the `AppsUseLightTheme` registry read is not needed
 - ✅ **BUG: FileSave() nested call** - Fixed in commit 658fb2f19
   - Issue: [#5445](https://github.com/rizonesoft/Notepad3/issues/5445)
@@ -405,3 +405,20 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - A discussion about the limited line-highlight rule language in schema definitions
 - ❌ **(Q2) Optimize Syntax Scheme Dialog** - Show detected scheme at top of list
   - Issue: [#5302](https://github.com/rizonesoft/Notepad3/issues/5302)
+
+## Appendix: absent-volume fixture
+
+Implementation plan for the `[AHK todo]` item "Deleted most-recent file at start: absent volume" in [gui-tests-pending.md](gui-tests-pending.md). A `subst` drive stands in for a USB stick: `subst X: /d` makes the drive and its root disappear as unplugging does, without admin rights. Template: `test\test_gui\mru-long-path` (`settings.ini`, `setup.ps1`, `teardown.ps1`, Recent Files read with `IniRead`).
+
+- **Fixture** `test\test_gui\mru-absent-volume`; `settings.ini` with `AutoLoadMRUFile=1`
+- **`setup.ps1`:** pick a free drive letter, `subst <X>: <RunDir>\volume`, write `<X>:\recent.txt` and the letter to a file the test reads
+- **`test.ahk`:**
+  1. Start Notepad3 with `<X>:\recent.txt`, exit: Recent Files entry `01` is that file
+  2. `RunWait('subst <X>: /d')`; start without arguments: the create question names `<X>:\recent.txt`; answer No: Untitled; exit: entry `01` is still the file
+  3. Control: map the drive again, delete the file, start without arguments, answer No, exit: entry `01` is gone (the present-volume case of `ForgetMissingMostRecent`)
+- **`teardown.ps1`:** `subst <X>: /d` when the mapping still exists; the runner calls it after a failed run too, so no drive letter stays behind
+- **Traps:**
+  - The mapping belongs to the logon session: an elevated process does not see a mapping made non-elevated, so the runner and Notepad3 run at the same level (CI runs only `ci-smoke`)
+  - The case needs an absent root, not a missing folder: unmap the drive, never delete `volume`
+  - A real card reader without a card fails with `ERROR_NOT_READY` instead; a VHD (`Mount-DiskImage`/`Dismount-DiskImage`) would cover that but needs admin rights, so that part stays a manual check
+- **Afterwards:** change the item's marker to `[AHK: mru-absent-volume]`, keep the card-reader remainder as its manual part
