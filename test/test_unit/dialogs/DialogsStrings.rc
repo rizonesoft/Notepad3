@@ -13,4 +13,5 @@ BEGIN
     IDS_MUI_UNTITLED "Untitled"
     IDS_MUI_LOADFILE "Load %s"
     IDS_MUI_FILELOCKED "<Exclusive>"
+    IDS_MUI_FILE_WAIT "Waiting %s"
 END

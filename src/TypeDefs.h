@@ -605,7 +605,6 @@ struct GLOBALS_T {
     bool      bDocHasInconsistentEOLs;
     bool      bDocUTF8WithNul;
     ULONGLONG documentRevision;
-    ULONGLONG documentIdentity;
 
     unsigned  uCurrentThemeIndex;
     char *    pStdDarkModeIniStyles;
@@ -1009,15 +1008,16 @@ struct EditFileIOStatus {
 
     DocLn eolCount[3];
     DocLn indentCount[5];
-    bool hasLoadedFileSnapshot;
-    WIN32_FILE_ATTRIBUTE_DATA loadedFileSnapshot;
+    bool hasFileSnapshot;
+    WIN32_FILE_ATTRIBUTE_DATA fileSnapshot; // the file as loaded or saved
     bool bOutOfMemory;    // the load failed for lack of memory
     bool bTextDiscarded;  // the failed load cleared the document
     bool bSizeReported;   // the size check reported the failure: too large, or a declined warning
+    bool bEditedDuringSave; // the document changed after its bytes were taken: it stays unsaved
 
 };
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false }
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false, false }
 
 //=============================================================================
 

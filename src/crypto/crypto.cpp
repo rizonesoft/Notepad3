@@ -16,6 +16,7 @@ see ecryption-doc.txt for details
 #define NOMINMAX 1
 #include <windows.h>
 #include <bcrypt.h>
+#include <utility>
 #pragma comment(lib, "bcrypt")
 
 #include "../src/Dialogs.h"
@@ -595,117 +596,66 @@ static bool _GenerateIV(BYTE* buffer, ULONG size)
     return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, buffer, size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
 }
 
-bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_t*written)
+bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize)
 {
-    UNREFERENCED_PARAMETER(hwnd);
+    AES_keyInstance fileEncode;		// encryption key for the file
+    AES_cipherInstance fileCypher;	// cypher for the file, including the IV
+    BYTE precodedata[AES_MAX_IV_SIZE * 2 + KEY_BYTES * 2 + PREAMBLE_SIZE] = { 0 };
+    size_t precode_size = AES_MAX_IV_SIZE + PREAMBLE_SIZE; //precode in standard file format
+    auto *PREAMBLE_data = reinterpret_cast<long *>(precodedata);
+    PREAMBLE_data[0] = PREAMBLE;
+    PREAMBLE_data[1] = FILEKEY_FORMAT;
 
-    if (IsEncryptionRequired())
-    {
-        AES_keyInstance fileEncode;		// encryption key for the file
-        AES_cipherInstance fileCypher;	// cypher for the file, including the IV
-        DWORD PREAMBLE_written = 0;
-        BYTE precodedata[AES_MAX_IV_SIZE * 2 + KEY_BYTES * 2 + PREAMBLE_SIZE] = { 0 };
-        long precode_size = AES_MAX_IV_SIZE + PREAMBLE_SIZE; //precode in standard file format
-        auto *PREAMBLE_data = reinterpret_cast<long *>(precodedata);
-        PREAMBLE_data[0] = PREAMBLE;
-        PREAMBLE_data[1] = FILEKEY_FORMAT;
+    if (!_GenerateIV(&precodedata[PREAMBLE_SIZE], AES_MAX_IV_SIZE)) {
+        return false;
+    }
 
-        if (!_GenerateIV(&precodedata[PREAMBLE_SIZE], AES_MAX_IV_SIZE))
-        {
-            *written = 0;
+    if (useFileKey) {
+        // generate the encryption key from the passphrase
+        AES_keygen(fileKey, binFileKey);
+        hasBinFileKey = true;
+    }
+
+    AES_bin_setup(&fileEncode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binFileKey);
+    AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &precodedata[PREAMBLE_SIZE]);
+
+    if (useMasterKey && *masterKey) { //setup with the master key and encrypt the file key.
+        //append the encrypted file key to the end of the PREAMBLE block
+        BYTE binMasterKey[KEY_BYTES];
+        AES_keyInstance masterencode;
+        AES_cipherInstance mastercypher;
+        AES_keygen(masterKey, binMasterKey);
+        AES_bin_setup(&masterencode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binMasterKey);
+        // another IV for the master key
+        if (!_GenerateIV(masterFileIV, sizeof(masterFileIV))) {
             return false;
         }
-
-        {
-            if (useFileKey)
-            {
-                // generate the encryption key from the passphrase
-                /* §§§
-                        char ansiKey[KEY_LEN+1];
-                        int ptrdiff_t = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, fileKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                        ansiKey[len] = '\0';
-                        AES_keygen( ansiKey, binFileKey );
-                        */
-                AES_keygen(fileKey, binFileKey);
-                hasBinFileKey = true;
-            };
-
-            AES_bin_setup(&fileEncode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binFileKey);
-
-            AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &precodedata[PREAMBLE_SIZE]);
-
-            if (useMasterKey && *masterKey)  	//setup with the master key and encrypt the file key.
-            {
-                //append the encrypted file key to the end of the PREAMBLE block
-                BYTE binMasterKey[KEY_BYTES];
-                AES_keyInstance masterencode;
-                AES_cipherInstance mastercypher;
-                /* §§§
-                        char ansiKey[KEY_LEN+1];
-                        ptrdiff_t len = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, masterKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                        ansiKey[len] = '\0';
-                        AES_keygen( ansiKey, binMasterKey );
-                        */
-                AES_keygen(masterKey, binMasterKey);
-                AES_bin_setup(&masterencode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binMasterKey);
-                // another IV for the master key
-                if (!_GenerateIV(masterFileIV, sizeof(masterFileIV)))
-                {
-                    *written = 0;
-                    return false;
-                }
-
-                AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
-
-                AES_blockEncrypt(&mastercypher, &masterencode, binFileKey, sizeof(binFileKey), masterFileKey);
-                hasMasterFileKey = true;
-            }
-
-            if (hasMasterFileKey)  // copy the encrypted (new or recycled) into the output
-            {
-                memcpy(&precodedata[precode_size], masterFileIV, sizeof(masterFileIV));
-                memcpy(&precodedata[precode_size + sizeof(masterFileIV)], masterFileKey, sizeof(masterFileKey));
-                precode_size += sizeof(masterFileKey) + sizeof(masterFileIV);
-                PREAMBLE_data[1] = MASTERKEY_FORMAT;
-            }
-
-            // write the PREAMBLE, punt if that failed
-            if (!WriteFile(hFile, precodedata, precode_size, &PREAMBLE_written, nullptr))
-            {
-                *written = PREAMBLE_written;
-                return false;
-            }
-        }
-        // now encrypt the main file
-        {
-            bool bWriteRes = false;
-
-            auto* encdata = static_cast<BYTE*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size + PAD_SLOP));  // add slop to the end for padding
-            if (!encdata)
-            {
-                return bWriteRes;
-            }
-
-            size_t enclen = 0;
-            if (size > PAD_SLOP)
-            {
-                enclen += AES_blockEncrypt(&fileCypher, &fileEncode, data, size - PAD_SLOP, encdata);
-            }
-
-            enclen += AES_padEncrypt(&fileCypher, &fileEncode, data + enclen, size - enclen, encdata + enclen);
-
-            size_t enclen_written = 0;
-            bWriteRes = WriteFileXL(hFile, reinterpret_cast<const char* const>(encdata), enclen, &enclen_written);
-
-            HeapFree(GetProcessHeap(), 0, encdata);             // clean-up
-
-            *written = static_cast<size_t>(PREAMBLE_written) + enclen_written;		// return the file size written
-            return bWriteRes;									// and the file ok status
-        }
+        AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
+        AES_blockEncrypt(&mastercypher, &masterencode, binFileKey, sizeof(binFileKey), masterFileKey);
+        hasMasterFileKey = true;
     }
-    else
-    {
-        // not an encrypted file, write normally
-        return WriteFileXL(hFile, reinterpret_cast<const char* const>(data), size, written);
+
+    if (hasMasterFileKey) { // copy the encrypted (new or recycled) into the output
+        memcpy(&precodedata[precode_size], masterFileIV, sizeof(masterFileIV));
+        memcpy(&precodedata[precode_size + sizeof(masterFileIV)], masterFileKey, sizeof(masterFileKey));
+        precode_size += sizeof(masterFileKey) + sizeof(masterFileIV);
+        PREAMBLE_data[1] = MASTERKEY_FORMAT;
     }
+
+    HeapMemPtr<char[]> image(static_cast<char*>(AllocMem(precode_size + size + PAD_SLOP, HEAP_ZERO_MEMORY))); // slop at the end for padding
+    if (!image) {
+        return false;
+    }
+    memcpy(image.get(), precodedata, precode_size);
+    auto* const encdata = reinterpret_cast<BYTE*>(image.get()) + precode_size;
+
+    size_t enclen = 0;
+    if (size > PAD_SLOP) {
+        enclen += AES_blockEncrypt(&fileCypher, &fileEncode, data, size - PAD_SLOP, encdata);
+    }
+    enclen += AES_padEncrypt(&fileCypher, &fileEncode, data + enclen, size - enclen, encdata + enclen);
+
+    output = std::move(image);
+    *outputSize = precode_size + enclen;
+    return true;
 }

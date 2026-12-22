@@ -581,6 +581,17 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
 - [ ] Set the read-only attribute of the open file in Explorer: after the next edit the title bar shows it, and File > Read-only Attribute is checked; clear it again: after the next edit both are reset. With `[Settings] FileWatchingMode=0` both follow only at the next save or reload.
 
+## LAN file freeze: autosave and saves on a worker
+
+- [ ] Autosave on (every 2 seconds), local file: typing is not interrupted by a save, the title loses its `*` when typing stops, and no external change is reported. Repeat with each `[Settings] FileWatchingMode` and with `[Settings2] AtomicFileSave=0`.
+- [ ] Same file on an SMB share, then take the share offline: typing stays responsive with autosave on; Save shows "Waiting for the file" with Cancel, in light and dark mode; Cancel ends the wait within a few seconds and reports the file as not saved.
+- [ ] After that Cancel: Save As to a local drive works. Closing and answering No to the save question asks whether to close although the file may be incomplete; Yes ends the process (check Task Manager).
+- [ ] Change the open file in another program with file watching off, edit it in Notepad3 and save: the overwrite question appears; No keeps the file, Yes overwrites it.
+- [ ] Change a document and press Shift+Esc: it is saved and the window closes without "Settings are unavailable"; the window position is kept at the next start.
+- [ ] Save an encrypted file with a passphrase, and one with a master key; both open again, also in an earlier Notepad3 version.
+- [ ] Save a read-only, a hidden and a protected file (`C:\Windows`): the read-only question, the save and the elevation question appear as before.
+- [ ] Automated: `suite-load`, `encoding-save`, `suite-file-watch`, `log-monitor`, `encryption-iv-compat`.
+
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 
 The parts the fixtures report as `MANUAL` are steps in [`test\test_gui\manual-checklist.md`](../test/test_gui/manual-checklist.md), MiniPath's in [`minipath\test\test_gui\manual-checklist.md`](../minipath/test/test_gui/manual-checklist.md).

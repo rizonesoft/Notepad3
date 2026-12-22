@@ -34,7 +34,11 @@
 bool IsEncryptionRequired();
 
 int ReadAndDecryptFile(HWND hwnd, HANDLE hFile, size_t fileSize, void** result, size_t *resultlen);
-bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_t*written);
+#ifdef __cplusplus
+#include "../Helpers.h"
+// Encrypts data into a file image: preamble, IVs and padded cipher text.
+bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize);
+#endif
 
 bool GetFileKey(HWND hwnd);
 void ResetEncryption();

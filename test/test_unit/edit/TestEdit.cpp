@@ -1,14 +1,19 @@
 #include "EditFakes.h"
 #include "EditInternal.h"
+#include "FileJob.h"
 #include "Encoding.h"
 #include "Helpers.h"
 #include "resource.h"
 #include <catch_amalgamated.hpp>
 #include <cstring>
+#include <functional>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
+
+// HelpersFakes.h, whose other names clash with EditFakes.h
+extern std::function<BOOL(HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED)> writeFileHook;
 
 namespace {
 
@@ -105,9 +110,6 @@ struct RealSaveFixture {
         Globals.hwndEdit = editor;
         Settings2.AtomicFileSave = false;
         editIsEncryptionRequired.Install([] { return false; });
-        editEncryptAndWriteFile.Install([](HWND, HANDLE file, BYTE* data, size_t size, size_t* written) {
-            return WriteFileXL(file, reinterpret_cast<const char*>(data), size, written);
-        });
         editSetSaveDone.Install([this] { ++savePoints; });
         scintilla.Install([this](UINT message, WPARAM, LPARAM) -> LRESULT {
             switch (message) {
@@ -121,7 +123,7 @@ struct RealSaveFixture {
     {
         scintilla.Clear();
         editIsEncryptionRequired.Clear();
-        editEncryptAndWriteFile.Clear();
+        editEncryptToBuffer.Clear();
         editSetSaveDone.Clear();
         editInfoBoxLng.Clear();
         Globals.hwndEdit = previousEdit;
@@ -919,7 +921,7 @@ TEST_CASE("Legacy save conversion reports sizing, substitution and failures", "[
     }
 }
 
-TEST_CASE("A canceled direct conversion can leave a newly created empty target", "[edit][save]")
+TEST_CASE("A canceled conversion creates no file", "[edit][save]")
 {
     RealSaveFixture fixture;
     REQUIRE(fixture.editor);
@@ -931,7 +933,63 @@ TEST_CASE("A canceled direct conversion can leave a newly created empty target",
     CHECK_FALSE(EditSaveFile(fixture.editor, fixture.file.path.c_str(), &status, FSF_AsIs, false, nullptr));
     CHECK(status.bCancelDataLoss);
     CHECK(fixture.savePoints == 0);
-    CHECK(fixture.Read().empty());
+    CHECK(GetFileAttributesW(fixture.file.path.c_str()) == INVALID_FILE_ATTRIBUTES);
+}
+
+TEST_CASE("An encrypted save writes the encrypted image of the encoded text", "[edit][save]")
+{
+    RealSaveFixture fixture;
+    REQUIRE(fixture.editor);
+    fixture.Write("previous contents that are longer");
+    fixture.text = "AB";
+    editIsEncryptionRequired.Install([] { return true; });
+    std::string plain;
+    bool succeeds = true;
+    editEncryptToBuffer.Install([&](BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize) {
+        plain.assign(reinterpret_cast<const char*>(data), size);
+        if (!succeeds) { return false; }
+        output.reset(static_cast<char*>(AllocMem(4, 0)));
+        std::memcpy(output.get(), "\1\2\3\4", 4);
+        *outputSize = 4;
+        return true;
+    });
+    cpi_enc_t encoding = CPI_UTF8SIGN;
+    std::string expected = "\xEF\xBB\xBF" "AB";
+    SECTION("UTF-8 with BOM") {}
+    SECTION("UTF-16") {
+        encoding = CPI_UNICODEBOM;
+        expected = std::string("\xFF\xFE" "A\0B\0", 6);
+    }
+    SECTION("A failed encryption leaves the file") { succeeds = false; }
+    EditFileIOStatus status = INIT_FILEIO_STATUS;
+    status.iEncoding = encoding;
+    CHECK(EditSaveFile(fixture.editor, fixture.file.path.c_str(), &status, FSF_AsIs, false, nullptr) == succeeds);
+    CHECK(plain == expected);
+    CHECK(fixture.Read() == (succeeds ? "\1\2\3\4" : "previous contents that are longer"));
+}
+
+TEST_CASE("An edit during the write keeps the document unsaved", "[edit][save]")
+{
+    RealSaveFixture fixture;
+    REQUIRE(fixture.editor);
+    fixture.text = "text";
+    int writes = 0;
+    bool const edited = GENERATE(false, true);
+    writeFileHook = [&](HANDLE file, LPCVOID data, DWORD size, LPDWORD written, LPOVERLAPPED overlapped) -> BOOL {
+        ++writes;
+        if (edited) { ++Globals.documentRevision; }
+        return WriteFile(file, data, size, written, overlapped);
+    };
+    EditFileIOStatus status = INIT_FILEIO_STATUS;
+    status.iEncoding = CPI_UTF8;
+    bool const saved = EditSaveFile(fixture.editor, fixture.file.path.c_str(), &status, FSF_AsIs, false, nullptr);
+    writeFileHook = nullptr;
+    CHECK(saved);
+    CHECK(writes == 1);
+    CHECK(status.bEditedDuringSave == edited);
+    CHECK(fixture.savePoints == (edited ? 0 : 1));
+    REQUIRE(status.hasFileSnapshot);
+    CHECK(status.fileSnapshot.nFileSizeLow == 4);
 }
 
 TEST_CASE("A real save to a read-only target handle fails without changing the file", "[edit][save]")

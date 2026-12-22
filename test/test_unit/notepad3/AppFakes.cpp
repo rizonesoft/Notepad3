@@ -5,6 +5,7 @@
 #include "MuiLanguage.h"
 #include "Notepad3.h"
 #include "Notepad3Internal.h"
+#include "FileJob.h"
 #include "PathLib.h"
 #include "Scintilla.h"
 #include "ILexer.h"
@@ -42,13 +43,6 @@ Fake<LRESULT(UINT, WPARAM, LPARAM)> scintilla("Scintilla_DirectFunction");
 extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT message, WPARAM wParam, LPARAM lParam)
 {
     return scintilla(message, wParam, lParam);
-}
-
-extern "C" LRESULT WINAPI Scintilla_DirectStatusFunction(HANDLE handle, UINT message, WPARAM wParam, LPARAM lParam, LPINT status)
-{
-    LRESULT const result = Scintilla_DirectFunction(handle, message, wParam, lParam);
-    *status = static_cast<int>(Scintilla_DirectFunction(handle, SCI_GETSTATUS, 0, 0));
-    return result;
 }
 
 int Scintilla_RegisterClasses(void*) { Unexpected(__func__); }
@@ -238,7 +232,9 @@ DWORD AppExpandEnvironment(std::wstring& text)
     return Path_ExpandEnvironment(text);
 }
 
-bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags, bool, HANDLE target)
+static DWORD QueryAttributes(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data);
+
+bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags flags, bool, HANDLE target)
 {
     app.saves.push_back({ path, flags, target });
     if (app.onSave) { app.onSave(app.saves.back()); }
@@ -246,8 +242,63 @@ bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags,
         Globals.dwLastError = app.saveError;
         return false;
     }
+    status->bEditedDuringSave = app.editedDuringSave;
+    status->hasFileSnapshot = QueryAttributes(path, &status->fileSnapshot) == ERROR_SUCCESS &&
+        status->fileSnapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES;
     return true;
 }
+
+bool AppEditPrepareSave(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags, bool, FileCommit& commit)
+{
+    commit.path = path;
+    return true;
+}
+
+void AppCommitFile(FileCommit& commit, const std::atomic<bool>&)
+{
+    app.saves.push_back({ commit.path, FSF_AutoSave, commit.target });
+    if (app.onSave) { app.onSave(app.saves.back()); }
+    WIN32_FILE_ATTRIBUTE_DATA state;
+    if (QueryAttributes(commit.path.c_str(), &state) == ERROR_SUCCESS && state.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
+        commit.changed = commit.expected && !SameFileWatchState(*commit.expected, state);
+        commit.state = state;
+    }
+    commit.error = commit.changed ? static_cast<DWORD>(ERROR_FILE_INVALID) : app.saveError;
+    commit.succeeded = commit.error == ERROR_SUCCESS;
+}
+
+bool AppCanStartFileJob(LPCWSTR) { return !app.heldFileJob; }
+
+bool AppStartFileJob(LPCWSTR, FileJobWork work)
+{
+    if (app.heldFileJob) { return false; }
+    app.heldFileJob = std::move(work);
+    return true;
+}
+
+void RunHeldFileJob()
+{
+    REQUIRE(app.heldFileJob);
+    std::exchange(app.heldFileJob, nullptr)(false);
+}
+
+bool AppWaitForFileJob()
+{
+    if (app.heldFileJob && !app.fileJobStuck) { RunHeldFileJob(); }
+    return !app.heldFileJob;
+}
+
+bool AppWaitForFileJob(DWORD) { return AppWaitForFileJob(); }
+
+bool AppRunFileJob(LPCWSTR, FileJobWork work)
+{
+    if (!AppWaitForFileJob()) { return false; }
+    work(false);
+    return true;
+}
+
+bool AppIsFileJobRunning() { return static_cast<bool>(app.heldFileJob); }
+bool AppIsWaitingForFileJob() { return app.waitingForFileJob; }
 
 void AppResetEncryption()
 {

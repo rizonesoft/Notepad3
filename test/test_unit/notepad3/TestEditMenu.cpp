@@ -233,6 +233,30 @@ TEST_CASE("An unavailable INI permits cancelling close", "[notepad3][menu][ini]"
     CHECK(app.settingsSaves == 0);
 }
 
+TEST_CASE("Closing right after a save waits for the INI check it started", "[notepad3][menu][ini]")
+{
+    IniAccessFixture fixture;
+    app.iniWritable = true;
+    app.infoBoxAnswer = IDCANCEL;
+    UpdateSaveSettingsCmds();
+    fixture.RunWorker();
+    fixture.Deliver(fixture.Receive());
+    REQUIRE(Globals.bCanSaveIniFile);
+    UpdateSaveSettingsCmds(); // as a save does
+    REQUIRE(app.threads.size() == 2);
+    auto const worker = app.threads[fixture.observed++];
+    std::thread thread([worker] {
+        Sleep(50);
+        worker.proc(worker.parameter);
+    });
+    MainWndProc(fixture.main, WM_CLOSE, 0, 0);
+    thread.join();
+    CHECK(app.messages.empty());
+    CHECK_FALSE(IsWindow(fixture.main));
+    MainWndProc(fixture.main, WM_ENDSESSION, TRUE, 0); // the stand-in window does not pass on WM_DESTROY
+    CHECK(app.settingsSaves == 1);
+}
+
 TEST_CASE("INI check start and post failures remain unavailable until retried", "[notepad3][menu][ini]")
 {
     IniAccessFixture fixture;

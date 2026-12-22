@@ -1,6 +1,6 @@
 # Asynchronous document I/O: plan
 
-Status: design agreed; implementation not started. The prototypes of `f6be30368` (`src\DocumentSave*.h`) are not part of this design and are removed in step 2. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
+Status: steps 1 and 2 are implemented; steps 3 to 5 are open. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
 
 ## Goal and boundaries
 
@@ -15,6 +15,8 @@ Not covered: Shell dialogs, external tools, INI reads and writes, and the exclus
 - One file operation at a time. "Started" is never reported as "saved".
 - If a write does not end after Cancel, the user may close the window without saving, after a warning that the file may be incomplete.
 - A save that finds the file changed by another program asks before overwriting. If the file's state cannot be read, nothing is written and the error is reported.
+  This applies with file watching off too.
+- After Cancel, a save to a local drive other than the stuck one is allowed, so the document can be rescued.
 - Shutdown and suspend are best effort.
 
 ## Design
@@ -31,8 +33,8 @@ The window's thread does the rest:
 - **Prepare.** `EditPrepareSave` repairs line endings, encodes, asks about lossy conversion and encrypts into one owned buffer before any file is opened. A canceled conversion therefore creates no file, and the worker never sees plain text of an encrypted document or a key. `EncryptAndWriteFile` becomes encryption into a buffer.
 - **Explicit save.** `EditSaveFile` = prepare, `RunFileJob(CommitFile)`, set the save point. Callers of `FileSave` keep their final boolean result, so close, open, tool launch and elevation need no continuations. The read-only query before the save is a job too.
 - **Autosave.** Prepare, stop the file watch, start the job, return. A window timer polls for its end and then restarts the watch with the state the job read after writing. A tick while a job runs is skipped. `FileSave` and `_FileLoad` first wait for a running autosave.
-- **Save point.** Set only if `Globals.documentRevision` equals the value captured with the bytes. Loading or creating a document drops the pending autosave result.
-- **External change.** The expected state is the watch baseline, unless the change was already shown to the user. A missing file is not a conflict.
+- **Save point.** Set only if `Globals.documentRevision` equals the value captured with the bytes. Loading or creating a document drops the pending autosave result. If the document was edited during a save that a close or open asked for, that command stops.
+- **External change.** The expected state is the watch baseline. An explicit save does not ask about a change the silent indicator shows; an autosave never overwrites one. A missing file is not a conflict.
 - **Re-entry.** While a wait dialog is open, `FileSave`, `_FileLoad` and the autosave tick return at once, and `WM_QUERYENDSESSION` answers no. Timers, sent messages and the modeless Find/Replace dialog still run then; an edit made there is caught by the revision.
 
 The write stays on the window's thread for an open target handle (the elevated relaunch's local snapshot), at shutdown and suspend until step 4, and when memory for the copy is not available. The fatal recovery copy (`_WriteRecoveryCopy`) stays outside the job: it writes a new local file while the process ends.
@@ -41,8 +43,8 @@ The write stays on the window's thread for an open target handle (the elevated r
 
 Each step is one reviewable batch with its tests.
 
-1. **INI check on close** (bug in `f6be30368`). `RequestIniAccessCheck` discards a known writable state on every call, and each save calls it. Closing before the new result arrives asks "Settings are unavailable. Close without saving settings?" and skips the settings save. Keep the last result for the same path and policy until the new one arrives.
-2. **Autosave and explicit saves.** `FileJob`, `CommitFile`, `EditPrepareSave`; background periodic autosave; Save, Save As, Save Copy, close and the stuck-write warning. Remove the prototypes, their tests, the snapshot and policy functions in `src\Notepad3.cpp` and `Globals.documentIdentity`. Keep the revision counter, `WriteFileXLWithResult`, `EditPrepareFileSave` and the two encoders.
+1. **INI check on close** (done). A save starts an INI check; closing waits up to one second for its result before it asks "Settings are unavailable. Close without saving settings?".
+2. **Autosave and explicit saves** (done). `FileJob`, `CommitFile`, `EditPrepareSave`; background periodic autosave; Save, Save As, Save Copy, close and the stuck-write warning. The prototypes are removed.
 3. **Open and reload.** Split `_LoadFileText` into reading and installing; run the existence, instance and read-only queries as jobs; background automatic reload. Reset encryption only once the new file is read, not before the Open dialog.
 4. **Shutdown, suspend and remaining queries.** Bounded waits instead of unbounded writes; path normalization, recent documents and the exclusive lock after a save.
 5. **Real network check** on isolated infrastructure, then close the TODO item.
@@ -51,25 +53,20 @@ The file watcher stays as it is. Its request/answer handshake for atomic saves a
 
 ## Known weaknesses
 
-- **A stuck write blocks every later save**, also to a healthy local disk. See open decision 1.
+- **A stuck write blocks later saves**, except to another local drive.
 - **Cancel is a request.** A write can still finish after the user was told it failed. The document then stays marked as unsaved, and the watcher may report the late write as an external change.
 - **A direct write** (`AtomicFileSave=0`, or no temporary file possible) can leave a truncated file when canceled, as a failed write does today.
 - **Memory:** a save needs one more copy of the document.
 - **False "changed" revisions:** every region that suppresses notifications raises the revision, so an autosave can leave an unedited document marked as unsaved. The timer then stays active and the next autosave settles it.
-- **Cost per autosave:** one worker, one watcher restart and one INI check. With a short `AutoSaveInterval` the INI check runs constantly, which is a further reason for step 1.
+- **Cost per autosave:** one worker, one watcher restart and one INI check. With a short `AutoSaveInterval` the INI check runs constantly.
 - **Time stamps on network shares** may be reported late, which could look like an external change. The watcher has the same exposure. Unverified.
 - **Each autosave of text that its encoding cannot represent asks again** (existing behavior, although an autosave should ask nothing).
-
-## Open decisions
-
-1. **Saving elsewhere while a write is stuck.** Recommended: after Cancel, allow one further job if its target is on another volume or share than the stuck one. This lets the user rescue the document to a local disk; two writes to one file remain impossible.
-2. **Overwrite question with file watching off** (`FileWatchingMode=0`). Recommended: ask as well, because the save would otherwise destroy the other change unseen. It is a new question for users who turned watching off.
 
 ## Verification
 
 - **`FileJob` suite** with real threads: a blocked read on a local pipe for Cancel, repeated cancel and a thread that does not end; busy slot; failed thread start; wait dialog through a fake.
 - **`CommitFile`** on isolated local files: direct and atomic writes, changed, missing, read-only and unreadable targets, cancel before each step, error attribution, final state.
-- **`edit` suite:** the existing real-save cases stay as the regression baseline. The case "A canceled direct conversion can leave a newly created empty target" changes: no file is created.
+- **`edit` suite:** the existing real-save cases stay as the regression baseline.
 - **App suite:** jobs run at once or are held by a fake. Autosave with an edit, a new document, a close, an explicit save and a second tick during the write; conflict yes/no; stuck write on close; re-entry.
 - **Crypto:** encrypted output can be read back by `ReadAndDecryptFile`; GUI fixture `encryption-iv-compat`.
 - **GUI**, on an approved desktop: `suite-load`, `encoding-save`, `suite-file-watch`, `log-monitor`, `encryption-iv-compat`. The user does the linked build.

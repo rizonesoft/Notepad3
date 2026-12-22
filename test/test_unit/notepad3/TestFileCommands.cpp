@@ -1,5 +1,4 @@
 #include "AppFakes.h"
-#include "DocumentSaveQueue.h"
 #include "Notepad3.h"
 #include "Notepad3Internal.h"
 #include "resource.h"
@@ -324,7 +323,7 @@ TEST_CASE("A Save Copy remembers the copy's directory", "[notepad3][filecommands
     CHECK(remembered == expected);
 }
 
-TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[notepad3][filecommands][documentsave]")
+TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[notepad3][filecommands][filesave]")
 {
     CommandFixture fixture;
     Paths.CurrentFile = L"C:\\work\\document.txt";
@@ -350,183 +349,28 @@ TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[
     CHECK(app.saveDialogs[3] == L"C:\\work");
 }
 
-TEST_CASE("Save As adopts the target only after a successful write", "[notepad3][filecommands][documentsave]")
+TEST_CASE("Save As adopts the target only after a successful write", "[notepad3][filecommands][filesave]")
 {
     CommandFixture fixture;
     fixture.dirty = true;
     Paths.CurrentFile = L"C:\\work\\document.txt";
     app.saveAs = L"D:\\copies\\renamed.txt";
     app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
-    ULONGLONG const identity = GetDocumentIdentity();
-    ULONGLONG const revision = Globals.documentRevision;
-    ULONGLONG revisionDuringWrite = 0;
-    ULONGLONG revisionAfterAdoption = 0;
-    bool observedAdoption = false;
     std::wstring pathDuringWrite;
-    app.onSave = [&](AppFakes::Save const&) {
-        pathDuringWrite = Paths.CurrentFile;
-        revisionDuringWrite = Globals.documentRevision;
-        app.onQuery = [&] {
-            if (Paths.CurrentFile == L"D:\\copies\\renamed.txt") {
-                revisionAfterAdoption = Globals.documentRevision;
-                observedAdoption = true;
-            }
-        };
-    };
+    app.onSave = [&](AppFakes::Save const&) { pathDuringWrite = Paths.CurrentFile; };
     bool succeeds = true;
-
     SECTION("The write succeeds") {}
     SECTION("The write fails") {
         app.saveError = ERROR_DISK_FULL;
         succeeds = false;
     }
 
-    bool const saved = FileSave(FSF_SaveAs);
-    app.onQuery = nullptr;
-    app.onSave = nullptr;
-    CHECK(saved == succeeds);
+    CHECK(FileSave(FSF_SaveAs) == succeeds);
     REQUIRE(app.saves.size() == 1);
     CHECK(app.saves[0].path == L"D:\\copies\\renamed.txt");
     CHECK((app.saves[0].flags & FSF_EndSession) != 0);
     CHECK(pathDuringWrite == L"C:\\work\\document.txt");
     CHECK(Paths.CurrentFile == (succeeds ? L"D:\\copies\\renamed.txt" : L"C:\\work\\document.txt"));
-    CHECK(GetDocumentIdentity() == identity);
-    CHECK((Globals.documentRevision != revision) == succeeds);
-    if (succeeds) {
-        CHECK(observedAdoption);
-        CHECK(revisionAfterAdoption != revisionDuringWrite);
-    }
-}
-
-TEST_CASE("Save As away and back invalidates the original document revision", "[notepad3][filecommands][documentsave]")
-{
-    CommandFixture fixture;
-    fixture.dirty = true;
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
-    ULONGLONG const identity = GetDocumentIdentity();
-    ULONGLONG const revision = Globals.documentRevision;
-    std::vector<ULONGLONG> revisionsBeforeAdoption;
-    std::vector<ULONGLONG> revisionsAfterAdoption;
-    app.onSave = [&](AppFakes::Save const& save) {
-        revisionsBeforeAdoption.push_back(Globals.documentRevision);
-        app.onQuery = [&, target = save.path] {
-            if (Paths.CurrentFile == target) { revisionsAfterAdoption.push_back(Globals.documentRevision); }
-        };
-    };
-    app.saveAs = L"D:\\copies\\renamed.txt";
-    REQUIRE(FileSave(FSF_SaveAs));
-    REQUIRE(revisionsAfterAdoption.size() == 1);
-    CHECK(revisionsAfterAdoption[0] != revisionsBeforeAdoption[0]);
-    app.saveAs = L"C:\\work\\document.txt";
-    REQUIRE(FileSave(FSF_SaveAs));
-    app.onQuery = nullptr;
-    app.onSave = nullptr;
-    REQUIRE(revisionsAfterAdoption.size() == 2);
-    CHECK(revisionsAfterAdoption[1] != revisionsBeforeAdoption[1]);
-    CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
-    CHECK(GetDocumentIdentity() == identity);
-    CHECK(Globals.documentRevision != revision);
-}
-
-TEST_CASE("Document identity changes before a new document can replace the old one", "[notepad3][filecommands]")
-{
-    CommandFixture fixture;
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
-    ULONGLONG const previous = GetDocumentIdentity();
-    REQUIRE(previous != 0);
-
-    SECTION("New document") {
-        CHECK(FileLoad(L"", static_cast<FileLoadFlags>(FLF_New | FLF_DontSave), 0, 0));
-        CHECK(GetDocumentIdentity() != previous);
-    }
-    SECTION("Open or reload starts reading") {
-        ULONGLONG identityDuringLoad = 0;
-        app.onLoad = [&](EditFileIOStatus&) { identityDuringLoad = GetDocumentIdentity(); };
-        app.loadFails = true;
-        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
-        CHECK(identityDuringLoad != previous);
-        CHECK(GetDocumentIdentity() == identityDuringLoad);
-    }
-    SECTION("Open succeeds") {
-        ULONGLONG identityDuringLoad = 0;
-        app.onLoad = [&](EditFileIOStatus&) { identityDuringLoad = GetDocumentIdentity(); };
-        CHECK(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
-        CHECK(identityDuringLoad != previous);
-        CHECK(GetDocumentIdentity() == identityDuringLoad);
-    }
-    SECTION("Reload starts reading") {
-        ULONGLONG identityDuringLoad = 0;
-        app.onLoad = [&](EditFileIOStatus&) { identityDuringLoad = GetDocumentIdentity(); };
-        app.loadFails = true;
-        CHECK_FALSE(FileReload(FLF_DontSave, 0, 0));
-        CHECK(identityDuringLoad != previous);
-        CHECK(GetDocumentIdentity() == identityDuringLoad);
-    }
-    SECTION("A missing file is created") {
-        TemporaryDirectory const directory(L"np3-identity-");
-        app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
-        app.infoBoxAnswer = IDYES;
-        CHECK(FileLoad((directory.path / L"created.txt").c_str(), FLF_DontSave, 0, 0));
-        CHECK(GetDocumentIdentity() != previous);
-    }
-    SECTION("Creating a missing file fails") {
-        app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
-        app.infoBoxAnswer = IDYES;
-        app.createError = ERROR_ACCESS_DENIED;
-        CHECK_FALSE(FileLoad(L"C:\\missing\\file.txt", FLF_DontSave, 0, 0));
-        CHECK(GetDocumentIdentity() == previous);
-    }
-    SECTION("Canceled Open dialog") {
-        CHECK_FALSE(FileLoad(L"", FLF_DontSave, 0, 0));
-        CHECK(GetDocumentIdentity() == previous);
-    }
-    SECTION("Canceled save question") {
-        fixture.dirty = true;
-        app.infoBoxAnswer = IDCANCEL;
-        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
-        CHECK(app.loads.empty());
-        CHECK(GetDocumentIdentity() == previous);
-    }
-}
-
-TEST_CASE("A new document cannot use a save slot held by an older document", "[notepad3][filecommands][documentsave]")
-{
-    CommandFixture fixture;
-    Paths.CurrentFile = L"C:\\work\\document.txt";
-    DocumentSaveQueue queue;
-    ULONGLONG const previous = GetDocumentIdentity();
-    REQUIRE(queue.Request(DocumentSaveKind::Explicit, previous) == DocumentSaveRequest::Queued);
-    auto const ticket = queue.StartNext();
-    REQUIRE(ticket);
-    std::unique_ptr<void, decltype(&CloseHandle)> const started(CreateEventW(nullptr, TRUE, FALSE, nullptr), CloseHandle);
-    std::unique_ptr<void, decltype(&CloseHandle)> const release(CreateEventW(nullptr, TRUE, FALSE, nullptr), CloseHandle);
-    REQUIRE((started && release));
-
-    std::atomic<bool> finished = false;
-    std::jthread worker([&] {
-        SetEvent(started.get());
-        WaitForSingleObject(release.get(), 10000);
-        finished = true;
-    });
-    bool const startedInTime = WaitForSingleObject(started.get(), 5000) == WAIT_OBJECT_0;
-    bool const loaded = FileLoad(L"", static_cast<FileLoadFlags>(FLF_New | FLF_DontSave), 0, 0);
-    ULONGLONG const next = GetDocumentIdentity();
-    auto const whileBlocked = queue.Request(DocumentSaveKind::Automatic, next);
-    bool const cannotStart = !queue.StartNext();
-    bool const stillBlocked = !finished;
-    SetEvent(release.get());
-    worker.join();
-
-    REQUIRE(startedInTime);
-    REQUIRE(loaded);
-    CHECK(next != previous);
-    CHECK(stillBlocked);
-    CHECK(whileBlocked == DocumentSaveRequest::Busy);
-    CHECK(cannotStart);
-    REQUIRE(queue.Finish(*ticket, true));
-    CHECK(queue.Request(DocumentSaveKind::Automatic, next) == DocumentSaveRequest::Queued);
 }
 
 TEST_CASE("The default directory command takes the current file's directory", "[notepad3][filecommands]")

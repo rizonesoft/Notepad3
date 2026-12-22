@@ -65,6 +65,7 @@
 #include "Notepad3Internal.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
+#include "FileJob.h"
 #include "StyleLexers/EditLexer.h"
 
 
@@ -444,10 +445,15 @@ static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM lParam);
 static LRESULT HandleFileWatchCheck(WPARAM wParam, LPARAM lParam);
 static LRESULT HandleIniAccessChecked(WPARAM wParam, LPARAM lParam);
 static bool CanSaveIniAutomatically();
+static void WaitForIniAccessCheck();
 static void InvalidateIniAccess();
 static void StopIniAccess();
 static bool SaveAutomaticSettings();
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline);
+static void StartBackgroundSave();
+static bool FinishBackgroundSave(bool shutdown);
+static void DropBackgroundSave();
+static bool IsBackgroundSavePending();
 struct TOPMOST_WND_T {
     LPCWSTR pszAppID;
     HWND    hwnd;
@@ -472,122 +478,6 @@ static bool IsEventSignaled() {
 static bool NotifyDocChanged()
 {
     return ((SciCall_GetModEventMask() & EVM_Default) == EVM_Default);
-}
-
-ULONGLONG GetDocumentIdentity()
-{
-    if (!Globals.documentIdentity) { ++Globals.documentIdentity; }
-    return Globals.documentIdentity;
-}
-
-static void AdvanceDocumentIdentity()
-{
-    if (++Globals.documentIdentity == 0) { ++Globals.documentIdentity; }
-}
-
-DocumentTextRevision CaptureDocumentTextRevision()
-{
-    return { Globals.hwndEdit, SciCall_GetDocPointer(), GetDocumentIdentity(), Globals.documentRevision, NotifyDocChanged() };
-}
-
-bool IsDocumentTextRevisionCurrent(const DocumentTextRevision& revision)
-{
-    return revision.observable && revision.edit && revision.document && revision.edit == Globals.hwndEdit &&
-        revision.document == SciCall_GetDocPointer() && NotifyDocChanged() &&
-        revision.edit == Globals.hwndEdit && revision.identity == GetDocumentIdentity() &&
-        revision.revision == Globals.documentRevision;
-}
-
-DocumentSavePolicy CaptureDocumentSavePolicy()
-{
-    int const eolMode = SciCall_GetEOLMode();
-    cpi_enc_t const encoding = Encoding_GetCurrent();
-    return { encoding, Encoding_GetCodePage(encoding), eolMode, Settings.FixLineEndings, Settings.FixTrailingBlanks,
-             Settings2.AtomicFileSave, Flags.bPreserveFileModTime, IsEncryptionRequired() };
-}
-
-static bool MatchesDocumentSavePolicy(const DocumentSavePolicy& policy, int eolMode)
-{
-    cpi_enc_t const encoding = Encoding_GetCurrent();
-    return policy.encoding == encoding && policy.codePage == Encoding_GetCodePage(encoding) &&
-        policy.eolMode == eolMode && policy.fixLineEndings == Settings.FixLineEndings && policy.fixTrailingBlanks == Settings.FixTrailingBlanks &&
-        policy.atomicSave == Settings2.AtomicFileSave && policy.preserveTimeStamp == Flags.bPreserveFileModTime &&
-        policy.encryptionRequired == IsEncryptionRequired();
-}
-
-bool IsDocumentSavePolicyCurrent(const DocumentSavePolicy& policy)
-{
-    return MatchesDocumentSavePolicy(policy, SciCall_GetEOLMode());
-}
-
-enum class SaveInputsValidation { Current, Stale, ScintillaFailure };
-
-static SaveInputsValidation ValidateDocumentSaveInputs(const DocumentTextRevision& revision, const DocumentSavePolicy& policy)
-{
-    if (!revision.observable || !revision.edit || !revision.document || revision.edit != Globals.hwndEdit) {
-        return SaveInputsValidation::Stale;
-    }
-    // Scintilla calls can reenter; compare mutable UI state only after the last call.
-    sptr_t const document = SciCall_GetDocPointer();
-    int const eventMask = SciCall_GetModEventMask();
-    int status = SC_STATUS_OK;
-    int const eolMode = Sci_GetEOLModeWithStatus(&status);
-    if (status > SC_STATUS_OK && status < SC_STATUS_WARN_START) { return SaveInputsValidation::ScintillaFailure; }
-    bool const current = revision.document == document && (eventMask & EVM_Default) == EVM_Default &&
-        revision.edit == Globals.hwndEdit && revision.identity == GetDocumentIdentity() &&
-        revision.revision == Globals.documentRevision && MatchesDocumentSavePolicy(policy, eolMode);
-    return current ? SaveInputsValidation::Current : SaveInputsValidation::Stale;
-}
-
-bool IsDocumentSaveInputsCurrent(const DocumentTextRevision& revision, const DocumentSavePolicy& policy)
-{
-    return ValidateDocumentSaveInputs(revision, policy) == SaveInputsValidation::Current;
-}
-
-bool IsDocumentSaveSnapshotInputsCurrent(const DocumentSaveSnapshot& snapshot)
-{
-    return snapshot.bytes && IsDocumentSaveInputsCurrent(snapshot.revision, snapshot.policy) &&
-        snapshot.currentPath == Paths.CurrentFile;
-}
-
-DocumentSnapshotResult CaptureDocumentSaveSnapshot(DocumentSaveSnapshot& snapshot)
-{
-    if (Sci_IsStatusFailure()) { return DocumentSnapshotResult::ScintillaFailure; }
-    DocumentSaveSnapshot captured;
-    captured.currentPath = Paths.CurrentFile;
-    captured.revision = CaptureDocumentTextRevision();
-    captured.policy = CaptureDocumentSavePolicy();
-    if (captured.revision.edit && captured.revision.edit == Globals.hwndEdit && Sci_IsStatusFailure()) {
-        return DocumentSnapshotResult::ScintillaFailure;
-    }
-    SaveInputsValidation validation = ValidateDocumentSaveInputs(captured.revision, captured.policy);
-    if (validation == SaveInputsValidation::ScintillaFailure) { return DocumentSnapshotResult::ScintillaFailure; }
-    if (validation != SaveInputsValidation::Current || captured.currentPath != Paths.CurrentFile) { return DocumentSnapshotResult::Stale; }
-
-    DocPos const length = SciCall_GetTextLength();
-    if (Sci_IsStatusFailure()) { return DocumentSnapshotResult::ScintillaFailure; }
-    if (length < 0 || static_cast<DocPosU>(length) >= SIZE_MAX) { return DocumentSnapshotResult::InvalidLength; }
-    captured.length = static_cast<size_t>(length);
-    HANDLE const heap = Globals.hndlProcessHeap;
-    captured.bytes = decltype(captured.bytes)(static_cast<char*>(AllocMem(captured.length + 1, 0)),
-                                               DocumentSaveSnapshot::HeapDeleter{ heap });
-    if (!captured.bytes) { return DocumentSnapshotResult::NoMemory; }
-    DocPos const copied = SciCall_GetText(length, captured.bytes.get());
-    if (Sci_IsStatusFailure()) { return DocumentSnapshotResult::ScintillaFailure; }
-    if (copied != length) { return DocumentSnapshotResult::Stale; }
-    validation = ValidateDocumentSaveInputs(captured.revision, captured.policy);
-    if (validation == SaveInputsValidation::ScintillaFailure) { return DocumentSnapshotResult::ScintillaFailure; }
-    if (validation != SaveInputsValidation::Current || captured.currentPath != Paths.CurrentFile) { return DocumentSnapshotResult::Stale; }
-    int status = SC_STATUS_OK;
-    int const eolMode = Sci_GetEOLModeWithStatus(&status);
-    if (status > SC_STATUS_OK && status < SC_STATUS_WARN_START) { return DocumentSnapshotResult::ScintillaFailure; }
-    if (captured.revision.edit != Globals.hwndEdit || captured.revision.identity != GetDocumentIdentity() ||
-        captured.revision.revision != Globals.documentRevision || !MatchesDocumentSavePolicy(captured.policy, eolMode) ||
-        captured.currentPath != Paths.CurrentFile) {
-        return DocumentSnapshotResult::Stale;
-    }
-    snapshot = std::move(captured);
-    return DocumentSnapshotResult::Captured;
 }
 
 int DisableDocChangeNotification()
@@ -796,11 +686,6 @@ static inline void RepostStaleFileWatchChange() {
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
-static inline bool SameFileWatchState(const WIN32_FILE_ATTRIBUTE_DATA& a, const WIN32_FILE_ATTRIBUTE_DATA& b) {
-    return a.nFileSizeLow == b.nFileSizeLow && a.nFileSizeHigh == b.nFileSizeHigh &&
-        CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) == 0;
-}
-
 static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
     if (!path || !*path) { return; }
     for (;;) {
@@ -879,6 +764,23 @@ static inline void SetFileObservationDataLocked(bool resetFlags, const WIN32_FIL
     if (s_fileWatch.run) {
         SetEvent(s_fileWatch.run->baselineChanged);
     }
+}
+
+// The file differs from the last known state and the user has not seen that yet.
+static inline bool IsUnseenFileChange(const WIN32_FILE_ATTRIBUTE_DATA& current) {
+    if (!IsExistingFile(current.dwFileAttributes) || IsKeptFileChange()) { return false; }
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    bool const differs = s_fileWatch.hasBaseline && !SameFileWatchState(s_fileWatch.baseline, current);
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return differs;
+}
+
+static inline std::optional<WIN32_FILE_ATTRIBUTE_DATA> GetFileWatchBaseline() {
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    std::optional<WIN32_FILE_ATTRIBUTE_DATA> const baseline =
+        s_fileWatch.hasBaseline ? std::optional(s_fileWatch.baseline) : std::nullopt;
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return baseline;
 }
 
 static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
@@ -2745,14 +2647,19 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_CLOSE:
+        if (IsWaitingForFileJob()) {
+            break;
+        }
         SetEvent(s_hEventAppIsClosing);
         InstallFileWatching(false);
         if (IsIconic(hwnd)) {
             ShowWindowAsync(hwnd, SW_RESTORE);
         }
-        if (FileSave(FSF_Ask)) {
+        if (FileSave(FSF_Ask) &&
+            ((WaitForFileJob() && !IsFileJobRunning()) || IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE)))) {
             bool const expectsSettings = !Paths.IniFile.empty() && !Flags.bSettingsFileSoftLocked &&
                 !Flags.bDoRelaunchElevated && !IsLoadOnlyIniFile();
+            if (expectsSettings) { WaitForIniAccessCheck(); }
             if (!expectsSettings || CanSaveIniAutomatically() ||
                 IsYesOkay(InfoBoxLng(MB_OKCANCEL | MB_ICONWARNING, nullptr, IDS_MUI_INI_UNAVAILABLE_CLOSE))) {
                 DestroyWindow(Globals.hwndMain);
@@ -12976,7 +12883,6 @@ static LRESULT HandleIniAccessChecked(WPARAM wParam, LPARAM lParam)
 {
     if (static_cast<ULONG>(wParam) != s_iniAccessInFlightSerial) { return 0; }
     s_iniAccessWorker = false;
-    if (IsAppClosing()) { return 0; }
     if (static_cast<ULONG>(wParam) == s_iniAccess.serial && IniAccessMatches() &&
         s_iniAccess.status == IniAccessStatus::Pending) {
         s_iniAccess.status = lParam ? IniAccessStatus::Writable : IniAccessStatus::Unavailable;
@@ -12986,6 +12892,21 @@ static LRESULT HandleIniAccessChecked(WPARAM wParam, LPARAM lParam)
         UpdateSaveSettingsCmds();
     }
     return 0;
+}
+
+// A save starts a check: closing right after it must not take the pending result for an unavailable file.
+static void WaitForIniAccessCheck()
+{
+    constexpr ULONGLONG timeout = 1000;
+    ULONGLONG const start = GetTickCount64();
+    while (s_iniAccess.status == IniAccessStatus::Pending && GetTickCount64() - start < timeout) {
+        MSG msg;
+        if (PeekMessage(&msg, Globals.hwndMain, WM_INIACCESSCHECKED, WM_INIACCESSCHECKED, PM_REMOVE | PM_QS_POSTMESSAGE)) {
+            HandleIniAccessChecked(msg.wParam, msg.lParam);
+        } else {
+            Sleep(10);
+        }
+    }
 }
 
 
@@ -13206,10 +13127,16 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     fioStatus.iEOLMode = Settings.DefaultEOLMode;
     fioStatus.iEncoding = Settings.DefaultEncoding;
 
+    if (IsWaitingForFileJob()) {
+        return false;
+    }
     if (!(fLoadFlags & FLF_DontSave)) {
         if (!FileSave(FSF_Ask)) {
             return false;
         }
+    }
+    if (bReloadFile && !FinishBackgroundSave(false)) {
+        return false;
     }
 
     EditBookmarkResetNavigation();
@@ -13220,7 +13147,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
 
     if (fLoadFlags & FLF_New) {
 
-        AdvanceDocumentIdentity();
+        DropBackgroundSave();
         if (FocusedView.HideNonMatchedLines) {
             EditToggleView(Globals.hwndEdit);
         }
@@ -13343,8 +13270,8 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             Globals.dwLastError = GetLastError();
             fSuccess = IS_VALID_HANDLE(hFile);
             if (fSuccess) {
-                AdvanceDocumentIdentity();
-                fioStatus.hasLoadedFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.loadedFileSnapshot.ftLastWriteTime);
+                DropBackgroundSave();
+                fioStatus.hasFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.fileSnapshot.ftLastWriteTime);
                 FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init/reset
                 Flags.bDocViewOnlyFromFileAttr = false; // created writable: FileIO's query does not run for it
                 EditSetNewText(Globals.hwndEdit, "", 0, false, false);
@@ -13379,7 +13306,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             fioStatus.iEncoding = Encoding_GetCurrent();
         }
 
-        AdvanceDocumentIdentity();
+        DropBackgroundSave();
         fSuccess = FileIO(true, openPath.c_str(), &fioStatus, fLoadFlags, FSF_None, !(bReloadFile || s_IsThisAnElevatedRelaunch));
     }
 
@@ -13514,7 +13441,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             SciCall_SetUseTabs(!Globals.fvCurFile.bTabsAsSpaces);
         }
 
-        InstallFileWatchingImpl(true, true, fioStatus.hasLoadedFileSnapshot ? &fioStatus.loadedFileSnapshot : nullptr);
+        InstallFileWatchingImpl(true, true, fioStatus.hasFileSnapshot ? &fioStatus.fileSnapshot : nullptr);
     }
     else {
         _HandleFailedLoad(fioStatus, openPath.c_str());
@@ -13623,6 +13550,10 @@ static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot)
 
 bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
 {
+    if (IsWaitingForFileJob() || !FinishBackgroundSave(false)) {
+        Globals.dwLastError = ERROR_BUSY;
+        return false;
+    }
     SaveAutomaticSettings();
 
     Flags.bDoRelaunchElevated = true;
@@ -13806,11 +13737,11 @@ void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
     }
 }
 
-static void _FinishSave(const FileSaveFlags fSaveFlags)
+static void _FinishSave(const FileSaveFlags fSaveFlags, const EditFileIOStatus& status)
 {
     bool const bSaveCopy = (fSaveFlags & FSF_SaveCopy) != 0;
     if (!bSaveCopy) {
-        ResetFileObservationData(true);
+        SetFileObservationData(true, status.hasFileSnapshot ? &status.fileSnapshot : nullptr);
     }
     if (bSaveCopy || Flags.bDoRelaunchElevated) {
         _MRU_UpdateSession();
@@ -13838,8 +13769,38 @@ static void _ReportAutoSaveFailure(bool bNoReport)
     }
 }
 
+// The state of a file to save, read by a job unless Windows shuts down or suspends.
+static DWORD _QuerySaveTarget(LPCWSTR path, bool shutdown, WIN32_FILE_ATTRIBUTE_DATA* attributes)
+{
+    if (shutdown) {
+        return Path_QueryAttributesPath(path, attributes);
+    }
+    struct Query {
+        std::wstring path;
+        DWORD error = ERROR_SUCCESS;
+        WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    };
+    auto const query = std::make_shared<Query>();
+    query->path = path;
+    if (!RunFileJob(path, [query](const std::atomic<bool>&) { query->error = Path_QueryAttributesPath(query->path.c_str(), &query->attributes); })) {
+        return ERROR_OPERATION_ABORTED;
+    }
+    *attributes = query->attributes;
+    return query->error;
+}
+
 bool FileSave(FileSaveFlags fSaveFlags)
 {
+    if (IsWaitingForFileJob()) {
+        return false;
+    }
+    bool const bShutDown = (fSaveFlags & FSF_ShutDown) != 0;
+    // After a cancel the user can still discard the document or save it to another drive.
+    if (!FinishBackgroundSave(bShutDown) && bShutDown) {
+        Globals.dwLastError = ERROR_BUSY;
+        return false;
+    }
+
     bool fSuccess = false;
     bool bWatchStopped = false;
     FileSaveFlags const passedFlags = fSaveFlags & (FSF_AutoSave | FSF_ShutDown); // reach EditSaveFile on every path
@@ -13914,21 +13875,34 @@ bool FileSave(FileSaveFlags fSaveFlags)
         }
     }
 
-    // Read only...
+    // Read only, or changed by another program...
+    DWORD queried = ERROR_SUCCESS;
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveCopy) && !Paths.CurrentFile.empty()) {
-        if (IsFileReadOnly()) {
+        WIN32_FILE_ATTRIBUTE_DATA target = {};
+        queried = _QuerySaveTarget(Paths.CurrentFile.c_str(), bShutDown, &target);
+        bool const bReadOnly = (queried == ERROR_SUCCESS) && IsReadOnly(target.dwFileAttributes);
+        bool const bChanged = (queried == ERROR_SUCCESS) && IsUnseenFileChange(target);
+        if (queried == ERROR_SUCCESS) {
+            SetKnownFileReadOnly(bReadOnly);
+        }
+        if (bReadOnly) {
             UpdateToolbar();
-            if (bAutoSave) {
-                Globals.dwLastError = ERROR_FILE_READ_ONLY;
-                _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
-                return false;
-            }
+        }
+        if (bAutoSave && (bReadOnly || bChanged)) {
+            Globals.dwLastError = bReadOnly ? ERROR_FILE_READ_ONLY : ERROR_FILE_INVALID;
+            _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
+            return false;
+        }
+        if (bReadOnly) {
             INT_PTR const answer = InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_READONLY_SAVE, Paths.CurrentFile.c_str());
             if (IsYesOkay(answer)) {
                 fSaveFlags |= FSF_SaveAs;
             } else {
                 return false;
             }
+        } else if (bChanged && !IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_SAVE_CHANGED_FILE,
+                                                     Paths.CurrentFile.c_str()))) {
+            return false;
         }
     }
 
@@ -13965,8 +13939,8 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     // normalize for consistency with FileLoad (resolve long names, real path); best-effort
                     Path_NormalizeText(filePath, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
                     Paths.CurrentFile = filePath;
-                    ++Globals.documentRevision;
-                    if (_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr) == ERROR_SUCCESS) {
+                    if (fioStatus.hasFileSnapshot) {
+                        Flags.bDocViewOnlyFromFileAttr = IsReadOnly(fioStatus.fileSnapshot.dwFileAttributes);
                         SetKnownFileReadOnly(Flags.bDocViewOnlyFromFileAttr);
                     }
                     UpdateDocumentReadOnlyState();
@@ -13985,6 +13959,8 @@ bool FileSave(FileSaveFlags fSaveFlags)
             return false;
         }
 
+    } else if (queried != ERROR_SUCCESS) {
+        Globals.dwLastError = queried; // a file whose state is unknown is not overwritten
     } else {
         InstallFileWatching(false); // terminate
         bWatchStopped = true;
@@ -13993,7 +13969,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     if (fSuccess) {
 
-        _FinishSave(fSaveFlags);
+        _FinishSave(fSaveFlags, fioStatus);
 
         // if current file is settings/config file: ask to start
         if (Flags.bSettingsFileSoftLocked && !IsAppClosing() && !bAutoSave) {
@@ -14045,7 +14021,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     InstallFileWatching(false);
                     fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession | passedFlags, true);
                     if (fSuccess) {
-                        _FinishSave(fSaveFlags);
+                        _FinishSave(fSaveFlags, fioStatus);
                     } else {
                         InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
                     }
@@ -14067,6 +14043,12 @@ bool FileSave(FileSaveFlags fSaveFlags)
     }
     else if (bWatchStopped && !Flags.bDoRelaunchElevated) {
         InstallFileWatching(true); // a failed save keeps the current file
+    }
+    if (fSuccess && fioStatus.bEditedDuringSave) {
+        AutoSaveStart(false);
+        if (fSaveFlags & FSF_Ask) {
+            fSuccess = false; // the caller discards or replaces the document
+        }
     }
 
     UpdateToolbar();
@@ -15043,6 +15025,10 @@ static bool ResetFileWatchFromObservation(WPARAM wParam, LPARAM lParam, bool res
 LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 {
     if (!IsWindow(hwnd) || IsAppClosing()) { return TRUE; }
+    if (IsWaitingForFileJob()) {
+        RearmFileWatchNotification();
+        return TRUE;
+    }
     if (IsStaleFileWatchMessage(wParam, lParam)) {
         RepostStaleFileWatchChange();
         return TRUE;
@@ -15508,7 +15494,8 @@ static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_F
     }
 
     if (resetFlags) { SetFileObservationData(true, install ? baseline : nullptr); }
-    if (!install || Flags.bSettingsFileSoftLocked) {
+    // A background save's write is not an external change; its end installs the watch.
+    if (!install || Flags.bSettingsFileSoftLocked || IsBackgroundSavePending()) {
         UpdateToolbar();
         return;
     }
@@ -15619,6 +15606,124 @@ void AutoSaveStop()
 
 //=============================================================================
 //
+//  Background save: the periodic automatic save writes on a worker while the user edits.
+//
+struct BackgroundSave {
+    std::shared_ptr<FileCommit> commit;
+    ULONGLONG revision = 0;
+};
+static BackgroundSave s_backgroundSave;
+
+static bool IsBackgroundSavePending()
+{
+    return s_backgroundSave.commit && s_backgroundSave.commit->path == Paths.CurrentFile;
+}
+
+static void DropBackgroundSave()
+{
+    s_backgroundSave = {};
+    KillTimer(Globals.hwndMain, ID_BACKGROUNDSAVETIMER);
+}
+
+static void CompleteBackgroundSave(bool report)
+{
+    BackgroundSave const save = s_backgroundSave;
+    bool const current = IsBackgroundSavePending();
+    DropBackgroundSave();
+    if (!current) {
+        return; // Save As replaced the current file
+    }
+    FileCommit const& commit = *save.commit;
+    if (commit.succeeded) {
+        s_bAutoSaveFailureReported = false;
+        SetFileObservationData(true, commit.state ? &*commit.state : nullptr);
+        SetKnownFileReadOnly(commit.state && IsReadOnly(commit.state->dwFileAttributes));
+        if (save.revision == Globals.documentRevision) {
+            SetSaveDone();
+            AutoSaveStop();
+        }
+        _MRU_UpdateSession();
+        InstallFileWatching(true);
+        return;
+    }
+    Globals.dwLastError = commit.error;
+    if (commit.error == ERROR_FILE_READ_ONLY) {
+        SetKnownFileReadOnly(true);
+    }
+    InstallFileWatching(true);
+    // These modes tell the user about the change themselves.
+    bool const watched = commit.changed && (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX ||
+                                            FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_AUTORELOAD);
+    _ReportAutoSaveFailure(!report || watched);
+}
+
+static void CALLBACK BackgroundSaveTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    if (s_backgroundSave.commit && s_backgroundSave.commit->done && !IsWaitingForFileJob()) {
+        CompleteBackgroundSave(true);
+    }
+}
+
+// False if the save has not ended: the user gave it up, or it outlasts the time at shutdown.
+static bool FinishBackgroundSave(bool shutdown)
+{
+    constexpr DWORD shutdownTimeout = 2000;
+    if (!s_backgroundSave.commit) {
+        return true;
+    }
+    if (!s_backgroundSave.commit->done) {
+        (void)(shutdown ? WaitForFileJob(shutdownTimeout) : WaitForFileJob());
+    }
+    if (!s_backgroundSave.commit->done) {
+        return !IsBackgroundSavePending();
+    }
+    CompleteBackgroundSave(false);
+    return true;
+}
+
+static void StartBackgroundSave()
+{
+    if (IsWaitingForFileJob() || s_backgroundSave.commit) {
+        return;
+    }
+    if (Paths.CurrentFile.empty()) {
+        AutoSaveStop(); // an untitled document waits for the user to name it
+        return;
+    }
+    if (!CanStartFileJob(Paths.CurrentFile.c_str())) {
+        return;
+    }
+    EditFileIOStatus status = INIT_FILEIO_STATUS;
+    status.iEncoding = Encoding_GetCurrent();
+    status.iEOLMode = SciCall_GetEOLMode();
+    auto const commit = std::make_shared<FileCommit>();
+    if (!EditPrepareSave(Globals.hwndEdit, Paths.CurrentFile.c_str(), &status, FSF_AutoSave, Flags.bPreserveFileModTime, *commit)) {
+        if (!status.bCancelDataLoss) {
+            _ReportAutoSaveFailure(false);
+        }
+        return;
+    }
+    if (!commit->OwnsData()) {
+        FileSave(FSF_AutoSave); // no memory for a copy: write while the editor waits
+        return;
+    }
+    commit->automatic = true;
+    commit->expected = GetFileWatchBaseline();
+    InstallFileWatching(false);
+    bool const started = StartFileJob(commit->path.c_str(), [commit](const std::atomic<bool>& canceled) {
+        CommitFile(*commit, canceled);
+        commit->done = true;
+    });
+    if (!started) {
+        InstallFileWatching(true);
+        return;
+    }
+    s_backgroundSave = { commit, Globals.documentRevision };
+    SetTimer(Globals.hwndMain, ID_BACKGROUNDSAVETIMER, 100, BackgroundSaveTimerProc);
+}
+
+//=============================================================================
+//
 //  AutoSaveDoWork()
 //
 void AutoSaveDoWork(FileSaveFlags fSaveFlags)
@@ -15626,7 +15731,11 @@ void AutoSaveDoWork(FileSaveFlags fSaveFlags)
 	if (!IsSaveNeeded()) {
         return;
     }
-    FileSave(fSaveFlags | FSF_AutoSave);
+    if (fSaveFlags & FSF_ShutDown) {
+        FileSave(fSaveFlags | FSF_AutoSave);
+    } else {
+        StartBackgroundSave();
+    }
 }
 
 //=============================================================================

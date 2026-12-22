@@ -63,6 +63,8 @@ add_library(uchardet OBJECT ${uchardet_sources})
 np3_options(uchardet /EHa)
 add_library(np3_edit OBJECT ${root}/src/Edit.cpp)
 np3_options(np3_edit /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/edit/EditFaults.h)
+add_library(np3_filejob OBJECT ${root}/src/FileJob.cpp)
+np3_options(np3_filejob /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/filejob/FileJobFaults.h)
 add_library(np3_findreplace OBJECT ${root}/src/FindReplace.cpp)
 np3_options(np3_findreplace /EHa FORCED_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/findreplace/FindReplaceFaults.h)
 add_library(np3_dialogs OBJECT ${root}/src/Dialogs.cpp)
@@ -86,7 +88,7 @@ set_source_files_properties(${root}/src/tinyexprcpp/tinyexpr.cpp PROPERTIES COMP
 file(GLOB notepad3_sources CONFIGURE_DEPENDS
     fakes/*.cpp helpers/*.cpp dialogs/*.cpp dialogs/*.rc dlapi/*.cpp
     encoding/*.cpp editlexer/*.cpp inifile/*.cpp muilanguage/*.cpp muilanguage/*.rc
-    edit/*.cpp findreplace/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
+    edit/*.cpp filejob/*.cpp findreplace/*.cpp resample/*.cpp simpleini/*.cpp styles/*.cpp styles/StylesStrings.rc tinyexpr/*.cpp uchardet/*.cpp)
 # The product's dialog templates, which the dialog tests open hidden.
 add_executable(notepad3_tests ${notepad3_sources} ${root}/language/np3_en_us/dialogs_en_us.rc)
 np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
@@ -94,7 +96,7 @@ np3_options(notepad3_tests /EHsc INCLUDES ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 file(GLOB dlapi_sources CONFIGURE_DEPENDS dlapi/*.cpp dialogs/DialogsFakes.cpp)
 set_source_files_properties(${dlapi_sources} PROPERTIES COMPILE_DEFINITIONS STRICT_TYPED_ITEMIDS)
 target_link_libraries(notepad3_tests PRIVATE
-    np3_helpers np3_dialogs np3_dlapi np3_muilanguage np3_inifile np3_edit np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
+    np3_helpers np3_dialogs np3_dlapi np3_muilanguage np3_inifile np3_edit np3_filejob np3_findreplace np3_styles np3_lexers np3_uchardet_adapter uchardet np3_shared np3_product)
 # A resource-only language DLL for the styles suite, beside the executable.
 add_library(styles_long_filter MODULE styles/LongFilter.rc)
 set_target_properties(styles_long_filter PROPERTIES LINKER_LANGUAGE CXX)
@@ -150,7 +152,7 @@ np3_test_executable(minipath_tests LIBRARIES
 # notepad3_app_tests: Notepad3.cpp with the product sources it calls, all real; it defines the product globals.
 file(GLOB app_product_sources CONFIGURE_DEPENDS ${root}/src/crypto/crypto.cpp ${root}/src/crypto/rijndael-alg-fst.c
     ${root}/src/crypto/rijndael-api-fst.c ${root}/src/crypto/sha-256.c ${root}/src/Config/*.cpp
-    ${root}/src/Dialogs.cpp ${root}/src/Dlapi.cpp ${root}/src/Edit.cpp ${root}/src/EditRTF.cpp ${root}/src/FindReplace.cpp
+    ${root}/src/Dialogs.cpp ${root}/src/Dlapi.cpp ${root}/src/Edit.cpp ${root}/src/EditRTF.cpp ${root}/src/FileJob.cpp ${root}/src/FindReplace.cpp
     ${root}/src/Encoding.cpp ${root}/src/uchardet/UchardetAdapter.cpp ${root}/src/uchardet/EncodingDetection.cpp
     ${root}/src/Helpers.cpp ${root}/src/MuiLanguage.cpp ${root}/src/PathLib.cpp ${root}/src/Print.cpp ${root}/src/Styles.cpp)
 add_library(app_product OBJECT ${app_product_sources})

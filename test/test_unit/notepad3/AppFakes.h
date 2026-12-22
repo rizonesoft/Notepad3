@@ -4,6 +4,7 @@
 #include "Fakes.h"
 #include <shellapi.h>
 #include <process.h>
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -54,6 +55,13 @@ struct AppFakes {
     std::vector<Save> saves;
     DWORD saveError = ERROR_SUCCESS;
     std::function<void(Save const&)> onSave;
+    // A started file job is held until a wait or RunHeldFileJob runs it; with fileJobStuck a wait gives it up. A job that
+    // is run and waited for in one call runs at once. waitingForFileJob: a wait's dialog dispatches messages.
+    std::function<void(const std::atomic<bool>&)> heldFileJob;
+    bool fileJobStuck = false;
+    bool waitingForFileJob = false;
+    // EditSaveFile reports an edit during the write.
+    bool editedDuringSave = false;
     int encryptionResets = 0;
     bool loadOnlyIni = false;
     bool iniWritable = false;
@@ -174,6 +182,8 @@ struct AppFakes {
 };
 
 extern AppFakes app;
+
+void RunHeldFileJob();
 
 // A new directory in the temporary folder, removed with its files: a GUID names it, because a crashed run leaves its
 // directory and process IDs are reused.

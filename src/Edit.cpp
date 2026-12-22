@@ -17,6 +17,8 @@
 #include "TargetVersion.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 #include <algorithm>
+#include <atomic>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -37,6 +39,7 @@
 #include "Styles.h"
 #include "Dialogs.h"
 #include "crypto/crypto.h"
+#include "FileJob.h"
 #include "Encoding.h"
 #include "FindReplace.h"
 #include "MuiLanguage.h"
@@ -1116,7 +1119,7 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
     // calculate buffer size and limits
 
     LARGE_INTEGER liFileSize = {};
-    bool const hasWriteTime = GetFileTime(hFile, nullptr, nullptr, &status->loadedFileSnapshot.ftLastWriteTime);
+    bool const hasWriteTime = GetFileTime(hFile, nullptr, nullptr, &status->fileSnapshot.ftLastWriteTime);
     bool const okay = GetFileSizeEx(hFile, &liFileSize);
     ///DWORD const fileSizeMB = (DWORD)liFileSize.HighPart * (DWORD_MAX >> 20) + (liFileSize.LowPart >> 20);
 
@@ -1210,9 +1213,9 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
     Globals.dwLastError = GetLastError();
 
     CloseHandle(hFile);
-    status->loadedFileSnapshot.nFileSizeHigh = static_cast<DWORD>(liFileSize.HighPart);
-    status->loadedFileSnapshot.nFileSizeLow = liFileSize.LowPart;
-    status->hasLoadedFileSnapshot = hasWriteTime;
+    status->fileSnapshot.nFileSizeHigh = static_cast<DWORD>(liFileSize.HighPart);
+    status->fileSnapshot.nFileSizeLow = liFileSize.LowPart;
+    status->hasFileSnapshot = hasWriteTime;
 
     bReadSuccess = ((readFlag & DECRYPT_FATAL_ERROR) || (readFlag & DECRYPT_FREAD_FAILED)) ? false : true;
 
@@ -1516,7 +1519,7 @@ bool EditLoadFile(
     status->bUTF8WithNul = false;
     status->bUnknownExt = false;
     status->bEncryptedRaw = false;
-    status->hasLoadedFileSnapshot = false;
+    status->hasFileSnapshot = false;
     status->bOutOfMemory = false;
     status->bTextDiscarded = false;
     status->bSizeReported = false;
@@ -1552,12 +1555,6 @@ bool EditLoadFile(
 //
 //  EditSaveFile()
 //
-bool _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile)
-{
-    std::wstring const directory(Path_DirectoryViewText(file));
-    return !directory.empty() && GetTempFileNameW(directory.c_str(), L"NP3", 0, tempFile);
-}
-
 void EditPrepareFileSave(HWND hwnd, FileSaveFlags fSaveFlags)
 {
     if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
@@ -1602,10 +1599,129 @@ size_t EditEncodeSaveCodePage(const WCHAR* data, size_t length, UINT codePage, D
                                                      output, capacity, nullptr, output ? usedDefault : nullptr));
 }
 
+// Copies the document's bytes, or leaves the commit reading the editor's memory.
+static void _TakeSaveText(FileCommit& commit, const char* text, size_t length)
+{
+    commit.size = length;
+    commit.buffer.reset(static_cast<char*>(AllocMem(length + 1, 0)));
+    if (commit.buffer) { memcpy(commit.buffer.get(), text, length); }
+    commit.data = commit.buffer ? commit.buffer.get() : text;
+}
+
+// Encodes the document and encrypts it if required.
+static DWORD _EncodeSaveData(const char* text, DocPos length, EditFileIOStatus* const status, FileCommit& commit)
+{
+    if (length >= DWORD_MAX) { return ERROR_FILE_TOO_LARGE; }
+    if (length <= 0) { return ERROR_SUCCESS; }
+
+    auto const textSize = static_cast<size_t>(length);
+    bool encrypt = IsEncryptionRequired();
+    HeapMemPtr<char[]> encoded;
+    size_t encodedSize = 0;
+
+    if (Encoding_MaybeUTF8(status->iEncoding)) {
+        const char* const bom = Encoding_IsUTF8_SIGN(status->iEncoding) ? "\xEF\xBB\xBF" : "";
+        size_t const bomSize = strlen(bom);
+        encrypt = encrypt && (length < (static_cast<DocPos>(INT32_MAX) - 1 - static_cast<DocPos>(bomSize)));
+        if (!encrypt) {
+            commit.bom = bom;
+        } else {
+            encoded.reset(static_cast<char*>(AllocMem(bomSize + textSize + 1, HEAP_ZERO_MEMORY)));
+            if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+            memcpy(encoded.get(), bom, bomSize);
+            memcpy(encoded.get() + bomSize, text, textSize);
+            encodedSize = bomSize + textSize;
+        }
+    }
+    else if (Encoding_IsUNICODE(status->iEncoding)) { // UTF-16LE/BE_(BOM)
+        bool const bom = Encoding_IsUNICODE_BOM(status->iEncoding);
+        encoded.reset(static_cast<char*>(AllocMem((textSize + 1 + (bom ? 1 : 0)) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+        encodedSize = EditEncodeSaveUtf16(text, length, reinterpret_cast<LPWSTR>(encoded.get()), SizeOfMem(encoded.get()) / sizeof(WCHAR),
+                                          bom, Encoding_IsUNICODE_REVERSE(status->iEncoding));
+        if (encodedSize == 0) { return GetLastError(); }
+    }
+    else if (Encoding_IsEXTERNAL_8BIT(status->iEncoding)) {
+        UINT const codePage = Encoding_GetCodePage(status->iEncoding);
+        bool const isUTF_7_or_8 = ((codePage == CPI_UTF7) || (codePage == CPI_UTF8));
+
+        HeapMemPtr<WCHAR[]> wide(static_cast<LPWSTR>(AllocMem((textSize + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
+        if (!wide) { return ERROR_NOT_ENOUGH_MEMORY; }
+        auto const wideLength = static_cast<size_t>(MultiByteToWideCharEx(Encoding_SciCP, 0, text, length,
+                                                                          wide.get(), (SizeOfMem(wide.get()) / sizeof(WCHAR))));
+        // dry conversion run
+        DWORD const flags = Encoding_GetWCMBFlagsByCodePage(codePage);
+        size_t const needed = std::max<size_t>(EditEncodeSaveCodePage(wide.get(), wideLength, codePage, flags, nullptr, 0, nullptr), wideLength);
+        encoded.reset(static_cast<char*>(AllocMem(needed + 1, HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+
+        BOOL dataLoss = FALSE;
+        BOOL* const usedDefault = (Encoding_IsMBCS(status->iEncoding) || isUTF_7_or_8) ? nullptr : &dataLoss;
+        encodedSize = EditEncodeSaveCodePage(wide.get(), wideLength, codePage, flags, encoded.get(), SizeOfMem(encoded.get()), usedDefault);
+        if (encodedSize == 0) { return GetLastError(); }
+        if (dataLoss && !IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
+            status->bCancelDataLoss = true;
+            return ERROR_CANCELLED;
+        }
+    }
+    else if (encrypt) {
+        encoded.reset(static_cast<char*>(AllocMem(textSize + 1, HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+        memcpy(encoded.get(), text, textSize);
+        encodedSize = textSize;
+    }
+
+    if (encrypt) {
+        if (!EncryptToBuffer(reinterpret_cast<BYTE*>(encoded.get()), encodedSize, commit.buffer, &commit.size)) {
+            return ERROR_ENCRYPTION_FAILED;
+        }
+    } else if (encoded) {
+        commit.buffer = std::move(encoded);
+        commit.size = encodedSize;
+    } else {
+        _TakeSaveText(commit, text, textSize);
+        return ERROR_SUCCESS;
+    }
+    commit.data = commit.buffer.get();
+    return ERROR_SUCCESS;
+}
+
+bool EditPrepareSave(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp,
+                     FileCommit& commit)
+{
+    status->bCancelDataLoss = false;
+    commit.path = path;
+    commit.preserveTimeStamp = bPreserveTimeStamp;
+    // speed is critical at Windows shutdown or suspend
+    commit.atomic = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown);
+
+    DWORD error = ERROR_SUCCESS;
+    LimitNotifyEvents();
+    EditPrepareFileSave(hwnd, fSaveFlags);
+
+    // SCI_GETCHARACTERPOINTER can allocate
+    const char* const text = SciCall_GetCharacterPointer();
+    if (!text) {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    } else {
+        DocPos const length = SciCall_GetTextLength();
+        // files larger than 2GB will be forced stored as ASCII/UTF-8
+        if (length >= static_cast<DocPos>(INT32_MAX)) {
+            Encoding_Current(CPI_UTF8);
+            Encoding_Forced(CPI_UTF8);
+            status->iEncoding = Encoding_Forced(CPI_GET);
+        }
+        error = _EncodeSaveData(text, length, status, commit);
+    }
+    RestoreNotifyEvents();
+    Globals.dwLastError = error;
+    return error == ERROR_SUCCESS;
+}
+
 bool EditSaveFile(
     HWND hwnd,
     LPCWSTR path,
-    EditFileIOStatus * const status,
+    EditFileIOStatus * status,
     FileSaveFlags fSaveFlags,
     bool bPreserveTimeStamp,
     HANDLE hTarget)
@@ -1614,298 +1730,41 @@ bool EditSaveFile(
         assert("EditSaveFile: path and status must be non-null (FileIO checks the path)" && false);
         return false;
     }
-    bool bWriteSuccess = false;
-    status->bCancelDataLoss = false;
+    status->hasFileSnapshot = false;
+    status->bEditedDuringSave = false;
 
     WCHAR wchFName[64];
     Path_GetDisplayNamePath(wchFName, COUNTOF(wchFName), path, L"...", true);
     WCHAR wchMsg[128];
     FormatLngStringW(wchMsg, COUNTOF(wchMsg), IDS_MUI_SAVEFILE, wchFName);
+    WaitCursorGuard const waitCursor(true, wchMsg);
 
-    BeginWaitCursor(true, wchMsg);
-
-    // --- pre-process Scintilla buffer before opening the file ---
-    // (these are CPU-bound operations that don't need the file handle;
-    //  doing them here minimizes the time the file is held open)
-    // an auto-save leaves the document as it is
-    EditPrepareFileSave(hwnd, fSaveFlags);
-
-    // --- Atomic save setup ---
-    // When enabled, write to a temp file first, then atomically replace the target.
-    // This minimizes the time the target file is locked and prevents data loss on crash.
-    // Skip atomic save at Windows shutdown or suspend (speed is critical there).
-    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown) && !hTarget;
-
-    FILETIME modTime = {};
-    bool bHaveModTime = false;
-    WCHAR wchTempFile[MAX_PATH_EXPLICIT + 1] = { L'\0' };
-    bool bUseTempFile = false;
-
-    if (bAtomicSave) {
-        // Briefly open original file read-only to capture modification time
-        HANDLE hOrig = Path_CreateFilePath(path,
-                                    GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (IS_VALID_HANDLE(hOrig)) {
-            bHaveModTime = GetFileTime(hOrig, nullptr, nullptr, &modTime);
-            CloseHandle(hOrig);
-        }
-        // If file doesn't exist yet (new file), that's OK — no modTime to capture
-
-        // Create temp file in same directory as target (ensures same-volume rename)
-        bUseTempFile = _PrepareAtomicSaveTemporaryFile(path, wchTempFile);
+    auto const commit = std::make_shared<FileCommit>();
+    if (!EditPrepareSave(hwnd, path, status, fSaveFlags, bPreserveTimeStamp, *commit)) {
+        return false;
     }
+    commit->target = hTarget;
 
-    ///~ FlushFileBuffers() in WriteFileXL() provides the durability guarantee
-    ///~ as a single sync point after all writes complete.
-    ///~ (!) FILE_FLAG_NO_BUFFERING needs sector-size aligned buffer layout
-    DWORD const dwWriteAttributes = FILE_ATTRIBUTE_NORMAL;
-    HandlePtr hFile;
-
-    // SCI_GETCHARACTERPOINTER can allocate; fail before a direct write truncates the file.
-    const char* const pchDoc = SciCall_GetCharacterPointer();
-    if (!pchDoc) {
-        Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
-        if (bUseTempFile) {
-            DeleteFileW(wchTempFile);
-        }
-        return bWriteSuccess;
+    ULONGLONG const revision = Globals.documentRevision;
+    if (hTarget || (fSaveFlags & FSF_ShutDown) || !commit->OwnsData()) {
+        CommitFile(*commit, false);
+    } else if (!RunFileJob(path, [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); })) {
+        Globals.dwLastError = ERROR_OPERATION_ABORTED;
+        return false;
     }
-
-    if (bUseTempFile) {
-        // Open the temp file created by GetTempFileNameW
-        hFile = MakeHandlePtr(CreateFileW(wchTempFile,
-                            GENERIC_READ | GENERIC_WRITE,
-                            0, // exclusive access to temp file
-                            nullptr, TRUNCATE_EXISTING,
-                            dwWriteAttributes, nullptr));
-        Globals.dwLastError = GetLastError();
-        if (!hFile) {
-            // Temp file open failed — fall back to direct write
-            DeleteFileW(wchTempFile);
-            bUseTempFile = false;
-        }
+    Globals.dwLastError = commit->error;
+    if (!commit->succeeded) {
+        return false;
     }
-
-    if (!bUseTempFile && !hTarget) {
-        // Direct write to target file (original behavior / fallback)
-        hFile = MakeHandlePtr(Path_CreateFilePath(path,
-                            GENERIC_READ | GENERIC_WRITE,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE,
-                            nullptr, OPEN_ALWAYS,
-                            dwWriteAttributes, nullptr));
-        Globals.dwLastError = GetLastError();
-
-        // failure could be due to missing attributes (2k/XP)
-        if (!hFile) {
-            DWORD dwSpecialAttributes = Path_GetFileAttributesPath(path);
-            if (dwSpecialAttributes != INVALID_FILE_ATTRIBUTES) {
-                dwSpecialAttributes &= (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
-                hFile = MakeHandlePtr(Path_CreateFilePath(path,
-                                    GENERIC_READ | GENERIC_WRITE,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr, OPEN_ALWAYS,
-                                    dwWriteAttributes | dwSpecialAttributes, nullptr));
-                Globals.dwLastError = GetLastError();
-            }
-        }
+    if (commit->state) {
+        status->hasFileSnapshot = true;
+        status->fileSnapshot = *commit->state;
     }
-
-    if (!hFile && !hTarget) {
-        return bWriteSuccess;
-    }
-    HANDLE const hOut = hTarget ? hTarget : hFile.get();
-
-    if (!bHaveModTime) {
-        // Capture modTime from the file handle (direct-write path or new file)
-        if (!GetFileTime(hOut, nullptr, nullptr, &modTime)) {
-            hFile.reset();
-            if (bUseTempFile) {
-                DeleteFileW(wchTempFile);
-                bUseTempFile = false;
-            }
-            return bWriteSuccess;
-        }
-        bHaveModTime = true;
-    }
-
-    // get text length in bytes
-    DocPos const cbData = SciCall_GetTextLength();
-    size_t bytesWritten = 0ULL;
-
-    // files larger than 2GB will be forced stored as ASCII/UTF-8
-    if (cbData >= static_cast<DocPos>(INT32_MAX)) {
-        Encoding_Current(CPI_UTF8);
-        Encoding_Forced(CPI_UTF8);
-        status->iEncoding = Encoding_Forced(CPI_GET);
-    }
-
-    // A failed write truncates the file only once the data to write is ready.
-    if (cbData >= DWORD_MAX) {
-        Globals.dwLastError = ERROR_FILE_TOO_LARGE;
-    } else if (cbData <= 0) {
-        bWriteSuccess = SetEndOfFile(hOut);
-        Globals.dwLastError = GetLastError();
-    } else {
-
-        if (Encoding_MaybeUTF8(status->iEncoding)) {
-            const char* bom = nullptr;
-            DocPos bomoffset = 0;
-            if (Encoding_IsUTF8_SIGN(status->iEncoding)) {
-                bom = "\xEF\xBB\xBF";
-                bomoffset = 3; // in char
-            }
-
-            if (IsEncryptionRequired() && (cbData < (static_cast<DocPos>(INT32_MAX) - 1 - bomoffset))) {
-                auto* const lpData = static_cast<char*>(AllocMem(cbData + 1 + bomoffset, HEAP_ZERO_MEMORY)); //fix: +bom
-                if (lpData) {
-                    if (bom) {
-                        CopyMemory(lpData, bom, bomoffset);
-                    }
-                    SciCall_GetText(cbData, &lpData[bomoffset]);
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
-                    Globals.dwLastError = GetLastError();
-                    FreeMem(lpData);
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else { // raw data handling of UTF-8 or >2GB file size
-                DWORD dwBytesWritten = 0;
-                SetEndOfFile(hOut);
-                bool const bomWritten = !bom ||
-                    (WriteFile(hOut, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
-                bWriteSuccess = bomWritten && WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else if (Encoding_IsUNICODE(status->iEncoding)) { // UTF-16LE/BE_(BOM)
-            bool const bom = Encoding_IsUNICODE_BOM(status->iEncoding);
-            DocPos const bomoffset = bom ? 1 : 0;
-
-            auto const lpDataWide = static_cast<LPWSTR>(AllocMem((cbData+1+bomoffset) * 2, HEAP_ZERO_MEMORY));
-            if (lpDataWide) {
-                size_t const cbDataWide = EditEncodeSaveUtf16(pchDoc, cbData, lpDataWide, SizeOfMem(lpDataWide) / sizeof(WCHAR),
-                                                             bom, Encoding_IsUNICODE_REVERSE(status->iEncoding));
-                if (cbDataWide > 0) {
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide, &bytesWritten);
-                }
-                Globals.dwLastError = GetLastError();
-                FreeMem(lpDataWide);
-            } else {
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else if (Encoding_IsEXTERNAL_8BIT(status->iEncoding)) {
-            BOOL bCancelDataLoss = FALSE;
-            UINT const uCodePage = Encoding_GetCodePage(status->iEncoding);
-            bool const isUTF_7_or_8 = ((uCodePage == CPI_UTF7) || (uCodePage == CPI_UTF8));
-
-            HeapMemPtr<WCHAR[]> lpDataWide(static_cast<LPWSTR>(AllocMem((cbData+1) * 2, HEAP_ZERO_MEMORY)));
-            if (lpDataWide) {
-                auto const cbDataWide = static_cast<size_t>(MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
-                                          lpDataWide.get(), (SizeOfMem(lpDataWide.get()) / sizeof(WCHAR))));
-
-                // dry conversion run
-                DWORD const dwFlags = Encoding_GetWCMBFlagsByCodePage(uCodePage);
-                auto const cbSizeNeeded = EditEncodeSaveCodePage(lpDataWide.get(), cbDataWide, uCodePage, dwFlags, nullptr, 0, nullptr);
-                size_t const cbDataNew = std::max<size_t>(cbSizeNeeded, cbDataWide);
-
-                HeapMemPtr<char[]> const lpData(static_cast<char*>(AllocMem(cbDataNew + 1, HEAP_ZERO_MEMORY)));
-                if (lpData) {
-                    size_t cbDataConverted = 0ULL;
-
-                    BOOL* const usedDefault = (Encoding_IsMBCS(status->iEncoding) || isUTF_7_or_8) ? nullptr : &bCancelDataLoss;
-                    cbDataConverted = EditEncodeSaveCodePage(lpDataWide.get(), cbDataWide, uCodePage, dwFlags,
-                                                             lpData.get(), SizeOfMem(lpData.get()), usedDefault);
-
-                    lpDataWide.reset();
-
-                    if (cbDataConverted == 0) {
-                        Globals.dwLastError = GetLastError();
-                    } else if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
-                        SetEndOfFile(hOut);
-                        bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
-                        Globals.dwLastError = GetLastError();
-                    } else {
-                        bWriteSuccess = false;
-                        status->bCancelDataLoss = true;
-                    }
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else {
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else {
-            if (IsEncryptionRequired()) {
-                auto* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
-                if (lpData) {
-                    SciCall_GetText(cbData, lpData);
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
-                    Globals.dwLastError = GetLastError();
-                    FreeMem(lpData);
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else {
-                SetEndOfFile(hOut);
-                bWriteSuccess = WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
-            }
-        }
-    }
-
-    if (bPreserveTimeStamp && bHaveModTime) {
-        SetFileTime(hOut, nullptr, nullptr, &modTime);
-    }
-
-    hFile.reset();
-
-    // --- Atomic replace: swap temp file into target path ---
-    if (bUseTempFile) {
-        if (bWriteSuccess) {
-            bool bReplaced = false;
-
-            // Try ReplaceFileW first — preserves ACLs, alternate data streams, creation time
-            // A failed query tries ReplaceFile too: only a missing target needs the move.
-            WIN32_FILE_ATTRIBUTE_DATA original;
-            if (Path_QueryAttributesPath(path, &original) != ERROR_SUCCESS ||
-                original.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
-                bReplaced = Path_ReplaceFilePath(path, wchTempFile);
-            }
-
-            if (!bReplaced) {
-                // Fallback: MoveFileExW (works for new files or when ReplaceFileW is unsupported)
-                bReplaced = Path_MoveFileExPath(wchTempFile, path,
-                                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-            }
-
-            if (!bReplaced) {
-                Globals.dwLastError = GetLastError();
-                DeleteFileW(wchTempFile);
-                bWriteSuccess = false;
-            }
-        } else {
-            // Write to temp failed — clean up temp file
-            DeleteFileW(wchTempFile);
-        }
-    }
-
-    if (bWriteSuccess && (!(fSaveFlags & (FSF_SaveCopy | FSF_AutoSave)) || (fSaveFlags & FSF_EndSession))) {
+    status->bEditedDuringSave = revision != Globals.documentRevision;
+    if (!status->bEditedDuringSave && (!(fSaveFlags & (FSF_SaveCopy | FSF_AutoSave)) || (fSaveFlags & FSF_EndSession))) {
         SetSaveDone();
     }
-
-    EndWaitCursor();
-
-    return bWriteSuccess;
+    return true;
 }
 
 

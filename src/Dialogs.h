@@ -89,6 +89,8 @@ void DialogAdminExe(HWND hwnd,bool);
 
 LONG  InfoBoxLng(UINT uType, LPCWSTR lpstrSetting, UINT uidMsg, ...);
 DWORD InfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID);
+// Waits for the running file job: IDOK once it ended, IDCANCEL if the user gave it up.
+INT_PTR FileJobWaitDlg(LPCWSTR path);
 constexpr WORD INFOBOX_ANSW(LONG answ) noexcept { return LOWORD(answ); }
 constexpr WORD INFOBOX_MODE(LONG answ) noexcept { return HIWORD(answ); }
 

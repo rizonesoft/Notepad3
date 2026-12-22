@@ -1,6 +1,7 @@
 #pragma once
 #include "Fakes.h"
 #include "Edit.h"
+#include "Helpers.h"
 #include <string>
 #include <vector>
 
@@ -25,7 +26,7 @@ struct EditDocument {
 extern EditDocument document;
 
 extern Fake<bool()> editIsEncryptionRequired;
-extern Fake<bool(HWND, HANDLE, BYTE*, size_t, size_t*)> editEncryptAndWriteFile;
+extern Fake<bool(BYTE*, size_t, HeapMemPtr<char[]>&, size_t*)> editEncryptToBuffer;
 extern Fake<void()> editSetSaveDone;
 extern Fake<LONG(UINT, LPCWSTR, UINT)> editInfoBoxLng;
 

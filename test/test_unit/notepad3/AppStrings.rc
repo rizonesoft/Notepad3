@@ -4,6 +4,9 @@
 STRINGTABLE
 BEGIN
     IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
+    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
+    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
     IDS_MUI_RELAUNCH_UNCONFIRMED "Unconfirmed %s"
     IDS_MUI_URL_OPEN_FILE "\nOpen"
     IDS_MUI_URL_DIR_EXISTS "Directory"

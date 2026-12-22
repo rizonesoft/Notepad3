@@ -1042,6 +1042,7 @@
     <ClCompile Include="Dialogs.cpp" />
     <ClCompile Include="Dlapi.cpp" />
     <ClCompile Include="Edit.cpp" />
+    <ClCompile Include="FileJob.cpp" />
     <ClCompile Include="FindReplace.cpp" />
     <ClCompile Include="EditRTF.cpp" />
     <ClCompile Include="Encoding.cpp" />
@@ -1165,6 +1166,7 @@
     <ClInclude Include="Dlapi.h" />
     <ClInclude Include="Edit.h" />
     <ClInclude Include="EditInternal.h" />
+    <ClInclude Include="FileJob.h" />
     <ClInclude Include="FindReplace.h" />
     <ClInclude Include="EditRTF.h" />
     <ClInclude Include="Encoding.h" />

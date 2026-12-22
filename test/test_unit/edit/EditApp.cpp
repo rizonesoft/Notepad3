@@ -15,7 +15,7 @@ WaitCursorGuard::WaitCursorGuard(bool, LPCWSTR) {}
 void EditSetDocumentOptions(HWND, DocPosU) { Unexpected(__func__); }
 void EditSetDocumentBuffer(const char*, DocPosU, bool) { Unexpected(__func__); }
 Fake<bool()> editIsEncryptionRequired("IsEncryptionRequired");
-Fake<bool(HWND, HANDLE, BYTE*, size_t, size_t*)> editEncryptAndWriteFile("EncryptAndWriteFile");
+Fake<bool(BYTE*, size_t, HeapMemPtr<char[]>&, size_t*)> editEncryptToBuffer("EncryptToBuffer");
 Fake<void()> editSetSaveDone("SetSaveDone");
 Fake<LONG(UINT, LPCWSTR, UINT)> editInfoBoxLng("InfoBoxLng");
 LONG EditTestInfoBoxLng(UINT type, LPCWSTR setting, UINT message, ...) { return editInfoBoxLng(type, setting, message); }
@@ -30,9 +30,9 @@ cpi_enc_t FileVars_GetEncoding(LPFILEVARS) { Unexpected(__func__); }
 ENC_DET_T Encoding_DetectEncoding(LPCWSTR, const char*, const size_t, cpi_enc_t, bool, bool, bool) { Unexpected(__func__); }
 const WCHAR* Encoding_GetTitleInfo() { Unexpected(__func__); }
 bool IsEncryptionRequired() { return editIsEncryptionRequired(); }
-bool EncryptAndWriteFile(HWND hwnd, HANDLE file, BYTE* data, size_t size, size_t* written)
+bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize)
 {
-    return editEncryptAndWriteFile(hwnd, file, data, size, written);
+    return editEncryptToBuffer(data, size, output, outputSize);
 }
 int ReadAndDecryptFile(HWND, HANDLE, size_t, void**, size_t*) { Unexpected(__func__); }
 extern "C" ptrdiff_t WINAPI RegExFind(const char*, const char*, const bool, int*) { Unexpected(__func__); }

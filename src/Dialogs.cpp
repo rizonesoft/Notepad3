@@ -49,6 +49,7 @@
 #include "DarkMode/DarkMode.h"
 #include "Dialogs.h"
 #include "DialogsInternal.h"
+#include "FileJob.h"
 
 //=============================================================================
 
@@ -672,6 +673,56 @@ DWORD InfoBoxLastError(LPCWSTR lpszMessage, DWORD dwErrID)
     ThemedDialogBoxParam(Globals.hLngResContainer, MAKEINTRESOURCE(IDD_MUI_INFOBOX),
                          hwnd, _InfoBoxLngDlgProc, reinterpret_cast<LPARAM>(&msgBox));
     return dwErrID;
+}
+
+
+//=============================================================================
+//
+//  FileJobWaitDlg()
+//
+static INT_PTR CALLBACK _FileJobWaitDlgProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam) noexcept
+{
+    switch (umsg) {
+    case WM_INITDIALOG: {
+        SetDialogIconNP3(hwnd);
+        InitWindowCommon(hwnd, true);
+        if (UseDarkMode()) { SetExplorerTheme(GetDlgItem(hwnd, IDCANCEL)); }
+        WCHAR file[MAX_PATH_EXPLICIT] = { L'\0' };
+        Path_GetDisplayNamePath(file, COUNTOF(file), reinterpret_cast<LPCWSTR>(lParam), nullptr, false);
+        WCHAR text[MAX_PATH_EXPLICIT + 128] = { L'\0' };
+        FormatLngStringW(text, COUNTOF(text), IDS_MUI_FILE_WAIT, file);
+        SetDlgItemText(hwnd, IDC_INFOBOXTEXT, text);
+        ShowWindow(GetDlgItem(hwnd, IDC_INFOBOXCHECK), SW_HIDE);
+        ShowWindow(GetDlgItem(hwnd, IDOK), SW_HIDE);
+        SetTimer(hwnd, 1, 100, nullptr);
+        CenterDlgInParent(hwnd, false);
+        SetFocus(GetDlgItem(hwnd, IDCANCEL));
+        return FALSE;
+    }
+
+    CASE_WM_CTLCOLOR_SET:
+        return SetDarkModeCtlColors(reinterpret_cast<HDC>(wParam), UseDarkMode());
+
+    case WM_TIMER: {
+        FileJobPoll const poll = PollFileJob(!IsWindowEnabled(GetDlgItem(hwnd, IDCANCEL)));
+        if (poll != FileJobPoll::Running) {
+            KillTimer(hwnd, 1);
+            EndDialog(hwnd, poll == FileJobPoll::Ended ? IDOK : IDCANCEL);
+        }
+        return TRUE;
+    }
+
+    case WM_COMMAND:
+        if (LOWORD(wParam) == IDCANCEL) { EnableWindow(GetDlgItem(hwnd, IDCANCEL), FALSE); } // the next poll cancels
+        return TRUE;
+    }
+    return FALSE;
+}
+
+INT_PTR FileJobWaitDlg(LPCWSTR path)
+{
+    return ThemedDialogBoxParam(Globals.hLngResContainer, MAKEINTRESOURCE(IDD_MUI_INFOBOX3), Globals.hwndMain, _FileJobWaitDlgProc,
+                                reinterpret_cast<LPARAM>(path));
 }
 
 
