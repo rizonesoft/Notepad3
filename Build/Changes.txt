@@ -35,7 +35,7 @@ TIN - (TIN)yExpr++ is an engine for math expressions
 UCH - (UCH)ARDET is an Encoding Detector Library
 
 
-Current BETA Version 7.26.1219.(build_#) (2026-12-19)
+Current BETA Version 7.26.1222.(build_#) (2026-12-22)
 ========================================================
 
 --------------------------------------------------------
@@ -53,6 +53,8 @@ NEW:
 CHANGES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1222.1]- C++ Migration finalizing (#6156).
+[1222.1]- C++ Migration finalizing part I (#6155).
 [1219.1]- Unit-Test reorganization (#6148).
 [1218.1]- Code tidy/clean/inspect/analyze/ (#6142).
 [1218.1]- Sort Lines: keep the text of lines when removing blank lines (#6141).
@@ -92,6 +94,8 @@ CHANGES:
 FIXES:
 --------------------------------------------------------
 [.xxx.1]- .
+[1222.1]- Correction of a typo in "English British.lang" (MUI) (#6159).
+[1222.1]- Minor fixes from TODO plan (#6158).
 [1219.1]- Findings seen during Unit-Test-Migration (#6149).
 [1218.1]- Minor review fixes for finalizing C++ Migration (#6134).
 [1218.1]- Protect the relaunch snapshot by handle, no autosave warning at shutdown (#6134).
