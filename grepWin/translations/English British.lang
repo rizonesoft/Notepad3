@@ -498,7 +498,7 @@ msgstr "Searched %s files, skipped %s files. Found %s matches in %s files."
 #. Resource IDs: (173)
 #, c-format
 msgid "Searched %s files, skipped %s files. Found %s matches in %s files. %s results selected."
-msgstr "Searched %s files, skipped %s files. Found %s matches in %s files. %s results selected."Searched %s files, skipped %s files. Found %s matches in %s files. %s results selected."
+msgstr "Searched %s files, skipped %s files. Found %s matches in %s files. %s results selected."
 
 #. Resource IDs: (140)
 msgid "Select Editor Application..."
