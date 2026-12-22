@@ -132,7 +132,7 @@ private:
     // No baseline, change, deletion or forced save carries over between test cases.
     static void Forget()
     {
-        s_fileWatch.hasBaseline = s_fileWatch.hasSeen = false;
+        s_fileWatch.hasBaseline = s_fileWatch.hasSeen = s_fileWatch.hasObservation = false;
         s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = s_fileWatch.rearm = s_fileWatch.readOnly = false;
         SetSaveDone();
     }
@@ -147,6 +147,117 @@ bool IsCurrentChange(MSG const& msg)
     return msg.message == WM_FILECHANGEDNOTIFY && msg.wParam == s_fileWatch.generation;
 }
 
+}
+
+TEST_CASE("A posted file change is handled without querying on the window thread", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    SECTION("Silent indicator") {}
+    SECTION("The user keeps the document")
+    {
+        FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_MSGBOX;
+        app.infoBoxAnswer = IDCANCEL;
+    }
+    InstallFileWatching(true);
+    fixture.Observe({ [&] {
+        fixture.Write(11);
+        return DirectoryChanged;
+    } });
+    MSG const change = fixture.PostedOnce();
+    REQUIRE(IsCurrentChange(change));
+
+    bool queried = false;
+    app.onQuery = [&] { queried = true; };
+    fixture.Send(change);
+    CHECK_FALSE(queried);
+    CHECK(s_fileWatch.changed);
+}
+
+TEST_CASE("The atomic-save timer asks the watcher to query, not the window thread", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            REQUIRE(app.timers.count(ID_ATOMICSAVETIMER) == 1);
+            bool queried = false;
+            app.onQuery = [&] { queried = true; };
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            CHECK_FALSE(queried);
+            app.onQuery = nullptr;
+            return BaselineChanged;
+        },
+    });
+}
+
+TEST_CASE("An untagged file-change message does not query on the window thread", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    bool queried = false;
+    app.onQuery = [&] { queried = true; };
+    fixture.Send(WM_FILECHANGEDNOTIFY, 0, 0);
+    CHECK_FALSE(queried);
+    CHECK_FALSE(fixture.SaveNeeded());
+}
+
+TEST_CASE("A failed probe invalidates a posted observation until the file answers", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            fixture.Write(11);
+            return DirectoryChanged;
+        },
+        [&] {
+            MSG const change = fixture.PostedOnce();
+            REQUIRE(IsCurrentChange(change));
+            app.queryError = ERROR_BAD_NETPATH;
+            return DirectoryChanged;
+        },
+        [&] {
+            MSG const change = { fixture.main, WM_FILECHANGEDNOTIFY, s_fileWatch.generation,
+                                 static_cast<LPARAM>(s_fileWatch.baselineVersion) };
+            bool queried = false;
+            app.onQuery = [&] { queried = true; };
+            fixture.Send(change);
+            CHECK_FALSE(queried);
+            CHECK(s_fileWatch.rearm);
+            CHECK(fixture.Posted().empty());
+            app.onQuery = nullptr;
+            app.queryError = ERROR_SUCCESS;
+            return DirectoryChanged;
+        },
+    });
+    CHECK(IsCurrentChange(fixture.PostedOnce()));
+}
+
+TEST_CASE("A change dialog does not apply an invalidated observation", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_MSGBOX;
+    app.infoBoxAnswer = IDCANCEL;
+    InstallFileWatching(true);
+    fixture.Observe({ [&] {
+        fixture.Write(11);
+        return DirectoryChanged;
+    } });
+    MSG const change = fixture.PostedOnce();
+    app.onInfoBox = [] {
+        AcquireSRWLockExclusive(&s_fileWatch.lock);
+        s_fileWatch.hasObservation = false;
+        ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    };
+    fixture.Send(change);
+    CHECK(FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX);
+    CHECK_FALSE(fixture.SaveNeeded());
+    CHECK(s_fileWatch.rearm);
 }
 
 TEST_CASE("A watch posts a change once, and again after a further write", "[notepad3][filewatcher]")
@@ -220,6 +331,55 @@ TEST_CASE("A watch reads a failed query as unknown, not as a deletion", "[notepa
     CHECK(s_fileWatch.deleted == deleted);
 }
 
+TEST_CASE("A watch recovers after a simulated share disconnect", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    FileWatching.FileCheckInterval = 10;
+    DWORD error = ERROR_BAD_NETPATH;
+    SECTION("The network path is unavailable") {}
+    SECTION("The network query times out") { error = ERROR_SEM_TIMEOUT; }
+    bool changed = false;
+    SECTION("The file is unchanged on reconnect") {}
+    SECTION("The file changed on reconnect") { changed = true; }
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            app.queryError = error;
+            return WAIT_FAILED;
+        },
+        [&] {
+            CHECK(fixture.waitHandles.size() == 2);
+            CHECK_FALSE(s_fileWatch.changed);
+            CHECK_FALSE(s_fileWatch.deleted);
+            CHECK_FALSE(fixture.SaveNeeded());
+            CHECK(fixture.Posted().empty());
+            return fixture.Elapse();
+        },
+        [&] {
+            CHECK_FALSE(s_fileWatch.changed);
+            CHECK_FALSE(s_fileWatch.deleted);
+            CHECK(fixture.Posted().empty());
+            if (changed) { fixture.Write(11); }
+            app.queryError = ERROR_SUCCESS;
+            return fixture.Elapse();
+        },
+        [&] {
+            CHECK(s_fileWatch.changed == changed);
+            CHECK_FALSE(s_fileWatch.deleted);
+            if (changed) {
+                MSG const posted = fixture.PostedOnce();
+                CHECK(IsCurrentChange(posted));
+                fixture.Send(posted);
+                CHECK(s_fileWatch.changed);
+            } else {
+                CHECK(fixture.Posted().empty());
+            }
+            CHECK_FALSE(fixture.SaveNeeded());
+            return WAIT_OBJECT_0;
+        },
+    });
+}
+
 TEST_CASE("A watch keeps the file's read-only attribute over a failed query", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
@@ -240,24 +400,25 @@ TEST_CASE("A watch keeps the file's read-only attribute over a failed query", "[
 TEST_CASE("A watch retries the query when the baseline is replaced during it", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
+    FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_MSGBOX;
+    app.infoBoxAnswer = IDCANCEL;
     InstallFileWatching(true);
-    // A file missing for a moment starts the atomic save check, which takes the file as it is then as the baseline.
-    fixture.Remove();
-    fixture.Send(WM_FILECHANGEDNOTIFY, 0, 0);
-    fixture.Write(10);
-    REQUIRE(app.timers.count(ID_ATOMICSAVETIMER) == 1);
-    TIMERPROC const atomicSaveCheck = app.timers.at(ID_ATOMICSAVETIMER).proc;
-    fixture.Observe({ [&] {
-        fixture.Write(11);
-        app.onQuery = [&] {
+    fixture.Observe({
+        [&] {
+            fixture.Write(11);
+            return DirectoryChanged;
+        },
+        [&] {
+            MSG const posted = fixture.PostedOnce();
             fixture.Write(20);
-            atomicSaveCheck(fixture.main, WM_TIMER, ID_ATOMICSAVETIMER, 0);
-        };
-        return DirectoryChanged;
-    } });
-    CHECK_FALSE(s_fileWatch.changed);
-    CHECK(s_fileWatch.baseline.nFileSizeLow == 20);
-    CHECK(fixture.PostedOnce().wParam == 0); // the atomic save check's own message
+            app.onQuery = [&fixture, posted] { fixture.Send(posted); };
+            return DirectoryChanged;
+        },
+    });
+    CHECK(s_fileWatch.changed);
+    CHECK(s_fileWatch.baseline.nFileSizeLow == 11);
+    CHECK(s_fileWatch.observed.nFileSizeLow == 20);
+    CHECK(IsCurrentChange(fixture.PostedOnce()));
 }
 
 TEST_CASE("A change made while the watch was off is posted when it restarts, until the post succeeds", "[notepad3][filewatcher]")
@@ -368,7 +529,7 @@ TEST_CASE("A watch polls on its thread without directory notifications", "[notep
     CHECK(app.watchedDirectories.empty() == (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL));
 }
 
-TEST_CASE("A failed wait drops the directory notification, a second one hands the watch to the window's timer", "[notepad3][filewatcher]")
+TEST_CASE("A failed wait reports that monitoring is unavailable", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
     InstallFileWatching(true);
@@ -392,15 +553,19 @@ TEST_CASE("A failed wait drops the directory notification, a second one hands th
     CHECK(s_fileWatch.run != nullptr);
 
     fixture.Send(failed);
-    REQUIRE(app.timers.count(ID_WATCHTIMER) == 1);
-    CHECK(app.timers.at(ID_WATCHTIMER).interval == 500);
+    CHECK(app.timers.count(ID_WATCHTIMER) == 0);
     CHECK(s_fileWatch.run == nullptr);
+    CHECK(s_fileWatch.unavailable);
+    CHECK(app.modelessWarnings == 1);
     fixture.Write(11);
-    fixture.RunTimer(ID_WATCHTIMER);
+    InstallFileWatching(true);
+    CHECK(s_fileWatch.run != nullptr);
+    CHECK_FALSE(s_fileWatch.unavailable);
+    fixture.Observe();
     CHECK(IsCurrentChange(fixture.PostedOnce()));
 }
 
-TEST_CASE("A watch that cannot start falls back to the window's timer and closes what it opened", "[notepad3][filewatcher]")
+TEST_CASE("A watch that cannot start reports unavailable and closes what it opened", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
     SECTION("Its allocation fails") { app.nothrowAllocationFails = true; }
@@ -410,11 +575,32 @@ TEST_CASE("A watch that cannot start falls back to the window's timer and closes
     InstallFileWatching(true);
     CHECK(app.threads.empty());
     CHECK(s_fileWatch.run == nullptr);
-    CHECK(app.timers.count(ID_WATCHTIMER) == 1);
+    CHECK(app.timers.count(ID_WATCHTIMER) == 0);
+    CHECK(s_fileWatch.unavailable);
+    CHECK(app.modelessWarnings == 1);
     for (HANDLE const event : app.events) {
         DWORD flags = 0;
         CHECK_FALSE((event && GetHandleInformation(event, &flags)));
     }
+}
+
+TEST_CASE("Cancelled watcher workers remain bounded until they actually exit", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    for (int i = 0; i < 4; ++i) { InstallFileWatching(true); }
+    REQUIRE(app.threads.size() == 4);
+    InstallFileWatching(true);
+    CHECK(app.threads.size() == 4);
+    CHECK(s_fileWatch.run == nullptr);
+    CHECK(s_fileWatch.unavailable);
+    CHECK(app.modelessWarnings == 1);
+    CHECK(app.timers.count(ID_WATCHTIMER) == 0);
+
+    fixture.Observe();
+    InstallFileWatching(true);
+    CHECK(app.threads.size() == 5);
+    CHECK(s_fileWatch.run != nullptr);
+    CHECK_FALSE(s_fileWatch.unavailable);
 }
 
 TEST_CASE("The atomic save check reads a failed query as unknown, and the deletion is posted again once the file answers", "[notepad3][filewatcher]")
@@ -429,17 +615,19 @@ TEST_CASE("The atomic save check reads a failed query as unknown, and the deleti
         [&] {
             fixture.Send(fixture.PostedOnce());
             app.queryError = ERROR_ACCESS_DENIED;
-            int const diagnostics = app.diagnostics;
             fixture.RunTimer(ID_ATOMICSAVETIMER);
-            CHECK(app.diagnostics == diagnostics + 1);
             CHECK(app.timers.count(ID_ATOMICSAVETIMER) == 0);
             CHECK(s_fileWatch.run != nullptr);
             CHECK_FALSE(fixture.SaveNeeded());
             CHECK(fixture.Posted().empty());
-            return DirectoryChanged;
+            return BaselineChanged;
         },
         [&] {
-            CHECK(fixture.Posted().empty()); // a probe that fails too does not send the window to query again
+            MSG const checked = fixture.PostedOnce();
+            REQUIRE(checked.message == WM_FILEWATCHCHECKED);
+            fixture.Send(checked);
+            CHECK(s_fileWatch.rearm);
+            CHECK_FALSE(fixture.SaveNeeded());
             app.queryError = ERROR_SUCCESS;
             return DirectoryChanged;
         },
@@ -454,39 +642,144 @@ TEST_CASE("The atomic save check reads a failed query as unknown, and the deleti
     CHECK_FALSE(s_fileWatch.deleted);
 }
 
-TEST_CASE("The atomic save check takes a restored file as a change, and a deleted one ends the watch", "[notepad3][filewatcher]")
+TEST_CASE("An unknown atomic-save check is retried without a directory notification", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
     InstallFileWatching(true);
-    fixture.Remove();
-    fixture.Send(WM_FILECHANGEDNOTIFY, 0, 0);
-    REQUIRE(app.timers.count(ID_ATOMICSAVETIMER) == 1);
-    SECTION("Restored")
-    {
-        fixture.Write(11);
-        fixture.RunTimer(ID_ATOMICSAVETIMER);
-        CHECK(s_fileWatch.baseline.nFileSizeLow == 11);
-        CHECK(fixture.PostedOnce().wParam == 0);
-        CHECK(s_fileWatch.run != nullptr);
-        CHECK_FALSE(fixture.SaveNeeded());
-    }
-    SECTION("Deleted")
-    {
-        fixture.RunTimer(ID_ATOMICSAVETIMER);
-        CHECK(s_fileWatch.run == nullptr);
-        CHECK(fixture.SaveNeeded());
-        CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
-    }
-    SECTION("Deleted while a log is followed")
-    {
-        FileWatching.MonitoringLog = true;
-        fixture.RunTimer(ID_ATOMICSAVETIMER);
-        CHECK(s_fileWatch.run == nullptr);
-        CHECK(fixture.SaveNeeded());
-        REQUIRE(app.timers.count(ID_LOGROTATETIMER) == 1);
-        CHECK(app.timers.at(ID_LOGROTATETIMER).interval == 500);
-    }
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            app.queryError = ERROR_BAD_NETPATH;
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            REQUIRE(app.timers.count(ID_ATOMICSAVETIMER) == 1);
+            CHECK(app.timers.at(ID_ATOMICSAVETIMER).interval == 500);
+            app.queryError = ERROR_SUCCESS;
+            fixture.Write(11);
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            CHECK(IsCurrentChange(fixture.PostedOnce()));
+            CHECK_FALSE(fixture.SaveNeeded());
+            return WAIT_OBJECT_0;
+        },
+    });
+}
+
+TEST_CASE("The atomic save check takes a restored file as a change, and a deleted one ends the watch", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    bool restored = false;
+    bool monitoring = false;
+    SECTION("Restored") { restored = true; }
+    SECTION("Deleted") {}
+    SECTION("Deleted while a log is followed") { monitoring = true; }
+    FileWatching.MonitoringLog = monitoring;
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            REQUIRE(app.timers.count(ID_ATOMICSAVETIMER) == 1);
+            if (restored) { fixture.Write(11); }
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            MSG const checked = fixture.PostedOnce();
+            REQUIRE(checked.message == WM_FILEWATCHCHECKED);
+            fixture.Send(checked);
+            if (restored) {
+                CHECK(s_fileWatch.baseline.nFileSizeLow == 11);
+                CHECK(IsCurrentChange(fixture.PostedOnce()));
+                CHECK(s_fileWatch.run != nullptr);
+                CHECK_FALSE(fixture.SaveNeeded());
+            } else {
+                CHECK((s_fileWatch.run != nullptr) == monitoring);
+                CHECK(fixture.SaveNeeded());
+                CHECK(app.timers.count(ID_LOGROTATETIMER) == (monitoring ? 1u : 0u));
+            }
+            return WAIT_OBJECT_0;
+        },
+    });
     CHECK(app.timers.count(ID_ATOMICSAVETIMER) == 0);
+}
+
+TEST_CASE("A restored-file notification is retried when its post fails", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            fixture.Write(11);
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            MSG const checked = fixture.PostedOnce();
+            REQUIRE(checked.message == WM_FILEWATCHCHECKED);
+            app.failPosts = 1;
+            fixture.Send(checked);
+            CHECK(s_fileWatch.changed);
+            CHECK_FALSE(s_fileWatch.notified);
+            return BaselineChanged;
+        },
+        [&] {
+            CHECK(IsCurrentChange(fixture.PostedOnce()));
+            return WAIT_OBJECT_0;
+        },
+    });
+}
+
+TEST_CASE("An atomic-save result cannot replace a newer observation", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    MSG checked = {};
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            fixture.Write(11);
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            checked = fixture.PostedOnce();
+            REQUIRE(checked.message == WM_FILEWATCHCHECKED);
+            fixture.Write(12);
+            return DirectoryChanged;
+        },
+        [&] {
+            MSG const newer = fixture.PostedOnce();
+            REQUIRE(IsCurrentChange(newer));
+            fixture.Send(checked);
+            CHECK(s_fileWatch.baseline.nFileSizeLow == 10);
+            CHECK(s_fileWatch.observed.nFileSizeLow == 12);
+            CHECK(s_fileWatch.rearm);
+            return WAIT_OBJECT_0;
+        },
+    });
 }
 
 TEST_CASE("A followed log that is deleted is checked until it returns or the checks run out", "[notepad3][filewatcher]")
@@ -494,41 +787,114 @@ TEST_CASE("A followed log that is deleted is checked until it returns or the che
     WatchFixture fixture;
     FileWatching.MonitoringLog = true;
     InstallFileWatching(true);
+    bool returns = false;
+    SECTION("The log returns") { returns = true; }
+    SECTION("A pending check cannot prevent the deadline") {}
+    fixture.Observe({
+        [&] {
+            fixture.Remove();
+            return DirectoryChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            fixture.RunTimer(ID_ATOMICSAVETIMER);
+            return BaselineChanged;
+        },
+        [&] {
+            fixture.Send(fixture.PostedOnce());
+            REQUIRE(app.timers.count(ID_LOGROTATETIMER) == 1);
+            if (returns) {
+                fixture.Write(10);
+                fixture.RunTimer(ID_LOGROTATETIMER);
+                return BaselineChanged;
+            }
+            for (int check = 0; check < 20; ++check) { fixture.RunTimer(ID_LOGROTATETIMER); }
+            CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
+            MSG const command = fixture.PostedOnce();
+            CHECK(command.message == WM_COMMAND);
+            CHECK(LOWORD(command.wParam) == IDM_VIEW_CHASING_DOCTAIL);
+            return BaselineChanged;
+        },
+        [&] {
+            MSG const checked = fixture.PostedOnce();
+            REQUIRE(checked.message == WM_FILEWATCHCHECKED);
+            fixture.Send(checked);
+            CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
+            if (returns) { CHECK(IsCurrentChange(fixture.PostedOnce())); }
+            else { CHECK(fixture.Posted().empty()); }
+            CHECK(s_fileWatch.run != nullptr);
+            return WAIT_OBJECT_0;
+        },
+    });
+}
+
+TEST_CASE("A blocked log-rotation query cannot delay its deadline", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    FileWatching.MonitoringLog = true;
+    InstallFileWatching(true);
+    HANDLE const ready = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE const advance = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    HANDLE const blocked = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    HANDLE const release = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    REQUIRE((ready && advance && blocked && release));
+    int step = 0;
+    app.onWait = [&](DWORD, HANDLE const*, DWORD) {
+        if (step == 3) { return DWORD(WAIT_OBJECT_0); }
+        ++step;
+        SetEvent(ready);
+        if (WaitForSingleObject(advance, 5000) != WAIT_OBJECT_0) { return DWORD(WAIT_OBJECT_0); }
+        return step == 1 ? DirectoryChanged : BaselineChanged;
+    };
+    auto const observer = fixture.TakeObserver();
+    std::terminate_handler const previousTerminate = std::get_terminate();
+    std::thread worker([observer] { observer.proc(observer.parameter); });
+    struct WorkerCleanup {
+        std::thread& worker;
+        HANDLE ready, advance, blocked, release;
+        std::terminate_handler previousTerminate;
+        ~WorkerCleanup()
+        {
+            SetEvent(advance);
+            SetEvent(release);
+            if (worker.joinable()) { worker.join(); }
+            app.onWait = nullptr;
+            app.onQuery = nullptr;
+            std::set_terminate(previousTerminate);
+            CloseHandle(ready);
+            CloseHandle(advance);
+            CloseHandle(blocked);
+            CloseHandle(release);
+        }
+    } const cleanup{ worker, ready, advance, blocked, release, previousTerminate };
+
+    REQUIRE(WaitForSingleObject(ready, 5000) == WAIT_OBJECT_0);
     fixture.Remove();
-    fixture.Send(WM_FILECHANGEDNOTIFY, 0, 0);
+    SetEvent(advance);
+    REQUIRE(WaitForSingleObject(ready, 5000) == WAIT_OBJECT_0);
+    fixture.Send(fixture.PostedOnce());
     fixture.RunTimer(ID_ATOMICSAVETIMER);
-    REQUIRE(app.timers.count(ID_LOGROTATETIMER) == 1);
-    size_t const watches = app.threads.size();
-    SECTION("The log returns")
-    {
-        fixture.Write(10);
-        fixture.RunTimer(ID_LOGROTATETIMER);
-        CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
-        CHECK(fixture.PostedOnce().message == WM_FILECHANGEDNOTIFY);
-        CHECK(app.threads.size() == watches + 1);
-        CHECK(s_fileWatch.run != nullptr);
-    }
-    SECTION("Failed queries count as checks")
-    {
-        int const checks = 20;
-        app.queryError = ERROR_ACCESS_DENIED;
-        int const diagnostics = app.diagnostics;
-        for (int check = 1; check < checks; ++check) { fixture.RunTimer(ID_LOGROTATETIMER); }
-        CHECK(app.diagnostics == diagnostics + checks - 1);
-        CHECK(fixture.Posted().empty());
-        fixture.RunTimer(ID_LOGROTATETIMER);
-        CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
-        CHECK(FileWatching.LogRotateRetryCount == 0);
-        MSG const command = fixture.PostedOnce();
-        CHECK(command.message == WM_COMMAND);
-        CHECK(LOWORD(command.wParam) == IDM_VIEW_CHASING_DOCTAIL);
-        CHECK(app.threads.size() == watches);
-    }
-    SECTION("A failed query that blocks uses up the checks of its time")
-    {
-        app.queryError = ERROR_BAD_NETPATH;
-        app.onQuery = [] { Sleep(600); }; // longer than the timer's 500 ms
-        fixture.RunTimer(ID_LOGROTATETIMER);
-        CHECK(FileWatching.LogRotateRetryCount >= 2);
-    }
+    SetEvent(advance);
+    REQUIRE(WaitForSingleObject(ready, 5000) == WAIT_OBJECT_0);
+    fixture.Send(fixture.PostedOnce());
+    fixture.RunTimer(ID_LOGROTATETIMER);
+    app.onQuery = [&] {
+        SetEvent(blocked);
+        WaitForSingleObject(release, 5000);
+    };
+    SetEvent(advance);
+    REQUIRE(WaitForSingleObject(blocked, 5000) == WAIT_OBJECT_0);
+    ULONGLONG const start = GetTickCount64();
+    for (int i = 1; i < 20; ++i) { fixture.RunTimer(ID_LOGROTATETIMER); }
+    CHECK(GetTickCount64() - start < 2000);
+    CHECK(app.timers.count(ID_LOGROTATETIMER) == 0);
+    MSG const command = fixture.PostedOnce();
+    CHECK(command.message == WM_COMMAND);
+    CHECK(LOWORD(command.wParam) == IDM_VIEW_CHASING_DOCTAIL);
+    SetEvent(release);
+    worker.join();
+    MSG const late = fixture.PostedOnce();
+    CHECK(late.message == WM_FILEWATCHCHECKED);
+    fixture.Send(late);
+    CHECK(fixture.Posted().empty());
 }

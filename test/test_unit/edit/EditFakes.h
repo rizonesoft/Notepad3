@@ -24,6 +24,11 @@ struct EditDocument {
 };
 extern EditDocument document;
 
+extern Fake<bool()> editIsEncryptionRequired;
+extern Fake<bool(HWND, HANDLE, BYTE*, size_t, size_t*)> editEncryptAndWriteFile;
+extern Fake<void()> editSetSaveDone;
+extern Fake<LONG(UINT, LPCWSTR, UINT)> editInfoBoxLng;
+
 // EditReplaceAll and EditReplaceAllInSelection, as Edit.cpp calls them.
 struct ReplaceAllCall {
     bool inSelection;

@@ -1558,6 +1558,50 @@ bool _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile)
     return !directory.empty() && GetTempFileNameW(directory.c_str(), L"NP3", 0, tempFile);
 }
 
+void EditPrepareFileSave(HWND hwnd, FileSaveFlags fSaveFlags)
+{
+    if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
+        if (Settings.FixLineEndings) {
+            EditEnsureConsistentLineEndings(hwnd);
+        }
+        if (Settings.FixTrailingBlanks && EditHasTrailingBlanks()) {
+            EditStripLastCharacter(hwnd, true, true);
+        }
+    }
+}
+
+size_t EditEncodeSaveUtf16(const char* data, DocPos length, WCHAR* output, size_t outputChars, bool bom, bool bigEndian) noexcept
+{
+    size_t const offset = bom ? 1 : 0;
+    if (!data || !output || length <= 0 || length > INT_MAX) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    if (outputChars <= offset) {
+        SetLastError(ERROR_INSUFFICIENT_BUFFER);
+        return 0;
+    }
+    if (bom) { output[0] = 0xFEFF; }
+    auto const capacity = static_cast<ptrdiff_t>(std::min<size_t>(outputChars - offset, INT_MAX));
+    ptrdiff_t const converted = MultiByteToWideCharEx(Encoding_SciCP, 0, data, length, output + offset, capacity);
+    if (converted <= 0) { return 0; }
+    size_t const byteCount = (offset + static_cast<size_t>(converted)) * sizeof(WCHAR);
+    if (bigEndian) { SwabEx(reinterpret_cast<char*>(output), reinterpret_cast<char*>(output), byteCount); }
+    return byteCount;
+}
+
+size_t EditEncodeSaveCodePage(const WCHAR* data, size_t length, UINT codePage, DWORD flags,
+                              char* output, size_t outputBytes, BOOL* usedDefault) noexcept
+{
+    if (!data || length == 0 || length > INT_MAX || (!output && outputBytes != 0) || (output && outputBytes == 0)) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    auto const capacity = static_cast<ptrdiff_t>(std::min<size_t>(outputBytes, INT_MAX));
+    return static_cast<size_t>(WideCharToMultiByteEx(codePage, flags, data, static_cast<ptrdiff_t>(length),
+                                                     output, capacity, nullptr, output ? usedDefault : nullptr));
+}
+
 bool EditSaveFile(
     HWND hwnd,
     LPCWSTR path,
@@ -1584,18 +1628,7 @@ bool EditSaveFile(
     // (these are CPU-bound operations that don't need the file handle;
     //  doing them here minimizes the time the file is held open)
     // an auto-save leaves the document as it is
-    if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
-
-        // ensure consistent line endings
-        if (Settings.FixLineEndings) {
-            EditEnsureConsistentLineEndings(hwnd);
-        }
-
-        // strip trailing blanks
-        if (Settings.FixTrailingBlanks && EditHasTrailingBlanks()) {
-            EditStripLastCharacter(hwnd, true, true);
-        }
-    }
+    EditPrepareFileSave(hwnd, fSaveFlags);
 
     // --- Atomic save setup ---
     // When enabled, write to a temp file first, then atomically replace the target.
@@ -1750,27 +1783,16 @@ bool EditSaveFile(
         }
 
         else if (Encoding_IsUNICODE(status->iEncoding)) { // UTF-16LE/BE_(BOM)
-            const char* bom = nullptr;
-            DocPos bomoffset = 0;
-            if (Encoding_IsUNICODE_BOM(status->iEncoding)) {
-                bom = "\xFF\xFE";
-                bomoffset = 1; // in wide-char
-            }
+            bool const bom = Encoding_IsUNICODE_BOM(status->iEncoding);
+            DocPos const bomoffset = bom ? 1 : 0;
 
             auto const lpDataWide = static_cast<LPWSTR>(AllocMem((cbData+1+bomoffset) * 2, HEAP_ZERO_MEMORY));
             if (lpDataWide) {
-                if (bom) {
-                    CopyMemory(reinterpret_cast<char*>(lpDataWide), bom, bomoffset * 2);
-                }
-                ptrdiff_t const cchConverted = MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
-                                                     &lpDataWide[bomoffset], ((SizeOfMem(lpDataWide) / sizeof(WCHAR)) - bomoffset));
-                if (cchConverted > 0) {
-                    ptrdiff_t const cbDataWide = bomoffset + cchConverted;
-                    if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
-                        SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
-                    }
+                size_t const cbDataWide = EditEncodeSaveUtf16(pchDoc, cbData, lpDataWide, SizeOfMem(lpDataWide) / sizeof(WCHAR),
+                                                             bom, Encoding_IsUNICODE_REVERSE(status->iEncoding));
+                if (cbDataWide > 0) {
                     SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
+                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide, &bytesWritten);
                 }
                 Globals.dwLastError = GetLastError();
                 FreeMem(lpDataWide);
@@ -1791,20 +1813,16 @@ bool EditSaveFile(
 
                 // dry conversion run
                 DWORD const dwFlags = Encoding_GetWCMBFlagsByCodePage(uCodePage);
-                auto const cbSizeNeeded = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide, nullptr, 0, nullptr, nullptr));
+                auto const cbSizeNeeded = EditEncodeSaveCodePage(lpDataWide.get(), cbDataWide, uCodePage, dwFlags, nullptr, 0, nullptr);
                 size_t const cbDataNew = std::max<size_t>(cbSizeNeeded, cbDataWide);
 
                 HeapMemPtr<char[]> const lpData(static_cast<char*>(AllocMem(cbDataNew + 1, HEAP_ZERO_MEMORY)));
                 if (lpData) {
                     size_t cbDataConverted = 0ULL;
 
-                    if (Encoding_IsMBCS(status->iEncoding)) {
-                        cbDataConverted = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide,
-                                          lpData.get(), SizeOfMem(lpData.get()), nullptr, nullptr));
-                    } else {
-                        cbDataConverted = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide,
-                                          lpData.get(), SizeOfMem(lpData.get()), nullptr, isUTF_7_or_8 ? nullptr : &bCancelDataLoss));
-                    }
+                    BOOL* const usedDefault = (Encoding_IsMBCS(status->iEncoding) || isUTF_7_or_8) ? nullptr : &bCancelDataLoss;
+                    cbDataConverted = EditEncodeSaveCodePage(lpDataWide.get(), cbDataWide, uCodePage, dwFlags,
+                                                             lpData.get(), SizeOfMem(lpData.get()), usedDefault);
 
                     lpDataWide.reset();
 

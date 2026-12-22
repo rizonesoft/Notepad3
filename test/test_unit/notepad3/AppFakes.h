@@ -31,6 +31,7 @@ struct AppFakes {
     struct Thread { _beginthreadex_proc_type proc; void* parameter; };
     std::vector<Thread> threads;
     bool threadStartFails = false;
+    int modelessWarnings = 0;
     // The events CreateEvent made; the one at failEventAt, counted from 1, fails.
     std::vector<HANDLE> events;
     int failEventAt = 0;
@@ -53,7 +54,11 @@ struct AppFakes {
     std::vector<Save> saves;
     DWORD saveError = ERROR_SUCCESS;
     std::function<void(Save const&)> onSave;
+    int encryptionResets = 0;
     bool loadOnlyIni = false;
+    bool iniWritable = false;
+    std::vector<std::wstring> iniChecks;
+    std::function<void()> onIniCheck;
     int settingsSaves = 0;
     // GetMyWindowPlacement's result; onPlacement runs during it.
     WININFO placement = { 1, 2, 300, 400, false, 100, 96 };
@@ -146,6 +151,7 @@ struct AppFakes {
     std::vector<std::wstring> trayTips;
     // InfoBoxLng's answer.
     LONG infoBoxAnswer = IDOK;
+    std::function<void()> onInfoBox;
     // The data of every WM_COPYDATA message, which is not sent.
     std::vector<std::vector<BYTE>> copyData;
     int diagnostics = 0;

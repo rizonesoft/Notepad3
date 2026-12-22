@@ -61,12 +61,14 @@ using LPnp3params = np3params*;
 //==== Notifications ==========================================================
 #define WM_TRAYMESSAGE             (WM_USER + 1)       // Callback Message from System Tray
 #define WM_FILECHANGEDNOTIFY       (WM_USER + 2)       // Change Notifications
-#define WM_FILEWATCHFAILED         (WM_USER + 3)       // Observer requests polling fallback
+#define WM_FILEWATCHFAILED         (WM_USER + 3)       // Observer stopped after a wait failure
 #define IDC_FILEMRU_UPDATE_VIEW    (WM_USER + 4)
 //#define WM_CHANGENOTIFYCLEAR     (WM_USER + 5)
 // WM_USER + 6 was the asynchronous taskbar request; do not reuse it.
 #define WM_NEWWINDOWCONFIRM        (WM_USER + 7)       // Taskbar Shift+Click: return whether launch succeeded
 #define WM_FATALRECOVERY           (WM_USER + 8)       // FatalTerminateHandler: FATAL_RECOVERY_QUERY or _WRITE
+#define WM_FILEWATCHCHECKED        (WM_USER + 9)       // Result of a watch-thread check
+#define WM_INIACCESSCHECKED        (WM_USER + 10)      // Result of an INI access check
 
 //==== Timer ==================================================================
 #define ID_WATCHTIMER       (0xA000)        // File Watching

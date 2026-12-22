@@ -3,6 +3,7 @@
 
 STRINGTABLE
 BEGIN
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
     IDS_MUI_RELAUNCH_UNCONFIRMED "Unconfirmed %s"
     IDS_MUI_URL_OPEN_FILE "\nOpen"
     IDS_MUI_URL_DIR_EXISTS "Directory"
@@ -21,6 +22,7 @@ BEGIN
     IDS_MUI_RELOADSETTINGS "Relaunch %s"
     IDS_MUI_ERR_PATHNOTFOUND "Missing path %s"
     IDS_MUI_READONLY_SAVE "Read-only %s"
+    IDS_MUI_FILECHANGENOTIFY "File changed"
 END
 
 IDR_MAINWNDTB     BITMAP "../../../res/Toolbar.bmp"

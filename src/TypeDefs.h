@@ -604,6 +604,8 @@ struct GLOBALS_T {
     bool      bReplaceInitialized;
     bool      bDocHasInconsistentEOLs;
     bool      bDocUTF8WithNul;
+    ULONGLONG documentRevision;
+    ULONGLONG documentIdentity;
 
     unsigned  uCurrentThemeIndex;
     char *    pStdDarkModeIniStyles;

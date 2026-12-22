@@ -1251,6 +1251,8 @@ inline DocPos Sci_GetDocEndPosition() { return SciCall_PositionAfter(SciCall_Get
 
 inline int Sci_ClampAlpha(int alpha) { return std::clamp<int>(alpha, SC_ALPHA_TRANSPARENT, SC_ALPHA_OPAQUE); } //~SC_ALPHA_NOALPHA
 
+inline int Sci_GetEOLModeWithStatus(int* status) { return static_cast<int>(SciCallEx(SCI_GETEOLMODE, 0, 0, status)); }
+
 // ----------------------------------------------------------------------------
 
 inline bool Sci_IsPosValid(const DocPos pos)

@@ -43,6 +43,13 @@ void EditIndentationStatistic(HWND hwnd, EditFileIOStatus* const status);
 #if 0 // unused
 bool EditIsLoadingFile();
 #endif
+// UI thread only; applies the same live-document preprocessing as EditSaveFile.
+void EditPrepareFileSave(HWND hwnd, FileSaveFlags fSaveFlags);
+// Converts nonempty UTF-8 into nonoverlapping caller-owned UTF-16 storage; returns bytes or zero on failure.
+size_t EditEncodeSaveUtf16(const char* data, DocPos length, WCHAR* output, size_t outputChars, bool bom, bool bigEndian) noexcept;
+// Converts nonempty UTF-16 to a captured code page; null output queries required bytes.
+size_t EditEncodeSaveCodePage(const WCHAR* data, size_t length, UINT codePage, DWORD flags,
+                              char* output, size_t outputBytes, BOOL* usedDefault) noexcept;
 // hTarget: an open, writable handle of path to write through instead of opening path (no atomic save)
 [[nodiscard]] bool EditSaveFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp,
                                 HANDLE hTarget = nullptr);

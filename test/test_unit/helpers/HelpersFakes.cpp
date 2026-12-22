@@ -19,6 +19,18 @@ int debugMessages;
 std::wstring debugMessage;
 void (*debugMessageHook)();
 FakePropertyStore propertyStore;
+std::function<BOOL(HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED)> writeFileHook;
+std::function<BOOL(HANDLE)> flushFileBuffersHook;
+
+BOOL WINAPI TestWriteFile(HANDLE file, LPCVOID buffer, DWORD size, LPDWORD written, LPOVERLAPPED overlapped)
+{
+    return writeFileHook ? writeFileHook(file, buffer, size, written, overlapped) : WriteFile(file, buffer, size, written, overlapped);
+}
+
+BOOL WINAPI TestFlushFileBuffers(HANDLE file)
+{
+    return flushFileBuffersHook ? flushFileBuffersHook(file) : FlushFileBuffers(file);
+}
 
 void SetDocument(const char* text, DocPos length, DocPos selectionStart, DocPos selectionEnd, DocPos caret)
 {
@@ -54,6 +66,8 @@ void ResetFakes()
     debugMessage.clear();
     debugMessageHook = nullptr;
     propertyStore = {};
+    writeFileHook = nullptr;
+    flushFileBuffersHook = nullptr;
 }
 
 static LRESULT DocumentScintilla(UINT message, WPARAM wparam, LPARAM lparam)

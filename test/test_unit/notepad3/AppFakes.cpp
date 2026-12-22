@@ -11,6 +11,7 @@
 #include "Lexilla.h"
 #include "SciCall.h"
 #include "DarkMode/DarkMode.h"
+#include "crypto/crypto.h"
 #include <catch_amalgamated.hpp>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -24,6 +25,12 @@
 
 AppFakes app;
 
+HWND AppCreateThemedDialogParam(HINSTANCE, LPCTSTR, HWND, ThemedDlgProc, LPARAM)
+{
+    ++app.modelessWarnings;
+    return nullptr;
+}
+
 void Unexpected(const char* function)
 {
     std::fprintf(stderr, "Unexpected application stub: %s\n", function);
@@ -35,6 +42,13 @@ Fake<LRESULT(UINT, WPARAM, LPARAM)> scintilla("Scintilla_DirectFunction");
 extern "C" LRESULT WINAPI Scintilla_DirectFunction(HANDLE, UINT message, WPARAM wParam, LPARAM lParam)
 {
     return scintilla(message, wParam, lParam);
+}
+
+extern "C" LRESULT WINAPI Scintilla_DirectStatusFunction(HANDLE handle, UINT message, WPARAM wParam, LPARAM lParam, LPINT status)
+{
+    LRESULT const result = Scintilla_DirectFunction(handle, message, wParam, lParam);
+    *status = static_cast<int>(Scintilla_DirectFunction(handle, SCI_GETSTATUS, 0, 0));
+    return result;
 }
 
 int Scintilla_RegisterClasses(void*) { Unexpected(__func__); }
@@ -193,6 +207,13 @@ HANDLE AppCreateFilePath(LPCWSTR path, DWORD access, DWORD share, LPSECURITY_ATT
 
 bool AppIsLoadOnlyIniFile() { return app.loadOnlyIni; }
 
+bool AppCanAccessPathWithPolicy(LPCWSTR path, DWORD, bool loadOnly)
+{
+    app.iniChecks.emplace_back(path);
+    if (app.onIniCheck) { app.onIniCheck(); }
+    return app.iniWritable && !loadOnly;
+}
+
 bool AppSaveAllSettings(bool)
 {
     ++app.settingsSaves;
@@ -228,6 +249,12 @@ bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags,
     return true;
 }
 
+void AppResetEncryption()
+{
+    ++app.encryptionResets;
+    ResetEncryption();
+}
+
 LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
 {
     WCHAR format[512] = { L'\0' };
@@ -238,6 +265,7 @@ LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
     StringCchVPrintfW(message, ARRAYSIZE(message), format, args);
     va_end(args);
     app.messages.emplace_back(message);
+    if (app.onInfoBox) { std::exchange(app.onInfoBox, nullptr)(); }
     return app.infoBoxAnswer;
 }
 
@@ -565,6 +593,7 @@ bool AppSetClipboardText(HWND, LPCWSTR pszTextW, size_t cchTextW)
 
 BOOL WINAPI AppShellNotifyIcon(DWORD message, PNOTIFYICONDATAW data)
 {
+    if (message == NIM_DELETE) { return TRUE; }
     REQUIRE(message == NIM_MODIFY);
     app.trayTips.emplace_back(data->szTip);
     return TRUE;

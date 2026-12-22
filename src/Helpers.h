@@ -423,6 +423,22 @@ inline DWORD CheckCmdPos(HMENU hmenu, UINT pos, bool b) { return CheckMenuItem(h
 
 
 [[nodiscard]] bool ReadFileXL(HANDLE hFile, char* const lpBuffer, const size_t nNumberOfBytesToRead, size_t* const lpNumberOfBytesRead);
+
+struct FileWriteXLResult {
+    size_t bytesWritten;
+    bool writeSucceeded;
+    bool flushSucceeded;
+    DWORD writeError;
+    DWORD flushError;
+
+    bool Succeeded(size_t requested) const noexcept
+    {
+        return writeSucceeded && flushSucceeded && (bytesWritten == requested);
+    }
+};
+
+// The buffer and open handle must remain valid until the write and flush both return.
+[[nodiscard]] FileWriteXLResult WriteFileXLWithResult(HANDLE hFile, const char* lpBuffer, size_t nNumberOfBytesToWrite) noexcept;
 [[nodiscard]] bool WriteFileXL(HANDLE hFile, const char* const lpBuffer, const size_t nNumberOfBytesToWrite, size_t* const lpNumberOfBytesWritten);
 
 bool  SplitFilePathLineNum(LPWSTR lpszPath, int *lineNum);

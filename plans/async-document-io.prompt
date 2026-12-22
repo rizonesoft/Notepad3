@@ -1,0 +1,5 @@
+Copilot implemented a solution to the partly solved LAN-Freeze issue ( issue from @plans/TODO.md, impl-plan in
+  @plans/async-document-io.md ), please code-review(high) the commit XXXXXXX and do an cross-cutting audit on
+  recommended concerns - especially livelock regressions or thread-safe issues, fix verified findings and finalize
+  with a simplification. Copilot audit-concerns have been filed in @plan/impl-audit-concersn.md.
+  

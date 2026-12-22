@@ -60,8 +60,55 @@ InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path);
 bool _IsFileUrlForTooltip(const char* url, DocPos length);
 DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output);
 
+struct DocumentTextRevision {
+    HWND edit;
+    sptr_t document;
+    ULONGLONG identity;
+    ULONGLONG revision;
+    bool observable;
+};
+void SetSaveNeeded(bool bSetFlagForced);
+ULONGLONG GetDocumentIdentity();
+DocumentTextRevision CaptureDocumentTextRevision();
+bool IsDocumentTextRevisionCurrent(const DocumentTextRevision& revision);
+
+// UI-thread snapshot of save inputs; it does not capture an encryption key or operation identity.
+struct DocumentSavePolicy {
+    cpi_enc_t encoding;
+    UINT codePage;
+    int eolMode;
+    bool fixLineEndings;
+    bool fixTrailingBlanks;
+    bool atomicSave;
+    bool preserveTimeStamp;
+    bool encryptionRequired;
+};
+DocumentSavePolicy CaptureDocumentSavePolicy();
+bool IsDocumentSavePolicyCurrent(const DocumentSavePolicy& policy);
+// Partial validation only: current path, operation identity and encryption material require separate checks.
+bool IsDocumentSaveInputsCurrent(const DocumentTextRevision& revision, const DocumentSavePolicy& policy);
+
+struct DocumentSaveSnapshot {
+    // The last owner may release the buffer on a worker after its UI owner is gone.
+    struct HeapDeleter {
+        HANDLE heap = nullptr;
+        void operator()(char* data) const noexcept { if (data) { HeapFree(heap, 0, data); } }
+    };
+    std::unique_ptr<char[], HeapDeleter> bytes{ nullptr, HeapDeleter{} };
+    size_t length = 0;
+    DocumentTextRevision revision{};
+    DocumentSavePolicy policy{};
+    std::wstring currentPath;
+};
+enum class DocumentSnapshotResult { Captured, Stale, InvalidLength, NoMemory, ScintillaFailure };
+// UI thread only; the caller must keep the editor and its direct-call target alive throughout capture.
+DocumentSnapshotResult CaptureDocumentSaveSnapshot(DocumentSaveSnapshot& snapshot);
+// Partial validation only: a matching current path is not a target or operation identity, nor a path-change history.
+bool IsDocumentSaveSnapshotInputsCurrent(const DocumentSaveSnapshot& snapshot);
+
 // The watched file's state, shared with the watcher thread under the lock.
 struct FileWatchRun;
+enum class FileWatchCheck { None, AtomicSave, LogRotation };
 struct FileWatchState {
     SRWLOCK lock;
     ULONG generation;
@@ -70,12 +117,21 @@ struct FileWatchState {
     bool hasBaseline;
     WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
     bool hasSeen;
+    WIN32_FILE_ATTRIBUTE_DATA observed;
+    bool hasObservation;
+    FileWatchCheck check;
+    ULONG checkSerial;
+    ULONG checkVersion;
+    bool checkCompleted;
+    bool checkPosted;
+    bool checkSucceeded;
+    WIN32_FILE_ATTRIBUTE_DATA checkObservation;
     bool changed; // set until the change is handled (reload, save, new file)
     bool deleted;
     bool notified; // the current change or deletion is posted
     bool rearm; // the window's query of a posted change failed: the next successful probe posts it again
     bool readOnly; // the file's read-only attribute at the last successful query
-    bool uiPolling;
+    bool unavailable;
     FileWatchRun* run;
 };
 extern FileWatchState s_fileWatch;

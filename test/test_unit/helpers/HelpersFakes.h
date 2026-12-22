@@ -1,5 +1,6 @@
 #pragma once
 #include "Helpers.h"
+#include <functional>
 #include <string>
 
 // The document the fake Scintilla direct function serves.
@@ -32,6 +33,9 @@ extern bool missingExecutable;
 extern int debugMessages;
 extern std::wstring debugMessage;
 extern void (*debugMessageHook)();
+
+extern std::function<BOOL(HANDLE, LPCVOID, DWORD, LPDWORD, LPOVERLAPPED)> writeFileHook;
+extern std::function<BOOL(HANDLE)> flushFileBuffersHook;
 
 // The property store SHGetPropertyStoreForWindow hands out.
 struct FakePropertyStore {

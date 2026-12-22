@@ -105,10 +105,16 @@ bool IsLoadOnlyIniFile()
 
 bool CanAccessPath(LPCWSTR path, DWORD genericAccessRights)
 {
+    bool const loadOnly = (genericAccessRights & GENERIC_WRITE) && StrIsNotEmpty(path) && _IsLoadOnlyIniFile(path);
+    return CanAccessPathWithPolicy(path, genericAccessRights, loadOnly);
+}
+
+bool CanAccessPathWithPolicy(LPCWSTR path, DWORD genericAccessRights, bool loadOnly)
+{
     if (StrIsEmpty(path)) {
         return false;
     }
-    if ((genericAccessRights & GENERIC_WRITE) && _IsLoadOnlyIniFile(path)) {
+    if ((genericAccessRights & GENERIC_WRITE) && loadOnly) {
         return false;
     }
     DWORD                      length  = 0;
@@ -2166,6 +2172,7 @@ void CmdSaveSettingsNow()
             }
         } else {
             dwFileAttributes = 0; // no need to change the file attributes
+            Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
         }
     }
     bool const saved = Globals.bCanSaveIniFile && SaveAllSettings(true);
