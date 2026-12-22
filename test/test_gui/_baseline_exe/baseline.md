@@ -52,6 +52,10 @@ every section below count alike.
 - mru-long-path | restart - OK opens the entry | follows from the cut path
 - mru-long-path | restart - title shows the file name | follows from the cut path
 - mru-long-path | restart - text loaded | follows from the cut path
+- suite-load | encrypted-load - passphrase, Open dialog canceled - saved encrypted | the baseline drops the encryption when the Open dialog is canceled and saves plain text
+- suite-load | encrypted-load - passphrase, Open dialog canceled (reopened) - passphrase prompt | follows from the file saved as plain text
+- suite-load | encrypted-load - master key, Open dialog canceled - saved encrypted | the baseline drops the encryption when the Open dialog is canceled and saves plain text
+- suite-load | encrypted-load - master key, Open dialog canceled (reopened) - passphrase prompt | follows from the file saved as plain text
 - suite-load | encoding-load - BOM-only file - no message box | the baseline shows "Error converting this Unicode file" for an empty UTF-16 file with a BOM
 - suite-load | modelines-encoding - vim modeline* | the baseline applies the file variables before it swaps in a new document, which drops them
 - suite-load | modelines-encoding - emacs file variables* | the baseline applies the file variables before it swaps in a new document, which drops them

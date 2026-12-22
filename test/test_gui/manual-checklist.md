@@ -171,6 +171,8 @@ as a `MANUAL` line.
 | T20 | UI language | `lexer-encoding-list-language` | Language `ja-JP` or `ru-RU`, Select Syntax Scheme (F12) and the encoding list (F9): a native reader finds the order right. |
 | T21 | IME | no fixture | Type Japanese with the Microsoft IME: the composition shows at the caret and commits as typed. |
 | T22 | Search in Files | no fixture | Ctrl+Shift+F with a selection: grepWin starts in the document's folder with the selection as search text. |
+| T23 | Suspend | `autosave-background` | `AutoSaveOptions=2` in `[Settings]`, change a file, put Windows to sleep and resume: the file is saved, no question. |
+| T24 | Sign-out | `autosave-background` | `AutoSaveOptions=4` in `[Settings]`, change a file, sign out of Windows: the file is saved, no question. |
 
 ## Maintaining this list
 

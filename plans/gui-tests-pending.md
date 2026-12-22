@@ -340,7 +340,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 1. [AHK todo: encoding-save] With `AtomicFileSave=1`, save a file while Process Monitor filters on its folder: the save writes a temporary file next to it and replaces the target (`ReplaceFileW`); the file keeps its creation time and permissions.
 2. [AHK: encoding-save] With `AtomicFileSave=0`, save: the file is written directly, no temporary file appears.
 3. [AHK todo] Turn on periodic auto-save and Fix Trailing Blanks, type a line ending in spaces, wait for the auto-save: the file is saved, the spaces stay in the document and the title loses its asterisk; a manual Save then strips them.
-4. [AHK todo] Auto-save on shutdown: edit a file, sign out of Windows; the file is saved.
+4. [AHK: autosave-background] Auto-save on shutdown: edit a file, sign out of Windows; the file is saved. By hand: a real sign-out.
 
 ## Final review, layer 4: dialogs
 
@@ -508,7 +508,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Shutdown warning, snapshot owned by handle
 
-- [ ] [AHK todo] `AutoSaveOptions=2` in `[Settings]` (autosave on suspend), a read-only document modified, put Windows to sleep and resume: the one-time "could not save" warning is shown.
+- [ ] [AHK: autosave-background] `AutoSaveOptions=2` in `[Settings]` (autosave on suspend), a read-only document modified, put Windows to sleep and resume: the one-time "could not save" warning is shown. By hand: a real suspend.
 - [ ] Relaunch as Administrator with a modified document (UTF-8, then UTF-16 and Windows-1252): the elevated window shows the same text and encoding; afterwards `%TEMP%` holds no `NP3*` snapshot or `.tmp` guard.
 - [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
@@ -516,9 +516,9 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Asynchronous document I/O: shutdown, suspend, exclusive lock
 
-- [ ] `AutoSaveOptions=2`, a modified local file, put Windows to sleep and resume: the file is saved, no question.
-- [ ] File > Lock File (Read-Shared), then Save, Save As and Reload: another editor cannot write the current file after each of them, and can write the previous one after Save As.
-- [ ] File > Lock File (Read-Shared) on a file another program holds open for writing: the lock error box appears and the watching mode falls back.
+- [ ] [AHK: autosave-background] `AutoSaveOptions=2`, a modified local file, put Windows to sleep and resume: the file is saved, no question. By hand: a real suspend.
+- [x] [AHK: suite-file-watch/file-lock] File > Lock File (Read-Shared), then Save, Save As (with `ResetFileWatching=0`; else Save As returns to `FileWatchingMode`) and Reload: another editor cannot write the current file after each of them, and can write the previous one after Save As.
+- [x] [AHK: suite-file-watch/file-lock] File > Lock File (Read-Shared) on a file another program holds open for writing: the lock error box appears and the watching mode falls back.
 - [ ] Open and save a file: it appears in the taskbar's recent documents, also when Notepad3 closes right after a Save As of an untitled document.
 - [ ] Relaunch as Administrator with a modified file: the elevated window shows the original path and its read-only state.
 
@@ -606,26 +606,26 @@ Each from a fresh start with the share online:
 
 ## LAN file freeze: watch and read-only state off the window's thread
 
-- [ ] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
-- [ ] Set the read-only attribute of the open file in Explorer: after the next edit the title bar shows it, and File > Read-only Attribute is checked; clear it again: after the next edit both are reset. With `[Settings] FileWatchingMode=0` both follow only at the next save or reload.
+- [x] [AHK: autosave-background] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
+- [x] [AHK: suite-file-watch/file-watch-readonly] Set the read-only attribute of the open file in Explorer: after the next edit the title bar shows it, and File > Read-only Attribute is checked; clear it again: after the next edit both are reset. With `[Settings] FileWatchingMode=0` both follow only at the next save or reload.
 
 ## LAN file freeze: autosave and saves on a worker
 
-- [ ] Autosave on (every 2 seconds), local file: typing is not interrupted by a save, the title loses its `*` when typing stops, and no external change is reported. Repeat with each `[Settings] FileWatchingMode` and with `[Settings2] AtomicFileSave=0`.
-- [ ] Change the open file in another program with file watching off, edit it in Notepad3 and save: the overwrite question appears; No keeps the file, Yes overwrites it.
-- [ ] Change a document and press Shift+Esc: it is saved and the window closes without "Settings are unavailable"; the window position is kept at the next start.
-- [ ] Save an encrypted file with a passphrase, and one with a master key; both open again, also in an earlier Notepad3 version.
-- [ ] Save a read-only, a hidden and a protected file (`C:\Windows`): the read-only question, the save and the elevation question appear as before.
-- [ ] Automated: `suite-load`, `encoding-save`, `suite-file-watch`, `log-monitor`, `encryption-iv-compat`.
+- [x] [AHK: autosave-background] Autosave on (every 2 seconds), local file: typing is not interrupted by a save, the title loses its `*` when typing stops, and no external change is reported. Repeat with each `[Settings] FileWatchingMode` and with `[Settings2] AtomicFileSave=0`.
+- [x] [AHK: suite-file-watch/file-watch-overwrite] Change the open file in another program with file watching off, edit it in Notepad3 and save: the overwrite question appears; No keeps the file, Yes overwrites it.
+- [x] [AHK: autosave-background] Change a document and press Shift+Esc: it is saved and the window closes without "Settings are unavailable"; the window position is kept at the next start.
+- [x] [AHK: encryption-iv-compat] Save an encrypted file with a passphrase, and one with a master key; both open again, also in an earlier Notepad3 version.
+- [ ] [AHK: suite-file-watch/file-watch-readonly, encoding-save] Save a read-only, a hidden and a protected file (`C:\Windows`): the read-only question, the save and the elevation question appear as before. By hand: the protected file.
+- [x] Automated: `autosave-background`, `suite-load`, `encoding-save`, `suite-file-watch`, `log-monitor`, `encryption-iv-compat`.
 
 ## LAN file freeze: open and reload on a worker
 
-- [ ] `FileWatchingMode=3` (automatic reload): an external change to a local file appears without a dialog, and the caret stays. Follow a log (Monitoring Log) that is written several times a second: the view follows its end.
-- [ ] Open an encrypted file: wrong passphrase and Retry, then the right one; wrong passphrase, Cancel and OK shows the raw data; Cancel at the passphrase likewise. Repeat with a master key.
-- [ ] With an encrypted document open, cancel the Open dialog, edit and save: the file is still encrypted.
-- [ ] Open a `.lnk` file through the command line: its target opens. Open a file that another Notepad3 window shows with `SingleFileInstance=1`: that window is offered.
-- [ ] Open a file above `FileLoadWarningMB`: the size question appears once; with automatic reload it appears before the reload.
-- [ ] Open a missing file and answer Yes: it is created, empty and writable.
+- [x] [AHK: suite-file-watch/file-watch-modes, log-monitor] `FileWatchingMode=3` (automatic reload): an external change to a local file appears without a dialog, and the caret stays. Follow a log (Monitoring Log) that is written several times a second: the view follows its end.
+- [x] [AHK: suite-load/encrypted-load] Open an encrypted file: wrong passphrase and Retry, then the right one; wrong passphrase, Cancel and OK shows the raw data; Cancel at the passphrase likewise. Repeat with a master key.
+- [x] [AHK: suite-load/encrypted-load] With an encrypted document open, cancel the Open dialog, edit and save: the file is still encrypted.
+- [x] [AHK: open-lnk] Open a `.lnk` file through the command line: its target opens. Open a file that another Notepad3 window shows with `SingleFileInstance=1`: that window is offered.
+- [x] [AHK: suite-file-watch/file-size-question] Open a file above `FileLoadWarningMB`: the size question appears once; with automatic reload it appears before the reload.
+- [x] [AHK: suite-load/missing-file] Open a missing file and answer Yes: it is created, empty and writable.
 
 ## Manual remainders of the automated GUI tests (`test\test_gui`)
 

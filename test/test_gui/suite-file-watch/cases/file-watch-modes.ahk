@@ -77,8 +77,11 @@ Case_FileWatchModes() {
 
     ; --- auto-reload ---
     StartMode(3)
+    Sci(2025, 3) ; SCI_GOTOPOS: far enough from the end, which a reload would follow
     Change(3)
     ExpectTrue("auto-reload: document follows 3 quick changes", WaitDocMatchesFile(5000))
+    Sleep(300)
+    Expect("auto-reload: caret stays", Sci(2008), 3) ; SCI_GETCURRENTPOS
     ExpectTrue("auto-reload: no dialog", !AnyDialog())
     Change(1)
     ExpectTrue("auto-reload: still reloading afterwards", WaitDocMatchesFile(5000))
