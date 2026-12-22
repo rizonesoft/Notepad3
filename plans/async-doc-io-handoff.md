@@ -6,7 +6,8 @@ The plan is [async-document-io.md](async-document-io.md); open risks are in [imp
 
 - Steps 1 to 4 are implemented: the INI check on close, `src\FileJob.h/.cpp`, background periodic autosave and automatic reload, and jobs with a cancelable wait for open, reload, Save, Save As, Save Copy and the exclusive lock, and a bounded wait at shutdown and suspend.
 - The prototypes `src\DocumentSave*.h`, their tests and the snapshot functions are removed.
-- Next: step 5, the check on a real offline share.
+- Step 5, the check on a real offline share, is deferred by the user until an SMB share is available that can be taken offline: "LAN file freeze: offline share, in this order" in [gui-tests-pending.md](gui-tests-pending.md).
+- Deferred with it: measuring the Win32 calls on that share (error codes, blocking time, cancel latency, process exit). It shows whether `Path_QueryAttributesPath` reads an offline share as a deletion.
 
 ## Where things are
 

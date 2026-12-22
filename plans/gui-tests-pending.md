@@ -318,7 +318,6 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 1. [AHK: suite-editing/codec-commands] Select `QUI=` and run Edit > Base64 decode: the selection becomes `AB`. With `QUJDQ` it becomes `ABC`. Automated by the `suite-editing` case `codec-commands` (passed as a fixture).
 2. [AHK todo] Set Settings2 `DarkModeHiglightContrast=200`, restart in dark mode: dark highlight colours get darker (towards black), not light.
 3. [AHK: suite-load/modeline-fill-column] Open a file whose first line is `-*- fill-column: 7 7 7 ... -*-` with about 130 characters of values: Notepad3 opens it and shows the first edge lines, with no crash. Automated by the `suite-load` case `modeline-fill-column` (passes on Release x64): file variables read at most 31 characters and an unquoted value ends at a blank, so `7 7 7 ...` sets one edge line at 7; a quoted list sets its first 10 columns.
-4. Save a file to a network share and disconnect the share while saving a large file: the save reports an error instead of success, and the original file is kept.
 ## Final review, layer 2: configuration and INI
 
 1. [AHK: ci-smoke] Note the INI's modification time, start and close Notepad3 without changing anything, with `SaveSettings=0`: the INI is not rewritten. Automated by `ci-smoke`.
@@ -517,7 +516,6 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Asynchronous document I/O: shutdown, suspend, exclusive lock
 
-- [ ] `AutoSaveOptions=4`, a modified file on a share that stops answering, sign out: after about two seconds the save question appears, and the window keeps responding.
 - [ ] `AutoSaveOptions=2`, a modified local file, put Windows to sleep and resume: the file is saved, no question.
 - [ ] File > Lock File (Read-Shared), then Save, Save As and Reload: another editor cannot write the current file after each of them, and can write the previous one after Save As.
 - [ ] File > Lock File (Read-Shared) on a file another program holds open for writing: the lock error box appears and the watching mode falls back.
@@ -582,20 +580,38 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
 - [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
 
+## LAN file freeze: offline share, in this order
+
+Needs a linked build and an SMB share on another computer whose network can be disconnected; Notepad3, its INI and a second folder stay on local drives. "Offline" means that the other computer is disconnected, not this one. "Responsive" means that typing, scrolling and the menus work without a pause.
+
+Share online, `AutoSaveOptions=1` with an interval of 2 seconds, `FileWatchingMode=2`:
+
+1. [ ] Open a file on the share and type: the autosave takes the `*` from the title, and no external change is reported (late time stamps of the share would cause one). Repeat with `[Settings2] AtomicFileSave=0`.
+2. [ ] Type and go offline: the window stays responsive past several autosaves and `FileCheckInterval`s; at most one "could not save" warning; the read-only state is kept; no change or deletion is reported. Repeat with `[Settings2] FileWatchingMethod=1`.
+3. [ ] Save while offline: "Waiting for the file" appears with Cancel, in light and dark mode; Cancel ends the wait within a few seconds, and the file is reported as not saved.
+4. [ ] Then Save As to a local drive: it works.
+5. [ ] Repeat 3, close and answer No to the save question: if the write is not over, Notepad3 asks whether to close although the file may be incomplete; Yes ends the process (Task Manager).
+6. [ ] Open the file while offline (Open dialog, recent file, drag and drop, command line): "Waiting for the file" appears with Cancel; after Cancel the previous document is open and unchanged. Drag and drop, the recent-files dialog and the command line can block before that, because they normalize the path on the window's thread: note for how long.
+7. [ ] Go online again with the file open: autosave and saving work again, without a restart.
+
+Each from a fresh start with the share online:
+
+8. [ ] Change the file from another computer and go offline at once: the window stays responsive; when the share is back, the change is reported.
+9. [ ] `FileWatchingMode=3` (automatic reload), the file changing while the share goes offline: the window stays responsive.
+10. [ ] Monitoring Log on a file on the share, delete it from another computer and go offline: the window stays responsive and leaves the monitoring mode after about 10 seconds.
+11. [ ] Map the share to a drive letter, open a file through it and go offline, then disconnect the mapping (`net use X: /delete`): note whether the file is reported as deleted.
+12. [ ] Save a large file and go offline during the save: with `AtomicFileSave=1` an error or the wait dialog appears, never a success, and the original file is complete when the share is back.
+13. [ ] `AtomicFileSave=0`, a large file on a slow share that stays online: Cancel during the save reports the file as not saved, and the file is complete once the write ends.
+14. [ ] `AutoSaveOptions=4`, a modified file, offline, sign out: after about two seconds the save question appears, and the window keeps responding.
+
 ## LAN file freeze: watch and read-only state off the window's thread
 
-- [ ] Open a file on an SMB share of another computer, then take that computer offline (or disconnect its network): with `[Settings2] FileWatchingMethod=0` and `=1`, typing, scrolling and opening the menus stay responsive past several `FileCheckInterval`s, the title bar and File > Read-only Attribute keep the file's read-only state, and no change or deletion is reported while it is offline (keep the INI on a local drive). Note whether a disconnected mapped drive is reported as deleted.
-- [ ] Same share, with a change saved from another computer just before it goes offline (so a change is posted while the query fails): the window blocks at most once, not once per `FileCheckInterval`; when the share is back, the change is reported.
-- [ ] Follow a log on the share (Monitoring Log), delete it from another computer, then take the share offline: the window blocks for about 10 seconds in total (at most one query longer), then leaves the monitoring mode.
 - [ ] With `FileWatchingMethod=1`, an external change to a local file is still reported after `FileCheckInterval`.
 - [ ] Set the read-only attribute of the open file in Explorer: after the next edit the title bar shows it, and File > Read-only Attribute is checked; clear it again: after the next edit both are reset. With `[Settings] FileWatchingMode=0` both follow only at the next save or reload.
 
 ## LAN file freeze: autosave and saves on a worker
 
 - [ ] Autosave on (every 2 seconds), local file: typing is not interrupted by a save, the title loses its `*` when typing stops, and no external change is reported. Repeat with each `[Settings] FileWatchingMode` and with `[Settings2] AtomicFileSave=0`.
-- [ ] Same file on an SMB share, then take the share offline: typing stays responsive with autosave on; Save shows "Waiting for the file" with Cancel, in light and dark mode; Cancel ends the wait within a few seconds and reports the file as not saved.
-- [ ] After that Cancel: Save As to a local drive works. Closing and answering No to the save question asks whether to close although the file may be incomplete; Yes ends the process (check Task Manager).
-- [ ] `[Settings2] AtomicFileSave=0`, a large file on a slow share: Cancel during the save reports the file as not saved, and the file is complete once the write ends.
 - [ ] Change the open file in another program with file watching off, edit it in Notepad3 and save: the overwrite question appears; No keeps the file, Yes overwrites it.
 - [ ] Change a document and press Shift+Esc: it is saved and the window closes without "Settings are unavailable"; the window position is kept at the next start.
 - [ ] Save an encrypted file with a passphrase, and one with a master key; both open again, also in an earlier Notepad3 version.
@@ -604,9 +620,7 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## LAN file freeze: open and reload on a worker
 
-- [ ] Open a file on an SMB share that is offline (Open dialog, recent file, drag and drop, command line): "Waiting for the file" appears with Cancel; after Cancel the previous document is still open and unchanged.
 - [ ] `FileWatchingMode=3` (automatic reload): an external change to a local file appears without a dialog, and the caret stays. Follow a log (Monitoring Log) that is written several times a second: the view follows its end.
-- [ ] Automatic reload with the file on a share, then take the share offline during a change: typing stays responsive.
 - [ ] Open an encrypted file: wrong passphrase and Retry, then the right one; wrong passphrase, Cancel and OK shows the raw data; Cancel at the passphrase likewise. Repeat with a master key.
 - [ ] With an encrypted document open, cancel the Open dialog, edit and save: the file is still encrypted.
 - [ ] Open a `.lnk` file through the command line: its target opens. Open a file that another Notepad3 window shows with `SingleFileInstance=1`: that window is offered.

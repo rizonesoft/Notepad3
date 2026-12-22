@@ -1,6 +1,6 @@
 # Asynchronous document I/O: plan
 
-Status: steps 1 to 4 are implemented; step 5 is open. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
+Status: steps 1 to 4 are implemented; step 5 is deferred until an SMB share is available that can be taken offline. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
 
 ## Goal and boundaries
 
