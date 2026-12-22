@@ -2,7 +2,7 @@
 
 Manual checks for C++ migration batches that the test runners do not cover, deferred after the migration closed (TODO.md, "Deferred GUI checks of the C++ migration"). Tick an item when it passes; remove a batch's section once all of its items pass.
 
-Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipath/…` in `minipath\test\test_gui`, `suite/case` for a suite case) covers the item, or its automatable part; what is left needs a person (a second monitor, real mouse input, a beep, the look). `[AHK todo]` — the item, or its open part, can be automated; a named fixture is the one to extend. Unmarked open items need a person, a special build or machine, or are not GUI checks.
+Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipath/…` in `minipath\test\test_gui`, `suite/case` for a suite case) covers the item, or its automatable part; what is left needs a person (a second monitor, real mouse input, a beep, the look). `[AHK todo]` — the item, or its open part, can be automated; a named fixture is the one to extend. `[HUMAN]` — needs a person: a UAC prompt, a sound, the look, real mouse input, or a special build, machine, share or Windows setting; next to an `[AHK …]` marker it applies to the part after "By hand:". Unmarked items are build checks without a GUI.
 
 ## File hyperlink in the browser, main accelerators in their own file
 
@@ -65,7 +65,7 @@ Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipat
 - [ ] [AHK: admin-tool] Administration tool (`AdministrationTool.exe` in `[Settings2]`): a name on `PATH` starts it; a name not on `PATH` falls back to the program directory. Both start (fixture `admin-tool`), but `DialogAdminExe` (`src\Dialogs.cpp`) then always shows "No administration executable found / Check website?", also after a successful launch, and the program-directory fallback does not check that the file exists; open until that is decided.
 - [x] [AHK: suite-find/find-nonascii-selection] Find/Replace: a selection with non-ASCII text in a UTF-8 and in an ANSI document fills the find box correctly; typed find and replace texts are used as typed.
 - [x] [AHK: open-at-caret-nonascii] Open the file name at the caret, and Ctrl+click a file path, both with non-ASCII characters.
-- [ ] Hover over a `file:///` URL with non-ASCII and `%20` characters: the tip names the file and its state.
+- [ ] [AHK todo] [HUMAN] Hover over a `file:///` URL with non-ASCII and `%20` characters: the tip names the file and its state. By hand: the text of the tip.
 - [x] [AHK: web-actions-envvar] Web actions 1 and 2 with a `%ENVVAR%` in the template launch the expanded URL.
 - [ ] [AHK: long-and-short-path] Open a file in a folder path longer than 260 characters, and a file given by its 8.3 short name: the title shows the long name. Automated by `long-and-short-path`: the long path passes; the 8.3 check is skipped on a volume without short names.
 
@@ -104,12 +104,12 @@ Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipat
 - [ ] [AHK todo: minipath/navigation-fileops] Directory list: sort by name, size, type and date, reverse order; hidden files fade (unless `NoFadeHidden`); history back and forward; delete the last item in a folder: the focus moves to the new last item; Page Down at the end of a long folder.
 - [ ] [AHK todo] Transparent mode with a lower focus-lost opacity: the window uses the lower of the two when it loses focus.
 - [ ] [AHK todo] Move the saved window position off-screen in the INI and start: the window snaps into the work area with a width no larger than its height.
-- [ ] `ToolbarLook=5` (and `-1`) in the INI's `[Settings2]`: the toolbar uses look 2 (and 0).
+- [ ] [AHK todo: minipath/smoke-language] `ToolbarLook=5` (and `-1`) in the INI's `[Settings2]`: the toolbar uses look 2 (and 0).
 - [ ] [AHK todo: minipath/navigation-fileops] Open With dialog, Copy/Move, rename, new directory, Quick View, drag a file out of the list, minimize to the tray and restore: unchanged.
 
 ## MiniPath phases M2, M3 and M6: ordinal comparisons, launches, INI guards, DLL hardening (continuation item 15)
 
-- [ ] Linked build Win32 and x64: `dumpbin /loadconfig minipath.exe` shows the dependent load flag 0x800, as for `Notepad3.exe`.
+- [x] Linked build Win32 and x64: `dumpbin /loadconfig minipath.exe` shows the dependent load flag 0x800, as for `Notepad3.exe`.
 - [ ] [AHK: minipath/smoke-language] Language: with `PreferredLanguageLocaleName` set to an installed language DLL (for example `de-DE`), MiniPath starts in that language; with an unknown locale it shows the "not available" warning once and falls back to English.
 - [ ] [AHK todo: minipath/settings-roundtrip] Quick View with a file whose name has blanks, on a volume without 8.3 names (or with 8.3 creation disabled), and through a `.lnk` to such a file: the viewer receives the whole quoted name.
 - [ ] [AHK todo: minipath/launch-target] Open With: open a file with blanks in its name (and a `.lnk` to it) with a program from the Open With list: the program receives the whole quoted name.
@@ -122,7 +122,7 @@ Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipat
 
 ## MiniPath phase M4: shared PathLib, path comparisons (continuation item 15)
 
-- [ ] Linked build of Notepad3 and MiniPath, Win32 and x64: both link (MiniPath links `PathLib.cpp`).
+- [x] Linked build of Notepad3 and MiniPath, Win32 and x64: both link (MiniPath links `PathLib.cpp`).
 - [ ] [AHK todo: minipath/settings-roundtrip] Favorites: in Options, re-enter the favorites directory with different case or a trailing blank: the "use Notepad3's favorites" setting stays; a different directory clears it.
 - [ ] [AHK: minipath/navigation-fileops] Copy/Move: copy a file twice to the same destination typed in different case: the destination list holds one entry.
 - [ ] [AHK: minipath/navigation-fileops] History: navigate into a folder, then to the same folder typed in different case: Back does not stop at a duplicate.
@@ -140,22 +140,22 @@ Markers: `[AHK: <fixture>]` — an AutoHotkey fixture (`test\test_gui`, `minipat
 
 ## Conversion range check and UTF-16 load buffer (continuation item 10)
 
-- [ ] Linked build of Notepad3, Win32 and x64.
+- [x] Linked build of Notepad3, Win32 and x64.
 - [ ] [AHK: suite-editing/text-conversions, suite-editing/column-wrap] Tabs to Spaces, Spaces to Tabs (with and without "indenting whitespace only") and Wrap to Column on a selection and, for Wrap, without one: results and selection as before; Undo restores the text. Automated by the `suite-editing` case `text-conversions` (passes on Release x64); by hand: Wrap on a selection.
 - [x] [AHK: suite-editing/text-conversions] Align (left, right, center, justify) on a few lines: results as before. Automated by the `suite-editing` case `text-conversions` (passes on Release x64).
 - [x] [AHK: encoding-save] Change Encoding (for example UTF-8 to ANSI and to a code page such as 1251) with non-ASCII text: converts as before. Automated by `encoding-save` (passes on Release x64 and x86) (Change Encoding to ANSI and Windows-1251, saved bytes).
 - [ ] [AHK: suite-load/encoding-load] Load a UTF-16 LE and BE file (with and without BOM, and a BOM-only file), an invalid-UTF-8 file (ANSI fallback), a binary file and a file in an 8-bit code page: each loads as before. Automated by the `suite-load` case `encoding-load` (passes on Release x64); the BOM-only file loads without a box (passes on Release x64 and x86).
-- [ ] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
+- [ ] [AHK todo] Optional, needs about 1 GB of free memory: an ANSI (code page, not UTF-8) or UTF-16 file of about 750 MB loads instead of failing with an error.
 
 ## Last unchecked `AllocMem` results (migration-plan open point)
 
-- [ ] Linked build of Notepad3, Win32 and x64.
+- [x] Linked build of Notepad3, Win32 and x64.
 - [x] [AHK: suite-editing/swap-autoclose] Edit > Swap (Ctrl+K) with a selection and with an empty selection: text and clipboard swap as before; Undo restores the text. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64); per the code an empty selection swaps nothing (the `IDM_EDIT_SWAP` handler needs a selection), and the fixture checks that.
 - [x] [AHK: suite-editing/swap-autoclose] With auto-close quotes and brackets on, select a word (and a selection longer than 200 characters) and type `"`, `(`, `[`, `{`: the selection is enclosed as before. Automated by the `suite-editing` case `swap-autoclose` (passes on Release x64).
 
 ## Sort Lines keeps invalid UTF-8 (migration-plan open point)
 
-- [ ] Linked build of Notepad3, Win32 and x64.
+- [x] Linked build of Notepad3, Win32 and x64.
 - [ ] [AHK todo: suite-editing/sort-lines-collation] Sort lines ascending, descending, with column sort and logical order, on non-ASCII text: results as before; Undo restores the original order.
 - [x] [AHK: suite-editing/sort-lines-invalid-utf8] A document holding invalid UTF-8 bytes (set through Scintilla by the `suite-editing` case `sort-lines-invalid-utf8`): after sorting and Save, the bytes stay.
 - [ ] [AHK: suite-editing/sort-lines-options] Sort Lines with "remove duplicates", "unique only" and "merge duplicates", with blank-line removal, and on a rectangular selection: results as before.
@@ -207,7 +207,7 @@ Automated on x64 by `minipath\test\test_gui` after the linked build; by hand:
 Automated on x64 by `minipath\test\test_gui` after the linked build; by hand:
 
 - [ ] [AHK todo] Drive box: lists the drives; selecting one opens it.
-- [ ] Drag a file and then a folder from Explorer onto MiniPath: it shows the folder and selects the file; dropping two files gives the "one file only" message.
+- [ ] [AHK todo] [HUMAN] Drag a file and then a folder from Explorer onto MiniPath: it shows the folder and selects the file; dropping two files gives the "one file only" message. By hand: a real drag from Explorer (a test posts `WM_DROPFILES`).
 - [ ] [AHK todo] Create Link (`Ctrl+K`) twice for the same file into one folder: the second link gets a ` (2)` name; both open the target.
 - [ ] [AHK todo: minipath/navigation-fileops] Delete (`Del`, `Shift+Del`): the file goes to the recycle bin or is deleted; the focus moves to a neighbor.
 
@@ -231,7 +231,7 @@ Automated on x64 by `minipath\test\test_gui` after the linked build (Win32 and x
 - [ ] [AHK todo: minipath/navigation-fileops] Status bar file counts with and without a filter; the Save As dialog (`Ctrl+S` on a file) lists its file types.
 - [ ] [AHK todo] With transparent mode on, an INI with `OpacityLevel=200` loads as 100 (opaque); `FocusLostOpacity=-5` loads as 0.
 - [ ] [AHK todo] Make the INI file read-only, change a setting and exit: the "AcquireWriteFileLock" error box shows the system message (access denied).
-- [ ] A dialog larger than the work area (small screen or high DPI) opens at the parent's position, not off screen.
+- [ ] [HUMAN] A dialog larger than the work area (small screen or high DPI) opens at the parent's position, not off screen.
 
 ## MiniPath item 15 closed: `DirList_SelectItem` by file identity (continuation item 15)
 
@@ -240,7 +240,7 @@ Automated on x64 by `minipath\test\test_gui` after the linked build; by hand, ea
 - [ ] [AHK todo: minipath/navigation-fileops] Rename (`F2`) a file, create a folder (`Alt+D`), copy/move (`F6`) a file within the folder, create a link (`Ctrl+K`): the new or renamed item.
 - [ ] [AHK todo: minipath/navigation-fileops] History back and forward, and Go To (`Ctrl+G`) with a file path: the file.
 - [ ] [AHK todo: minipath/navigation-fileops] Go To with the 8.3 form of a path with a long name (`dir /x` shows it, on a volume with 8.3 names): the file.
-- [ ] Go To through a mapped drive and through its `\\server\share` path to the same file: the file.
+- [ ] [HUMAN] Go To through a mapped drive and through its `\\server\share` path to the same file: the file.
 
 ## GUI-test failures characterized: confirm the causes (continuation open point)
 
@@ -248,7 +248,7 @@ No code changed; each check confirms a cause read from the code (then in the con
 
 - [x] [AHK: suite-dialogs/customize-schemes-font] `customize-schemes-font` with Windows in light mode: both failing checks pass (the failure needs dark mode).
 - [x] [AHK: suite-find/mark-occurrences-large] `mark-occurrences-large` with `FileLoadWarningMB=2048` in its `settings.ini` (temporary edit): whole-word marks pass (100 marks); `last match marked` fails on a fixture defect (it probes column 13, the match on line 119400 starts at 16).
-- [ ] By hand, default settings: open a file over 4 MB (accept the warning), then a small file; select a word: not reproduced. Brace matching and the toolbar follow the selection, so notifications stay on; the in-text marks are missing in a fresh instance too (see the open point's "Unexplained").
+- [ ] [AHK todo: suite-find/mark-occurrences-large] By hand, default settings: open a file over 4 MB (accept the warning), then a small file; select a word: not reproduced. Brace matching and the toolbar follow the selection, so notifications stay on; the in-text marks are missing in a fresh instance too (see the open point's "Unexplained").
 - [x] [AHK: suite-file-watch/file-watch-modes] `file-watch-modes` with `FileCheckInterval=200` in its `settings.ini` (temporary edit): `message box - switched to a new document` passes (the save prompt is a race with the 500 ms poll); with 500 ms it fails with a save prompt for an unmodified buffer.
 - [x] [AHK: suite-find/find-statusbar] `find-statusbar`: the four predicted checks fail (`next 1`, `next wraps`, `previous wraps`, `not found`), each showing `[>>--]`; the fix comes with the bug-fix batch.
 - [x] [AHK: suite-load/modelines-encoding] `modelines-encoding` with `DevDebugMode=1` in `[Settings2]` (temporary edit; a relative `/f` path resolves against the exe's directory): the large Windows-1252 file shows `UCD(83.8%)=ISO-8859-1` in the title.
@@ -321,10 +321,9 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 ## Final review, layer 2: configuration and INI
 
 1. [AHK: ci-smoke] Note the INI's modification time, start and close Notepad3 without changing anything, with `SaveSettings=0`: the INI is not rewritten. Automated by `ci-smoke`.
-2. On ARM64: View > Rendering Technology > DirectWrite, save settings, restart: DirectWrite stays selected.
-3. Open a file larger than 2 GB, move the caret past 2 GB, close it, reopen it from Recent Files with Preserve Caret Position on: the caret returns there.
-4. [AHK todo: ini-readonly-save] Make the INI unreadable to Notepad3 (deny read in its permissions), then File > Save Settings Now: a failure message, not "settings saved".
-5. [AHK: ini-redirect-uncreatable] Redirect the INI (`[Notepad3] Notepad3.ini=` pointing into a folder you cannot write), start Notepad3: the creation error box appears once, not twice.
+2. [HUMAN] On ARM64: View > Rendering Technology > DirectWrite, save settings, restart: DirectWrite stays selected.
+3. [AHK todo: ini-readonly-save] Make the INI unreadable to Notepad3 (deny read in its permissions), then File > Save Settings Now: a failure message, not "settings saved".
+4. [AHK: ini-redirect-uncreatable] Redirect the INI (`[Notepad3] Notepad3.ini=` pointing into a folder you cannot write), start Notepad3: the creation error box appears once, not twice.
 
 ## Final review, layer 3: file I/O and watcher
 
@@ -333,7 +332,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 3. [AHK todo: msgbox-system-error] Open a read-only-share file, deny write access, edit and save, answer No to elevation: the save error appears; change the file externally: the change is still reported.
 4. [AHK todo: log-monitor] Tail mode (Chasing Document Tail) on a log that a writer briefly locks: after the load error, the next write of the log reloads again.
 5. [AHK: encoding-save] Save a UTF-16 and a Windows-1252 file with atomic save off (`AtomicFileSave=0` in `[Settings2]`): content and encoding round-trip. Automated by `encoding-save` (passes on Release x64 and x86), also with `AtomicFileSave=1`.
-6. Out of memory (only with a fault-injection build): a load that clears the document leaves an untitled document and shows the out-of-memory message.
+6. [HUMAN] Out of memory (only with a fault-injection build): a load that clears the document leaves an untitled document and shows the out-of-memory message.
 
 ## Final review, layer 3 follow-up: atomic save
 
@@ -345,7 +344,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 ## Final review, layer 4: dialogs
 
 1. [AHK todo: msgbox-system-error] Edit an existing file, Save As into a write-protected folder (for example `C:\Program Files`): the save error names the chosen path, no elevation is offered, and the original file is unchanged on disk. Save Copy into that folder: the same.
-2. Edit a file in a write-protected folder and save (Ctrl+S): elevation is still offered, and accepting saves the file.
+2. [HUMAN] Edit a file in a write-protected folder and save (Ctrl+S): elevation is still offered, and accepting saves the file.
 3. [AHK: suite-dialogs/settings-dialog-limits] Settings > Long Lines: enter a column list longer than 127 characters (for example 40 columns): it is accepted, the edge lines appear, and reopening the dialog shows the whole list. Automated by the `suite-dialogs` case `settings-dialog-limits` (passed as a fixture).
 4. [AHK: suite-dialogs/settings-dialog-limits] Settings > Tab Settings: enter tab width 0 and indent 5000: reopening shows 1 and 1024. Automated by the `suite-dialogs` case `settings-dialog-limits` (passed as a fixture).
 5. [AHK todo: recent-favorites-icons] Open With and Favorites: open each, resize, choose another directory with the folder button, open an entry by double-click, cancel once; each keeps its own size and directory after a restart, also in dark mode.
@@ -370,10 +369,10 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 2. [AHK todo: suite-dialogs/theme-menu] With 24 `.ini` files in the `themes` folder, select the last entry of the Themes menu: it is applied and checked.
 3. [AHK: suite-load/binary-extension-warnings] Open a text file renamed to `.iso` or `.pdb`: no EOL or indentation mismatch warning appears; the same text as `.txt` still gets them. Automated by the `suite-load` case `binary-extension-warnings` (passed as a fixture).
 4. [AHK todo] With the Makefiles scheme active, open the Open and Save As dialogs: the filter lists `*.mak;*.make;...;Makefile*;Kbuild*` without a space after `*.`; a file named `Makefile` is listed under that filter. With CMake, `cmakelists.txt` is listed.
-5. Dark mode, Customize Schemes: select a style without `fore:`: the foreground colour button shows no colour inlay; a style with `fore:` shows it.
+5. [AHK todo: suite-dialogs] Dark mode, Customize Schemes: select a style without `fore:`: the foreground colour button shows no colour inlay; a style with `fore:` shows it.
 6. [AHK todo: ini-readonly-save] Read-only `Notepad3.ini` with a theme whose file is read-only: Save Settings Now, agree to override: the write error appears, and the INI is read-only again afterwards.
 7. [AHK: suite-load/binary-extension-warnings] `WarnInconsistentIndents=1` and `AutoDetectIndentSettings=1`: open a space-indented text file named `model.obj`: no indentation warning, and Use Tabs stays off. Automated by the `suite-load` case `binary-extension-warnings` (passed as a fixture).
-8. Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
+8. [HUMAN] Brace highlighting, bad brace, Mark Occurrences, Unicode-point hover, multi-edit and URL hover indicators look as before in the standard and a theme scheme (the indicator setup was merged into one helper); the Customize Schemes title keeps its bold font after moving the dialog to a monitor with a different DPI.
 ## Final review, layer 7: startup, window lifecycle and Shell
 
 1. [AHK: cmdline-scheme-flags] `Notepad3.exe /h file.txt` selects Web Source Code, `/x file.txt` selects XML Document. Automated by `cmdline-scheme-flags` (passes).
@@ -393,8 +392,8 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 - [x] [AHK: mru-long-path] Open a file with a path longer than 4,100 characters, close Notepad3, start it again: the path is in Recent Files whole and opens. Automated by `mru-long-path` (passes on Release x64 and x86).
 - [ ] [AHK todo] `[Settings2] UndoTransactionTimeout=-1`: typing undoes in the usual steps, not as one 24-hour transaction.
 - [ ] [AHK todo: suite-load/encoding-load] Open a file above `FileLoadWarningMB`, accept the warning, and make the read fail (lock the file exclusively from another process after the warning box appears): the load error box appears. Declining the warning shows no second box.
-- [ ] A theme switch (dark and light) with the About, Encoding, Find/Replace, Customize Schemes, Sort Lines and Column Wrap dialogs open: all buttons follow the theme.
-- [ ] Optional (needs a memory-limited process, for example a job object): Sort Lines and Column Wrap on a very large document show an out-of-memory box instead of doing nothing; a failed paste shows one "Edit" out-of-memory box, and the document can still be saved; a failure that recurs on repaint shows no further box until the next edit.
+- [ ] [AHK todo: dark-mode-setting] A theme switch (dark and light) with the About, Encoding, Find/Replace, Customize Schemes, Sort Lines and Column Wrap dialogs open: all buttons follow the theme.
+- [ ] [AHK todo] [HUMAN] Optional (needs a memory-limited process, for example a job object): Sort Lines and Column Wrap on a very large document show an out-of-memory box instead of doing nothing; a failed paste shows one "Edit" out-of-memory box, and the document can still be saved; a failure that recurs on repaint shows no further box until the next edit. By hand: the failure that recurs on repaint.
 
 ## Final review, layer 9, batch B: one INI module for Notepad3 and MiniPath
 
@@ -409,9 +408,9 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 - [ ] [AHK todo: suite-load/encoding-load] Open a UTF-8, a UTF-16 BE, a UTF-32 and an encrypted file, a file above `FileLoadWarningMB` (decline and accept) and a file with an unknown extension (decline): each loads or stops as before, and the cursor, scroll bars and status bar are normal afterwards.
 - [ ] [AHK todo: encoding-save] Save with `AtomicFileSave=1` and `=0`, in UTF-8, UTF-16 and an 8-bit code page, encrypted and plain: the file is written; save to a read-only file: the error box appears and the cursor is normal.
-- [ ] Sort Lines on more than 10,000 lines, Replace All, a code-page recoding and a line-break conversion on a large file: the wait cursor appears and goes away.
+- [ ] [AHK todo: suite-editing] Sort Lines on more than 10,000 lines, Replace All, a code-page recoding and a line-break conversion on a large file: the wait cursor appears and goes away.
 - [ ] [AHK todo] Mark Occurrences with a multi-line selection and with a word under the caret; Swap Clipboard with and without a selection; Column Wrap on a selection.
-- [ ] The About dialog and other dialogs with a custom font look as before; the toolbar images (resampled bitmaps) look as before at 150 % and 200 % scaling.
+- [ ] [HUMAN] The About dialog and other dialogs with a custom font look as before; the toolbar images (resampled bitmaps) look as before at 150 % and 200 % scaling.
 
 ## Final review, layer 9, batch C2: style parsers
 
@@ -431,7 +430,7 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] [AHK: mru-bookmarks] Set more than 100 bookmarks on high line numbers (over 512 characters as a list), close and reopen the file from the MRU: every bookmark returns, none on a wrong line. Automated by `mru-bookmarks` (passes on Release x64 and x86) (reopened from the command line, which restores them through the same `FileLoad` path).
 - [ ] [AHK todo] Find/Replace with "use selection", Find Next from the MRU find history, and Ctrl+F3 on a selection: the pattern and its MRU entry are the selected text.
 - [ ] [AHK todo: minipath/navigation-fileops] MiniPath: Go To with a quoted path, `/path` command in Go To, drop a folder, start with a path argument and with the favorites directory: each displays the folder.
-- [ ] Drop a file from `%TEMP%` and from `%LOCALAPPDATA%\Microsoft\Windows\INetCache`: a snapshot copy opens; a file from another folder opens directly.
+- [ ] [AHK todo] Drop a file from `%TEMP%` and from `%LOCALAPPDATA%\Microsoft\Windows\INetCache`: a snapshot copy opens; a file from another folder opens directly.
 
 ## Full sweep: `DirList_Fill` default icons
 
@@ -457,8 +456,8 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 - [ ] [AHK todo] Search in Files (grepWin) with the current file in a normal folder, in a drive root (`D:\file.txt`) and on a share root: grepWin opens with that folder as search path (a root shows as `D:\.`) and with the current pattern and options; it searches there.
 - [ ] [AHK todo] Search in Files with `grepwin.ini` read-only: grepWin still opens with the current pattern (passed on the command line), not the pattern of the previous call.
 - [ ] [AHK todo] Search in Files with grepWin only under `%APPDATA%\Rizonesoft\Notepad3\grepWin`, and with no grepWin at all: the first opens it, the second shows the grepWin warning.
-- [ ] Relaunch elevated (File menu, and saving to a protected folder) with an INI path or file name that contains ` /u `, ` -u ` or ` /f ` (for example `C:\Temp\a -u b\Notepad3.ini`, started with `/f "<that path>"`): the elevated instance uses the same INI and file, and no second elevation prompt appears.
-- [ ] Start with `/u` and a file: one elevation prompt, then the elevated window with the file.
+- [ ] [HUMAN] Relaunch elevated (File menu, and saving to a protected folder) with an INI path or file name that contains ` /u `, ` -u ` or ` /f ` (for example `C:\Temp\a -u b\Notepad3.ini`, started with `/f "<that path>"`): the elevated instance uses the same INI and file, and no second elevation prompt appears.
+- [ ] [HUMAN] Start with `/u` and a file: one elevation prompt, then the elevated window with the file.
 - [ ] [AHK todo: ini-redirect-uncreatable] Admin redirect whose target cannot be created (redirecting `Notepad3.ini` with `Notepad3.ini=<path in a read-only folder>`): File > New Window and Relaunch elevated open with the redirecting INI's settings, and an elevated instance writes its settings to the target. With the folder writable again, Save Settings Now (F7) creates the target and saves; with a target that already has settings it first asks, No leaves the target unchanged. After a Yes, the Themes menu's standard entry and a second instance use the target.
 - [ ] [AHK todo] File > Explore Directory, Open Containing Folder for a selected path, and "Open folder" in the recent-files dialog: Explorer opens with the item selected; for a recent file that no longer exists the nearest existing folder opens.
 
@@ -478,14 +477,14 @@ Automated run on the linked Release x64 build (2026-12-14, `-Baseline`, log `tes
 
 ## Survey fixes: elevated handoff, taskbar reply, automatic saves, fewer boxes
 
-- [ ] Relaunch as administrator (File menu) with a modified document, and save to a protected folder (`Yes` to the access-denied question): the elevated window shows the document (modified, or saved for the save case), then the original closes; `%TEMP%` has no `NP3*` snapshot left.
-- [ ] Same with an elevated Notepad3 already open on that file and `SingleFileInstance` on (and once with `ReuseWindow` on): a second elevated window with the snapshot opens; nothing is lost.
-- [ ] Cancel the UAC prompt: the original stays with the document modified and shows the elevation error once.
-- [ ] Relaunch an extensionless file named `Temp` (or `Local`): the elevated window shows that path in its title, not Untitled.
-- [ ] Taskbar Shift+Click on a Notepad3 button while its window is saving settings to a slow or locked INI: exactly one new window opens.
+- [ ] [HUMAN] Relaunch as administrator (File menu) with a modified document, and save to a protected folder (`Yes` to the access-denied question): the elevated window shows the document (modified, or saved for the save case), then the original closes; `%TEMP%` has no `NP3*` snapshot left.
+- [ ] [HUMAN] Same with an elevated Notepad3 already open on that file and `SingleFileInstance` on (and once with `ReuseWindow` on): a second elevated window with the snapshot opens; nothing is lost.
+- [ ] [HUMAN] Cancel the UAC prompt: the original stays with the document modified and shows the elevation error once.
+- [ ] [HUMAN] Relaunch an extensionless file named `Temp` (or `Local`): the elevated window shows that path in its title, not Untitled.
+- [ ] [HUMAN] Taskbar Shift+Click on a Notepad3 button while its window is saving settings to a slow or locked INI: exactly one new window opens.
 - [ ] [AHK todo] Periodic autosave on (short interval): a read-only file and a file on a removed drive show one warning, not one per interval; after an edit and another failure the warning does not repeat; a manual save (Ctrl+S) asks as usual; an untitled modified document opens no Save As from the timer.
 - [ ] [AHK todo] With the INI locked exclusively by another program: start Notepad3 and use commands with "don't show again" messages: one INI read error box per session.
-- [ ] Drop three files of which two cannot be read (for example locked temp copies from an archive): one error box naming the count, the readable file opens.
+- [ ] [AHK todo] Drop three files of which two cannot be read (for example locked temp copies from an archive): one error box naming the count, the readable file opens.
 - [ ] [AHK todo] Rectangular or multiple selection, then a command that does not support it (URL Encode, Copy Line, Replace in selection): a beep, no box; with Mute Message Beep, nothing.
 
 ## Auto-save on shutdown: session-end answer
@@ -500,27 +499,27 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Silent failures, snapshot as is, unused strings
 
-- [ ] Ctrl+Click a `file://` link (open-in-Notepad3 mode) to a missing file: a beep; with Mute Message Beep, nothing.
-- [ ] Help > Check for Updates with no handler for the update URL (or the launch blocked): an error box instead of nothing.
+- [ ] [HUMAN] Ctrl+Click a `file://` link (open-in-Notepad3 mode) to a missing file: a beep; with Mute Message Beep, nothing.
+- [ ] [HUMAN] Help > Check for Updates with no handler for the update URL (or the launch blocked): an error box instead of nothing.
 - [ ] [AHK todo] With the INI made read-only after start, toggle Reuse Window twice and pick another language: one error box naming the INI, the settings apply for the session.
-- [ ] Fix Line Endings and Fix Trailing Blanks on, mixed line endings and trailing spaces in a document, Relaunch as Administrator and cancel the UAC prompt: the document is unchanged (no line-ending or blank fixes); with the relaunch confirmed, the elevated window shows the document unfixed until it saves.
-- [ ] Terminate path of the fatal handler (fault-injection or debugger-forced `std::terminate`) with unsaved changes: the recovery question appears; Yes writes a copy to `%LOCALAPPDATA%\Rizonesoft\Notepad3\Recovery` and the closing message names it; Windows Error Reporting records the crash.
+- [ ] [HUMAN] Fix Line Endings and Fix Trailing Blanks on, mixed line endings and trailing spaces in a document, Relaunch as Administrator and cancel the UAC prompt: the document is unchanged (no line-ending or blank fixes); with the relaunch confirmed, the elevated window shows the document unfixed until it saves.
+- [ ] [HUMAN] Terminate path of the fatal handler (fault-injection or debugger-forced `std::terminate`) with unsaved changes: the recovery question appears; Yes writes a copy to `%LOCALAPPDATA%\Rizonesoft\Notepad3\Recovery` and the closing message names it; Windows Error Reporting records the crash.
 
 ## Shutdown warning, snapshot owned by handle
 
 - [ ] [AHK: autosave-background] `AutoSaveOptions=2` in `[Settings]` (autosave on suspend), a read-only document modified, put Windows to sleep and resume: the one-time "could not save" warning is shown. By hand: a real suspend.
-- [ ] Relaunch as Administrator with a modified document (UTF-8, then UTF-16 and Windows-1252): the elevated window shows the same text and encoding; afterwards `%TEMP%` holds no `NP3*` snapshot or `.tmp` guard.
-- [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
-- [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
-- [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
+- [ ] [HUMAN] Relaunch as Administrator with a modified document (UTF-8, then UTF-16 and Windows-1252): the elevated window shows the same text and encoding; afterwards `%TEMP%` holds no `NP3*` snapshot or `.tmp` guard.
+- [ ] [HUMAN] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
+- [ ] [HUMAN] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
+- [ ] [HUMAN] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
 
 ## Asynchronous document I/O: shutdown, suspend, exclusive lock
 
 - [ ] [AHK: autosave-background] `AutoSaveOptions=2`, a modified local file, put Windows to sleep and resume: the file is saved, no question. By hand: a real suspend.
 - [x] [AHK: suite-file-watch/file-lock] File > Lock File (Read-Shared), then Save, Save As (with `ResetFileWatching=0`; else Save As returns to `FileWatchingMode`) and Reload: another editor cannot write the current file after each of them, and can write the previous one after Save As.
 - [x] [AHK: suite-file-watch/file-lock] File > Lock File (Read-Shared) on a file another program holds open for writing: the lock error box appears and the watching mode falls back.
-- [ ] Open and save a file: it appears in the taskbar's recent documents, also when Notepad3 closes right after a Save As of an untitled document.
-- [ ] Relaunch as Administrator with a modified file: the elevated window shows the original path and its read-only state.
+- [ ] [AHK todo] [HUMAN] Open and save a file: it appears in the taskbar's recent documents, also when Notepad3 closes right after a Save As of an untitled document. By hand: the taskbar list itself (a test reads the shortcut in the Windows Recent folder).
+- [ ] [HUMAN] Relaunch as Administrator with a modified file: the elevated window shows the original path and its read-only state.
 
 ## Dialogs.cpp declarations moved to `DialogsInternal.h` (Catch2 batch 9)
 
@@ -552,19 +551,19 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## Dark mode by GetProcAddress, no stub projects
 
-- [ ] Linked build of every platform: the solution builds without the stub projects; `pwsh -NoProfile -File Build\scripts\Test-Imports.ps1` passes (no delay-loaded DLL).
-- [ ] Notepad3 with Windows in dark mode, View > Windows Dark Mode on: dark title bar, menus, editor and list-view scroll bars (Open With, Favorites, Recent Files), and dark dialog buttons (Find/Replace, Encrypt).
-- [ ] Toggle Windows Dark Mode off and on while running: every element above follows; the scroll bars turn light again when it is off.
-- [ ] Switch Windows between light and dark mode while Notepad3 runs with dark mode on: the title bar and menus follow.
-- [ ] High Contrast on: Notepad3 shows no dark mode; off again: dark mode comes back.
-- [ ] MiniPath with Windows in dark mode: dark title bar, list view and scroll bar, and the Options dialog.
+- [x] Linked build of every platform: the solution builds without the stub projects; `pwsh -NoProfile -File Build\scripts\Test-Imports.ps1` passes (no delay-loaded DLL).
+- [ ] [HUMAN] Notepad3 with Windows in dark mode, View > Windows Dark Mode on: dark title bar, menus, editor and list-view scroll bars (Open With, Favorites, Recent Files), and dark dialog buttons (Find/Replace, Encrypt).
+- [ ] [AHK todo: dark-mode-setting] [HUMAN] Toggle Windows Dark Mode off and on while running: every element above follows; the scroll bars turn light again when it is off. By hand: the look of the scroll bars and menus (a test samples colors).
+- [ ] [HUMAN] Switch Windows between light and dark mode while Notepad3 runs with dark mode on: the title bar and menus follow.
+- [ ] [HUMAN] High Contrast on: Notepad3 shows no dark mode; off again: dark mode comes back.
+- [ ] [HUMAN] MiniPath with Windows in dark mode: dark title bar, list view and scroll bar, and the Options dialog.
 
 ## Chained `=?` results, single `&` / `|` shown as logical
 
-- [ ] Open `test\test_files\calculation\tiny_expr.cpp`: section 11 and its "Chained results" block give the commented values, each with `?` and with `=` + Enter (delete the `?` first).
-- [ ] Type `1+2=?` (gives `1+2=3`), then `*2=?`: the line reads `1+2=3*2=6`.
-- [ ] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
-- [ ] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
+- [ ] [AHK todo: suite-editing] Open `test\test_files\calculation\tiny_expr.cpp`: section 11 and its "Chained results" block give the commented values, each with `?` and with `=` + Enter (delete the `?` first).
+- [ ] [AHK todo: suite-editing] Type `1+2=?` (gives `1+2=3`), then `*2=?`: the line reads `1+2=3*2=6`.
+- [ ] [AHK todo: suite-editing] Select `1+2=3*2` (without `=?`): the status bar shows `false`.
+- [ ] [AHK todo: suite-editing] `1&1=?` gives `true`, `1&&1=?` gives `true`; selecting `1|0` shows `true` in the status bar.
 
 ## Deleted most-recent file at start: absent volume
 
@@ -572,13 +571,13 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 
 ## MiniPath shares the directory list with Notepad3
 
-- [ ] MiniPath: browse a folder with many files (`C:\Windows\System32`): icons appear while the list stays responsive; switch folders quickly several times and close MiniPath during icon loading: no hang, no crash.
-- [ ] MiniPath: in a folder with many files, change the sort order (name, size, type, date, reverse) while the icons still load: every row shows its own icon.
-- [ ] MiniPath: hidden and system files look faded (unless the no-fade option is on); a shortcut shows the link overlay; a shared folder shows the share overlay.
-- [ ] MiniPath: filters (`*.txt;*.ini`, an exclude filter, `*.*`) list the same files as before; Properties, drag and drop to Explorer, the drive box and its Properties work.
-- [ ] MiniPath: a folder with a path longer than 260 characters: the window title and the current directory show the long path; selecting a file there and opening it in Notepad3 works.
-- [ ] MiniPath Open With dialog: icons appear, OK starts the chosen program.
-- [ ] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
+- [ ] [AHK todo: minipath/navigation-fileops] MiniPath: browse a folder with many files (`C:\Windows\System32`): icons appear while the list stays responsive; switch folders quickly several times and close MiniPath during icon loading: no hang, no crash.
+- [ ] [AHK todo: minipath/navigation-fileops] MiniPath: in a folder with many files, change the sort order (name, size, type, date, reverse) while the icons still load: every row shows its own icon.
+- [ ] [AHK todo: minipath/navigation-fileops] [HUMAN] MiniPath: hidden and system files look faded (unless the no-fade option is on); a shortcut shows the link overlay; a shared folder shows the share overlay. By hand: the overlay of a shared folder.
+- [ ] [AHK todo: minipath/navigation-fileops] [HUMAN] MiniPath: filters (`*.txt;*.ini`, an exclude filter, `*.*`) list the same files as before; Properties, drag and drop to Explorer, the drive box and its Properties work. By hand: drag and drop to Explorer.
+- [ ] [AHK todo: minipath/navigation-fileops] MiniPath: a folder with a path longer than 260 characters: the window title and the current directory show the long path; selecting a file there and opening it in Notepad3 works.
+- [ ] [AHK todo: minipath/launch-target] MiniPath Open With dialog: icons appear, OK starts the chosen program.
+- [ ] [AHK todo: recent-favorites-icons] Notepad3 Open With and Favorites dialogs: the list shows icons; choosing an entry opens the file or starts the program, also for an entry whose path is longer than 260 characters.
 
 ## LAN file freeze: offline share, in this order
 
@@ -586,23 +585,23 @@ Needs a linked build and an SMB share on another computer whose network can be d
 
 Share online, `AutoSaveOptions=1` with an interval of 2 seconds, `FileWatchingMode=2`:
 
-1. [ ] Open a file on the share and type: the autosave takes the `*` from the title, and no external change is reported (late time stamps of the share would cause one). Repeat with `[Settings2] AtomicFileSave=0`.
-2. [ ] Type and go offline: the window stays responsive past several autosaves and `FileCheckInterval`s; at most one "could not save" warning; the read-only state is kept; no change or deletion is reported. Repeat with `[Settings2] FileWatchingMethod=1`.
-3. [ ] Save while offline: "Waiting for the file" appears with Cancel, in light and dark mode; Cancel ends the wait within a few seconds, and the file is reported as not saved.
-4. [ ] Then Save As to a local drive: it works.
-5. [ ] Repeat 3, close and answer No to the save question: if the write is not over, Notepad3 asks whether to close although the file may be incomplete; Yes ends the process (Task Manager).
-6. [ ] Open the file while offline (Open dialog, recent file, drag and drop, command line): "Waiting for the file" appears with Cancel; after Cancel the previous document is open and unchanged. Drag and drop, the recent-files dialog and the command line can block before that, because they normalize the path on the window's thread: note for how long.
-7. [ ] Go online again with the file open: autosave and saving work again, without a restart.
+1. [ ] [HUMAN] Open a file on the share and type: the autosave takes the `*` from the title, and no external change is reported (late time stamps of the share would cause one). Repeat with `[Settings2] AtomicFileSave=0`.
+2. [ ] [HUMAN] Type and go offline: the window stays responsive past several autosaves and `FileCheckInterval`s; at most one "could not save" warning; the read-only state is kept; no change or deletion is reported. Repeat with `[Settings2] FileWatchingMethod=1`.
+3. [ ] [HUMAN] Save while offline: "Waiting for the file" appears with Cancel, in light and dark mode; Cancel ends the wait within a few seconds, and the file is reported as not saved.
+4. [ ] [HUMAN] Then Save As to a local drive: it works.
+5. [ ] [HUMAN] Repeat 3, close and answer No to the save question: if the write is not over, Notepad3 asks whether to close although the file may be incomplete; Yes ends the process (Task Manager).
+6. [ ] [HUMAN] Open the file while offline (Open dialog, recent file, drag and drop, command line): "Waiting for the file" appears with Cancel; after Cancel the previous document is open and unchanged. Drag and drop, the recent-files dialog and the command line can block before that, because they normalize the path on the window's thread: note for how long.
+7. [ ] [HUMAN] Go online again with the file open: autosave and saving work again, without a restart.
 
 Each from a fresh start with the share online:
 
-8. [ ] Change the file from another computer and go offline at once: the window stays responsive; when the share is back, the change is reported.
-9. [ ] `FileWatchingMode=3` (automatic reload), the file changing while the share goes offline: the window stays responsive.
-10. [ ] Monitoring Log on a file on the share, delete it from another computer and go offline: the window stays responsive and leaves the monitoring mode after about 10 seconds.
-11. [ ] Map the share to a drive letter, open a file through it and go offline, then disconnect the mapping (`net use X: /delete`): note whether the file is reported as deleted.
-12. [ ] Save a large file and go offline during the save: with `AtomicFileSave=1` an error or the wait dialog appears, never a success, and the original file is complete when the share is back.
-13. [ ] `AtomicFileSave=0`, a large file on a slow share that stays online: Cancel during the save reports the file as not saved, and the file is complete once the write ends.
-14. [ ] `AutoSaveOptions=4`, a modified file, offline, sign out: after about two seconds the save question appears, and the window keeps responding.
+8. [ ] [HUMAN] Change the file from another computer and go offline at once: the window stays responsive; when the share is back, the change is reported.
+9. [ ] [HUMAN] `FileWatchingMode=3` (automatic reload), the file changing while the share goes offline: the window stays responsive.
+10. [ ] [HUMAN] Monitoring Log on a file on the share, delete it from another computer and go offline: the window stays responsive and leaves the monitoring mode after about 10 seconds.
+11. [ ] [HUMAN] Map the share to a drive letter, open a file through it and go offline, then disconnect the mapping (`net use X: /delete`): note whether the file is reported as deleted.
+12. [ ] [HUMAN] Save a large file and go offline during the save: with `AtomicFileSave=1` an error or the wait dialog appears, never a success, and the original file is complete when the share is back.
+13. [ ] [HUMAN] `AtomicFileSave=0`, a large file on a slow share that stays online: Cancel during the save reports the file as not saved, and the file is complete once the write ends.
+14. [ ] [HUMAN] `AutoSaveOptions=4`, a modified file, offline, sign out: after about two seconds the save question appears, and the window keeps responding.
 
 ## LAN file freeze: watch and read-only state off the window's thread
 
