@@ -1,6 +1,6 @@
 # Async document I/O: open concerns
 
-Risks and evidence for [async-document-io.md](async-document-io.md). The audit of the discarded prototype design is in the Git history of this file.
+Risks and evidence for [async-document-io.md](archive/async-document-io.md) and [ini-file-io.md](ini-file-io.md). The audit of the discarded prototype design is in the Git history of this file.
 
 ## Open, not planned
 

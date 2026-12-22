@@ -50,8 +50,14 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
   - Done: the periodic auto-save writes on a worker while the user edits; Save, Save As and Save Copy wait for a worker and show a dialog with Cancel if the file is slow. A save asks before it overwrites an external change (`TestFileJob.cpp`, `TestBackgroundSave.cpp`)
   - Done: open and reload wait for a worker in the same way; the automatic reload reads in the background (`TestLoadFile.cpp`, `TestBackgroundReload.cpp`)
-  - Deferred until an SMB share is available that can be taken offline: the check on a real offline share
-  - Open: INI reads and writes run on the window's thread. Plan: [async-document-io.md](async-document-io.md)
+  - Deferred until an SMB share is available that can be taken offline: the check on a real offline share (step 6 below)
+  - [ ] **INI reads and writes off the window's thread** - plan: [ini-file-io.md](ini-file-io.md); the finished document part: [async-document-io.md](archive/async-document-io.md)
+    - [ ] Step 1: suppressed messages from memory
+    - [ ] Step 2: worker-safe read and write, bounded lock, own job slot
+    - [ ] Step 3: single-key writes in the background
+    - [ ] Step 4: full saves and theme files
+    - [ ] Step 5: startup
+    - [ ] Step 6: check on a real offline share, with the deferred document check
   - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
