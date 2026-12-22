@@ -99,12 +99,18 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Found during the async document I/O
 
+**Handoff.** Documents are loaded and saved off the window's thread; the five GUI suites for it (`suite-load`, `suite-file-watch`, `encoding-save`, `open-lnk`, `autosave-background`) and all unit tests pass on `5aed364cb`. Two checks need a person: a real suspend and a real sign-out with a changed file (`autosave-background`, marked manual). Next: the unencrypted save above 2 GB (High Priority), then step 1 of [ini-file-io.md](ini-file-io.md). Before changing this code:
+
+- Deliberate, not to be simplified: the 500 ms delay in `RearmFileWatchNotification`; the separate edit checks in `_FileLoad` and `_ReadDocumentFile` (they cover different waits); `FinishBackgroundSave` without default arguments (a lone `bool` becomes the timeout); `FileCommit::succeeded` (without it, a commit that never ran reads as success)
+- `FileJobThread` destroys the job's work on the worker: its closure must not own anything bound to the window's thread (windows, apartment-bound COM objects)
+
 Found while the load and save paths were read for [#5050](https://github.com/rizonesoft/Notepad3/issues/5050); not part of the freeze.
 
 - [ ] **BUG: Invalid UTF-8 becomes U+FFFD in a UTF-16 save, which reports success** (`EditEncodeSaveUtf16`, `src\Edit.cpp`)
 - [ ] **BUG: An autosave of text that its encoding cannot represent asks again on every interval** - the canceled conversion question (`bCancelDataLoss`) does not stop the timer (`StartBackgroundSave`, `src\Notepad3.cpp`)
 - [ ] **BUG: `EditEnsureConsistentLineEndings` clears `Globals.bDocHasInconsistentEOLs` even if Scintilla fails to convert** (`src\Edit.cpp`)
 - [ ] **The legacy conversion compares a code-page number with the encoding indices `CPI_UTF7`/`CPI_UTF8`** (`isUTF_7_or_8` in `_EncodeSaveData`, `src\Edit.cpp`); normal initialization makes this harmless
+- [ ] **Remove unused code**, found by reading: the `bSaveAsDialog && bAutoSave` branch in `FileSave` (its only automatic caller has a file name), `WriteFileXL` (`src\Helpers.cpp`, called only by its unit test), `SciCallEx` and `Scintilla_DirectStatusFunction` (`src\SciCall.h`)
 
 ## Testing and GitHub Actions
 
