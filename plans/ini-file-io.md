@@ -1,6 +1,6 @@
 # INI reads and writes off the window's thread: plan
 
-Status: not started. The document side of [#5050](https://github.com/rizonesoft/Notepad3/issues/5050) is done ([archived plan](archive/async-document-io.md)); open risks are in [impl-audit-concerns.md](impl-audit-concerns.md).
+Status: not started. The document side of [#5050](https://github.com/rizonesoft/Notepad3/issues/5050) is done ([archived plan](archive/async-document-io.md)); its open points are in the LAN file freeze item of [TODO.md](TODO.md).
 
 ## Goal and boundaries
 
@@ -71,4 +71,7 @@ Steps 1 and 2 also help users with a local INI. If effort has to be cut, stop af
 - **App suite** with held jobs: a single-key change followed by a full save, by a close and by a second change; a wait during which a command opens the settings; session end.
 - **`config` suite:** no save after an incomplete read; discovery and redirect cases of `TestIniLookup.cpp` unchanged.
 - **GUI**, on an approved desktop: `ini-readonly-save`, `ini-redirect-uncreatable`, `ini-discovery`, `mru-bookmarks`, `mru-long-path`, `suite-dialogs`, `ci-smoke`, and a new case with the INI locked by another process (an `[AHK todo]` item).
-- **Unverified until step 6:** whether `CancelSynchronousIo` ends a waiting `LockFileEx` or a query on a dead share.
+- **Unverified until step 6:**
+  - Whether `CancelSynchronousIo` ends a waiting `LockFileEx` or a query on a dead share.
+  - Win32 errors, cancel latency and process exit on a dead SMB share. Only a blocked local pipe is tested (`test\test_unit\filejob\TestFileJob.cpp`).
+  - Whether time stamps that a share reports late look like an external change and cause a needless overwrite question.

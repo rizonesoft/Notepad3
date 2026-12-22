@@ -1,6 +1,6 @@
 # Asynchronous document I/O: plan
 
-Status: closed; steps 1 to 4 are implemented. Step 5 is deferred until an SMB share is available that can be taken offline and continues as step 6 of [ini-file-io.md](../ini-file-io.md). Risks and evidence: [impl-audit-concerns.md](../impl-audit-concerns.md).
+Status: closed; steps 1 to 4 are implemented. Step 5 is deferred until an SMB share is available that can be taken offline and continues as step 6 of [ini-file-io.md](../ini-file-io.md). Open points: the LAN file freeze item of [TODO.md](../TODO.md).
 
 ## Goal and boundaries
 

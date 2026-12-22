@@ -1,6 +1,6 @@
 # LAN freeze / asynchronous document I/O: handoff
 
-The plan is [async-document-io.md](async-document-io.md); open risks are in [impl-audit-concerns.md](../impl-audit-concerns.md), the follow-up is [ini-file-io.md](../ini-file-io.md). `plans\archive\async-document-io.prompt` is an old draft, not an instruction.
+The plan is [async-document-io.md](async-document-io.md); open points are in the LAN file freeze item of [TODO.md](../TODO.md), the follow-up is [ini-file-io.md](../ini-file-io.md). `plans\archive\async-document-io.prompt` is an old draft, not an instruction.
 
 ## State
 
