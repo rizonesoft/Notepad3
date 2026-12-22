@@ -56,6 +56,11 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 ## Medium Priority
 
+- [ ] **Review the GUI tests from the user's point of view** - a passing check shows what Notepad3 does, not that a user would expect it
+  - For each fixture and suite case in `test\test_gui`, read the `.ahk` code as a workflow and its result. A result a user would not expect may be a bug, also when the baseline build does the same: `-Baseline` reports only differences between the builds
+  - A human decides each finding: bug (own item here, the test then checks the corrected behavior) or intended (reason in a comment of the test)
+  - Order: data loss, encryption and overwritten files first, then unexpected or missing questions and message boxes, then display
+  - First candidate: declining the raw data of an encrypted file is followed by an "Error loading" box, although the user canceled (`suite-load/encrypted-load`; `_HandleFailedLoad`, `src\Notepad3.cpp`)
 - [ ] (Q2) Installer testing on various Windows versions
 - [ ] **(Q1) Move Beta Page to rizonesoft.com** - Host beta downloads on main site
   - Issue: [#1129](https://github.com/rizonesoft/Notepad3/issues/1129)
