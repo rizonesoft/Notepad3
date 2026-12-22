@@ -17,6 +17,7 @@
 #ifndef _NP3_NOTEPAD3_H_
 #define _NP3_NOTEPAD3_H_
 
+#include <memory>
 #include "TypeDefs.h"
 #include "SciCall.h"
 
@@ -80,6 +81,7 @@ using LPnp3params = np3params*;
 #define ID_TINYEXPRCOPYTIMER  (0xA007)      // TinyExpr status-bar single-click copy debounce
 #define ID_FGLOCKRELEASETIMER (0xA008)      // Release LockSetForegroundWindow after background URL launch
 #define ID_BACKGROUNDSAVETIMER (0xA009)     // End of a background autosave
+#define ID_BACKGROUNDRELOADTIMER (0xA00A)   // End of a background reload's read
 
 
 //==== Reuse Window Lock Timeout ==============================================
@@ -146,8 +148,10 @@ bool FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos,
 bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
 bool FileSave(FileSaveFlags fSaveFlags);
 bool FileRevert(bool bIgnoreCmdLnEnc);
+struct FileRead;
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr);
+            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr,
+            std::shared_ptr<FileRead> read = nullptr);
 
 void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 bool          IsPasteBoardActive();

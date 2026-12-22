@@ -58,6 +58,7 @@ struct AppFakes {
     // A started file job is held until a wait or RunHeldFileJob runs it; with fileJobStuck a wait gives it up. A job that
     // is run and waited for in one call runs at once. waitingForFileJob: a wait's dialog dispatches messages.
     std::function<void(const std::atomic<bool>&)> heldFileJob;
+    bool heldFileJobWrites = false;
     bool fileJobStuck = false;
     bool waitingForFileJob = false;
     // EditSaveFile reports an edit during the write.
@@ -140,9 +141,10 @@ struct AppFakes {
     DWORD canonicalizeError = ERROR_SUCCESS;
     DWORD relativeError = ERROR_SUCCESS;
     DWORD absoluteError = ERROR_SUCCESS;
-    // EditLoadFile's paths and flags; a load fails with loadFails, after onLoad set its status.
+    // EditLoadFile's paths, flags and given data; a load fails with loadFails, after onLoad set its status.
     std::vector<std::wstring> loads;
     std::vector<FileLoadFlags> loadFlags;
+    std::vector<std::string> loadReads; // the data a background reload read
     bool loadFails = false;
     std::function<void(EditFileIOStatus&)> onLoad;
     // The recent-files dialogs; one chooses recentChoice, or is cancelled without one.

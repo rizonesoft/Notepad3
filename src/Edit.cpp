@@ -1095,90 +1095,82 @@ bool EditIsLoadingFile()
 }
 #endif
 
-static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status,
+static constexpr ULONGLONG s_maxFileSize = static_cast<ULONGLONG>(INT32_MAX); // limit of WideCharToMultiByte() / MultiByteToWideChar()
+
+// Refuses or asks about the file's size and type.
+static bool _ConfirmFileLoad(LPCWSTR path, ULONGLONG fileSize, EditFileIOStatus* const status)
+{
+    WCHAR sizeStr[64] = { L'\0' };
+    StrFormatByteSizeEx(fileSize, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
+
+    if (fileSize >= s_maxFileSize) {
+        InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
+        Flags.bHugeFileLoadState = true;
+        status->bSizeReported = true;
+        return false;
+    }
+
+    // Check if a warning message should be displayed for large files
+    ULONGLONG const fileSizeWarning = static_cast<ULONGLONG>(Settings2.FileLoadWarningMB) << 20;
+    if ((fileSizeWarning != 0ULL) && (fileSizeWarning <= fileSize)) {
+        WCHAR sizeWarnStr[64] = { L'\0' };
+        StrFormatByteSizeEx(fileSizeWarning, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeWarnStr, COUNTOF(sizeWarnStr));
+        Flags.bHugeFileLoadState = true;
+        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileSizeWarning, IDS_MUI_WARN_LOAD_BIG_FILE, sizeStr, sizeWarnStr))) {
+            status->bSizeReported = true;
+            return false;
+        }
+    }
+
+    // check for unknown file/extension
+    if (!Style_HasLexerForExt(path)) {
+        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileUnknownExt, IDS_MUI_WARN_UNKNOWN_EXT, Path_FindFileNamePath(path)))) {
+            status->bUnknownExt = true;
+            return false;
+        }
+    }
+    return true;
+}
+
+// The document stays as it is; null if the file was not read.
+static std::shared_ptr<FileRead> _ReadDocumentFile(LPCWSTR path, EditFileIOStatus* const status, std::shared_ptr<FileRead> read)
+{
+    bool const wasModified = SciCall_GetModify();
+    if (!read) {
+        read = std::make_shared<FileRead>();
+        read->path = path;
+        if (!RunFileJob(path, [read](const std::atomic<bool>& canceled) { OpenFileRead(*read, canceled); })) {
+            Globals.dwLastError = ERROR_OPERATION_ABORTED;
+            return nullptr;
+        }
+    }
+    if (!read->error && !_ConfirmFileLoad(path, read->FileSize(), status)) {
+        return nullptr;
+    }
+    if (!read->error && !read->data &&
+        !RunFileJob(path, [read](const std::atomic<bool>& canceled) { ReadFileData(*read, canceled); })) {
+        Globals.dwLastError = ERROR_OPERATION_ABORTED;
+        return nullptr;
+    }
+    Globals.dwLastError = read->error;
+    status->bOutOfMemory = (read->error == ERROR_NOT_ENOUGH_MEMORY);
+    status->bLoadCanceled = (read->error == ERROR_OPERATION_ABORTED) || (!wasModified && SciCall_GetModify());
+    return (read->error || status->bLoadCanceled) ? nullptr : read;
+}
+
+static bool _LoadFileText(HWND hwnd, LPCWSTR path, FileRead& read, EditFileIOStatus* const status,
                           FileLoadFlags fLoadFlags, bool bClearUndoHistory)
 {
     bool       bReadSuccess = false;
     bool const bReloadFile = (fLoadFlags & FLF_Reload);
 
-    HANDLE const hFile = Path_CreateFilePath(path,
-                                    GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr,
-                                    OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-                                    nullptr);
-
-    Globals.dwLastError = GetLastError();
-
-    if (!IS_VALID_HANDLE(hFile)) {
-        Encoding_Forced(CPI_NONE);
-        return bReadSuccess;
-    }
-
-    // calculate buffer size and limits
-
-    LARGE_INTEGER liFileSize = {};
-    bool const hasWriteTime = GetFileTime(hFile, nullptr, nullptr, &status->fileSnapshot.ftLastWriteTime);
-    bool const okay = GetFileSizeEx(hFile, &liFileSize);
-    ///DWORD const fileSizeMB = (DWORD)liFileSize.HighPart * (DWORD_MAX >> 20) + (liFileSize.LowPart >> 20);
-
-    bool const bCacheWholeDocument = okay && ((liFileSize.HighPart == 0) && (liFileSize.LowPart <= static_cast<DWORD>(2 * (1<<20))));
-    SciCall_SetLayoutCache(bCacheWholeDocument ? SC_CACHE_DOCUMENT : SC_CACHE_PAGE); // beware of memory consumption !
+    SciCall_SetLayoutCache(read.FileSize() <= (2ULL << 20) ? SC_CACHE_DOCUMENT : SC_CACHE_PAGE); // beware of memory consumption !
 
     // TODO: Optimization ?
     // SCI_SETCHARACTERCATEGORYOPTIMIZATION(int countCharacters)
     // SCI_GETCHARACTERCATEGORYOPTIMIZATION → int
     // SCI_SETIDLESTYLING(int idleStyling)
 
-    bool const bLargerThan2GB = okay && ((liFileSize.HighPart > 0) || (liFileSize.LowPart >= static_cast<DWORD>(INT32_MAX))); // 'int'
-    if (!okay) {
-        Globals.dwLastError = GetLastError();
-        CloseHandle(hFile);
-        return bReadSuccess;
-    }
-    if (bLargerThan2GB) {
-#ifdef _WIN64
-        // can only handle ASCII/UTF-8 of this size
-        Encoding_Forced(CPI_UTF8);
-        // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
-        // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
-        bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
-#else
-        bool const bFileTooBig = true; // _WIN32: file size < 2GB only
-#endif
-        if (bFileTooBig) {
-            // refuse to handle files of that size
-            WCHAR sizeStr[64] = { L'\0' };
-            StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            Flags.bHugeFileLoadState = true;
-            status->bSizeReported = true;
-            return bReadSuccess;
-        }
-    }
-
-    auto const fileSize = static_cast<size_t>(liFileSize.QuadPart);
-
-    // Check if a warning message should be displayed for large files
-    size_t const fileSizeWarning = static_cast<size_t>(Settings2.FileLoadWarningMB) << 20;
-    if ((fileSizeWarning != 0ULL) && (fileSizeWarning <= fileSize)) {
-        WCHAR sizeStr[64] = { L'\0' };
-        StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-        WCHAR sizeWarnStr[64] = { L'\0' };
-        StrFormatByteSizeEx(fileSizeWarning, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeWarnStr, COUNTOF(sizeWarnStr));
-        Flags.bHugeFileLoadState = true;
-        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileSizeWarning, IDS_MUI_WARN_LOAD_BIG_FILE, sizeStr, sizeWarnStr))) {
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            status->bSizeReported = true;
-            return bReadSuccess;
-        }
-    }
-
-    // activate wait cursor now that file size is known
     if (Flags.bHugeFileLoadState) {
         SciCall_SetCursor(SC_CURSORWAIT);
         SciCall_SetVScrollbar(false);
@@ -1186,38 +1178,17 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         StatusSetText(Globals.hwndStatus, STATUS_HELP, StatDisplLoadFile(path));
     }
 
-    // check for unknown file/extension
-    status->bUnknownExt = false;
-    if (!Style_HasLexerForExt(path)) {
-        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileUnknownExt, IDS_MUI_WARN_UNKNOWN_EXT, Path_FindFileNamePath(path)))) {
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            status->bUnknownExt = true;
-            return bReadSuccess;
-        }
-    }
-
-    // new document text buffer
-    HeapMemPtr<char[]> lpData(static_cast<char*>(AllocMem(fileSize + 2ULL, HEAP_ZERO_MEMORY)));
-    if (!lpData) {
+    HeapMemPtr<char[]> lpData = std::move(read.data);
+    size_t cbData = read.size;
+    int const readFlag = DecryptBuffer(hwnd, lpData, &cbData);
+    if (readFlag & DECRYPT_FATAL_ERROR) {
         Globals.dwLastError = GetLastError();
-        CloseHandle(hFile);
-        Encoding_Forced(CPI_NONE);
-        status->bOutOfMemory = true;
-        return bReadSuccess;
     }
 
-    size_t cbData = 0LL;
-    void* lpRaw = lpData.get();
-    int const readFlag = ReadAndDecryptFile(hwnd, hFile, fileSize, &lpRaw, &cbData);
-    Globals.dwLastError = GetLastError();
+    status->fileSnapshot = read.state;
+    status->hasFileSnapshot = read.hasWriteTime;
 
-    CloseHandle(hFile);
-    status->fileSnapshot.nFileSizeHigh = static_cast<DWORD>(liFileSize.HighPart);
-    status->fileSnapshot.nFileSizeLow = liFileSize.LowPart;
-    status->hasFileSnapshot = hasWriteTime;
-
-    bReadSuccess = ((readFlag & DECRYPT_FATAL_ERROR) || (readFlag & DECRYPT_FREAD_FAILED)) ? false : true;
+    bReadSuccess = !(readFlag & DECRYPT_FATAL_ERROR);
 
     if ((readFlag & DECRYPT_CANCELED_NO_PASS) || (readFlag & DECRYPT_WRONG_PASS)) {
         bReadSuccess = IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgNoOrWrongPassphrase, IDS_MUI_NOPASS));
@@ -1238,25 +1209,6 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         EditSetNewText(hwnd, "", 0, false, false);
         SciCall_SetEOLMode(Settings.DefaultEOLMode);
         Encoding_Forced(CPI_NONE);
-        return bReadSuccess;
-    }
-
-    // force very large file to be ASCII/UTF-8 (!) - Scintilla can't handle it otherwise
-    if (bLargerThan2GB) {
-        bool const bIsUTF8Sig = IsUTF8Signature(lpData.get());
-        Encoding_Forced(bIsUTF8Sig ? CPI_UTF8SIGN : CPI_UTF8);
-
-        FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init-reset
-        status->iEncoding = Encoding_Forced(CPI_GET);
-        status->iEOLMode = Settings.DefaultEOLMode;
-
-        if (bIsUTF8Sig) {
-            EditSetNewText(hwnd, UTF8StringStart(lpData.get()), cbData - 3, bClearUndoHistory, bReloadFile);
-        } else {
-            EditSetNewText(hwnd, lpData.get(), cbData, bClearUndoHistory, bReloadFile);
-        }
-        SciCall_SetEOLMode(Settings.DefaultEOLMode);
-
         return bReadSuccess;
     }
 
@@ -1507,7 +1459,8 @@ bool EditLoadFile(
     LPCWSTR path,
     EditFileIOStatus* const status,
     FileLoadFlags fLoadFlags,
-    bool bClearUndoHistory)
+    bool bClearUndoHistory,
+    std::shared_ptr<FileRead> read)
 {
     if (!path || !status) {
         assert("EditLoadFile: path and status must be non-null (FileIO checks the path)" && false);
@@ -1523,14 +1476,24 @@ bool EditLoadFile(
     status->bOutOfMemory = false;
     status->bTextDiscarded = false;
     status->bSizeReported = false;
+    status->bLoadCanceled = false;
     Flags.bHugeFileLoadState = false;
+
+    read = _ReadDocumentFile(path, status, std::move(read));
+    if (!read) {
+        Encoding_Forced(CPI_NONE);
+        return false;
+    }
+    if (!(fLoadFlags & FLF_Reload)) {
+        ResetEncryption(); // the previous document keeps its keys until its successor is read
+    }
 
     SciCall_SetStatus(SC_STATUS_OK);  // a failure status after the load stems from this load
     s_bLoadingFile = true;
     bool bReadSuccess = false;
     BeginWaitCursor(false, L"");  // structural only: opens LimitNotifyEvents() block
 
-    bReadSuccess = _LoadFileText(hwnd, path, status, fLoadFlags, bClearUndoHistory);
+    bReadSuccess = _LoadFileText(hwnd, path, *read, status, fLoadFlags, bClearUndoHistory);
 
     // Scintilla catches out-of-memory and reports it only in the status;
     // a partial document must not be saved over a file.
@@ -1748,7 +1711,7 @@ bool EditSaveFile(
     ULONGLONG const revision = Globals.documentRevision;
     if (hTarget || (fSaveFlags & FSF_ShutDown) || !commit->OwnsData()) {
         CommitFile(*commit, false);
-    } else if (!RunFileJob(path, [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); })) {
+    } else if (!RunFileJob(path, [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); }, true)) {
         Globals.dwLastError = ERROR_OPERATION_ABORTED;
         return false;
     }

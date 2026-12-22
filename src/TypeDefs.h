@@ -1014,10 +1014,11 @@ struct EditFileIOStatus {
     bool bTextDiscarded;  // the failed load cleared the document
     bool bSizeReported;   // the size check reported the failure: too large, or a declined warning
     bool bEditedDuringSave; // the document changed after its bytes were taken: it stays unsaved
+    bool bLoadCanceled;   // the user canceled the load, or edited the document meanwhile: nothing to report
 
 };
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false, false }
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false, false, false }
 
 //=============================================================================
 

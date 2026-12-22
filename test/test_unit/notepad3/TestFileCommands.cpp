@@ -418,7 +418,6 @@ TEST_CASE("FileIO loads and saves the given path", "[notepad3][filecommands]")
     app.queryError = ERROR_ACCESS_DENIED;
     CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
     CHECK(Flags.bDocViewOnlyFromFileAttr);
-    CHECK(app.diagnostics == 1);
     app.queryError = ERROR_SUCCESS;
     app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
     CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
@@ -540,36 +539,30 @@ TEST_CASE("FileLoad offers to create a missing file, not one whose query failed"
     }
 }
 
-TEST_CASE("A non-reload resets encryption before Open has resolved its target", "[notepad3][filecommands]")
+TEST_CASE("Only a replaced document loses its encryption", "[notepad3][filecommands]")
 {
     CommandFixture fixture;
     Paths.CurrentFile = L"C:\\work\\document.txt";
 
     SECTION("Canceled Open dialog") {
         CHECK_FALSE(FileLoad(L"", FLF_DontSave, 0, 0));
-        CHECK(app.encryptionResets == 1);
     }
     SECTION("The requested file is already open") {
         CHECK_FALSE(FileLoad(L"C:\\work\\document.txt", FLF_DontSave, 0, 0));
-        CHECK(app.encryptionResets == 1);
     }
     SECTION("The target query fails") {
         app.queryError = ERROR_ACCESS_DENIED;
         CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
-        CHECK(app.encryptionResets == 1);
     }
-    SECTION("The save question is canceled") {
-        fixture.dirty = true;
-        app.infoBoxAnswer = IDCANCEL;
-        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));
-        CHECK(app.encryptionResets == 0);
+    SECTION("Creating a missing file is declined") {
+        app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
+        app.infoBoxAnswer = IDNO;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
     }
-    SECTION("Reload") {
-        app.loadFails = true;
-        CHECK_FALSE(FileReload(FLF_DontSave, 0, 0));
-        CHECK(app.encryptionResets == 0);
-    }
+    CHECK(app.encryptionResets == 0);
     CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
+    CHECK(FileLoad(L"", static_cast<FileLoadFlags>(FLF_New | FLF_DontSave), 0, 0));
+    CHECK(app.encryptionResets == 1);
 }
 
 TEST_CASE("A created file is writable, whatever the file before it was", "[notepad3][filecommands]")
@@ -828,6 +821,10 @@ TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecomman
     {
         failure.bUnknownExt = true;
     }
+    SECTION("A canceled load")
+    {
+        failure.bLoadCanceled = true;
+    }
     SECTION("Out of memory")
     {
         failure.bOutOfMemory = true;
@@ -836,6 +833,7 @@ TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecomman
     app.onLoad = [failure](EditFileIOStatus& status) {
         status.bSizeReported = failure.bSizeReported;
         status.bUnknownExt = failure.bUnknownExt;
+        status.bLoadCanceled = failure.bLoadCanceled;
         status.bOutOfMemory = failure.bOutOfMemory;
     };
     CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));

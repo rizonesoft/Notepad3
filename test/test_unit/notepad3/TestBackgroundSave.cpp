@@ -272,3 +272,15 @@ TEST_CASE("Closing keeps the window if the document was edited during the save",
     fixture.dirty = true;
     CHECK(FileSave(FSF_None));
 }
+
+TEST_CASE("A load that cannot query its file while a write is stuck is reported", "[notepad3][backgroundsave]")
+{
+    AutoSaveFixture fixture;
+    AutoSaveFixture::Tick();
+    app.fileJobStuck = true;
+    CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
+    CHECK(app.loads.empty());
+    REQUIRE(app.messages.size() == 1);
+    CHECK(app.messages[0].starts_with(L"Not loaded "));
+    CHECK(AutoSaveFixture::Polling()); // the kept document still takes the save's result
+}

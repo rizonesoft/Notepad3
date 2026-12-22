@@ -36,13 +36,16 @@ struct BlockedPipe {
     HANDLE write = nullptr;
 };
 
+// Started only while no job runs, not even a given-up one.
+LPCWSTR const networkFile = L"\\\\server\\share\\file.txt";
+
 struct JobFixture {
     ~JobFixture()
     {
         waitDialog = nullptr;
         ULONGLONG const start = GetTickCount64();
-        while (IsFileJobRunning() && GetTickCount64() - start < 10000) { Sleep(10); }
-        CHECK_FALSE(IsFileJobRunning());
+        while (!CanStartFileJob(networkFile) && GetTickCount64() - start < 10000) { Sleep(10); }
+        CHECK(CanStartFileJob(networkFile));
     }
 };
 
@@ -110,7 +113,7 @@ TEST_CASE("A quick file job ends without a dialog on another thread", "[filejob]
     CHECK(RunFileJob(L"C:\\file.txt", [thread](const std::atomic<bool>&) { *thread = GetCurrentThreadId(); }));
     CHECK(*thread != 0);
     CHECK(*thread != GetCurrentThreadId());
-    CHECK_FALSE(IsFileJobRunning());
+    CHECK(CanStartFileJob(networkFile));
 }
 
 TEST_CASE("A slow file job shows the dialog and only one job runs", "[filejob]")
@@ -162,8 +165,9 @@ TEST_CASE("A job that ignores Cancel is given up and blocks its drive", "[filejo
     std::shared_ptr<void> const release(CreateEventW(nullptr, TRUE, FALSE, nullptr), CloseHandle);
     REQUIRE(release);
     waitDialog = [](LPCWSTR) { return PollUntilEnd(true); };
-    CHECK_FALSE(RunFileJob(L"\\\\server\\share\\file.txt", [release](const std::atomic<bool>&) { WaitForSingleObject(release.get(), 10000); }));
-    CHECK(IsFileJobRunning());
+    bool const writes = GENERATE(false, true);
+    CHECK_FALSE(RunFileJob(networkFile, [release](const std::atomic<bool>&) { WaitForSingleObject(release.get(), 10000); }, writes));
+    CHECK(IsFileWriteRunning() == writes);
     CHECK_FALSE(IsWaitingForFileJob());
     CHECK(WaitForFileJob()); // the given-up job is not waited for again
     CHECK_FALSE(CanStartFileJob(L"\\\\server\\share\\file.txt"));
@@ -178,7 +182,8 @@ TEST_CASE("A job that ignores Cancel is given up and blocks its drive", "[filejo
 
     SetEvent(release.get());
     ULONGLONG const start = GetTickCount64();
-    while (IsFileJobRunning() && GetTickCount64() - start < 5000) { Sleep(10); }
+    while (!CanStartFileJob(networkFile) && GetTickCount64() - start < 5000) { Sleep(10); }
+    CHECK_FALSE(IsFileWriteRunning());
     CHECK(CanStartFileJob(L"\\\\server\\share\\file.txt"));
 }
 
@@ -189,6 +194,53 @@ TEST_CASE("Without a dialog the wait lasts until the job ends", "[filejob]")
     auto const ended = std::make_shared<bool>(false);
     CHECK(RunFileJob(L"C:\\file.txt", [ended](const std::atomic<bool>&) { Sleep(800); *ended = true; }));
     CHECK(*ended);
+}
+
+TEST_CASE("A read takes the file's bytes and state in two steps", "[filejob][read]")
+{
+    TemporaryFile const file;
+    std::string const text = GENERATE(std::string(), std::string("text\0more", 9));
+    file.Write(text);
+    FileRead read;
+    read.path = file.path;
+    OpenFileRead(read, false);
+    REQUIRE(read.error == ERROR_SUCCESS);
+    CHECK(read.file);
+    CHECK_FALSE(read.data);
+    CHECK(read.FileSize() == text.size());
+    CHECK(read.hasWriteTime);
+    CHECK((read.state.dwFileAttributes & FILE_ATTRIBUTE_READONLY) == 0);
+    ReadFileData(read, false);
+    CHECK(read.error == ERROR_SUCCESS);
+    CHECK_FALSE(read.file);
+    REQUIRE(read.data);
+    CHECK(std::string(read.data.get(), read.size) == text);
+    CHECK((read.data[text.size()] == 0 && read.data[text.size() + 1] == 0));
+}
+
+TEST_CASE("A read reports a missing or shrunken file and a cancel", "[filejob][read]")
+{
+    TemporaryFile const file;
+    FileRead read;
+    read.path = file.path;
+    SECTION("Missing") {
+        OpenFileRead(read, false);
+        CHECK(read.error == ERROR_FILE_NOT_FOUND);
+    }
+    SECTION("Canceled") {
+        file.Write("text");
+        OpenFileRead(read, true);
+        CHECK(read.error == ERROR_OPERATION_ABORTED);
+    }
+    SECTION("Shrunken") {
+        file.Write("text");
+        OpenFileRead(read, false);
+        REQUIRE(read.error == ERROR_SUCCESS);
+        file.Write("t");
+        ReadFileData(read, false);
+        CHECK(read.error == ERROR_HANDLE_EOF);
+    }
+    CHECK_FALSE(read.file);
 }
 
 TEST_CASE("A commit writes the bytes and reports the file's state", "[filejob][commit]")
@@ -274,6 +326,36 @@ TEST_CASE("A canceled commit leaves the file", "[filejob][commit]")
     CHECK_FALSE(commit.succeeded);
     CHECK(commit.error == ERROR_OPERATION_ABORTED);
     CHECK(file.Read() == "original");
+    CHECK(file.Files() == 1);
+}
+
+TEST_CASE("Cancel gives up a direct write, which still completes, but ends an atomic one", "[filejob][commit]")
+{
+    bool const atomic = GENERATE(false, true);
+    TemporaryFile file;
+    file.Write("original");
+    auto const commit = std::make_shared<FileCommit>();
+    Fill(*commit, file, "text");
+    commit->atomic = atomic;
+    BlockedPipe pipe;
+    WriteHook hook;
+    JobFixture fixture; // waits for the worker before the hook and the pipe go
+    writeFileHook = [&pipe](HANDLE handle, LPCVOID data, DWORD size, LPDWORD written, LPOVERLAPPED overlapped) -> BOOL {
+        char byte;
+        DWORD count = 0;
+        if (!ReadFile(pipe.read, &byte, 1, &count, nullptr) && GetLastError() == ERROR_OPERATION_ABORTED) { return FALSE; }
+        return WriteFile(handle, data, size, written, overlapped);
+    };
+    waitDialog = [](LPCWSTR) { return PollUntilEnd(true); };
+    bool const ended = RunFileJob(file.path.c_str(), [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); }, true);
+    CHECK(ended == atomic);
+    CHECK(IsFileWriteRunning() == !atomic);
+    pipe.Release();
+    ULONGLONG const start = GetTickCount64();
+    while (IsFileWriteRunning() && GetTickCount64() - start < 5000) { Sleep(10); }
+    REQUIRE_FALSE(IsFileWriteRunning());
+    CHECK(commit->succeeded == !atomic);
+    CHECK(file.Read() == (atomic ? "original" : "text"));
     CHECK(file.Files() == 1);
 }
 

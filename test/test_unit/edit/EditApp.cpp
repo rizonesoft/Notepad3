@@ -34,5 +34,6 @@ bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t
 {
     return editEncryptToBuffer(data, size, output, outputSize);
 }
-int ReadAndDecryptFile(HWND, HANDLE, size_t, void**, size_t*) { Unexpected(__func__); }
+int DecryptBuffer(HWND, HeapMemPtr<char[]>&, size_t*) { Unexpected(__func__); }
+void ResetEncryption() { Unexpected(__func__); }
 extern "C" ptrdiff_t WINAPI RegExFind(const char*, const char*, const bool, int*) { Unexpected(__func__); }

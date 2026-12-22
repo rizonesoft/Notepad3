@@ -3,6 +3,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <objbase.h>
 #include <process.h>
 #include <utility>
 #include "Dialogs.h"
@@ -16,7 +17,10 @@ constexpr ULONGLONG FILE_JOB_CANCEL_GRACE_MS = 2000;
 struct FileJob {
     std::wstring path;
     FileJobWork work;
+    bool writes = false;
     std::atomic<bool> canceled = false;
+    SRWLOCK cancelLock = SRWLOCK_INIT;
+    bool mustFinish = false; // guarded by cancelLock: Cancel leaves its I/O alone
 };
 
 struct FileJobSlot {
@@ -28,6 +32,7 @@ FileJobSlot s_running;
 FileJobSlot s_givenUp;
 ULONGLONG s_cancelStarted = 0;
 bool s_waiting = false;
+thread_local FileJob* t_job = nullptr; // the worker's own job
 
 bool HasEnded(FileJobSlot& slot)
 {
@@ -52,10 +57,24 @@ unsigned int WINAPI FileJobThread(LPVOID parameter) noexcept
 {
     std::set_terminate(FatalTerminateHandler);
     std::unique_ptr<std::shared_ptr<FileJob>> const job(static_cast<std::shared_ptr<FileJob>*>(parameter));
-    (*job)->work((*job)->canceled);
+    bool const com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)); // path normalization resolves shell links
+    t_job = job->get();
+    t_job->work(t_job->canceled);
+    if (com) { CoUninitialize(); }
     return 0;
 }
 
+}
+
+// Called before the work damages its file: a later Cancel only ends the wait. False if the job is already canceled.
+static bool KeepFileJobRunning(const std::atomic<bool>& canceled)
+{
+    if (!t_job) { return !canceled; }
+    AcquireSRWLockExclusive(&t_job->cancelLock);
+    t_job->mustFinish = !canceled;
+    bool const keeps = t_job->mustFinish;
+    ReleaseSRWLockExclusive(&t_job->cancelLock);
+    return keeps;
 }
 
 bool CanStartFileJob(LPCWSTR path)
@@ -66,12 +85,13 @@ bool CanStartFileJob(LPCWSTR path)
     return drive && drive != LocalDriveLetter(s_givenUp.job->path.c_str());
 }
 
-bool StartFileJob(LPCWSTR path, FileJobWork work)
+bool StartFileJob(LPCWSTR path, FileJobWork work, bool writes)
 {
     if (!CanStartFileJob(path)) { return false; }
     auto job = std::make_shared<FileJob>();
     job->path = path;
     job->work = std::move(work);
+    job->writes = writes;
     auto parameter = std::make_unique<std::shared_ptr<FileJob>>(job);
     auto const thread = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 0, FileJobThread, parameter.get(), 0, nullptr));
     if (!thread) { return false; }
@@ -80,10 +100,9 @@ bool StartFileJob(LPCWSTR path, FileJobWork work)
     return true;
 }
 
-bool IsFileJobRunning()
+bool IsFileWriteRunning()
 {
-    bool const ended = HasEnded(s_running);
-    return !HasEnded(s_givenUp) || !ended;
+    return (!HasEnded(s_running) && s_running.job->writes) || (!HasEnded(s_givenUp) && s_givenUp.job->writes);
 }
 
 bool IsWaitingForFileJob() { return s_waiting; }
@@ -105,10 +124,10 @@ bool WaitForFileJob()
     return WaitForFileJob(INFINITE); // the dialog could not be shown
 }
 
-bool RunFileJob(LPCWSTR path, FileJobWork work)
+bool RunFileJob(LPCWSTR path, FileJobWork work, bool writes)
 {
     if (!WaitForFileJob() || !CanStartFileJob(path)) { return false; }
-    if (StartFileJob(path, work)) { return WaitForFileJob(); }
+    if (StartFileJob(path, work, writes)) { return WaitForFileJob(); }
     work(false); // no thread
     return true;
 }
@@ -117,11 +136,58 @@ FileJobPoll PollFileJob(bool cancel)
 {
     if (HasEnded(s_running)) { return FileJobPoll::Ended; }
     if (!cancel) { return FileJobPoll::Running; }
+    AcquireSRWLockExclusive(&s_running.job->cancelLock);
     if (!s_running.job->canceled.exchange(true)) { s_cancelStarted = GetTickCount64(); }
-    CancelSynchronousIo(s_running.thread.get());
+    if (!s_running.job->mustFinish) { CancelSynchronousIo(s_running.thread.get()); }
+    ReleaseSRWLockExclusive(&s_running.job->cancelLock);
     if (GetTickCount64() - s_cancelStarted < FILE_JOB_CANCEL_GRACE_MS) { return FileJobPoll::Running; }
     if (HasEnded(s_givenUp)) { s_givenUp = std::exchange(s_running, {}); }
     return FileJobPoll::GivenUp;
+}
+
+//=============================================================================
+//
+//  OpenFileRead(), ReadFileData()
+//
+static DWORD _OpenFileRead(FileRead& read)
+{
+    LPCWSTR const path = read.path.c_str();
+    read.file = MakeHandlePtr(Path_CreateFilePath(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                                                  FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+    if (!read.file) { return GetLastError(); }
+    WIN32_FILE_ATTRIBUTE_DATA current;
+    read.state.dwFileAttributes = Path_QueryAttributesPath(path, &current) == ERROR_SUCCESS ? current.dwFileAttributes : INVALID_FILE_ATTRIBUTES;
+    read.hasWriteTime = GetFileTime(read.file.get(), nullptr, nullptr, &read.state.ftLastWriteTime);
+    LARGE_INTEGER size = {};
+    if (!GetFileSizeEx(read.file.get(), &size)) { return GetLastError(); }
+    read.state.nFileSizeHigh = static_cast<DWORD>(size.HighPart);
+    read.state.nFileSizeLow = size.LowPart;
+    return ERROR_SUCCESS;
+}
+
+static DWORD _ReadFileData(FileRead& read)
+{
+    auto const fileSize = static_cast<size_t>(read.FileSize());
+    read.data.reset(static_cast<char*>(AllocMem(fileSize + 2, HEAP_ZERO_MEMORY)));
+    if (!read.data) { return ERROR_NOT_ENOUGH_MEMORY; }
+    SetLastError(ERROR_SUCCESS);
+    if (ReadFileXL(read.file.get(), read.data.get(), fileSize, &read.size)) { return ERROR_SUCCESS; }
+    DWORD const error = GetLastError();
+    return error ? error : ERROR_HANDLE_EOF; // the file shrank
+}
+
+void OpenFileRead(FileRead& read, const std::atomic<bool>& canceled)
+{
+    read.error = _OpenFileRead(read);
+    if (canceled) { read.error = ERROR_OPERATION_ABORTED; }
+    if (read.error) { read.file.reset(); }
+}
+
+void ReadFileData(FileRead& read, const std::atomic<bool>& canceled)
+{
+    read.error = _ReadFileData(read);
+    if (canceled) { read.error = ERROR_OPERATION_ABORTED; }
+    read.file.reset();
 }
 
 //=============================================================================
@@ -232,7 +298,8 @@ static DWORD _CommitFile(FileCommit& commit, const std::atomic<bool>& canceled)
         haveModTime = GetFileTime(output, nullptr, nullptr, &modTime);
     }
 
-    error = canceled ? ERROR_OPERATION_ABORTED : _WriteCommitData(output, commit);
+    bool const mayWrite = useTempFile ? !canceled : KeepFileJobRunning(canceled); // a direct write empties the file first
+    error = mayWrite ? _WriteCommitData(output, commit) : ERROR_OPERATION_ABORTED;
     if (haveModTime) { SetFileTime(output, nullptr, nullptr, &modTime); }
     file.reset();
 

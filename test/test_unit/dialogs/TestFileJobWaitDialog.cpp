@@ -33,5 +33,5 @@ TEST_CASE("The wait dialog names the file, and Cancel reaches the job on the nex
     };
     CHECK(FileJobWaitDlg(L"C:\\work\\document.txt") == IDOK);
     CHECK(*canceled == cancel);
-    CHECK_FALSE(IsFileJobRunning());
+    CHECK(CanStartFileJob(L"C:\\work\\document.txt"));
 }

@@ -17,6 +17,7 @@
 #ifndef _NP3_EDIT_H_
 #define _NP3_EDIT_H_
 
+#include <memory>
 #include "Scintilla.h"
 #include "SciCall.h"
 #include "TypeDefs.h"
@@ -39,7 +40,10 @@ bool EditSwapClipboard(HWND hwnd,bool);
 bool EditCopyRangeAppend(HWND hwnd, DocPos posBegin, DocPos posEnd, bool bAppend);
 void EditDetectEOLMode(LPCSTR lpData, size_t cbData, EditFileIOStatus* const status);
 void EditIndentationStatistic(HWND hwnd, EditFileIOStatus* const status);
-[[nodiscard]] bool EditLoadFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags fLoadFlags, bool bClearUndoHistory);
+// Waits for the file, unless a background reload's read is given.
+struct FileRead;
+[[nodiscard]] bool EditLoadFile(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags fLoadFlags, bool bClearUndoHistory,
+                                std::shared_ptr<FileRead> read = nullptr);
 #if 0 // unused
 bool EditIsLoadingFile();
 #endif

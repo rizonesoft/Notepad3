@@ -15,9 +15,10 @@ enum class FileJobPoll { Running, Ended, GivenUp };
 
 // False while a job runs, or a given-up one unless path is on another local drive.
 [[nodiscard]] bool CanStartFileJob(LPCWSTR path);
-[[nodiscard]] bool StartFileJob(LPCWSTR path, FileJobWork work);
-// Also true for a given-up job whose thread has not ended.
-[[nodiscard]] bool IsFileJobRunning();
+// writes: the work changes the file, so that ending the process early could damage it.
+[[nodiscard]] bool StartFileJob(LPCWSTR path, FileJobWork work, bool writes = false);
+// Also true for a given-up write whose thread has not ended.
+[[nodiscard]] bool IsFileWriteRunning();
 // Messages are dispatched during a wait: callers that load or save must return at once.
 [[nodiscard]] bool IsWaitingForFileJob();
 // Shows a dialog with Cancel if the job is slow; false if the user gave it up.
@@ -25,9 +26,26 @@ enum class FileJobPoll { Running, Ended, GivenUp };
 // Waits without a dialog; false on timeout.
 [[nodiscard]] bool WaitForFileJob(DWORD timeout);
 // Starts a job and waits. False if it could not start or was given up: its results must not be read then.
-[[nodiscard]] bool RunFileJob(LPCWSTR path, FileJobWork work);
+[[nodiscard]] bool RunFileJob(LPCWSTR path, FileJobWork work, bool writes = false);
 // For the wait dialog. A cancel is repeated on every poll: one that arrives between two I/O calls is lost.
 FileJobPoll PollFileJob(bool cancel);
+
+// A document's file, read in two steps so that the window's thread can ask about its size in between.
+struct FileRead {
+    std::wstring path;
+    HandlePtr file; // open between the steps
+    WIN32_FILE_ATTRIBUTE_DATA state = {}; // when opened; the attributes are INVALID_FILE_ATTRIBUTES if unknown
+    bool hasWriteTime = false;
+    HeapMemPtr<char[]> data; // size bytes and two zeros
+    size_t size = 0;
+    DWORD error = ERROR_SUCCESS; // ERROR_OPERATION_ABORTED if canceled
+    std::atomic<bool> done = false; // set by a background reload's work
+
+    ULONGLONG FileSize() const noexcept { return (static_cast<ULONGLONG>(state.nFileSizeHigh) << 32) | state.nFileSizeLow; }
+};
+
+void OpenFileRead(FileRead& read, const std::atomic<bool>& canceled);
+void ReadFileData(FileRead& read, const std::atomic<bool>& canceled);
 
 struct FileCommit {
     std::wstring path;

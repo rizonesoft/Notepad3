@@ -4,19 +4,23 @@ The plan is [async-document-io.md](async-document-io.md); open risks are in [imp
 
 ## State
 
-- Steps 1 and 2 are implemented: the INI check on close, `src\FileJob.h/.cpp`, background periodic autosave, and jobs with a cancelable wait for Save, Save As and Save Copy.
+- Steps 1 to 3 are implemented: the INI check on close, `src\FileJob.h/.cpp`, background periodic autosave and automatic reload, and jobs with a cancelable wait for open, reload, Save, Save As and Save Copy.
 - The prototypes `src\DocumentSave*.h`, their tests and the snapshot functions are removed.
-- Next: step 3, open and reload.
+- Next: step 4, shutdown, suspend and the remaining queries.
 
 ## Where things are
 
 - `RunFileJob` starts and waits, `StartFileJob` only starts; a job owns its data through a `shared_ptr`, because a given-up job keeps running.
 - `CommitFile` (`src\FileJob.cpp`) is the only document write; `EditPrepareSave` (`src\Edit.cpp`) makes its bytes.
+- `_ReadDocumentFile` (`src\Edit.cpp`) reads for `EditLoadFile`; `_ResolveLoadTarget` (`src\Notepad3.cpp`) makes the path queries before it.
+- `StartBackgroundReload` and `CompleteBackgroundReload` are the automatic reload; the watch generation and baseline version tell whether its result is still valid.
 - `StartBackgroundSave` and `CompleteBackgroundSave` (`src\Notepad3.cpp`) are the autosave; `InstallFileWatchingImpl` starts no watch while one is pending.
 - The app suite fakes jobs in `AppFaults.h`/`AppFakes.cpp`: a started job is held until `RunHeldFileJob`.
 
 ## Traps
 
+- A job must not send messages to this process' windows: their thread waits for it. `FindOtherInstance` therefore asks the windows first.
+- The read runs before `BeginWaitCursor`: an edit made during the wait must send its notifications.
 - `FileSave(FSF_Ask)` returns true also when the user chose not to save.
 - Messages are dispatched while the wait dialog is open: anything that loads, saves or closes checks `IsWaitingForFileJob` first.
 - `Path_QueryAttributesPath` reads `ERROR_PATH_NOT_FOUND` as a missing file; whether an offline share returns that error is unverified.

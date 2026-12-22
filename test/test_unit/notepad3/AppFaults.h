@@ -69,7 +69,7 @@ BOOL WINAPI AppGetMonitorInfo(HMONITOR monitor, LPMONITORINFO info);
 #define StartFileJob AppStartFileJob
 #define RunFileJob AppRunFileJob
 #define WaitForFileJob AppWaitForFileJob
-#define IsFileJobRunning AppIsFileJobRunning
+#define IsFileWriteRunning AppIsFileWriteRunning
 #define IsWaitingForFileJob AppIsWaitingForFileJob
 #define ResetEncryption AppResetEncryption
 #define InfoBoxLng AppInfoBoxLng

@@ -269,10 +269,11 @@ void AppCommitFile(FileCommit& commit, const std::atomic<bool>&)
 
 bool AppCanStartFileJob(LPCWSTR) { return !app.heldFileJob; }
 
-bool AppStartFileJob(LPCWSTR, FileJobWork work)
+bool AppStartFileJob(LPCWSTR, FileJobWork work, bool writes)
 {
     if (app.heldFileJob) { return false; }
     app.heldFileJob = std::move(work);
+    app.heldFileJobWrites = writes;
     return true;
 }
 
@@ -290,14 +291,14 @@ bool AppWaitForFileJob()
 
 bool AppWaitForFileJob(DWORD) { return AppWaitForFileJob(); }
 
-bool AppRunFileJob(LPCWSTR, FileJobWork work)
+bool AppRunFileJob(LPCWSTR, FileJobWork work, bool)
 {
     if (!AppWaitForFileJob()) { return false; }
     work(false);
     return true;
 }
 
-bool AppIsFileJobRunning() { return static_cast<bool>(app.heldFileJob); }
+bool AppIsFileWriteRunning() { return app.heldFileJob && app.heldFileJobWrites; }
 bool AppIsWaitingForFileJob() { return app.waitingForFileJob; }
 
 void AppResetEncryption()
@@ -580,10 +581,13 @@ DWORD AppAbsoluteFromAppText(std::wstring& path, bool expand)
     return app.absoluteError != ERROR_SUCCESS ? app.absoluteError : Path_AbsoluteFromAppText(path, expand);
 }
 
-bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool) // const as in Edit.h: MSVC mangles it
+bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool, // const as in Edit.h: MSVC mangles it
+                     std::shared_ptr<FileRead> read)
 {
     app.loads.emplace_back(path);
     app.loadFlags.push_back(flags);
+    app.loadReads.push_back(read && read->data ? std::string(read->data.get(), read->size) : std::string());
+    if (QueryAttributes(path, &status->fileSnapshot) != ERROR_SUCCESS) { status->fileSnapshot.dwFileAttributes = INVALID_FILE_ATTRIBUTES; }
     if (app.onLoad) { app.onLoad(*status); }
     return !app.loadFails;
 }

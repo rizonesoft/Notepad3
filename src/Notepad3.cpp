@@ -454,6 +454,7 @@ static void StartBackgroundSave();
 static bool FinishBackgroundSave(bool shutdown);
 static void DropBackgroundSave();
 static bool IsBackgroundSavePending();
+static void StartBackgroundReload(WPARAM wParam, LPARAM lParam);
 struct TOPMOST_WND_T {
     LPCWSTR pszAppID;
     HWND    hwnd;
@@ -2046,16 +2047,14 @@ static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept
 //  _EnumWndProc2 : find other Notepad3 window w/ same file loaded
 //
 struct InstanceLookup {
-    std::wstring path;
-    std::wstring windowPath;
-    HWND hwnd;
+    std::vector<std::pair<HWND, std::wstring>> windows; // with the path each window shows
+    std::wstring buffer;
     DWORD error;
 };
 
 static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 {
     auto* const lookup = reinterpret_cast<InstanceLookup*>(lParam);
-    BOOL  bContinue = TRUE;
     WCHAR szClassName[128] = { L'\0' };
 
     if (GetClassName(hwnd, szClassName, COUNTOF(szClassName))) {
@@ -2064,9 +2063,9 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 
             DWORD_PTR dwResult = 0;
             HWND const hCtl = GetDlgItem(hwnd, IDC_FILENAME);
-            lookup->windowPath[0] = L'\0';
-            if (!hCtl || SendMessageTimeout(hCtl, WM_GETTEXT, lookup->windowPath.size(),
-                    reinterpret_cast<LPARAM>(lookup->windowPath.data()), SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &dwResult) == 0) {
+            lookup->buffer[0] = L'\0';
+            if (!hCtl || SendMessageTimeout(hCtl, WM_GETTEXT, lookup->buffer.size(),
+                    reinterpret_cast<LPARAM>(lookup->buffer.data()), SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &dwResult) == 0) {
                 return TRUE; // skip unresponsive instance
             }
 
@@ -2074,19 +2073,12 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
                 lookup->error = ERROR_INSUFFICIENT_BUFFER;
                 return FALSE;
             }
-            LPCWSTR const wchFileName = lookup->windowPath.c_str();
-            if (!*wchFileName) {
-                return TRUE;
-            }
-            std::wstring candidate(wchFileName);
-            Path_NormalizeText(candidate, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
-            if (Path_IsSameFileText(candidate.c_str(), lookup->path.c_str())) {
-                lookup->hwnd = hwnd;
-                bContinue = FALSE;
+            if (lookup->buffer[0]) {
+                lookup->windows.emplace_back(hwnd, lookup->buffer.c_str());
             }
         }
     }
-    return bContinue;
+    return TRUE;
 }
 
 
@@ -2098,16 +2090,47 @@ InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
         return InstanceLookupResult::NotFound;
     }
     InstanceLookup lookup{};
-    lookup.path.assign(path);
-    Path_NormalizeText(lookup.path, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
-    lookup.windowPath.resize(PATHLONG_MAX_CCH + 1, L'\0');
+    lookup.buffer.resize(PATHLONG_MAX_CCH + 1, L'\0');
     EnumWindows(_EnumWndProc2, reinterpret_cast<LPARAM>(&lookup));
-    if (lookup.error) {
+    if (lookup.windows.empty() && !lookup.error) {
+        return InstanceLookupResult::NotFound;
+    }
+
+    // The paths are compared by a job; the windows are asked here, because this window's own answer needs its thread.
+    struct Match {
+        std::vector<std::pair<HWND, std::wstring>> windows;
+        std::wstring path;
+        std::wstring base;
+        bool resolveUNC = false;
+        HWND hwnd = nullptr;
+        bool canceled = false;
+    };
+    auto const match = std::make_shared<Match>();
+    match->windows = std::move(lookup.windows);
+    match->path = path;
+    match->base = Paths.WorkingDirectory;
+    match->resolveUNC = Settings.ResolveToUNCPaths;
+    bool const compared = RunFileJob(path, [match](const std::atomic<bool>& canceled) {
+        Path_NormalizeText(match->path, match->base.c_str(), true, false, match->resolveUNC);
+        for (auto& [hwnd, candidate] : match->windows) {
+            if (canceled) { break; }
+            Path_NormalizeText(candidate, match->base.c_str(), true, false, match->resolveUNC);
+            if (Path_IsSameFileText(candidate.c_str(), match->path.c_str())) {
+                match->hwnd = hwnd;
+                break;
+            }
+        }
+        match->canceled = canceled;
+    });
+    if (!compared || match->canceled) {
+        return InstanceLookupResult::Failed;
+    }
+    if (!match->hwnd && lookup.error) {
         InfoBoxLastError(L"FindOtherInstance", lookup.error);
         return InstanceLookupResult::Failed;
     }
-    *phwnd = lookup.hwnd;
-    return lookup.hwnd ? InstanceLookupResult::Found : InstanceLookupResult::NotFound;
+    *phwnd = match->hwnd;
+    return match->hwnd ? InstanceLookupResult::Found : InstanceLookupResult::NotFound;
 }
 
 
@@ -2656,7 +2679,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
             ShowWindowAsync(hwnd, SW_RESTORE);
         }
         if (FileSave(FSF_Ask) &&
-            ((WaitForFileJob() && !IsFileJobRunning()) || IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE)))) {
+            (!IsFileWriteRunning() || (WaitForFileJob() && !IsFileWriteRunning()) || IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE)))) {
             bool const expectsSettings = !Paths.IniFile.empty() && !Flags.bSettingsFileSoftLocked &&
                 !Flags.bDoRelaunchElevated && !IsLoadOnlyIniFile();
             if (expectsSettings) { WaitForIniAccessCheck(); }
@@ -13003,7 +13026,7 @@ static inline bool IsFileVarLogFile()
 //
 //
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget)
+    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget, std::shared_ptr<FileRead> read)
 {
     if (!path) {
         assert("FileIO: path must be non-null" && false);
@@ -13014,13 +13037,13 @@ bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
     bool bSuccess = false;
 
     if (fLoad) {
-        bSuccess = EditLoadFile(Globals.hwndEdit, path, status, fLoadFlags, bSetSavePoint);
+        bSuccess = EditLoadFile(Globals.hwndEdit, path, status, fLoadFlags, bSetSavePoint, std::move(read));
         if (bSuccess) {
             _ReportEditFailure(true);
-        }
-        if (bSuccess) {
             // A failed query keeps the previous view-only state.
-            (void)_QueryFileReadOnly(path, &Flags.bDocViewOnlyFromFileAttr);
+            if (status->fileSnapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
+                Flags.bDocViewOnlyFromFileAttr = IsReadOnly(status->fileSnapshot.dwFileAttributes);
+            }
         }
         UpdateDocumentReadOnlyState();
     }
@@ -13100,6 +13123,13 @@ static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags)
     return OpenFileDlg(Globals.hwndMain, file, directory) && FileLoad(file.c_str(), fLoadFlags, 0, 0);
 }
 
+static void _ReportFailedLoad(LPCWSTR path)
+{
+    WCHAR displayName[80];
+    Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
+    InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
+}
+
 // A failed load keeps the current file and its watch state, unless it cleared the document.
 static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
 {
@@ -13109,16 +13139,79 @@ static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
     if (status.bOutOfMemory) {
         InfoBoxLastError(path, ERROR_NOT_ENOUGH_MEMORY);
     }
-    else if (status.bTextDiscarded || !(status.bSizeReported || status.bUnknownExt)) {
-        WCHAR displayName[80];
-        Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
+    else if (status.bTextDiscarded || !(status.bSizeReported || status.bUnknownExt || status.bLoadCanceled)) {
+        _ReportFailedLoad(path);
     }
     InstallFileWatching(true);
 }
 
-// A reload ignores path and reads Paths.CurrentFile after the save prompt.
-static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn)
+// What a load needs to know about its file before reading it.
+struct LoadTarget {
+    std::wstring path; // normalized
+    std::wstring base = Paths.WorkingDirectory;
+    std::wstring currentFile = Paths.CurrentFile;
+    std::wstring iniFile = Paths.IniFile;
+    bool searchPath = Flags.bSearchPathIfRelative;
+    bool resolveUNC = Settings.ResolveToUNCPaths;
+    bool isCurrentFile = false;
+    bool isSettingsFile = false;
+    DWORD error = ERROR_SUCCESS;
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    bool canceled = false;
+};
+
+// Null if the user canceled or the job could not run.
+static std::shared_ptr<LoadTarget> _ResolveLoadTarget(LPCWSTR path)
+{
+    auto const target = std::make_shared<LoadTarget>();
+    target->path = path;
+    bool const resolved = RunFileJob(path, [target](const std::atomic<bool>& canceled) {
+        // best-effort
+        Path_NormalizeText(target->path, target->base.c_str(), true, target->searchPath, target->resolveUNC);
+        LPCWSTR const file = target->path.c_str();
+        target->isCurrentFile = Path_StrgComparePathText(file, target->currentFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
+        target->isSettingsFile = Path_StrgComparePathText(file, target->iniFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
+        target->error = Path_QueryAttributesPath(file, &target->attributes);
+        target->canceled = canceled;
+    });
+    if (!resolved) {
+        _ReportFailedLoad(path);
+        return nullptr;
+    }
+    return target->canceled ? nullptr : target;
+}
+
+// Creates an empty file; its time stamp goes to status.
+static DWORD _CreateDocumentFile(LPCWSTR path, EditFileIOStatus* status)
+{
+    struct Creation {
+        std::wstring path;
+        DWORD error = ERROR_SUCCESS;
+        bool hasWriteTime = false;
+        FILETIME writeTime = {};
+    };
+    auto const creation = std::make_shared<Creation>();
+    creation->path = path;
+    if (!RunFileJob(path, [creation](const std::atomic<bool>& canceled) {
+            if (canceled) {
+                creation->error = ERROR_OPERATION_ABORTED;
+                return;
+            }
+            HandlePtr const file = MakeHandlePtr(Path_CreateFilePath(creation->path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+            creation->error = file ? ERROR_SUCCESS : GetLastError();
+            creation->hasWriteTime = file && GetFileTime(file.get(), nullptr, nullptr, &creation->writeTime);
+        })) {
+        return ERROR_OPERATION_ABORTED;
+    }
+    status->hasFileSnapshot = creation->hasWriteTime;
+    status->fileSnapshot.ftLastWriteTime = creation->writeTime;
+    return creation->error;
+}
+
+// A reload ignores path and reads Paths.CurrentFile after the save prompt; read: its file, if a background job read it.
+static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn,
+                      std::shared_ptr<FileRead> read = nullptr)
 {
     bool fSuccess = false;
     bool const bReloadFile = (fLoadFlags & FLF_Reload);
@@ -13141,12 +13234,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
 
     EditBookmarkResetNavigation();
 
-    if (!bReloadFile) {
-        ResetEncryption();
-    }
-
     if (fLoadFlags & FLF_New) {
 
+        ResetEncryption();
         DropBackgroundSave();
         if (FocusedView.HideNonMatchedLines) {
             EditToggleView(Globals.hwndEdit);
@@ -13207,11 +13297,13 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     else if (!OpenFileDlg(Globals.hwndMain, openPath, L"")) {
         return false;
     }
-    // best-effort
-    Path_NormalizeText(openPath, Paths.WorkingDirectory.c_str(), true, Flags.bSearchPathIfRelative, Settings.ResolveToUNCPaths);
-
-    if (!bReloadFile && Path_StrgComparePathText(openPath.c_str(), Paths.CurrentFile.c_str(), Paths.WorkingDirectory.c_str(), true, Settings.ResolveToUNCPaths) == 0) {
-        return false;
+    std::shared_ptr<LoadTarget> target;
+    if (!read) {
+        target = _ResolveLoadTarget(openPath.c_str());
+        if (!target || (!bReloadFile && target->isCurrentFile)) {
+            return false;
+        }
+        openPath = target->path;
     }
     if (!bReloadFile && Flags.bSingleFileInstance) {
 
@@ -13239,13 +13331,11 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     // A failed query must not offer to create a file that may exist.
     bool missing = false;
     if (!bReloadFile) {
-        WIN32_FILE_ATTRIBUTE_DATA attributes;
-        DWORD const queried = Path_QueryAttributesPath(openPath.c_str(), &attributes);
-        if (queried != ERROR_SUCCESS) {
-            InfoBoxLastError(openPath.c_str(), queried);
+        if (target->error != ERROR_SUCCESS) {
+            InfoBoxLastError(openPath.c_str(), target->error);
             return false;
         }
-        missing = !IsExistingFile(attributes.dwFileAttributes);
+        missing = !IsExistingFile(target->attributes.dwFileAttributes);
     }
 
     // Ask to create a new file...
@@ -13263,15 +13353,10 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             }
         }
         if (bCreateFile) {
-            HANDLE hFile = Path_CreateFilePath(openPath.c_str(),
-                    GENERIC_READ | GENERIC_WRITE,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                    nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-            Globals.dwLastError = GetLastError();
-            fSuccess = IS_VALID_HANDLE(hFile);
+            Globals.dwLastError = _CreateDocumentFile(openPath.c_str(), &fioStatus);
+            fSuccess = (Globals.dwLastError == ERROR_SUCCESS);
             if (fSuccess) {
-                DropBackgroundSave();
-                fioStatus.hasFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.fileSnapshot.ftLastWriteTime);
+                ResetEncryption();
                 FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init/reset
                 Flags.bDocViewOnlyFromFileAttr = false; // created writable: FileIO's query does not run for it
                 EditSetNewText(Globals.hwndEdit, "", 0, false, false);
@@ -13285,9 +13370,6 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
                     fioStatus.iEncoding = Globals.fvCurFile.iEncoding;
                     Encoding_Current(Globals.fvCurFile.iEncoding);
                 }
-            }
-            if (IS_VALID_HANDLE(hFile)) {
-                CloseHandle(hFile);
             }
         }
         else {
@@ -13306,13 +13388,14 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             fioStatus.iEncoding = Encoding_GetCurrent();
         }
 
-        DropBackgroundSave();
-        fSuccess = FileIO(true, openPath.c_str(), &fioStatus, fLoadFlags, FSF_None, !(bReloadFile || s_IsThisAnElevatedRelaunch));
+        fSuccess = FileIO(true, openPath.c_str(), &fioStatus, fLoadFlags, FSF_None, !(bReloadFile || s_IsThisAnElevatedRelaunch), nullptr, read);
     }
 
     bool bUnknownLexer = s_flagLexerSpecified;
 
     if (fSuccess) {
+
+        DropBackgroundSave();
 
         // keep change-history on reload (!)
         if (!bReloadFile) {
@@ -13368,8 +13451,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
         }
 
         // consistent settings file handling (if loaded in editor)
-        Flags.bSettingsFileSoftLocked = Path_StrgComparePathText(openPath.c_str(), Paths.IniFile.c_str(), Paths.WorkingDirectory.c_str(),
-                                                                 true, Settings.ResolveToUNCPaths) == 0;
+        if (target) {
+            Flags.bSettingsFileSoftLocked = target->isSettingsFile;
+        }
 
         // the .LOG feature ... (initial open only)
         if (!bReloadFile && IsFileVarLogFile()) {
@@ -13485,7 +13569,7 @@ bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn
 //
 //  FileRevert()
 //
-bool FileRevert(bool bIgnoreCmdLnEnc)
+static bool _FileRevert(bool bIgnoreCmdLnEnc, std::shared_ptr<FileRead> read)
 {
     if (Paths.CurrentFile.empty()) {
         return false;
@@ -13509,7 +13593,7 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
     FileLoadFlags fLoadFlags = FLF_DontSave | FLF_Reload;
     fLoadFlags |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : FLF_None;
     fLoadFlags |= Settings.SkipANSICodePageDetection ? FLF_SkipANSICPDetection : FLF_None;
-    bool const result = FileReload(fLoadFlags, curPos, firstVisibleLine);
+    bool const result = _FileLoad(L"", fLoadFlags, curPos, firstVisibleLine, std::move(read));
     //~InstallFileWatching(true);
 
     if (result) {
@@ -13532,6 +13616,11 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
     UpdateMargins(true);
 
     return result;
+}
+
+bool FileRevert(bool bIgnoreCmdLnEnc)
+{
+    return _FileRevert(bIgnoreCmdLnEnc, nullptr);
 }
 
 
@@ -15022,6 +15111,16 @@ static bool ResetFileWatchFromObservation(WPARAM wParam, LPARAM lParam, bool res
     return valid;
 }
 
+static void _RevertChangedFile(std::shared_ptr<FileRead> read)
+{
+    DocPos const iCurPos = SciCall_GetCurrentPos();
+    _FileRevert(false, std::move(read));
+    if (!FileWatching.MonitoringLog && (s_flagChangeNotify != FILE_WATCHING_MODE::FWM_AUTORELOAD)) {
+        Sci_GotoPosChooseCaret(iCurPos);
+    }
+    UpdateDocumentReadOnlyState();
+}
+
 LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 {
     if (!IsWindow(hwnd) || IsAppClosing()) { return TRUE; }
@@ -15041,8 +15140,6 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
     }
     ReentryGuard const reentryGuard(s_running);
 
-    DocPos const iCurPos = SciCall_GetCurrentPos();
-
     // A failed query is not a deletion: keep the document state.
     WIN32_FILE_ATTRIBUTE_DATA attributes;
     DWORD const queried = GetFileWatchObservation(wParam, lParam, &attributes) ? ERROR_SUCCESS : ERROR_RETRY;
@@ -15057,7 +15154,8 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
         switch (FileWatching.FileWatchingMode) {
         case FILE_WATCHING_MODE::FWM_AUTORELOAD:
-            bRevertFile = true;
+            StartBackgroundReload(wParam, lParam);
+            bRevertFile = false;
             break;
 
         case FILE_WATCHING_MODE::FWM_MSGBOX: {
@@ -15108,11 +15206,7 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
         }
 
         if (bRevertFile) {
-            FileRevert(false);
-            if (!FileWatching.MonitoringLog && (s_flagChangeNotify != FILE_WATCHING_MODE::FWM_AUTORELOAD)) {
-                Sci_GotoPosChooseCaret(iCurPos);
-            }
-            UpdateDocumentReadOnlyState();
+            _RevertChangedFile(nullptr);
         }
     }
     else { // file has been deleted
@@ -15713,13 +15807,75 @@ static void StartBackgroundSave()
     bool const started = StartFileJob(commit->path.c_str(), [commit](const std::atomic<bool>& canceled) {
         CommitFile(*commit, canceled);
         commit->done = true;
-    });
+    }, true);
     if (!started) {
         InstallFileWatching(true);
         return;
     }
     s_backgroundSave = { commit, Globals.documentRevision };
     SetTimer(Globals.hwndMain, ID_BACKGROUNDSAVETIMER, 100, BackgroundSaveTimerProc);
+}
+
+//=============================================================================
+//
+//  Background reload: the automatic reload reads on a worker while the user goes on.
+//
+struct BackgroundReload {
+    std::shared_ptr<FileRead> read;
+    ULONGLONG revision = 0;
+    WPARAM generation = 0; // the change notification it answers
+    LPARAM baselineVersion = 0;
+};
+static BackgroundReload s_backgroundReload;
+
+static void CompleteBackgroundReload()
+{
+    BackgroundReload const reload = std::exchange(s_backgroundReload, {});
+    KillTimer(Globals.hwndMain, ID_BACKGROUNDRELOADTIMER);
+    if (IsStaleFileWatchMessage(reload.generation, reload.baselineVersion)) {
+        RepostStaleFileWatchChange(); // saved or replaced meanwhile
+        return;
+    }
+    if (s_logRotationActive) {
+        return;
+    }
+    if (reload.read->error == ERROR_OPERATION_ABORTED) {
+        RearmFileWatchNotification(); // canceled by a wait for another job
+        return;
+    }
+    if (reload.revision != Globals.documentRevision && IsSaveNeeded()) {
+        UpdateToolbar(); // the edit wins; the change stays unseen, so that a save asks
+        return;
+    }
+    _RevertChangedFile(reload.read);
+}
+
+static void CALLBACK BackgroundReloadTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    if (s_backgroundReload.read && s_backgroundReload.read->done && !IsWaitingForFileJob()) {
+        CompleteBackgroundReload();
+    }
+}
+
+static void StartBackgroundReload(WPARAM wParam, LPARAM lParam)
+{
+    auto const read = std::make_shared<FileRead>();
+    read->path = Paths.CurrentFile;
+    // A larger file is only opened: the user is asked before it is read.
+    ULONGLONG const warningSize = static_cast<ULONGLONG>(Settings2.FileLoadWarningMB) << 20;
+    ULONGLONG const sizeLimit = warningSize ? std::min<ULONGLONG>(warningSize, INT32_MAX) : INT32_MAX;
+    if (s_backgroundReload.read || !StartFileJob(read->path.c_str(), [read, sizeLimit](const std::atomic<bool>& canceled) {
+            OpenFileRead(*read, canceled);
+            if (!read->error && read->FileSize() < sizeLimit) {
+                ReadFileData(*read, canceled);
+            }
+            read->done = true;
+        })) {
+        RearmFileWatchNotification();
+        return;
+    }
+    s_backgroundReload = { read, Globals.documentRevision, wParam, lParam };
+    SetTimer(Globals.hwndMain, ID_BACKGROUNDRELOADTIMER, 50, BackgroundReloadTimerProc);
 }
 
 //=============================================================================
