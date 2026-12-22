@@ -227,7 +227,7 @@ TEST_CASE("An elevated relaunch hands over a held snapshot and waits until the e
     CHECK(Launched().parameters == L"/QS /UTF-8 /pos 1,2,300,400,96,0 /g 3,5 /tmpfbuf=\"" + snapshot + L"\"  \"C:\\Work\\document.txt\"");
     CHECK(eventOpen);
     CHECK(app.waitTimeouts == std::vector<DWORD>{ 30000 });
-    CHECK(app.settingsSaves == 1);
+    CHECK(app.settingsSaves == 0); // no active INI
     CHECK(fixture.savePoints == 1);
     CHECK(fixture.Files() == 0);
 }

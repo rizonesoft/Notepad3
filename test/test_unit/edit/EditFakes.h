@@ -1,6 +1,7 @@
 #pragma once
 #include "Fakes.h"
 #include "Edit.h"
+#include "Helpers.h"
 #include <string>
 #include <vector>
 
@@ -23,6 +24,11 @@ struct EditDocument {
     std::string events;
 };
 extern EditDocument document;
+
+extern Fake<bool()> editIsEncryptionRequired;
+extern Fake<bool(BYTE*, size_t, HeapMemPtr<char[]>&, size_t*)> editEncryptToBuffer;
+extern Fake<void()> editSetSaveDone;
+extern Fake<LONG(UINT, LPCWSTR, UINT)> editInfoBoxLng;
 
 // EditReplaceAll and EditReplaceAllInSelection, as Edit.cpp calls them.
 struct ReplaceAllCall {

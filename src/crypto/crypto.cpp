@@ -16,6 +16,7 @@ see ecryption-doc.txt for details
 #define NOMINMAX 1
 #include <windows.h>
 #include <bcrypt.h>
+#include <utility>
 #pragma comment(lib, "bcrypt")
 
 #include "../src/Dialogs.h"
@@ -30,18 +31,34 @@ extern "C" {
 #define WKEY_LEN 256
 #define KEY_LEN  512
 
-static bool  useFileKey = false;			// file should be encrypted
-static char fileKey[KEY_LEN] = { 0 };		// ascii passphrase for the file key
-static WCHAR unicodeFileKey[WKEY_LEN] = { 0 };	// unicode file passphrase
-static bool  useMasterKey = false;		    // file should have a master key
-static char masterKey[KEY_LEN] = { 0 };		// ascii passphrase for the master key
-static WCHAR unicodeMasterKey[WKEY_LEN] = { 0 };	// unicode master passphrase
-static BYTE  binFileKey[KEY_BYTES];			// the encryption key in for the file
-static bool  hasBinFileKey = false;
-static BYTE  masterFileKey[KEY_BYTES];		// file key encrypted with the master key
-static BYTE  masterFileIV[AES_MAX_IV_SIZE];	// the iv for the master key
-static bool  hasMasterFileKey = false;
-static bool  masterKeyAvailable = false;		// information for the passphrase dialog box
+struct EncryptionKeys {
+    bool  useFileKey = false;			// file should be encrypted
+    char  fileKey[KEY_LEN] = { 0 };		// ascii passphrase for the file key
+    WCHAR unicodeFileKey[WKEY_LEN] = { 0 };	// unicode file passphrase
+    bool  useMasterKey = false;		    // file should have a master key
+    char  masterKey[KEY_LEN] = { 0 };		// ascii passphrase for the master key
+    WCHAR unicodeMasterKey[WKEY_LEN] = { 0 };	// unicode master passphrase
+    BYTE  binFileKey[KEY_BYTES] = { 0 };		// the encryption key in for the file
+    bool  hasBinFileKey = false;
+    BYTE  masterFileKey[KEY_BYTES] = { 0 };	// file key encrypted with the master key
+    BYTE  masterFileIV[AES_MAX_IV_SIZE] = { 0 };	// the iv for the master key
+    bool  hasMasterFileKey = false;
+    bool  masterKeyAvailable = false;		// information for the passphrase dialog box
+};
+
+static EncryptionKeys s_keys;
+static auto& useFileKey = s_keys.useFileKey;
+static auto& fileKey = s_keys.fileKey;
+static auto& unicodeFileKey = s_keys.unicodeFileKey;
+static auto& useMasterKey = s_keys.useMasterKey;
+static auto& masterKey = s_keys.masterKey;
+static auto& unicodeMasterKey = s_keys.unicodeMasterKey;
+static auto& binFileKey = s_keys.binFileKey;
+static auto& hasBinFileKey = s_keys.hasBinFileKey;
+static auto& masterFileKey = s_keys.masterFileKey;
+static auto& masterFileIV = s_keys.masterFileIV;
+static auto& hasMasterFileKey = s_keys.hasMasterFileKey;
+static auto& masterKeyAvailable = s_keys.masterKeyAvailable;
 
 
 bool IsEncryptionRequired()
@@ -64,6 +81,19 @@ void ResetEncryption()
     memset(unicodeMasterKey, 0, sizeof(unicodeMasterKey));
     memset(masterFileKey, 0, sizeof(masterFileKey));
     memset(masterFileIV, 0, sizeof(masterFileIV));
+}
+
+std::shared_ptr<const EncryptionKeys> CopyEncryptionKeys()
+{
+    return { new EncryptionKeys(s_keys), [](EncryptionKeys* keys) {
+        SecureZeroMemory(keys, sizeof(*keys));
+        delete keys;
+    } };
+}
+
+void RestoreEncryptionKeys(const EncryptionKeys& keys)
+{
+    s_keys = keys;
 }
 //=============================================================================
 
@@ -438,155 +468,102 @@ bool ReadFileKey(HWND hwnd, bool master)
 
 // ////////////////////////////////////////////////////////////////////////////
 //
-// read the file data, decrypt if necessary,
-// return the result as a new allocation
+// decrypt a file image if necessary
 //
-int ReadAndDecryptFile(HWND hwnd, HANDLE hFile, size_t fileSize, void** result, size_t *resultlen)
+int DecryptBuffer(HWND hwnd, HeapMemPtr<char[]>& data, size_t* size)
 {
-    HANDLE rawhandle = *result;
-    auto* rawdata = static_cast<BYTE*>(GlobalLock(rawhandle));
+    size_t const code_start = PREAMBLE_SIZE + AES_MAX_IV_SIZE;
+    auto* const rawdata = reinterpret_cast<BYTE*>(data.get());
+    size_t const rawSize = *size;
+    auto const* const ldata = reinterpret_cast<const long*>(rawdata);
 
-    int returnFlag = DECRYPT_SUCCESS;
-    bool usedEncryption = false;
-    bool bRetryPassPhrase = true;
-    size_t bytesRead = 0ULL;
-
-    while (bRetryPassPhrase)
-    {
-
-        SetFilePointer(hFile, 0L, nullptr, FILE_BEGIN);
-        returnFlag = DECRYPT_SUCCESS;
-        usedEncryption = false;
-        bRetryPassPhrase = false;
-
-        bool const bReadOk = ReadFileXL(hFile, reinterpret_cast<char* const>(rawdata), fileSize, &bytesRead);
-
-        returnFlag = bReadOk ? DECRYPT_SUCCESS : DECRYPT_FREAD_FAILED;
-
-        // we read the file, check if it looks like our encryption format
-
-        if (bReadOk && (bytesRead > (PREAMBLE_SIZE + AES_MAX_IV_SIZE)))
-        {
-
-            auto *ldata = reinterpret_cast<long*>(rawdata);
-
-            if (ldata && (ldata[0] == PREAMBLE))
-            {
-                long const scheme = ldata[1];
-                unsigned long code_offset = PREAMBLE_SIZE + AES_MAX_IV_SIZE;
-
-                switch (scheme)
-                {
-
-                case MASTERKEY_FORMAT:
-                    code_offset += sizeof(masterFileKey) + sizeof(masterFileIV);
-                    // save the encrypted file key and IV.  They can be reused if the
-                    // passphrases are not changed.
-                    memcpy(masterFileIV, &rawdata[MASTER_KEY_OFFSET], sizeof(masterFileIV));
-                    memcpy(masterFileKey, &rawdata[MASTER_KEY_OFFSET + sizeof(masterFileIV)], sizeof(masterFileKey));
-                    hasMasterFileKey = true;
-
-                [[fallthrough]];
-                case FILEKEY_FORMAT:
-                {
-                    bool haveFileKey = ReadFileKey(hwnd, scheme == MASTERKEY_FORMAT);
-
-                    if (useFileKey)
-                    {
-                        // use the file key to decode
-                        /*§§§
-                          char ansiKey[KEY_LEN+1];
-                          ptrdiff_t len = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, fileKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                          ansiKey[len] = '\0';
-                          AES_keygen( ansiKey, binFileKey );		// generate the encryption key from the passphrase
-                          */
-                        AES_keygen(fileKey, binFileKey);		// generate the encryption key from the passphrase
-                        hasBinFileKey = true;
-                    }
-                    else if ((scheme == MASTERKEY_FORMAT) && useMasterKey)  	// use the master key to recover the file key
-                    {
-                        BYTE binMasterKey[KEY_BYTES];
-                        AES_keyInstance masterdecode;
-                        AES_cipherInstance mastercypher;
-                        /*§§§
-                          char ansiKey[KEY_LEN+1];
-                          int ptrdiff_t = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, masterKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                          AES_keygen( ansiKey, binMasterKey );
-                          */
-                        AES_keygen(masterKey, binMasterKey);
-                        AES_bin_setup(&masterdecode, AES_DIR_DECRYPT, KEY_BYTES * 8, binMasterKey);
-                        AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
-                        AES_blockDecrypt(&mastercypher, &masterdecode, masterFileKey, sizeof(binFileKey), binFileKey);
-                        hasBinFileKey = true;
-                        haveFileKey = true;
-                        useMasterKey = false;
-                    }
-
-                    if (haveFileKey)
-                    {
-                        usedEncryption = true;
-                        AES_keyInstance fileDecode;
-                        AES_cipherInstance fileCypher;
-                        AES_bin_setup(&fileDecode, AES_DIR_DECRYPT, KEY_BYTES * 8, binFileKey);
-                        AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &rawdata[PREAMBLE_SIZE]);	// IV is next
-                        {
-                            // finally, decrypt the actual data
-                            ptrdiff_t nbb = BAD_CIPHER_STATE;
-                            ptrdiff_t nbp = BAD_CIPHER_STATE;
-                            if ((bytesRead - code_offset) >= PAD_SLOP)
-                            {
-                                nbb = AES_blockDecrypt(&fileCypher, &fileDecode, &rawdata[code_offset], bytesRead - code_offset - PAD_SLOP, rawdata);
-                            }
-                            if (nbb >= 0)
-                            {
-                                nbp = AES_padDecrypt(&fileCypher, &fileDecode, &rawdata[code_offset + nbb], bytesRead - code_offset - nbb, rawdata + nbb);
-                            }
-                            if (nbp >= 0)
-                            {
-                                size_t const nb = nbb + nbp;
-                                rawdata[nb] = '\0';
-                                rawdata[nb + 1] = '\0';	// two zeros in case it's multi-byte
-                                *resultlen = nb;
-                            }
-                            else
-                            {
-                                bRetryPassPhrase = IsRetryContinue(InfoBoxLng(MB_RETRYCANCEL | MB_ICONWARNING, nullptr, IDS_MUI_PASS_FAILURE));
-                                if (!bRetryPassPhrase)
-                                {
-                                    // enable raw encryption read
-                                    *resultlen = bytesRead;
-                                    returnFlag |= DECRYPT_WRONG_PASS;
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        // enable raw encryption read
-                        returnFlag |= DECRYPT_CANCELED_NO_PASS;
-                    }
-                }
-                break;
-
-                default:
-                    BUG1("format %d not understood", scheme);
-                    returnFlag |= DECRYPT_FATAL_ERROR;
-                    break;
-                }
-            }
-        }
-    }  // while bRetryPassPhrase
-
-    if (!usedEncryption)   // here, the file is believed to be a straight text file
-    {
+    if ((rawSize <= code_start) || (ldata[0] != PREAMBLE)) {
         ResetEncryption();
-        *resultlen = bytesRead;
-        returnFlag |= DECRYPT_NO_ENCRYPTION;
+        return DECRYPT_NO_ENCRYPTION;
     }
 
-    GlobalUnlock(rawhandle);
+    long const scheme = ldata[1];
+    if ((scheme != FILEKEY_FORMAT) && (scheme != MASTERKEY_FORMAT)) {
+        BUG1("format %d not understood", scheme);
+        ResetEncryption();
+        return DECRYPT_NO_ENCRYPTION | DECRYPT_FATAL_ERROR;
+    }
 
-    return returnFlag;
+    size_t code_offset = code_start;
+    if (scheme == MASTERKEY_FORMAT) {
+        code_offset += sizeof(masterFileKey) + sizeof(masterFileIV);
+        if (rawSize <= code_offset) {
+            ResetEncryption();
+            return DECRYPT_NO_ENCRYPTION | DECRYPT_FATAL_ERROR;
+        }
+    }
+
+    HeapMemPtr<char[]> text(static_cast<char*>(AllocMem(rawSize + 2, HEAP_ZERO_MEMORY))); // two zeros in case it's multi-byte
+    if (!text) {
+        SetLastError(ERROR_NOT_ENOUGH_MEMORY);
+        return DECRYPT_FATAL_ERROR;
+    }
+    auto* const output = reinterpret_cast<BYTE*>(text.get());
+
+    for (;;) {
+        if (scheme == MASTERKEY_FORMAT) {
+            // save the encrypted file key and IV.  They can be reused if the
+            // passphrases are not changed.
+            memcpy(masterFileIV, &rawdata[MASTER_KEY_OFFSET], sizeof(masterFileIV));
+            memcpy(masterFileKey, &rawdata[MASTER_KEY_OFFSET + sizeof(masterFileIV)], sizeof(masterFileKey));
+            hasMasterFileKey = true;
+        }
+
+        bool haveFileKey = ReadFileKey(hwnd, scheme == MASTERKEY_FORMAT);
+
+        if (useFileKey) {
+            AES_keygen(fileKey, binFileKey); // generate the encryption key from the passphrase
+            hasBinFileKey = true;
+        }
+        else if ((scheme == MASTERKEY_FORMAT) && useMasterKey) { // use the master key to recover the file key
+            BYTE binMasterKey[KEY_BYTES];
+            AES_keyInstance masterdecode;
+            AES_cipherInstance mastercypher;
+            AES_keygen(masterKey, binMasterKey);
+            AES_bin_setup(&masterdecode, AES_DIR_DECRYPT, KEY_BYTES * 8, binMasterKey);
+            AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
+            AES_blockDecrypt(&mastercypher, &masterdecode, masterFileKey, sizeof(binFileKey), binFileKey);
+            hasBinFileKey = true;
+            haveFileKey = true;
+            useMasterKey = false;
+        }
+
+        if (!haveFileKey) {
+            ResetEncryption();
+            return DECRYPT_NO_ENCRYPTION | DECRYPT_CANCELED_NO_PASS;
+        }
+
+        AES_keyInstance fileDecode;
+        AES_cipherInstance fileCypher;
+        AES_bin_setup(&fileDecode, AES_DIR_DECRYPT, KEY_BYTES * 8, binFileKey);
+        AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &rawdata[PREAMBLE_SIZE]); // IV is next
+
+        size_t const codeSize = rawSize - code_offset;
+        ptrdiff_t nbb = BAD_CIPHER_STATE;
+        ptrdiff_t nbp = BAD_CIPHER_STATE;
+        if (codeSize >= PAD_SLOP) {
+            nbb = AES_blockDecrypt(&fileCypher, &fileDecode, &rawdata[code_offset], codeSize - PAD_SLOP, output);
+        }
+        if (nbb >= 0) {
+            nbp = AES_padDecrypt(&fileCypher, &fileDecode, &rawdata[code_offset + nbb], codeSize - nbb, output + nbb);
+        }
+        if (nbp >= 0) {
+            size_t const nb = nbb + nbp;
+            output[nb] = '\0';
+            output[nb + 1] = '\0';
+            data = std::move(text);
+            *size = nb;
+            return DECRYPT_SUCCESS;
+        }
+        if (!IsRetryContinue(InfoBoxLng(MB_RETRYCANCEL | MB_ICONWARNING, nullptr, IDS_MUI_PASS_FAILURE))) {
+            return DECRYPT_WRONG_PASS;
+        }
+    }
 }
 
 // CBC needs an unpredictable IV; the IV is stored in the file, so its source does not affect decryption.
@@ -595,117 +572,66 @@ static bool _GenerateIV(BYTE* buffer, ULONG size)
     return BCRYPT_SUCCESS(BCryptGenRandom(nullptr, buffer, size, BCRYPT_USE_SYSTEM_PREFERRED_RNG));
 }
 
-bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_t*written)
+bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize)
 {
-    UNREFERENCED_PARAMETER(hwnd);
+    AES_keyInstance fileEncode;		// encryption key for the file
+    AES_cipherInstance fileCypher;	// cypher for the file, including the IV
+    BYTE precodedata[AES_MAX_IV_SIZE * 2 + KEY_BYTES * 2 + PREAMBLE_SIZE] = { 0 };
+    size_t precode_size = AES_MAX_IV_SIZE + PREAMBLE_SIZE; //precode in standard file format
+    auto *PREAMBLE_data = reinterpret_cast<long *>(precodedata);
+    PREAMBLE_data[0] = PREAMBLE;
+    PREAMBLE_data[1] = FILEKEY_FORMAT;
 
-    if (IsEncryptionRequired())
-    {
-        AES_keyInstance fileEncode;		// encryption key for the file
-        AES_cipherInstance fileCypher;	// cypher for the file, including the IV
-        DWORD PREAMBLE_written = 0;
-        BYTE precodedata[AES_MAX_IV_SIZE * 2 + KEY_BYTES * 2 + PREAMBLE_SIZE] = { 0 };
-        long precode_size = AES_MAX_IV_SIZE + PREAMBLE_SIZE; //precode in standard file format
-        auto *PREAMBLE_data = reinterpret_cast<long *>(precodedata);
-        PREAMBLE_data[0] = PREAMBLE;
-        PREAMBLE_data[1] = FILEKEY_FORMAT;
+    if (!_GenerateIV(&precodedata[PREAMBLE_SIZE], AES_MAX_IV_SIZE)) {
+        return false;
+    }
 
-        if (!_GenerateIV(&precodedata[PREAMBLE_SIZE], AES_MAX_IV_SIZE))
-        {
-            *written = 0;
+    if (useFileKey) {
+        // generate the encryption key from the passphrase
+        AES_keygen(fileKey, binFileKey);
+        hasBinFileKey = true;
+    }
+
+    AES_bin_setup(&fileEncode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binFileKey);
+    AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &precodedata[PREAMBLE_SIZE]);
+
+    if (useMasterKey && *masterKey) { //setup with the master key and encrypt the file key.
+        //append the encrypted file key to the end of the PREAMBLE block
+        BYTE binMasterKey[KEY_BYTES];
+        AES_keyInstance masterencode;
+        AES_cipherInstance mastercypher;
+        AES_keygen(masterKey, binMasterKey);
+        AES_bin_setup(&masterencode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binMasterKey);
+        // another IV for the master key
+        if (!_GenerateIV(masterFileIV, sizeof(masterFileIV))) {
             return false;
         }
-
-        {
-            if (useFileKey)
-            {
-                // generate the encryption key from the passphrase
-                /* §§§
-                        char ansiKey[KEY_LEN+1];
-                        int ptrdiff_t = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, fileKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                        ansiKey[len] = '\0';
-                        AES_keygen( ansiKey, binFileKey );
-                        */
-                AES_keygen(fileKey, binFileKey);
-                hasBinFileKey = true;
-            };
-
-            AES_bin_setup(&fileEncode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binFileKey);
-
-            AES_bin_cipherInit(&fileCypher, AES_MODE_CBC, &precodedata[PREAMBLE_SIZE]);
-
-            if (useMasterKey && *masterKey)  	//setup with the master key and encrypt the file key.
-            {
-                //append the encrypted file key to the end of the PREAMBLE block
-                BYTE binMasterKey[KEY_BYTES];
-                AES_keyInstance masterencode;
-                AES_cipherInstance mastercypher;
-                /* §§§
-                        char ansiKey[KEY_LEN+1];
-                        ptrdiff_t len = WideCharToMultiByteEx( CP_ACP, WC_NO_BEST_FIT_CHARS, masterKey, -1, ansiKey, KEY_LEN, NULL, NULL );
-                        ansiKey[len] = '\0';
-                        AES_keygen( ansiKey, binMasterKey );
-                        */
-                AES_keygen(masterKey, binMasterKey);
-                AES_bin_setup(&masterencode, AES_DIR_ENCRYPT, KEY_BYTES * 8, binMasterKey);
-                // another IV for the master key
-                if (!_GenerateIV(masterFileIV, sizeof(masterFileIV)))
-                {
-                    *written = 0;
-                    return false;
-                }
-
-                AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
-
-                AES_blockEncrypt(&mastercypher, &masterencode, binFileKey, sizeof(binFileKey), masterFileKey);
-                hasMasterFileKey = true;
-            }
-
-            if (hasMasterFileKey)  // copy the encrypted (new or recycled) into the output
-            {
-                memcpy(&precodedata[precode_size], masterFileIV, sizeof(masterFileIV));
-                memcpy(&precodedata[precode_size + sizeof(masterFileIV)], masterFileKey, sizeof(masterFileKey));
-                precode_size += sizeof(masterFileKey) + sizeof(masterFileIV);
-                PREAMBLE_data[1] = MASTERKEY_FORMAT;
-            }
-
-            // write the PREAMBLE, punt if that failed
-            if (!WriteFile(hFile, precodedata, precode_size, &PREAMBLE_written, nullptr))
-            {
-                *written = PREAMBLE_written;
-                return false;
-            }
-        }
-        // now encrypt the main file
-        {
-            bool bWriteRes = false;
-
-            auto* encdata = static_cast<BYTE*>(HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size + PAD_SLOP));  // add slop to the end for padding
-            if (!encdata)
-            {
-                return bWriteRes;
-            }
-
-            size_t enclen = 0;
-            if (size > PAD_SLOP)
-            {
-                enclen += AES_blockEncrypt(&fileCypher, &fileEncode, data, size - PAD_SLOP, encdata);
-            }
-
-            enclen += AES_padEncrypt(&fileCypher, &fileEncode, data + enclen, size - enclen, encdata + enclen);
-
-            size_t enclen_written = 0;
-            bWriteRes = WriteFileXL(hFile, reinterpret_cast<const char* const>(encdata), enclen, &enclen_written);
-
-            HeapFree(GetProcessHeap(), 0, encdata);             // clean-up
-
-            *written = static_cast<size_t>(PREAMBLE_written) + enclen_written;		// return the file size written
-            return bWriteRes;									// and the file ok status
-        }
+        AES_bin_cipherInit(&mastercypher, AES_MODE_CBC, masterFileIV);
+        AES_blockEncrypt(&mastercypher, &masterencode, binFileKey, sizeof(binFileKey), masterFileKey);
+        hasMasterFileKey = true;
     }
-    else
-    {
-        // not an encrypted file, write normally
-        return WriteFileXL(hFile, reinterpret_cast<const char* const>(data), size, written);
+
+    if (hasMasterFileKey) { // copy the encrypted (new or recycled) into the output
+        memcpy(&precodedata[precode_size], masterFileIV, sizeof(masterFileIV));
+        memcpy(&precodedata[precode_size + sizeof(masterFileIV)], masterFileKey, sizeof(masterFileKey));
+        precode_size += sizeof(masterFileKey) + sizeof(masterFileIV);
+        PREAMBLE_data[1] = MASTERKEY_FORMAT;
     }
+
+    HeapMemPtr<char[]> image(static_cast<char*>(AllocMem(precode_size + size + PAD_SLOP, HEAP_ZERO_MEMORY))); // slop at the end for padding
+    if (!image) {
+        return false;
+    }
+    memcpy(image.get(), precodedata, precode_size);
+    auto* const encdata = reinterpret_cast<BYTE*>(image.get()) + precode_size;
+
+    size_t enclen = 0;
+    if (size > PAD_SLOP) {
+        enclen += AES_blockEncrypt(&fileCypher, &fileEncode, data, size - PAD_SLOP, encdata);
+    }
+    enclen += AES_padEncrypt(&fileCypher, &fileEncode, data + enclen, size - enclen, encdata + enclen);
+
+    output = std::move(image);
+    *outputSize = precode_size + enclen;
+    return true;
 }

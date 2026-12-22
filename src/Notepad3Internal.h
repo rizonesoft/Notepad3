@@ -60,8 +60,11 @@ InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path);
 bool _IsFileUrlForTooltip(const char* url, DocPos length);
 DWORD _PrepareFileUrlTooltip(const char* url, DocPos length, std::wstring& output);
 
+void SetSaveNeeded(bool bSetFlagForced);
+
 // The watched file's state, shared with the watcher thread under the lock.
 struct FileWatchRun;
+enum class FileWatchCheck { None, AtomicSave, LogRotation };
 struct FileWatchState {
     SRWLOCK lock;
     ULONG generation;
@@ -70,12 +73,21 @@ struct FileWatchState {
     bool hasBaseline;
     WIN32_FILE_ATTRIBUTE_DATA seen; // the file at the last probe: a further write re-arms a kept change
     bool hasSeen;
+    WIN32_FILE_ATTRIBUTE_DATA observed;
+    bool hasObservation;
+    FileWatchCheck check;
+    ULONG checkSerial;
+    ULONG checkVersion;
+    bool checkCompleted;
+    bool checkPosted;
+    bool checkSucceeded;
+    WIN32_FILE_ATTRIBUTE_DATA checkObservation;
     bool changed; // set until the change is handled (reload, save, new file)
     bool deleted;
     bool notified; // the current change or deletion is posted
     bool rearm; // the window's query of a posted change failed: the next successful probe posts it again
     bool readOnly; // the file's read-only attribute at the last successful query
-    bool uiPolling;
+    bool unavailable;
     FileWatchRun* run;
 };
 extern FileWatchState s_fileWatch;

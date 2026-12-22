@@ -604,6 +604,7 @@ struct GLOBALS_T {
     bool      bReplaceInitialized;
     bool      bDocHasInconsistentEOLs;
     bool      bDocUTF8WithNul;
+    ULONGLONG documentRevision;
 
     unsigned  uCurrentThemeIndex;
     char *    pStdDarkModeIniStyles;
@@ -979,9 +980,7 @@ enum FileSaveFlags {
     FSF_SaveCopy          = 1 << 3,
     FSF_AutoSave          = 1 << 4,
     FSF_EndSession        = 1 << 5,  // the save ends the editing session on the file: save point
-    FSF_ShutDown          = 1 << 6,  // time-critical save at Windows shutdown or suspend: no atomic save
-    FSF_AsIs              = 1 << 7,  // writes the document unchanged: no line-ending or trailing-blank fixes
-    FSF_NoFailureReport   = 1 << 8   // a failed automatic save shows no warning: the caller asks about the document
+    FSF_AsIs              = 1 << 6   // writes the document unchanged: no line-ending or trailing-blank fixes
 
 };
 
@@ -1007,15 +1006,17 @@ struct EditFileIOStatus {
 
     DocLn eolCount[3];
     DocLn indentCount[5];
-    bool hasLoadedFileSnapshot;
-    WIN32_FILE_ATTRIBUTE_DATA loadedFileSnapshot;
+    bool hasFileSnapshot;
+    WIN32_FILE_ATTRIBUTE_DATA fileSnapshot; // the file as loaded or saved
     bool bOutOfMemory;    // the load failed for lack of memory
     bool bTextDiscarded;  // the failed load cleared the document
     bool bSizeReported;   // the size check reported the failure: too large, or a declined warning
+    bool bEditedDuringSave; // the document changed after its bytes were taken: it stays unsaved
+    bool bLoadCanceled;   // the user canceled the load, or edited the document meanwhile: nothing to report
 
 };
 
-#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false }
+#define INIT_FILEIO_STATUS { CPI_ANSI_DEFAULT, SC_EOL_CRLF, false, false, false, false, false, false, false, I_MIX_LN, {0,0,0}, {0,0,0,0,0}, false, {0,{}, {}, {},0,0}, false, false, false, false, false }
 
 //=============================================================================
 

@@ -21,6 +21,8 @@ No first-party code catches `std::bad_alloc` or `std::length_error` (fatal out-o
 
 Under `-Sanitize`, AddressSanitizer serves `HeapAlloc` itself, also for a `HeapCreate` heap, so `HeapWalk` sees no block: a test that counts live heap blocks must not expect them in that build (`walkedBlock` in [`TestWin32Buffer.cpp`](../../test/test_unit/helpers/TestWin32Buffer.cpp)).
 
-`RunUnitTests.ps1` keeps a CMake build directory per preset under ignored `test\test_tmp\unit`; `test\RunTests.ps1` runs it for each architecture concurrently on that basis. CI runs none of the `test\test_unit` suites.
+`RunUnitTests.ps1` keeps a CMake build directory per preset under ignored `test\test_tmp\unit`; `test\RunTests.ps1` runs it for each architecture concurrently on that basis. CI runs the `test\test_unit` suites in Release x64.
+
+After a full run, a fix that touches only test code needs no second full run: ctest runs each test case in a process of its own. Rerun the suites of the failed cases with `-Suites`, on every configuration that failed; after a change to a fake or fixture that other cases use, rerun those cases too.
 
 Per-suite coverage and its limits: [Native test coverage](native-test-coverage.md).

@@ -17,6 +17,8 @@
 #include "TargetVersion.h"
 #include "tinyexprcpp/np3tinyexpr.h"
 #include <algorithm>
+#include <atomic>
+#include <memory>
 #include <random>
 #include <string>
 #include <vector>
@@ -37,6 +39,7 @@
 #include "Styles.h"
 #include "Dialogs.h"
 #include "crypto/crypto.h"
+#include "FileJob.h"
 #include "Encoding.h"
 #include "FindReplace.h"
 #include "MuiLanguage.h"
@@ -1092,90 +1095,82 @@ bool EditIsLoadingFile()
 }
 #endif
 
-static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const status,
+static constexpr ULONGLONG s_maxFileSize = static_cast<ULONGLONG>(INT32_MAX); // limit of WideCharToMultiByte() / MultiByteToWideChar()
+
+// Refuses or asks about the file's size and type.
+static bool _ConfirmFileLoad(LPCWSTR path, ULONGLONG fileSize, EditFileIOStatus* const status)
+{
+    WCHAR sizeStr[64] = { L'\0' };
+    StrFormatByteSizeEx(fileSize, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
+
+    if (fileSize >= s_maxFileSize) {
+        InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
+        Flags.bHugeFileLoadState = true;
+        status->bSizeReported = true;
+        return false;
+    }
+
+    // Check if a warning message should be displayed for large files
+    ULONGLONG const fileSizeWarning = static_cast<ULONGLONG>(Settings2.FileLoadWarningMB) << 20;
+    if ((fileSizeWarning != 0ULL) && (fileSizeWarning <= fileSize)) {
+        WCHAR sizeWarnStr[64] = { L'\0' };
+        StrFormatByteSizeEx(fileSizeWarning, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeWarnStr, COUNTOF(sizeWarnStr));
+        Flags.bHugeFileLoadState = true;
+        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileSizeWarning, IDS_MUI_WARN_LOAD_BIG_FILE, sizeStr, sizeWarnStr))) {
+            status->bSizeReported = true;
+            return false;
+        }
+    }
+
+    // check for unknown file/extension
+    if (!Style_HasLexerForExt(path)) {
+        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileUnknownExt, IDS_MUI_WARN_UNKNOWN_EXT, Path_FindFileNamePath(path)))) {
+            status->bUnknownExt = true;
+            return false;
+        }
+    }
+    return true;
+}
+
+// The document stays as it is; null if the file was not read.
+static std::shared_ptr<FileRead> _ReadDocumentFile(LPCWSTR path, EditFileIOStatus* const status, std::shared_ptr<FileRead> read)
+{
+    ULONGLONG const revision = Globals.documentRevision;
+    if (!read) {
+        read = std::make_shared<FileRead>();
+        read->path = path;
+        if (!RunFileJob(path, [read](const std::atomic<bool>& canceled) { OpenFileRead(*read, canceled); })) {
+            Globals.dwLastError = ERROR_OPERATION_ABORTED;
+            return nullptr;
+        }
+    }
+    if (!read->error && !_ConfirmFileLoad(path, read->FileSize(), status)) {
+        return nullptr;
+    }
+    if (!read->error && !read->data &&
+        !RunFileJob(path, [read](const std::atomic<bool>& canceled) { ReadFileData(*read, canceled); })) {
+        Globals.dwLastError = ERROR_OPERATION_ABORTED;
+        return nullptr;
+    }
+    Globals.dwLastError = read->error;
+    status->bOutOfMemory = (read->error == ERROR_NOT_ENOUGH_MEMORY);
+    status->bLoadCanceled = (read->error == ERROR_OPERATION_ABORTED) || (SciCall_GetModify() && revision != Globals.documentRevision);
+    return (read->error || status->bLoadCanceled) ? nullptr : read;
+}
+
+static bool _LoadFileText(HWND hwnd, LPCWSTR path, FileRead& read, EditFileIOStatus* const status,
                           FileLoadFlags fLoadFlags, bool bClearUndoHistory)
 {
     bool       bReadSuccess = false;
     bool const bReloadFile = (fLoadFlags & FLF_Reload);
 
-    HANDLE const hFile = Path_CreateFilePath(path,
-                                    GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr,
-                                    OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,
-                                    nullptr);
-
-    Globals.dwLastError = GetLastError();
-
-    if (!IS_VALID_HANDLE(hFile)) {
-        Encoding_Forced(CPI_NONE);
-        return bReadSuccess;
-    }
-
-    // calculate buffer size and limits
-
-    LARGE_INTEGER liFileSize = {};
-    bool const hasWriteTime = GetFileTime(hFile, nullptr, nullptr, &status->loadedFileSnapshot.ftLastWriteTime);
-    bool const okay = GetFileSizeEx(hFile, &liFileSize);
-    ///DWORD const fileSizeMB = (DWORD)liFileSize.HighPart * (DWORD_MAX >> 20) + (liFileSize.LowPart >> 20);
-
-    bool const bCacheWholeDocument = okay && ((liFileSize.HighPart == 0) && (liFileSize.LowPart <= static_cast<DWORD>(2 * (1<<20))));
-    SciCall_SetLayoutCache(bCacheWholeDocument ? SC_CACHE_DOCUMENT : SC_CACHE_PAGE); // beware of memory consumption !
+    SciCall_SetLayoutCache(read.FileSize() <= (2ULL << 20) ? SC_CACHE_DOCUMENT : SC_CACHE_PAGE); // beware of memory consumption !
 
     // TODO: Optimization ?
     // SCI_SETCHARACTERCATEGORYOPTIMIZATION(int countCharacters)
     // SCI_GETCHARACTERCATEGORYOPTIMIZATION → int
     // SCI_SETIDLESTYLING(int idleStyling)
 
-    bool const bLargerThan2GB = okay && ((liFileSize.HighPart > 0) || (liFileSize.LowPart >= static_cast<DWORD>(INT32_MAX))); // 'int'
-    if (!okay) {
-        Globals.dwLastError = GetLastError();
-        CloseHandle(hFile);
-        return bReadSuccess;
-    }
-    if (bLargerThan2GB) {
-#ifdef _WIN64
-        // can only handle ASCII/UTF-8 of this size
-        Encoding_Forced(CPI_UTF8);
-        // @@@ TODO: Scintilla can't handle files larger than 4GB :-( yet (2020-02-25)
-        // bool const bFileTooBig = (liFileSize.HighPart > 0); // > DWORD_MAX
-        bool const bFileTooBig = bLargerThan2GB; // limitation: WideCharToMultiByte() / MultiByteToWideChar()
-#else
-        bool const bFileTooBig = true; // _WIN32: file size < 2GB only
-#endif
-        if (bFileTooBig) {
-            // refuse to handle files of that size
-            WCHAR sizeStr[64] = { L'\0' };
-            StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-            InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_FILE_TOO_LARGE, sizeStr);
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            Flags.bHugeFileLoadState = true;
-            status->bSizeReported = true;
-            return bReadSuccess;
-        }
-    }
-
-    auto const fileSize = static_cast<size_t>(liFileSize.QuadPart);
-
-    // Check if a warning message should be displayed for large files
-    size_t const fileSizeWarning = static_cast<size_t>(Settings2.FileLoadWarningMB) << 20;
-    if ((fileSizeWarning != 0ULL) && (fileSizeWarning <= fileSize)) {
-        WCHAR sizeStr[64] = { L'\0' };
-        StrFormatByteSizeEx(liFileSize.QuadPart, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeStr, COUNTOF(sizeStr));
-        WCHAR sizeWarnStr[64] = { L'\0' };
-        StrFormatByteSizeEx(fileSizeWarning, SFBS_FLAGS_ROUND_TO_NEAREST_DISPLAYED_DIGIT, sizeWarnStr, COUNTOF(sizeWarnStr));
-        Flags.bHugeFileLoadState = true;
-        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileSizeWarning, IDS_MUI_WARN_LOAD_BIG_FILE, sizeStr, sizeWarnStr))) {
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            status->bSizeReported = true;
-            return bReadSuccess;
-        }
-    }
-
-    // activate wait cursor now that file size is known
     if (Flags.bHugeFileLoadState) {
         SciCall_SetCursor(SC_CURSORWAIT);
         SciCall_SetVScrollbar(false);
@@ -1183,38 +1178,17 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         StatusSetText(Globals.hwndStatus, STATUS_HELP, StatDisplLoadFile(path));
     }
 
-    // check for unknown file/extension
-    status->bUnknownExt = false;
-    if (!Style_HasLexerForExt(path)) {
-        if (!IsYesOkay(InfoBoxLng(MB_YESNO, Constants.SuppressKey.MsgFileUnknownExt, IDS_MUI_WARN_UNKNOWN_EXT, Path_FindFileNamePath(path)))) {
-            CloseHandle(hFile);
-            Encoding_Forced(CPI_NONE);
-            status->bUnknownExt = true;
-            return bReadSuccess;
-        }
-    }
-
-    // new document text buffer
-    HeapMemPtr<char[]> lpData(static_cast<char*>(AllocMem(fileSize + 2ULL, HEAP_ZERO_MEMORY)));
-    if (!lpData) {
+    HeapMemPtr<char[]> lpData = std::move(read.data);
+    size_t cbData = read.size;
+    int const readFlag = DecryptBuffer(hwnd, lpData, &cbData);
+    if (readFlag & DECRYPT_FATAL_ERROR) {
         Globals.dwLastError = GetLastError();
-        CloseHandle(hFile);
-        Encoding_Forced(CPI_NONE);
-        status->bOutOfMemory = true;
-        return bReadSuccess;
     }
 
-    size_t cbData = 0LL;
-    void* lpRaw = lpData.get();
-    int const readFlag = ReadAndDecryptFile(hwnd, hFile, fileSize, &lpRaw, &cbData);
-    Globals.dwLastError = GetLastError();
+    status->fileSnapshot = read.state;
+    status->hasFileSnapshot = read.hasWriteTime;
 
-    CloseHandle(hFile);
-    status->loadedFileSnapshot.nFileSizeHigh = static_cast<DWORD>(liFileSize.HighPart);
-    status->loadedFileSnapshot.nFileSizeLow = liFileSize.LowPart;
-    status->hasLoadedFileSnapshot = hasWriteTime;
-
-    bReadSuccess = ((readFlag & DECRYPT_FATAL_ERROR) || (readFlag & DECRYPT_FREAD_FAILED)) ? false : true;
+    bReadSuccess = !(readFlag & DECRYPT_FATAL_ERROR);
 
     if ((readFlag & DECRYPT_CANCELED_NO_PASS) || (readFlag & DECRYPT_WRONG_PASS)) {
         bReadSuccess = IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgNoOrWrongPassphrase, IDS_MUI_NOPASS));
@@ -1235,25 +1209,6 @@ static bool _LoadFileText(HWND hwnd, LPCWSTR path, EditFileIOStatus* const statu
         EditSetNewText(hwnd, "", 0, false, false);
         SciCall_SetEOLMode(Settings.DefaultEOLMode);
         Encoding_Forced(CPI_NONE);
-        return bReadSuccess;
-    }
-
-    // force very large file to be ASCII/UTF-8 (!) - Scintilla can't handle it otherwise
-    if (bLargerThan2GB) {
-        bool const bIsUTF8Sig = IsUTF8Signature(lpData.get());
-        Encoding_Forced(bIsUTF8Sig ? CPI_UTF8SIGN : CPI_UTF8);
-
-        FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init-reset
-        status->iEncoding = Encoding_Forced(CPI_GET);
-        status->iEOLMode = Settings.DefaultEOLMode;
-
-        if (bIsUTF8Sig) {
-            EditSetNewText(hwnd, UTF8StringStart(lpData.get()), cbData - 3, bClearUndoHistory, bReloadFile);
-        } else {
-            EditSetNewText(hwnd, lpData.get(), cbData, bClearUndoHistory, bReloadFile);
-        }
-        SciCall_SetEOLMode(Settings.DefaultEOLMode);
-
         return bReadSuccess;
     }
 
@@ -1504,7 +1459,8 @@ bool EditLoadFile(
     LPCWSTR path,
     EditFileIOStatus* const status,
     FileLoadFlags fLoadFlags,
-    bool bClearUndoHistory)
+    bool bClearUndoHistory,
+    std::shared_ptr<FileRead> read)
 {
     if (!path || !status) {
         assert("EditLoadFile: path and status must be non-null (FileIO checks the path)" && false);
@@ -1516,18 +1472,29 @@ bool EditLoadFile(
     status->bUTF8WithNul = false;
     status->bUnknownExt = false;
     status->bEncryptedRaw = false;
-    status->hasLoadedFileSnapshot = false;
+    status->hasFileSnapshot = false;
     status->bOutOfMemory = false;
     status->bTextDiscarded = false;
     status->bSizeReported = false;
+    status->bLoadCanceled = false;
     Flags.bHugeFileLoadState = false;
+
+    read = _ReadDocumentFile(path, status, std::move(read));
+    if (!read) {
+        Encoding_Forced(CPI_NONE);
+        return false;
+    }
+    auto const previousKeys = CopyEncryptionKeys();
+    if (!(fLoadFlags & FLF_Reload)) {
+        ResetEncryption();
+    }
 
     SciCall_SetStatus(SC_STATUS_OK);  // a failure status after the load stems from this load
     s_bLoadingFile = true;
     bool bReadSuccess = false;
     BeginWaitCursor(false, L"");  // structural only: opens LimitNotifyEvents() block
 
-    bReadSuccess = _LoadFileText(hwnd, path, status, fLoadFlags, bClearUndoHistory);
+    bReadSuccess = _LoadFileText(hwnd, path, *read, status, fLoadFlags, bClearUndoHistory);
 
     // Scintilla catches out-of-memory and reports it only in the status;
     // a partial document must not be saved over a file.
@@ -1539,6 +1506,9 @@ bool EditLoadFile(
             bReadSuccess = false;
         }
         SciCall_SetStatus(SC_STATUS_OK); // the caller reports the failed load
+    }
+    if (!bReadSuccess && !status->bTextDiscarded) {
+        RestoreEncryptionKeys(*previousKeys); // the previous document stays
     }
     s_bLoadingFile = false;
 
@@ -1552,16 +1522,172 @@ bool EditLoadFile(
 //
 //  EditSaveFile()
 //
-bool _PrepareAtomicSaveTemporaryFile(LPCWSTR file, LPWSTR tempFile)
+void EditPrepareFileSave(HWND hwnd, FileSaveFlags fSaveFlags)
 {
-    std::wstring const directory(Path_DirectoryViewText(file));
-    return !directory.empty() && GetTempFileNameW(directory.c_str(), L"NP3", 0, tempFile);
+    if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
+        if (Settings.FixLineEndings) {
+            EditEnsureConsistentLineEndings(hwnd);
+        }
+        if (Settings.FixTrailingBlanks && EditHasTrailingBlanks()) {
+            EditStripLastCharacter(hwnd, true, true);
+        }
+    }
+}
+
+size_t EditEncodeSaveUtf16(const char* data, DocPos length, WCHAR* output, size_t outputChars, bool bom, bool bigEndian) noexcept
+{
+    size_t const offset = bom ? 1 : 0;
+    if (!data || !output || length <= 0 || length > INT_MAX) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    if (outputChars <= offset) {
+        SetLastError(ERROR_INSUFFICIENT_BUFFER);
+        return 0;
+    }
+    if (bom) { output[0] = 0xFEFF; }
+    auto const capacity = static_cast<ptrdiff_t>(std::min<size_t>(outputChars - offset, INT_MAX));
+    ptrdiff_t const converted = MultiByteToWideCharEx(Encoding_SciCP, 0, data, length, output + offset, capacity);
+    if (converted <= 0) { return 0; }
+    size_t const byteCount = (offset + static_cast<size_t>(converted)) * sizeof(WCHAR);
+    if (bigEndian) { SwabEx(reinterpret_cast<char*>(output), reinterpret_cast<char*>(output), byteCount); }
+    return byteCount;
+}
+
+size_t EditEncodeSaveCodePage(const WCHAR* data, size_t length, UINT codePage, DWORD flags,
+                              char* output, size_t outputBytes, BOOL* usedDefault) noexcept
+{
+    if (!data || length == 0 || length > INT_MAX || (!output && outputBytes != 0) || (output && outputBytes == 0)) {
+        SetLastError(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    auto const capacity = static_cast<ptrdiff_t>(std::min<size_t>(outputBytes, INT_MAX));
+    return static_cast<size_t>(WideCharToMultiByteEx(codePage, flags, data, static_cast<ptrdiff_t>(length),
+                                                     output, capacity, nullptr, output ? usedDefault : nullptr));
+}
+
+// Copies the document's bytes, or leaves the commit reading the editor's memory.
+static void _TakeSaveText(FileCommit& commit, const char* text, size_t length)
+{
+    commit.size = length;
+    commit.buffer.reset(static_cast<char*>(AllocMem(length + 1, 0)));
+    if (commit.buffer) { memcpy(commit.buffer.get(), text, length); }
+    commit.data = commit.buffer ? commit.buffer.get() : text;
+}
+
+// Encodes the document and encrypts it if required.
+static DWORD _EncodeSaveData(const char* text, DocPos length, EditFileIOStatus* const status, FileCommit& commit)
+{
+    if (length >= DWORD_MAX) { return ERROR_FILE_TOO_LARGE; }
+    if (length <= 0) { return ERROR_SUCCESS; }
+
+    auto const textSize = static_cast<size_t>(length);
+    bool encrypt = IsEncryptionRequired();
+    HeapMemPtr<char[]> encoded;
+    size_t encodedSize = 0;
+
+    if (Encoding_MaybeUTF8(status->iEncoding)) {
+        const char* const bom = Encoding_IsUTF8_SIGN(status->iEncoding) ? "\xEF\xBB\xBF" : "";
+        size_t const bomSize = strlen(bom);
+        encrypt = encrypt && (length < (static_cast<DocPos>(INT32_MAX) - 1 - static_cast<DocPos>(bomSize)));
+        if (!encrypt) {
+            commit.bom = bom;
+        } else {
+            encoded.reset(static_cast<char*>(AllocMem(bomSize + textSize + 1, HEAP_ZERO_MEMORY)));
+            if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+            memcpy(encoded.get(), bom, bomSize);
+            memcpy(encoded.get() + bomSize, text, textSize);
+            encodedSize = bomSize + textSize;
+        }
+    }
+    else if (Encoding_IsUNICODE(status->iEncoding)) { // UTF-16LE/BE_(BOM)
+        bool const bom = Encoding_IsUNICODE_BOM(status->iEncoding);
+        encoded.reset(static_cast<char*>(AllocMem((textSize + 1 + (bom ? 1 : 0)) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+        encodedSize = EditEncodeSaveUtf16(text, length, reinterpret_cast<LPWSTR>(encoded.get()), SizeOfMem(encoded.get()) / sizeof(WCHAR),
+                                          bom, Encoding_IsUNICODE_REVERSE(status->iEncoding));
+        if (encodedSize == 0) { return GetLastError(); }
+    }
+    else if (Encoding_IsEXTERNAL_8BIT(status->iEncoding)) {
+        UINT const codePage = Encoding_GetCodePage(status->iEncoding);
+        bool const isUTF_7_or_8 = ((codePage == CPI_UTF7) || (codePage == CPI_UTF8));
+
+        HeapMemPtr<WCHAR[]> wide(static_cast<LPWSTR>(AllocMem((textSize + 1) * sizeof(WCHAR), HEAP_ZERO_MEMORY)));
+        if (!wide) { return ERROR_NOT_ENOUGH_MEMORY; }
+        auto const wideLength = static_cast<size_t>(MultiByteToWideCharEx(Encoding_SciCP, 0, text, length,
+                                                                          wide.get(), (SizeOfMem(wide.get()) / sizeof(WCHAR))));
+        // dry conversion run
+        DWORD const flags = Encoding_GetWCMBFlagsByCodePage(codePage);
+        size_t const needed = std::max<size_t>(EditEncodeSaveCodePage(wide.get(), wideLength, codePage, flags, nullptr, 0, nullptr), wideLength);
+        encoded.reset(static_cast<char*>(AllocMem(needed + 1, HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+
+        BOOL dataLoss = FALSE;
+        BOOL* const usedDefault = (Encoding_IsMBCS(status->iEncoding) || isUTF_7_or_8) ? nullptr : &dataLoss;
+        encodedSize = EditEncodeSaveCodePage(wide.get(), wideLength, codePage, flags, encoded.get(), SizeOfMem(encoded.get()), usedDefault);
+        if (encodedSize == 0) { return GetLastError(); }
+        if (dataLoss && !IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
+            status->bCancelDataLoss = true;
+            return ERROR_CANCELLED;
+        }
+    }
+    else if (encrypt) {
+        encoded.reset(static_cast<char*>(AllocMem(textSize + 1, HEAP_ZERO_MEMORY)));
+        if (!encoded) { return ERROR_NOT_ENOUGH_MEMORY; }
+        memcpy(encoded.get(), text, textSize);
+        encodedSize = textSize;
+    }
+
+    if (encrypt) {
+        if (!EncryptToBuffer(reinterpret_cast<BYTE*>(encoded.get()), encodedSize, commit.buffer, &commit.size)) {
+            return ERROR_ENCRYPTION_FAILED;
+        }
+    } else if (encoded) {
+        commit.buffer = std::move(encoded);
+        commit.size = encodedSize;
+    } else {
+        _TakeSaveText(commit, text, textSize);
+        return ERROR_SUCCESS;
+    }
+    commit.data = commit.buffer.get();
+    return ERROR_SUCCESS;
+}
+
+bool EditPrepareSave(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags fSaveFlags, bool bPreserveTimeStamp,
+                     FileCommit& commit)
+{
+    status->bCancelDataLoss = false;
+    commit.path = path;
+    commit.preserveTimeStamp = bPreserveTimeStamp;
+    commit.atomic = Settings2.AtomicFileSave;
+
+    DWORD error = ERROR_SUCCESS;
+    LimitNotifyEvents();
+    EditPrepareFileSave(hwnd, fSaveFlags);
+
+    // SCI_GETCHARACTERPOINTER can allocate
+    const char* const text = SciCall_GetCharacterPointer();
+    if (!text) {
+        error = ERROR_NOT_ENOUGH_MEMORY;
+    } else {
+        DocPos const length = SciCall_GetTextLength();
+        // files larger than 2GB will be forced stored as ASCII/UTF-8
+        if (length >= static_cast<DocPos>(INT32_MAX)) {
+            Encoding_Current(CPI_UTF8);
+            Encoding_Forced(CPI_UTF8);
+            status->iEncoding = Encoding_Forced(CPI_GET);
+        }
+        error = _EncodeSaveData(text, length, status, commit);
+    }
+    RestoreNotifyEvents();
+    Globals.dwLastError = error;
+    return error == ERROR_SUCCESS;
 }
 
 bool EditSaveFile(
     HWND hwnd,
     LPCWSTR path,
-    EditFileIOStatus * const status,
+    EditFileIOStatus * status,
     FileSaveFlags fSaveFlags,
     bool bPreserveTimeStamp,
     HANDLE hTarget)
@@ -1570,324 +1696,41 @@ bool EditSaveFile(
         assert("EditSaveFile: path and status must be non-null (FileIO checks the path)" && false);
         return false;
     }
-    bool bWriteSuccess = false;
-    status->bCancelDataLoss = false;
+    status->hasFileSnapshot = false;
+    status->bEditedDuringSave = false;
 
     WCHAR wchFName[64];
     Path_GetDisplayNamePath(wchFName, COUNTOF(wchFName), path, L"...", true);
     WCHAR wchMsg[128];
     FormatLngStringW(wchMsg, COUNTOF(wchMsg), IDS_MUI_SAVEFILE, wchFName);
+    WaitCursorGuard const waitCursor(true, wchMsg);
 
-    BeginWaitCursor(true, wchMsg);
-
-    // --- pre-process Scintilla buffer before opening the file ---
-    // (these are CPU-bound operations that don't need the file handle;
-    //  doing them here minimizes the time the file is held open)
-    // an auto-save leaves the document as it is
-    if (!(fSaveFlags & (FSF_AutoSave | FSF_AsIs))) {
-
-        // ensure consistent line endings
-        if (Settings.FixLineEndings) {
-            EditEnsureConsistentLineEndings(hwnd);
-        }
-
-        // strip trailing blanks
-        if (Settings.FixTrailingBlanks && EditHasTrailingBlanks()) {
-            EditStripLastCharacter(hwnd, true, true);
-        }
+    auto const commit = std::make_shared<FileCommit>();
+    if (!EditPrepareSave(hwnd, path, status, fSaveFlags, bPreserveTimeStamp, *commit)) {
+        return false;
     }
+    commit->target = hTarget;
 
-    // --- Atomic save setup ---
-    // When enabled, write to a temp file first, then atomically replace the target.
-    // This minimizes the time the target file is locked and prevents data loss on crash.
-    // Skip atomic save at Windows shutdown or suspend (speed is critical there).
-    bool const bAtomicSave = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown) && !hTarget;
-
-    FILETIME modTime = {};
-    bool bHaveModTime = false;
-    WCHAR wchTempFile[MAX_PATH_EXPLICIT + 1] = { L'\0' };
-    bool bUseTempFile = false;
-
-    if (bAtomicSave) {
-        // Briefly open original file read-only to capture modification time
-        HANDLE hOrig = Path_CreateFilePath(path,
-                                    GENERIC_READ,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr, OPEN_EXISTING,
-                                    FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (IS_VALID_HANDLE(hOrig)) {
-            bHaveModTime = GetFileTime(hOrig, nullptr, nullptr, &modTime);
-            CloseHandle(hOrig);
-        }
-        // If file doesn't exist yet (new file), that's OK — no modTime to capture
-
-        // Create temp file in same directory as target (ensures same-volume rename)
-        bUseTempFile = _PrepareAtomicSaveTemporaryFile(path, wchTempFile);
+    ULONGLONG const revision = Globals.documentRevision;
+    if (hTarget || !commit->OwnsData()) {
+        CommitFile(*commit, false);
+    } else if (!RunFileJob(path, [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); }, true)) {
+        Globals.dwLastError = ERROR_OPERATION_ABORTED;
+        return false;
     }
-
-    ///~ FlushFileBuffers() in WriteFileXL() provides the durability guarantee
-    ///~ as a single sync point after all writes complete.
-    ///~ (!) FILE_FLAG_NO_BUFFERING needs sector-size aligned buffer layout
-    DWORD const dwWriteAttributes = FILE_ATTRIBUTE_NORMAL;
-    HandlePtr hFile;
-
-    // SCI_GETCHARACTERPOINTER can allocate; fail before a direct write truncates the file.
-    const char* const pchDoc = SciCall_GetCharacterPointer();
-    if (!pchDoc) {
-        Globals.dwLastError = ERROR_NOT_ENOUGH_MEMORY;
-        if (bUseTempFile) {
-            DeleteFileW(wchTempFile);
-        }
-        return bWriteSuccess;
+    Globals.dwLastError = commit->error;
+    if (!commit->succeeded) {
+        return false;
     }
-
-    if (bUseTempFile) {
-        // Open the temp file created by GetTempFileNameW
-        hFile = MakeHandlePtr(CreateFileW(wchTempFile,
-                            GENERIC_READ | GENERIC_WRITE,
-                            0, // exclusive access to temp file
-                            nullptr, TRUNCATE_EXISTING,
-                            dwWriteAttributes, nullptr));
-        Globals.dwLastError = GetLastError();
-        if (!hFile) {
-            // Temp file open failed — fall back to direct write
-            DeleteFileW(wchTempFile);
-            bUseTempFile = false;
-        }
+    if (commit->state) {
+        status->hasFileSnapshot = true;
+        status->fileSnapshot = *commit->state;
     }
-
-    if (!bUseTempFile && !hTarget) {
-        // Direct write to target file (original behavior / fallback)
-        hFile = MakeHandlePtr(Path_CreateFilePath(path,
-                            GENERIC_READ | GENERIC_WRITE,
-                            FILE_SHARE_READ | FILE_SHARE_WRITE,
-                            nullptr, OPEN_ALWAYS,
-                            dwWriteAttributes, nullptr));
-        Globals.dwLastError = GetLastError();
-
-        // failure could be due to missing attributes (2k/XP)
-        if (!hFile) {
-            DWORD dwSpecialAttributes = Path_GetFileAttributesPath(path);
-            if (dwSpecialAttributes != INVALID_FILE_ATTRIBUTES) {
-                dwSpecialAttributes &= (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM);
-                hFile = MakeHandlePtr(Path_CreateFilePath(path,
-                                    GENERIC_READ | GENERIC_WRITE,
-                                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                    nullptr, OPEN_ALWAYS,
-                                    dwWriteAttributes | dwSpecialAttributes, nullptr));
-                Globals.dwLastError = GetLastError();
-            }
-        }
-    }
-
-    if (!hFile && !hTarget) {
-        return bWriteSuccess;
-    }
-    HANDLE const hOut = hTarget ? hTarget : hFile.get();
-
-    if (!bHaveModTime) {
-        // Capture modTime from the file handle (direct-write path or new file)
-        if (!GetFileTime(hOut, nullptr, nullptr, &modTime)) {
-            hFile.reset();
-            if (bUseTempFile) {
-                DeleteFileW(wchTempFile);
-                bUseTempFile = false;
-            }
-            return bWriteSuccess;
-        }
-        bHaveModTime = true;
-    }
-
-    // get text length in bytes
-    DocPos const cbData = SciCall_GetTextLength();
-    size_t bytesWritten = 0ULL;
-
-    // files larger than 2GB will be forced stored as ASCII/UTF-8
-    if (cbData >= static_cast<DocPos>(INT32_MAX)) {
-        Encoding_Current(CPI_UTF8);
-        Encoding_Forced(CPI_UTF8);
-        status->iEncoding = Encoding_Forced(CPI_GET);
-    }
-
-    // A failed write truncates the file only once the data to write is ready.
-    if (cbData >= DWORD_MAX) {
-        Globals.dwLastError = ERROR_FILE_TOO_LARGE;
-    } else if (cbData <= 0) {
-        bWriteSuccess = SetEndOfFile(hOut);
-        Globals.dwLastError = GetLastError();
-    } else {
-
-        if (Encoding_MaybeUTF8(status->iEncoding)) {
-            const char* bom = nullptr;
-            DocPos bomoffset = 0;
-            if (Encoding_IsUTF8_SIGN(status->iEncoding)) {
-                bom = "\xEF\xBB\xBF";
-                bomoffset = 3; // in char
-            }
-
-            if (IsEncryptionRequired() && (cbData < (static_cast<DocPos>(INT32_MAX) - 1 - bomoffset))) {
-                auto* const lpData = static_cast<char*>(AllocMem(cbData + 1 + bomoffset, HEAP_ZERO_MEMORY)); //fix: +bom
-                if (lpData) {
-                    if (bom) {
-                        CopyMemory(lpData, bom, bomoffset);
-                    }
-                    SciCall_GetText(cbData, &lpData[bomoffset]);
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<size_t>(cbData + bomoffset), &bytesWritten);
-                    Globals.dwLastError = GetLastError();
-                    FreeMem(lpData);
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else { // raw data handling of UTF-8 or >2GB file size
-                DWORD dwBytesWritten = 0;
-                SetEndOfFile(hOut);
-                bool const bomWritten = !bom ||
-                    (WriteFile(hOut, bom, static_cast<DWORD>(bomoffset), &dwBytesWritten, nullptr) && (dwBytesWritten == static_cast<DWORD>(bomoffset)));
-                bWriteSuccess = bomWritten && WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else if (Encoding_IsUNICODE(status->iEncoding)) { // UTF-16LE/BE_(BOM)
-            const char* bom = nullptr;
-            DocPos bomoffset = 0;
-            if (Encoding_IsUNICODE_BOM(status->iEncoding)) {
-                bom = "\xFF\xFE";
-                bomoffset = 1; // in wide-char
-            }
-
-            auto const lpDataWide = static_cast<LPWSTR>(AllocMem((cbData+1+bomoffset) * 2, HEAP_ZERO_MEMORY));
-            if (lpDataWide) {
-                if (bom) {
-                    CopyMemory(reinterpret_cast<char*>(lpDataWide), bom, bomoffset * 2);
-                }
-                ptrdiff_t const cchConverted = MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
-                                                     &lpDataWide[bomoffset], ((SizeOfMem(lpDataWide) / sizeof(WCHAR)) - bomoffset));
-                if (cchConverted > 0) {
-                    ptrdiff_t const cbDataWide = bomoffset + cchConverted;
-                    if (Encoding_IsUNICODE_REVERSE(status->iEncoding)) {
-                        SwabEx(reinterpret_cast<char*>(lpDataWide), reinterpret_cast<char*>(lpDataWide), cbDataWide * sizeof(WCHAR));
-                    }
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpDataWide), cbDataWide * sizeof(WCHAR), &bytesWritten);
-                }
-                Globals.dwLastError = GetLastError();
-                FreeMem(lpDataWide);
-            } else {
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else if (Encoding_IsEXTERNAL_8BIT(status->iEncoding)) {
-            BOOL bCancelDataLoss = FALSE;
-            UINT const uCodePage = Encoding_GetCodePage(status->iEncoding);
-            bool const isUTF_7_or_8 = ((uCodePage == CPI_UTF7) || (uCodePage == CPI_UTF8));
-
-            HeapMemPtr<WCHAR[]> lpDataWide(static_cast<LPWSTR>(AllocMem((cbData+1) * 2, HEAP_ZERO_MEMORY)));
-            if (lpDataWide) {
-                auto const cbDataWide = static_cast<size_t>(MultiByteToWideCharEx(Encoding_SciCP, 0, pchDoc, cbData,
-                                          lpDataWide.get(), (SizeOfMem(lpDataWide.get()) / sizeof(WCHAR))));
-
-                // dry conversion run
-                DWORD const dwFlags = Encoding_GetWCMBFlagsByCodePage(uCodePage);
-                auto const cbSizeNeeded = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide, nullptr, 0, nullptr, nullptr));
-                size_t const cbDataNew = std::max<size_t>(cbSizeNeeded, cbDataWide);
-
-                HeapMemPtr<char[]> const lpData(static_cast<char*>(AllocMem(cbDataNew + 1, HEAP_ZERO_MEMORY)));
-                if (lpData) {
-                    size_t cbDataConverted = 0ULL;
-
-                    if (Encoding_IsMBCS(status->iEncoding)) {
-                        cbDataConverted = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide,
-                                          lpData.get(), SizeOfMem(lpData.get()), nullptr, nullptr));
-                    } else {
-                        cbDataConverted = static_cast<size_t>(WideCharToMultiByteEx(uCodePage, dwFlags, lpDataWide.get(), cbDataWide,
-                                          lpData.get(), SizeOfMem(lpData.get()), nullptr, isUTF_7_or_8 ? nullptr : &bCancelDataLoss));
-                    }
-
-                    lpDataWide.reset();
-
-                    if (cbDataConverted == 0) {
-                        Globals.dwLastError = GetLastError();
-                    } else if (!bCancelDataLoss || IsYesOkay(InfoBoxLng(MB_OKCANCEL, Constants.SuppressKey.MsgConv3, IDS_MUI_ERR_UNICODE2))) {
-                        SetEndOfFile(hOut);
-                        bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData.get()), cbDataConverted, &bytesWritten);
-                        Globals.dwLastError = GetLastError();
-                    } else {
-                        bWriteSuccess = false;
-                        status->bCancelDataLoss = true;
-                    }
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else {
-                Globals.dwLastError = GetLastError();
-            }
-        }
-
-        else {
-            if (IsEncryptionRequired()) {
-                auto* const lpData = static_cast<char*>(AllocMem((cbData + 1), HEAP_ZERO_MEMORY));
-                if (lpData) {
-                    SciCall_GetText(cbData, lpData);
-                    SetEndOfFile(hOut);
-                    bWriteSuccess = EncryptAndWriteFile(hwnd, hOut, reinterpret_cast<BYTE *>(lpData), static_cast<DWORD>(cbData), &bytesWritten);
-                    Globals.dwLastError = GetLastError();
-                    FreeMem(lpData);
-                } else {
-                    Globals.dwLastError = GetLastError();
-                }
-            } else {
-                SetEndOfFile(hOut);
-                bWriteSuccess = WriteFileXL(hOut, pchDoc, cbData, &bytesWritten);
-            }
-        }
-    }
-
-    if (bPreserveTimeStamp && bHaveModTime) {
-        SetFileTime(hOut, nullptr, nullptr, &modTime);
-    }
-
-    hFile.reset();
-
-    // --- Atomic replace: swap temp file into target path ---
-    if (bUseTempFile) {
-        if (bWriteSuccess) {
-            bool bReplaced = false;
-
-            // Try ReplaceFileW first — preserves ACLs, alternate data streams, creation time
-            // A failed query tries ReplaceFile too: only a missing target needs the move.
-            WIN32_FILE_ATTRIBUTE_DATA original;
-            if (Path_QueryAttributesPath(path, &original) != ERROR_SUCCESS ||
-                original.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
-                bReplaced = Path_ReplaceFilePath(path, wchTempFile);
-            }
-
-            if (!bReplaced) {
-                // Fallback: MoveFileExW (works for new files or when ReplaceFileW is unsupported)
-                bReplaced = Path_MoveFileExPath(wchTempFile, path,
-                                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-            }
-
-            if (!bReplaced) {
-                Globals.dwLastError = GetLastError();
-                DeleteFileW(wchTempFile);
-                bWriteSuccess = false;
-            }
-        } else {
-            // Write to temp failed — clean up temp file
-            DeleteFileW(wchTempFile);
-        }
-    }
-
-    if (bWriteSuccess && (!(fSaveFlags & (FSF_SaveCopy | FSF_AutoSave)) || (fSaveFlags & FSF_EndSession))) {
+    status->bEditedDuringSave = revision != Globals.documentRevision;
+    if (!status->bEditedDuringSave && (!(fSaveFlags & (FSF_SaveCopy | FSF_AutoSave)) || (fSaveFlags & FSF_EndSession))) {
         SetSaveDone();
     }
-
-    EndWaitCursor();
-
-    return bWriteSuccess;
+    return true;
 }
 
 

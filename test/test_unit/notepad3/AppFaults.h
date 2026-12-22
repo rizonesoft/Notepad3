@@ -1,5 +1,5 @@
 // Forced include of src\Notepad3.cpp in notepad3_app_tests. Its launches, waits, temp path, command line, loads, saves,
-// window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
+// encryption resets, file jobs, window placement, recent files, directories, top-level windows, message boxes, diagnostics, new windows, Open, Save,
 // Run, recent-files and Favorites dialogs, the clipboard, the tray icon, foreground windows and locks, the default
 // browser, timers, started threads, the pointer and monitor work areas go to AppFakes.cpp; its file reservations,
 // allocations, reallocations, path conversions, URL conversions, environment expansions, module lookups, system
@@ -59,11 +59,22 @@ BOOL WINAPI AppGetMonitorInfo(HMONITOR monitor, LPMONITORINFO info);
 #define WaitForMultipleObjects AppWaitForMultipleObjects
 #define Path_CreateFilePath AppCreateFilePath
 #define IsLoadOnlyIniFile AppIsLoadOnlyIniFile
+#define CanAccessPathWithPolicy AppCanAccessPathWithPolicy
 #define SaveAllSettings AppSaveAllSettings
 #define GetMyWindowPlacement AppGetMyWindowPlacement
 #define EditSaveFile AppEditSaveFile
+#define EditPrepareSave AppEditPrepareSave
+#define CommitFile AppCommitFile
+#define CanStartFileJob AppCanStartFileJob
+#define StartFileJob AppStartFileJob
+#define RunFileJob AppRunFileJob
+#define WaitForFileJob AppWaitForFileJob
+#define IsFileWriteRunning AppIsFileWriteRunning
+#define IsWaitingForFileJob AppIsWaitingForFileJob
+#define ResetEncryption AppResetEncryption
 #define InfoBoxLng AppInfoBoxLng
 #define InfoBoxLastError AppInfoBoxLastError
+#define CreateThemedDialogParam AppCreateThemedDialogParam
 #define AllocMem AppAllocMem
 #define ReAllocMem AppReAllocMem
 #define ReAllocGrowMem AppReAllocGrowMem

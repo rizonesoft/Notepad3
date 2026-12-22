@@ -5,12 +5,14 @@
 #include "MuiLanguage.h"
 #include "Notepad3.h"
 #include "Notepad3Internal.h"
+#include "FileJob.h"
 #include "PathLib.h"
 #include "Scintilla.h"
 #include "ILexer.h"
 #include "Lexilla.h"
 #include "SciCall.h"
 #include "DarkMode/DarkMode.h"
+#include "crypto/crypto.h"
 #include <catch_amalgamated.hpp>
 #include <shlobj.h>
 #include <shlwapi.h>
@@ -23,6 +25,12 @@
 #include <utility>
 
 AppFakes app;
+
+HWND AppCreateThemedDialogParam(HINSTANCE, LPCTSTR, HWND, ThemedDlgProc, LPARAM)
+{
+    ++app.modelessWarnings;
+    return nullptr;
+}
 
 void Unexpected(const char* function)
 {
@@ -193,6 +201,13 @@ HANDLE AppCreateFilePath(LPCWSTR path, DWORD access, DWORD share, LPSECURITY_ATT
 
 bool AppIsLoadOnlyIniFile() { return app.loadOnlyIni; }
 
+bool AppCanAccessPathWithPolicy(LPCWSTR path, DWORD, bool loadOnly)
+{
+    app.iniChecks.emplace_back(path);
+    if (app.onIniCheck) { app.onIniCheck(); }
+    return app.iniWritable && !loadOnly;
+}
+
 bool AppSaveAllSettings(bool)
 {
     ++app.settingsSaves;
@@ -217,7 +232,9 @@ DWORD AppExpandEnvironment(std::wstring& text)
     return Path_ExpandEnvironment(text);
 }
 
-bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags, bool, HANDLE target)
+static DWORD QueryAttributes(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* data);
+
+bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags flags, bool, HANDLE target)
 {
     app.saves.push_back({ path, flags, target });
     if (app.onSave) { app.onSave(app.saves.back()); }
@@ -225,7 +242,70 @@ bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags flags,
         Globals.dwLastError = app.saveError;
         return false;
     }
+    status->bEditedDuringSave = app.editedDuringSave;
+    status->hasFileSnapshot = QueryAttributes(path, &status->fileSnapshot) == ERROR_SUCCESS &&
+        status->fileSnapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES;
+    if ((flags & FSF_EndSession) && !app.editedDuringSave) { SetSaveDone(); }
     return true;
+}
+
+bool AppEditPrepareSave(HWND, LPCWSTR path, EditFileIOStatus*, FileSaveFlags, bool, FileCommit& commit)
+{
+    commit.path = path;
+    return true;
+}
+
+void AppCommitFile(FileCommit& commit, const std::atomic<bool>&)
+{
+    app.saves.push_back({ commit.path, FSF_AutoSave, commit.target });
+    if (app.onSave) { app.onSave(app.saves.back()); }
+    WIN32_FILE_ATTRIBUTE_DATA state;
+    if (QueryAttributes(commit.path.c_str(), &state) == ERROR_SUCCESS && state.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
+        commit.changed = commit.expected && !SameFileWatchState(*commit.expected, state);
+        commit.state = state;
+    }
+    commit.error = commit.changed ? static_cast<DWORD>(ERROR_FILE_INVALID) : app.saveError;
+    commit.succeeded = commit.error == ERROR_SUCCESS;
+}
+
+bool AppCanStartFileJob(LPCWSTR) { return !app.heldFileJob; }
+
+bool AppStartFileJob(LPCWSTR, FileJobWork work, bool writes)
+{
+    if (app.heldFileJob) { return false; }
+    app.heldFileJob = std::move(work);
+    app.heldFileJobWrites = writes;
+    return true;
+}
+
+void RunHeldFileJob()
+{
+    REQUIRE(app.heldFileJob);
+    std::exchange(app.heldFileJob, nullptr)(false);
+}
+
+bool AppWaitForFileJob()
+{
+    if (app.heldFileJob && !app.fileJobStuck) { RunHeldFileJob(); }
+    return !app.heldFileJob;
+}
+
+bool AppWaitForFileJob(DWORD timeout) { return timeout ? AppWaitForFileJob() : !app.heldFileJob; }
+
+bool AppRunFileJob(LPCWSTR, FileJobWork work, bool)
+{
+    if (!AppWaitForFileJob()) { return false; }
+    work(false);
+    return true;
+}
+
+bool AppIsFileWriteRunning() { return app.heldFileJob && app.heldFileJobWrites; }
+bool AppIsWaitingForFileJob() { return app.waitingForFileJob; }
+
+void AppResetEncryption()
+{
+    ++app.encryptionResets;
+    ResetEncryption();
 }
 
 LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
@@ -238,6 +318,7 @@ LONG AppInfoBoxLng(UINT, LPCWSTR, UINT uidMsg, ...)
     StringCchVPrintfW(message, ARRAYSIZE(message), format, args);
     va_end(args);
     app.messages.emplace_back(message);
+    if (app.onInfoBox) { std::exchange(app.onInfoBox, nullptr)(); }
     return app.infoBoxAnswer;
 }
 
@@ -501,10 +582,13 @@ DWORD AppAbsoluteFromAppText(std::wstring& path, bool expand)
     return app.absoluteError != ERROR_SUCCESS ? app.absoluteError : Path_AbsoluteFromAppText(path, expand);
 }
 
-bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool) // const as in Edit.h: MSVC mangles it
+bool AppEditLoadFile(HWND, LPCWSTR path, EditFileIOStatus* const status, FileLoadFlags flags, bool, // const as in Edit.h: MSVC mangles it
+                     std::shared_ptr<FileRead> read)
 {
     app.loads.emplace_back(path);
     app.loadFlags.push_back(flags);
+    app.loadReads.push_back(read && read->data ? std::string(read->data.get(), read->size) : std::string());
+    if (QueryAttributes(path, &status->fileSnapshot) != ERROR_SUCCESS) { status->fileSnapshot.dwFileAttributes = INVALID_FILE_ATTRIBUTES; }
     if (app.onLoad) { app.onLoad(*status); }
     return !app.loadFails;
 }
@@ -565,6 +649,7 @@ bool AppSetClipboardText(HWND, LPCWSTR pszTextW, size_t cchTextW)
 
 BOOL WINAPI AppShellNotifyIcon(DWORD message, PNOTIFYICONDATAW data)
 {
+    if (message == NIM_DELETE) { return TRUE; }
     REQUIRE(message == NIM_MODIFY);
     app.trayTips.emplace_back(data->szTip);
     return TRUE;

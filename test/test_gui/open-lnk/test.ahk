@@ -1,4 +1,4 @@
-; Open a .lnk file: the link target loads.
+; Open a .lnk file: the link target loads. With Single File Instance, opening a file another window shows offers that window.
 #Include %A_ScriptDir%\..\lib\Np3Gui.ahk
 
 if !FileExist(RunDir . "\target.lnk") {
@@ -28,4 +28,26 @@ if dlg {
     ExpectTrue("Open dialog: title names the target", InStr(title, "target.txt"), "title: " . title)
 } else
     Fail("Open dialog", "File > Open showed no dialog")
+Np3Close()
+
+; Single File Instance: /ns overrides the /n of Np3Start
+first := Np3Start('/ns "target.txt"')
+firstPid := Np3Pid
+Np3Start("/ns")
+for answer in [IDNO, IDYES] {
+    check := "single instance, " . (answer = IDYES ? "Yes" : "No")
+    EnsureForeground()
+    Np3OpenFile("target.txt", -1, true)
+    box := WaitDlg("Notepad3", 5)
+    if ExpectTrue(check . ": question", box) {
+        text := DlgGetText(box, 18083) ; IDC_INFOBOXTEXT
+        ExpectTrue(check . ": text", InStr(text, "Single File Instance"), Esc(text))
+        DlgEnd(box, answer)
+    }
+    Expect(check . ": the other window is in front", WinWaitActive("ahk_id " . first, , 2) ? 1 : 0, answer = IDYES ? 1 : 0)
+    title := WinGetTitle("ahk_id " . Np3Hwnd)
+    ExpectTrue(check . ": not opened twice", !InStr(title, "target.txt"), "title: " . title)
+}
+Np3Close()
+Np3Pid := firstPid, Np3Hwnd := first
 Np3Finish()

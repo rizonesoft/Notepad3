@@ -24,8 +24,8 @@ ILexer5* LEXILLA_CALL CreateLexer(const char*) { return nullptr; }
 bool IsDarkModeSupported() { return false; }
 bool CheckDarkModeEnabled() { return false; }
 int NP3_GetZoomPercent() { return 100; }
-int DisableDocChangeNotification() { return 0; }
-void EnableDocChangeNotification(const int) {}
+int DisableDocChangeNotification(bool) { return 0; }
+void EnableDocChangeNotification(const int, bool) {}
 void UpdateMargins(const bool) {}
 void UpdateUI(HWND) {}
 void StylesEditUpdateVisibleIndicators() {}

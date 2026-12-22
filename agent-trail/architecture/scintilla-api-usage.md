@@ -24,6 +24,7 @@ Constraints for first-party Scintilla calls and native zoom call-tip positioning
 
 | Message | Behaviour to respect |
 |---|---|
+| `SCI_GETTEXT` | For a non-null output buffer, `wParam` limits the bytes copied and Scintilla also writes a NUL terminator. Allocate space for the copied bytes plus one ([`Editor.cxx`](../../scintilla/src/Editor.cxx#L6293-L6300)). |
 | `SCI_POSITIONRELATIVE` | Clamped to `[0, Length]` in `scintilla\src\Editor.cxx`. An offset past the document end returns **0**, not the end. Compare the result with the start position before using it as a limit (see `EditGetExcerpt`). |
 | `SCI_FINDCOLUMN` | Returns the position before a tab that spans the requested column ([`Document::FindColumn`](../../scintilla/src/Document.cxx#L1892-L1895)). `column - SciCall_GetColumn(pos)` is therefore positive inside a line too; it is virtual space only when `pos` is the line end (see the rectangle restore in `EditSortLines`). |
 | `SCI_SETLINEINDENTATION` | Does nothing when the requested indentation width equals the current one (`Document::SetLineIndentation`, `scintilla\src\Document.cxx`). It cannot convert tabs to spaces (or back) at the same width. |

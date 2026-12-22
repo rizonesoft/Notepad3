@@ -842,25 +842,32 @@ bool ReadFileXL(HANDLE hFile, char* const lpBuffer, const size_t nNumberOfBytesT
 //
 //  WriteFileXL()
 //
-bool WriteFileXL(HANDLE hFile, const char* const lpBuffer, const size_t nNumberOfBytesToWrite, size_t* const lpNumberOfBytesWritten)
+FileWriteXLResult WriteFileXLWithResult(HANDLE hFile, const char* const lpBuffer, const size_t nNumberOfBytesToWrite) noexcept
 {
     DWORD dwWritten = 0;
-    size_t bytesWritten = 0ULL;
     size_t bytesLeft = nNumberOfBytesToWrite;
-    bool bWriteOk = false;
+    FileWriteXLResult result = { .bytesWritten = 0, .writeSucceeded = false, .flushSucceeded = false,
+                                 .writeError = ERROR_SUCCESS, .flushError = ERROR_SUCCESS };
     do {
         DWORD const chunk_size = (bytesLeft < static_cast<size_t>(DWORD_MAX)) ? static_cast<DWORD>(bytesLeft) : DWORD_MAX - 1UL;
 
-        bWriteOk = WriteFile(hFile, &lpBuffer[bytesWritten], chunk_size, &dwWritten, nullptr);
-        bytesWritten += static_cast<size_t>(dwWritten);
+        result.writeSucceeded = WriteFile(hFile, &lpBuffer[result.bytesWritten], chunk_size, &dwWritten, nullptr);
+        if (!result.writeSucceeded) { result.writeError = GetLastError(); }
+        result.bytesWritten += static_cast<size_t>(dwWritten);
         bytesLeft -= static_cast<size_t>(dwWritten);
-    } while (bWriteOk && ((dwWritten != 0) && (bytesLeft > 0)));
+    } while (result.writeSucceeded && ((dwWritten != 0) && (bytesLeft > 0)));
 
     // a deferred write error (network share, full disk) surfaces only here; the atomic save relies on it
-    bool const flushed = FlushFileBuffers(hFile);
+    result.flushSucceeded = FlushFileBuffers(hFile);
+    if (!result.flushSucceeded) { result.flushError = GetLastError(); }
+    return result;
+}
 
-    *lpNumberOfBytesWritten = bytesWritten;
-    return (bytesWritten == nNumberOfBytesToWrite) && flushed;
+bool WriteFileXL(HANDLE hFile, const char* const lpBuffer, const size_t nNumberOfBytesToWrite, size_t* const lpNumberOfBytesWritten)
+{
+    FileWriteXLResult const result = WriteFileXLWithResult(hFile, lpBuffer, nNumberOfBytesToWrite);
+    *lpNumberOfBytesWritten = result.bytesWritten;
+    return (result.bytesWritten == nNumberOfBytesToWrite) && result.flushSucceeded;
 }
 
 

@@ -65,6 +65,7 @@
 #include "Notepad3Internal.h"
 #include "Config/Config.h"
 #include "DarkMode/DarkMode.h"
+#include "FileJob.h"
 #include "StyleLexers/EditLexer.h"
 
 
@@ -313,8 +314,11 @@ static inline bool IsSaveNeeded()
     return SciCall_GetModify() || s_NeedSavingForced;
 }
 
-static inline void SetSaveNeeded(const bool bSetFlagForced)
+void SetSaveNeeded(const bool bSetFlagForced)
 {
+    if (bSetFlagForced) {
+        ++Globals.documentRevision;
+    }
     AutoSaveStart(!s_NeedSavingForced);
     if (bSetFlagForced) {
         s_NeedSavingForced = true;
@@ -404,6 +408,9 @@ static inline void SetSavePoint()
 
 void SetSaveDone()
 {
+    if (s_NeedSavingForced) {
+        ++Globals.documentRevision;
+    }
     s_NeedSavingForced = false;
     SetSavePoint();
 }
@@ -435,7 +442,22 @@ static void _DelayUpdateVisibleIndicators(const LONG64 delay);
 static bool _IsDropSnapshotPath(std::wstring_view path, bool* failed = nullptr);
 static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags);
 static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM lParam);
+static LRESULT HandleFileWatchCheck(WPARAM wParam, LPARAM lParam);
+static LRESULT HandleIniAccessChecked(WPARAM wParam, LPARAM lParam);
+static bool CanSaveIniAutomatically();
+static void WaitForIniAccessCheck();
+static void InvalidateIniAccess();
+static void StopIniAccess();
+static bool SaveAutomaticSettings();
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline);
+static void StartBackgroundSave(bool report);
+static bool FinishBackgroundSave(std::optional<DWORD> timeout, bool report);
+static bool AutoSaveNow(bool report);
+static DWORD _QueryFileState(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* attributes);
+static void _NormalizeDocumentPath(std::wstring& path);
+static void DropBackgroundSave();
+static bool IsBackgroundSavePending();
+static void StartBackgroundReload(WPARAM wParam, LPARAM lParam);
 struct TOPMOST_WND_T {
     LPCWSTR pszAppID;
     HWND    hwnd;
@@ -462,15 +484,21 @@ static bool NotifyDocChanged()
     return ((SciCall_GetModEventMask() & EVM_Default) == EVM_Default);
 }
 
-int DisableDocChangeNotification()
+int DisableDocChangeNotification(bool textMayChange)
 {
+    if (textMayChange) {
+        ++Globals.documentRevision;
+    }
     int const currentMask = SciCall_GetModEventMask();
     SciCall_SetModEventMask(EVM_None);
     return currentMask;
 }
 
-void EnableDocChangeNotification(const int evm)
+void EnableDocChangeNotification(const int evm, bool textMayChange)
 {
+    if (textMayChange) {
+        ++Globals.documentRevision;
+    }
     SciCall_SetModEventMask(evm);
     if (NotifyDocChanged()) {
         EditUpdateVisibleIndicators();
@@ -557,7 +585,7 @@ static void CALLBACK MQ_ExecuteNext(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWOR
 
 //=============================================================================
 //
-// IsFileReadOnly
+// _QueryFileReadOnly
 //
 // Sets *readOnly only when the query succeeds.
 static DWORD _QueryFileReadOnly(LPCWSTR path, bool* readOnly)
@@ -588,16 +616,6 @@ static bool IsKnownFileReadOnly()
     return readOnly;
 }
 
-// False also when the query fails; a query that succeeds sets the known state.
-static bool IsFileReadOnly()
-{
-    bool readOnly = false;
-    if (!Paths.CurrentFile.empty() && _QueryFileReadOnly(Paths.CurrentFile.c_str(), &readOnly) == ERROR_SUCCESS) {
-        SetKnownFileReadOnly(readOnly);
-    }
-    return readOnly;
-}
-
 void UpdateDocumentReadOnlyState()
 {
     SciCall_SetReadOnly(Settings.DocViewOnlyMode || Flags.bDocViewOnlyFromFileAttr || FileWatching.MonitoringLog || FocusedView.HideNonMatchedLines);
@@ -624,6 +642,11 @@ struct FileWatchRun {
 };
 
 FileWatchState s_fileWatch = { SRWLOCK_INIT };
+static std::atomic<LONG> s_fileWatchWorkers = 0;
+static constexpr LONG MAX_FILE_WATCH_WORKERS = 4;
+static HWND s_fileWatchWarning = nullptr;
+static bool s_logRotationActive = false;
+static LONG64 s_logRotationStarted = 0;
 
 static inline bool IsFileChangedFlagSet() {
     AcquireSRWLockShared(&s_fileWatch.lock);
@@ -639,16 +662,36 @@ static inline bool IsFileDeletedFlagSet() {
     return deleted;
 }
 
+// The window was told about the change; it stays unhandled until the flags are reset.
+static inline bool IsFileChangeNotified() {
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    bool const notified = s_fileWatch.changed && s_fileWatch.notified;
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return notified;
+}
+
 // Only the silent indicator keeps the buffer against a changed file; the other modes handle the change.
 static inline bool IsKeptFileChange() {
     return (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_INDICATORSILENT) && IsFileChangedFlagSet();
 }
 
+static void CALLBACK FileWatchProbeTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    KillTimer(Globals.hwndMain, ID_WATCHTIMER); // one-shot
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    if (s_fileWatch.run) {
+        SetEvent(s_fileWatch.run->baselineChanged);
+    }
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+}
+
 // Posted again once a probe's query succeeds: while the file does not answer, the window is not sent to query it.
+// A watcher that does not poll is woken for that probe, delayed because the window may drop the message again.
 static inline void RearmFileWatchNotification() {
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     s_fileWatch.rearm = true;
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    SetTimer(Globals.hwndMain, ID_WATCHTIMER, 500, FileWatchProbeTimerProc);
 }
 
 // A dropped stale message carried an unhandled change: wake the worker to post it in the current generation.
@@ -659,11 +702,6 @@ static inline void RepostStaleFileWatchChange() {
         SetEvent(s_fileWatch.run->baselineChanged);
     }
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
-}
-
-static inline bool SameFileWatchState(const WIN32_FILE_ATTRIBUTE_DATA& a, const WIN32_FILE_ATTRIBUTE_DATA& b) {
-    return a.nFileSizeLow == b.nFileSizeLow && a.nFileSizeHigh == b.nFileSizeHigh &&
-        CompareFileTime(&a.ftLastWriteTime, &b.ftLastWriteTime) == 0;
 }
 
 static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
@@ -677,7 +715,14 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
 
         WIN32_FILE_ATTRIBUTE_DATA current = {};
         // A failed query is not a deletion: keep the state and retry on the next probe.
-        if (Path_QueryAttributesPath(path, &current) != ERROR_SUCCESS) { return; }
+        if (Path_QueryAttributesPath(path, &current) != ERROR_SUCCESS) {
+            AcquireSRWLockExclusive(&s_fileWatch.lock);
+            if (generation == s_fileWatch.generation && version == s_fileWatch.baselineVersion) {
+                s_fileWatch.hasObservation = false;
+            }
+            ReleaseSRWLockExclusive(&s_fileWatch.lock);
+            return;
+        }
         bool const exists = current.dwFileAttributes != INVALID_FILE_ATTRIBUTES;
 
         AcquireSRWLockExclusive(&s_fileWatch.lock);
@@ -693,6 +738,8 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
             ReleaseSRWLockExclusive(&s_fileWatch.lock);
             continue;
         }
+        s_fileWatch.observed = current;
+        s_fileWatch.hasObservation = true;
         bool const wasChanged = s_fileWatch.changed;
         bool const wasDeleted = s_fileWatch.deleted;
         bool rewritten = false;
@@ -721,29 +768,41 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
 }
 // ----------------------------------------------------------------------------
 
-static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
-    AcquireSRWLockExclusive(&s_fileWatch.lock);
+static inline void SetFileObservationDataLocked(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
     if (resetFlags) {
         s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = s_fileWatch.rearm = false;
     }
     s_fileWatch.hasBaseline = baseline != nullptr;
-    s_fileWatch.hasSeen = false;
+    s_fileWatch.hasSeen = !resetFlags && baseline;
     if (baseline) {
         s_fileWatch.baseline = *baseline;
+        if (s_fileWatch.hasSeen) { s_fileWatch.seen = *baseline; }
     }
     ++s_fileWatch.baselineVersion;
     if (s_fileWatch.run) {
         SetEvent(s_fileWatch.run->baselineChanged);
     }
-    ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
-static inline void ResetFileObservationData(const bool bResetEvt) {
-    WIN32_FILE_ATTRIBUTE_DATA snapshot = {};
-    bool const valid = !Paths.CurrentFile.empty() &&
-        Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &snapshot) == ERROR_SUCCESS &&
-        snapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES;
-    SetFileObservationData(bResetEvt, valid ? &snapshot : nullptr);
+static inline std::optional<WIN32_FILE_ATTRIBUTE_DATA> GetFileWatchBaseline() {
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    std::optional<WIN32_FILE_ATTRIBUTE_DATA> const baseline =
+        s_fileWatch.hasBaseline ? std::optional(s_fileWatch.baseline) : std::nullopt;
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return baseline;
+}
+
+// The file differs from the last known state and the user has not seen that yet.
+static inline bool IsUnseenFileChange(const WIN32_FILE_ATTRIBUTE_DATA& current) {
+    if (!IsExistingFile(current.dwFileAttributes) || IsKeptFileChange()) { return false; }
+    std::optional<WIN32_FILE_ATTRIBUTE_DATA> const baseline = GetFileWatchBaseline();
+    return baseline && !SameFileWatchState(*baseline, current);
+}
+
+static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    SetFileObservationDataLocked(resetFlags, baseline);
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
 static inline void ReleaseFileWatchRun(FileWatchRun* run) {
@@ -758,11 +817,15 @@ static inline void StopFileWatch(HWND hwnd) {
     if (hwnd) {
         KillTimer(hwnd, ID_WATCHTIMER);
         KillTimer(hwnd, ID_ATOMICSAVETIMER);
+        KillTimer(hwnd, ID_LOGROTATETIMER);
     }
-    s_fileWatch.uiPolling = false;
+    s_logRotationActive = false;
+    s_fileWatch.unavailable = false;
 
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     if (++s_fileWatch.generation == 0) { ++s_fileWatch.generation; }
+    s_fileWatch.hasObservation = false;
+    s_fileWatch.check = FileWatchCheck::None;
     // notified stays: a kept change is not posted again; a pending message is reposted when it is dropped as stale
     FileWatchRun* const run = s_fileWatch.run;
     s_fileWatch.run = nullptr;
@@ -1991,16 +2054,14 @@ static BOOL CALLBACK _EnumTopmostWndProc(HWND hwnd, LPARAM lParam) noexcept
 //  _EnumWndProc2 : find other Notepad3 window w/ same file loaded
 //
 struct InstanceLookup {
-    std::wstring path;
-    std::wstring windowPath;
-    HWND hwnd;
+    std::vector<std::pair<HWND, std::wstring>> windows; // with the path each window shows
+    std::wstring buffer;
     DWORD error;
 };
 
 static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 {
     auto* const lookup = reinterpret_cast<InstanceLookup*>(lParam);
-    BOOL  bContinue = TRUE;
     WCHAR szClassName[128] = { L'\0' };
 
     if (GetClassName(hwnd, szClassName, COUNTOF(szClassName))) {
@@ -2009,9 +2070,9 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
 
             DWORD_PTR dwResult = 0;
             HWND const hCtl = GetDlgItem(hwnd, IDC_FILENAME);
-            lookup->windowPath[0] = L'\0';
-            if (!hCtl || SendMessageTimeout(hCtl, WM_GETTEXT, lookup->windowPath.size(),
-                    reinterpret_cast<LPARAM>(lookup->windowPath.data()), SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &dwResult) == 0) {
+            lookup->buffer[0] = L'\0';
+            if (!hCtl || SendMessageTimeout(hCtl, WM_GETTEXT, lookup->buffer.size(),
+                    reinterpret_cast<LPARAM>(lookup->buffer.data()), SMTO_ABORTIFHUNG | SMTO_BLOCK, 500, &dwResult) == 0) {
                 return TRUE; // skip unresponsive instance
             }
 
@@ -2019,19 +2080,12 @@ static BOOL CALLBACK _EnumWndProc2(HWND hwnd, LPARAM lParam) noexcept
                 lookup->error = ERROR_INSUFFICIENT_BUFFER;
                 return FALSE;
             }
-            LPCWSTR const wchFileName = lookup->windowPath.c_str();
-            if (!*wchFileName) {
-                return TRUE;
-            }
-            std::wstring candidate(wchFileName);
-            Path_NormalizeText(candidate, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
-            if (Path_IsSameFileText(candidate.c_str(), lookup->path.c_str())) {
-                lookup->hwnd = hwnd;
-                bContinue = FALSE;
+            if (lookup->buffer[0]) {
+                lookup->windows.emplace_back(hwnd, lookup->buffer.c_str());
             }
         }
     }
-    return bContinue;
+    return TRUE;
 }
 
 
@@ -2043,16 +2097,47 @@ InstanceLookupResult FindOtherInstance(HWND* phwnd, LPCWSTR path)
         return InstanceLookupResult::NotFound;
     }
     InstanceLookup lookup{};
-    lookup.path.assign(path);
-    Path_NormalizeText(lookup.path, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
-    lookup.windowPath.resize(PATHLONG_MAX_CCH + 1, L'\0');
+    lookup.buffer.resize(PATHLONG_MAX_CCH + 1, L'\0');
     EnumWindows(_EnumWndProc2, reinterpret_cast<LPARAM>(&lookup));
-    if (lookup.error) {
+    if (lookup.windows.empty() && !lookup.error) {
+        return InstanceLookupResult::NotFound;
+    }
+
+    // The paths are compared by a job; the windows are asked here, because this window's own answer needs its thread.
+    struct Match {
+        std::vector<std::pair<HWND, std::wstring>> windows;
+        std::wstring path;
+        std::wstring base;
+        bool resolveUNC = false;
+        HWND hwnd = nullptr;
+        bool canceled = false;
+    };
+    auto const match = std::make_shared<Match>();
+    match->windows = std::move(lookup.windows);
+    match->path = path;
+    match->base = Paths.WorkingDirectory;
+    match->resolveUNC = Settings.ResolveToUNCPaths;
+    bool const compared = RunFileJob(path, [match](const std::atomic<bool>& canceled) {
+        Path_NormalizeText(match->path, match->base.c_str(), true, false, match->resolveUNC);
+        for (auto& [hwnd, candidate] : match->windows) {
+            if (canceled) { break; }
+            Path_NormalizeText(candidate, match->base.c_str(), true, false, match->resolveUNC);
+            if (Path_IsSameFileText(candidate.c_str(), match->path.c_str())) {
+                match->hwnd = hwnd;
+                break;
+            }
+        }
+        match->canceled = canceled;
+    });
+    if (!compared || match->canceled) {
+        return InstanceLookupResult::Failed;
+    }
+    if (!match->hwnd && lookup.error) {
         InfoBoxLastError(L"FindOtherInstance", lookup.error);
         return InstanceLookupResult::Failed;
     }
-    *phwnd = lookup.hwnd;
-    return lookup.hwnd ? InstanceLookupResult::Found : InstanceLookupResult::NotFound;
+    *phwnd = match->hwnd;
+    return match->hwnd ? InstanceLookupResult::Found : InstanceLookupResult::NotFound;
 }
 
 
@@ -2351,7 +2436,7 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
             std::wstring originalPath;
             if (s_IsThisAnElevatedRelaunch && !s_argFilePath.empty()) {
                 originalPath.assign(s_argFilePath);
-                Path_NormalizeText(originalPath, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
+                _NormalizeDocumentPath(originalPath);
             }
             LPCWSTR const loadPath = s_IsThisAnElevatedRelaunch ? s_relaunchElevatedFile.c_str() : s_argFilePath.c_str();
             bOpened = FileLoad(loadPath, fLoadFlags, 0, 0);
@@ -2359,8 +2444,13 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
                 if (s_IsThisAnElevatedRelaunch) {
                     InstallFileWatching(false);
                     Paths.CurrentFile.swap(originalPath);
-                    (void)IsFileReadOnly(); // the known state is the snapshot's until the original is queried
-                    ResetFileObservationData(true);
+                    // the known state is the snapshot's until the original is queried
+                    WIN32_FILE_ATTRIBUTE_DATA original = {};
+                    bool const queried = !Paths.CurrentFile.empty() && _QueryFileState(Paths.CurrentFile.c_str(), &original) == ERROR_SUCCESS;
+                    if (queried) {
+                        SetKnownFileReadOnly(IsReadOnly(original.dwFileAttributes));
+                    }
+                    SetFileObservationData(true, queried && original.dwFileAttributes != INVALID_FILE_ATTRIBUTES ? &original : nullptr);
                     InstallFileWatching(true);
                     if (!s_flagLexerSpecified) {
                         Style_SetLexerFromFile(Globals.hwndEdit, Paths.CurrentFile.c_str());
@@ -2575,6 +2665,14 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
 }
 
 
+// Asks before the process ends while a given-up write runs.
+static bool _ConfirmEndDuringWrite()
+{
+    if (!IsFileWriteRunning()) { return true; }
+    if (WaitForFileJob() && !IsFileWriteRunning()) { return true; }
+    return IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE));
+}
+
 //=============================================================================
 //
 //  MainWndProc()
@@ -2592,35 +2690,42 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         break;
 
     case WM_CLOSE:
+        if (IsWaitingForFileJob()) {
+            break;
+        }
         SetEvent(s_hEventAppIsClosing);
         InstallFileWatching(false);
         if (IsIconic(hwnd)) {
             ShowWindowAsync(hwnd, SW_RESTORE);
         }
-        if (FileSave(FSF_Ask)) {
-            DestroyWindow(Globals.hwndMain);
+        if (FileSave(FSF_Ask) && _ConfirmEndDuringWrite()) {
+            bool const expectsSettings = !Paths.IniFile.empty() && !Flags.bSettingsFileSoftLocked &&
+                !Flags.bDoRelaunchElevated && !IsLoadOnlyIniFile();
+            if (expectsSettings) { WaitForIniAccessCheck(); }
+            if (!expectsSettings || CanSaveIniAutomatically() ||
+                IsYesOkay(InfoBoxLng(MB_OKCANCEL | MB_ICONWARNING, nullptr, IDS_MUI_INI_UNAVAILABLE_CLOSE))) {
+                DestroyWindow(Globals.hwndMain);
+                break;
+            }
         }
-        else {
+        {
             ResetEvent(s_hEventAppIsClosing);
             InstallFileWatching(true);
         }
         break;
 
-    case WM_QUERYENDSESSION:
-        // The automatic save asks nothing; a document it leaves unsaved (untitled, read-only, failed write) is asked about.
-        if ((Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && FileSave(FSF_AutoSave | FSF_ShutDown | FSF_NoFailureReport)) {
+    case WM_QUERYENDSESSION: {
+        // The automatic save asks nothing; a document it leaves unsaved (untitled, read-only, failed or slow write) is asked about.
+        bool const autoSaved = (Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && AutoSaveNow(false);
+        if ((autoSaved || FileSave(FSF_Ask)) && _ConfirmEndDuringWrite()) {
             return TRUE;
         }
-        if (FileSave(FSF_Ask | FSF_ShutDown)) {
-            return TRUE;
-        }
-        break;
+    } break;
 
 	case WM_POWERBROADCAST:
         if (wParam == PBT_APMSUSPEND) {
-            // we only have 2 seconds to save current file
-            if (Settings.AutoSaveOptions & ASB_Suspend) {
-                AutoSaveDoWork(FSF_ShutDown);
+            if ((Settings.AutoSaveOptions & ASB_Suspend) && IsSaveNeeded()) {
+                (void)AutoSaveNow(true);
             }
         }
         break;
@@ -2697,6 +2802,12 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
     case WM_FILEWATCHFAILED:
         return HandleFileWatchFailure(wParam, lParam);
 
+    case WM_FILEWATCHCHECKED:
+        return HandleFileWatchCheck(wParam, lParam);
+
+    case WM_INIACCESSCHECKED:
+        return HandleIniAccessChecked(wParam, lParam);
+
     //case WM_PARENTNOTIFY:
     //  if (iLoWParam & WM_DESTROY) {
     //    if (IsWindow(hDlgFindReplace) && (hDlgFindReplace == (HWND)lParam)) {
@@ -2715,7 +2826,7 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         // Confirm before the slow work: a launcher that times out opens a window of its own.
         // A failing launch below shows its own error.
         ReplyMessage(TRUE);
-        SaveAllSettings(false);
+        SaveAutomaticSettings();
         return DialogNewWindow(hwnd, false, nullptr, nullptr);
 
     case WM_FATALRECOVERY:
@@ -3977,7 +4088,8 @@ LRESULT MsgEndSession(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         CloseNonModalDialogs();
 
         // call SaveAllSettings() when Globals.hwndToolbar is still valid
-        SaveAllSettings(false);
+        SaveAutomaticSettings();
+        StopIniAccess();
         CloseIniFileSaveMutex();
 
         // Remove tray icon in any case
@@ -4552,6 +4664,10 @@ LRESULT MsgDropFiles(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     auto hDrop = reinterpret_cast<HDROP>(wParam);
     if (!hDrop) {
+        return 0;
+    }
+    if (IsWaitingForFileJob()) {
+        DragFinish(hDrop);
         return 0;
     }
 
@@ -6026,7 +6142,8 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     CheckCmd(hmenu, IDM_SET_EVALTINYEXPRONSEL, Settings.EvalTinyExprOnSelection);
 
-    CheckCmd(hmenu, IDM_SET_CHANGENOTIFY, (FileWatching.FileWatchingMode != FILE_WATCHING_MODE::FWM_DONT_CARE));
+    CheckCmd(hmenu, IDM_SET_CHANGENOTIFY,
+        (FileWatching.FileWatchingMode != FILE_WATCHING_MODE::FWM_DONT_CARE) && !s_fileWatch.unavailable);
 
     if (StrIsNotEmpty(s_wchTitleExcerpt)) {
         i = IDM_SET_SHOWEXCERPT;
@@ -6228,7 +6345,6 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
                 UpdateDocumentReadOnlyState();
             }
             if (Flags.bSettingsFileSoftLocked) {
-                Globals.bCanSaveIniFile = CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
                 UpdateSaveSettingsCmds();
             }
             UpdateToolbar();
@@ -6269,7 +6385,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
         std::wstring selected;
         bool const hasSelection = ResolveSelectionForOpen(selected, &lineNum, &colNum, &isDir);
 
-        SaveAllSettings(false);
+        SaveAutomaticSettings();
 
         if (hasSelection) {
             WCHAR wchParams[64];
@@ -6290,7 +6406,7 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
 
 
     case IDM_FILE_NEWWINDOW2: {
-        SaveAllSettings(false);
+        SaveAutomaticSettings();
         // Save before reading the path: Save As replaces the current file.
         if (FileSave(FSF_Ask)) {
             DialogNewWindow(hwnd, false, Paths.CurrentFile.c_str(), nullptr);
@@ -8464,7 +8580,9 @@ static bool _HandleViewAndSettingsCommands(HWND hwnd, UINT umsg, WPARAM wParam, 
 
     case IDM_SET_SAVESETTINGSNOW:
         if (IsCmdEnabled(hwnd, IDM_SET_SAVESETTINGSNOW)) {
+            InvalidateIniAccess();
             CmdSaveSettingsNow();
+            UpdateSaveSettingsCmds();
         }
         break;
 
@@ -9038,7 +9156,7 @@ static bool _HandleCmdCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPara
     case CMD_OPENINIFILE:
         if (!Paths.IniFile.empty()) {
             std::wstring const iniPath(Paths.IniFile);
-            SaveAllSettings(false);
+            SaveAutomaticSettings();
             FileLoad(iniPath.c_str(), FLF_SkipANSICPDetection, 0, 0);
         }
         break;
@@ -10894,15 +11012,19 @@ LRESULT MsgNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
     UNREFERENCED_PARAMETER(wParam);
     LRESULT result = FALSE;
 
+    const SCNotification* const scn = reinterpret_cast<SCNotification*>(lParam);
+    const auto* const pnmh = reinterpret_cast<const NMHDR*>(scn);
+    if (pnmh->idFrom == IDC_EDIT && pnmh->code == SCN_MODIFIED &&
+        (scn->modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT))) {
+        ++Globals.documentRevision;
+    }
+
     static bool s_running = false;
     if (s_running) {
         return result;
     }
     ReentryGuard const reentryGuard(s_running);
 
-    const SCNotification* const scn = reinterpret_cast<SCNotification*>(lParam);
-
-    const auto* const pnmh = reinterpret_cast<const NMHDR*>(scn);
     switch (pnmh->idFrom) {
 
     case IDC_EDIT: {
@@ -12657,14 +12779,122 @@ void UpdateMargins(const bool bForce)
 //  UpdateSaveSettingsCmds()
 //
 //
-void UpdateSaveSettingsCmds()
+enum class IniAccessStatus { Unavailable, Pending, Writable };
+
+struct IniAccessState {
+    std::wstring path;
+    std::wstring fallback;
+    bool softLocked = false;
+    bool exclusive = false;
+    bool loadOnly = false;
+    ULONG serial = 0;
+    IniAccessStatus status = IniAccessStatus::Unavailable;
+};
+
+struct IniAccessRun {
+    std::wstring path;
+    HWND hwnd;
+    ULONG serial;
+    bool loadOnly;
+};
+
+static IniAccessState s_iniAccess;
+static std::atomic<bool> s_iniAccessWorker = false;
+static ULONG s_iniAccessInFlightSerial = 0;
+static SRWLOCK s_iniAccessPostLock = SRWLOCK_INIT;
+static bool s_iniAccessStopping = false;
+
+static bool IniAccessMatches()
+{
+    return s_iniAccess.path == Paths.IniFile && s_iniAccess.fallback == Paths.IniFileDefault &&
+        s_iniAccess.softLocked == Flags.bSettingsFileSoftLocked &&
+        s_iniAccess.exclusive == (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK) &&
+        s_iniAccess.loadOnly == IsLoadOnlyIniFile();
+}
+
+static void InvalidateIniAccess()
+{
+    if (++s_iniAccess.serial == 0) { ++s_iniAccess.serial; }
+    s_iniAccess.status = IniAccessStatus::Unavailable;
+    Globals.bCanSaveIniFile = false;
+}
+
+static void StopIniAccess()
+{
+    AcquireSRWLockExclusive(&s_iniAccessPostLock);
+    s_iniAccessStopping = true;
+    ReleaseSRWLockExclusive(&s_iniAccessPostLock);
+    InvalidateIniAccess();
+}
+
+static bool CanSaveIniAutomatically()
+{
+    return s_iniAccess.status == IniAccessStatus::Writable && IniAccessMatches() && Globals.bCanSaveIniFile;
+}
+
+static bool SaveAutomaticSettings()
+{
+    return CanSaveIniAutomatically() && SaveAllSettings(false);
+}
+
+static unsigned int WINAPI IniAccessObserver(LPVOID parameter) noexcept
+{
+    auto* const run = static_cast<IniAccessRun*>(parameter);
+    bool const writable = CanAccessPathWithPolicy(run->path.c_str(), GENERIC_WRITE, run->loadOnly);
+    AcquireSRWLockShared(&s_iniAccessPostLock);
+    bool const posted = !s_iniAccessStopping &&
+        PostMessage(run->hwnd, WM_INIACCESSCHECKED, run->serial, writable ? 1 : 0);
+    ReleaseSRWLockShared(&s_iniAccessPostLock);
+    if (!posted) { s_iniAccessWorker = false; }
+    delete run;
+    return 0;
+}
+
+static void RequestIniAccessCheck()
+{
+    if (!IniAccessMatches()) {
+        InvalidateIniAccess();
+        s_iniAccess.path = Paths.IniFile;
+        s_iniAccess.fallback = Paths.IniFileDefault;
+        s_iniAccess.softLocked = Flags.bSettingsFileSoftLocked;
+        s_iniAccess.exclusive = FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
+        s_iniAccess.loadOnly = IsLoadOnlyIniFile();
+    }
+
+    Globals.bCanSaveIniFile = false;
+    if (s_iniAccess.path.empty() || s_iniAccess.loadOnly || (s_iniAccess.softLocked && s_iniAccess.exclusive)) {
+        s_iniAccess.status = IniAccessStatus::Unavailable;
+        return;
+    }
+    s_iniAccess.status = IniAccessStatus::Pending;
+    if (s_iniAccessWorker.exchange(true)) { return; }
+
+    if (++s_iniAccess.serial == 0) { ++s_iniAccess.serial; }
+    s_iniAccessInFlightSerial = s_iniAccess.serial;
+    auto* const run = new (std::nothrow) IniAccessRun{
+        s_iniAccess.path, Globals.hwndMain, s_iniAccess.serial, s_iniAccess.loadOnly
+    };
+    if (!run) {
+        s_iniAccessWorker = false;
+        s_iniAccess.status = IniAccessStatus::Unavailable;
+        return;
+    }
+    auto const thread = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 0, IniAccessObserver, run, 0, nullptr));
+    if (!thread) {
+        delete run;
+        s_iniAccessWorker = false;
+        s_iniAccess.status = IniAccessStatus::Unavailable;
+        return;
+    }
+    CloseHandle(thread);
+}
+
+static void RenderSaveSettingsCmds()
 {
     bool const bSoftLocked = Flags.bSettingsFileSoftLocked;
     bool const bHaveIniFile = !Paths.IniFile.empty();
     bool const bHaveFallbackIniFile = !Paths.IniFileDefault.empty();
-    bool const bCurrFileLocked = (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK);
-
-    bool const bCanSav = Globals.bCanSaveIniFile = !(bSoftLocked && bCurrFileLocked) && CanAccessPath(Paths.IniFile.c_str(), GENERIC_WRITE);
+    bool const bCanSav = Globals.bCanSaveIniFile = CanSaveIniAutomatically();
 
     HMENU const hmenu = Globals.hMainMenu;
 
@@ -12684,6 +12914,42 @@ void UpdateSaveSettingsCmds()
     EnableCmd(hmenu, IDM_SET_AUTOLOAD_MRU_FILE, bCanSav);
 
     DrawMenuBar(Globals.hwndMain);
+}
+
+void UpdateSaveSettingsCmds()
+{
+    if (!IsAppClosing()) { RequestIniAccessCheck(); }
+    RenderSaveSettingsCmds();
+}
+
+static LRESULT HandleIniAccessChecked(WPARAM wParam, LPARAM lParam)
+{
+    if (static_cast<ULONG>(wParam) != s_iniAccessInFlightSerial) { return 0; }
+    s_iniAccessWorker = false;
+    if (static_cast<ULONG>(wParam) == s_iniAccess.serial && IniAccessMatches() &&
+        s_iniAccess.status == IniAccessStatus::Pending) {
+        s_iniAccess.status = lParam ? IniAccessStatus::Writable : IniAccessStatus::Unavailable;
+        Globals.bCanSaveIniFile = lParam != 0;
+        RenderSaveSettingsCmds();
+    } else if (s_iniAccess.status == IniAccessStatus::Pending && !s_iniAccessWorker) {
+        UpdateSaveSettingsCmds();
+    }
+    return 0;
+}
+
+// A save starts a check: closing right after it must not take the pending result for an unavailable file.
+static void WaitForIniAccessCheck()
+{
+    constexpr ULONGLONG timeout = 1000;
+    ULONGLONG const start = GetTickCount64();
+    while (s_iniAccess.status == IniAccessStatus::Pending && GetTickCount64() - start < timeout) {
+        MSG msg;
+        if (PeekMessage(&msg, Globals.hwndMain, WM_INIACCESSCHECKED, WM_INIACCESSCHECKED, PM_REMOVE | PM_QS_POSTMESSAGE)) {
+            HandleIniAccessChecked(msg.wParam, msg.lParam);
+        } else {
+            Sleep(10);
+        }
+    }
 }
 
 
@@ -12780,7 +13046,7 @@ static inline bool IsFileVarLogFile()
 //
 //
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget)
+    FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget, std::shared_ptr<FileRead> read)
 {
     if (!path) {
         assert("FileIO: path must be non-null" && false);
@@ -12791,13 +13057,13 @@ bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
     bool bSuccess = false;
 
     if (fLoad) {
-        bSuccess = EditLoadFile(Globals.hwndEdit, path, status, fLoadFlags, bSetSavePoint);
+        bSuccess = EditLoadFile(Globals.hwndEdit, path, status, fLoadFlags, bSetSavePoint, std::move(read));
         if (bSuccess) {
             _ReportEditFailure(true);
-        }
-        if (bSuccess) {
             // A failed query keeps the previous view-only state.
-            (void)_QueryFileReadOnly(path, &Flags.bDocViewOnlyFromFileAttr);
+            if (status->fileSnapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
+                Flags.bDocViewOnlyFromFileAttr = IsReadOnly(status->fileSnapshot.dwFileAttributes);
+            }
         }
         UpdateDocumentReadOnlyState();
     }
@@ -12877,6 +13143,13 @@ static bool _OpenFileInDirectory(LPCWSTR directory, FileLoadFlags fLoadFlags)
     return OpenFileDlg(Globals.hwndMain, file, directory) && FileLoad(file.c_str(), fLoadFlags, 0, 0);
 }
 
+static void _ReportFailedLoad(LPCWSTR path)
+{
+    WCHAR displayName[80];
+    Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
+    InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
+}
+
 // A failed load keeps the current file and its watch state, unless it cleared the document.
 static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
 {
@@ -12886,16 +13159,102 @@ static void _HandleFailedLoad(const EditFileIOStatus& status, LPCWSTR path)
     if (status.bOutOfMemory) {
         InfoBoxLastError(path, ERROR_NOT_ENOUGH_MEMORY);
     }
-    else if (status.bTextDiscarded || !(status.bSizeReported || status.bUnknownExt)) {
-        WCHAR displayName[80];
-        Path_GetDisplayNamePath(displayName, 80, path, L"<unknown>", false);
-        InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_LOADFILE, displayName);
+    else if (status.bTextDiscarded || !(status.bSizeReported || status.bUnknownExt || status.bLoadCanceled)) {
+        _ReportFailedLoad(path);
     }
     InstallFileWatching(true);
 }
 
-// A reload ignores path and reads Paths.CurrentFile after the save prompt.
-static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn)
+// What a load needs to know about its file before reading it.
+struct LoadTarget {
+    std::wstring path; // normalized
+    std::wstring base = Paths.WorkingDirectory;
+    std::wstring currentFile = Paths.CurrentFile;
+    std::wstring iniFile = Paths.IniFile;
+    bool searchPath = Flags.bSearchPathIfRelative;
+    bool resolveUNC = Settings.ResolveToUNCPaths;
+    bool reload = false; // a reload needs the path only
+    bool isCurrentFile = false;
+    bool isSettingsFile = false;
+    DWORD error = ERROR_SUCCESS;
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    bool canceled = false;
+};
+
+// As a load resolves it (long names, real path); best effort: a wait that is given up leaves it as it is.
+static void _NormalizeDocumentPath(std::wstring& path)
+{
+    auto const result = std::make_shared<std::wstring>(path);
+    if (RunFileJob(path.c_str(), [result, base = Paths.WorkingDirectory, resolveUNC = Settings.ResolveToUNCPaths](const std::atomic<bool>&) {
+            Path_NormalizeText(*result, base.c_str(), true, false, resolveUNC);
+        })) {
+        path = *result;
+    }
+}
+
+// The shell looks at the file.
+static void _AddToRecentDocs()
+{
+    if (Flags.ShellUseSystemMRU) {
+        (void)RunFileJob(Paths.CurrentFile.c_str(), [path = Paths.CurrentFile](const std::atomic<bool>&) { AddFilePathToRecentDocs(path.c_str()); });
+    }
+}
+
+// Null if the user canceled or the job could not run.
+static std::shared_ptr<LoadTarget> _ResolveLoadTarget(LPCWSTR path, bool reload)
+{
+    auto const target = std::make_shared<LoadTarget>();
+    target->path = path;
+    target->reload = reload;
+    bool const resolved = RunFileJob(path, [target](const std::atomic<bool>& canceled) {
+        // best-effort
+        Path_NormalizeText(target->path, target->base.c_str(), true, target->searchPath, target->resolveUNC);
+        LPCWSTR const file = target->path.c_str();
+        target->isSettingsFile = Path_StrgComparePathText(file, target->iniFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
+        if (!target->reload) {
+            target->isCurrentFile = Path_StrgComparePathText(file, target->currentFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
+            target->error = Path_QueryAttributesPath(file, &target->attributes);
+        }
+        target->canceled = canceled;
+    });
+    if (!resolved) {
+        _ReportFailedLoad(path);
+        return nullptr;
+    }
+    return target->canceled ? nullptr : target;
+}
+
+// Creates an empty file; its time stamp goes to status.
+static DWORD _CreateDocumentFile(LPCWSTR path, EditFileIOStatus* status)
+{
+    struct Creation {
+        std::wstring path;
+        DWORD error = ERROR_SUCCESS;
+        bool hasWriteTime = false;
+        FILETIME writeTime = {};
+    };
+    auto const creation = std::make_shared<Creation>();
+    creation->path = path;
+    if (!RunFileJob(path, [creation](const std::atomic<bool>& canceled) {
+            if (canceled) {
+                creation->error = ERROR_OPERATION_ABORTED;
+                return;
+            }
+            HandlePtr const file = MakeHandlePtr(Path_CreateFilePath(creation->path.c_str(), GENERIC_READ | GENERIC_WRITE,
+                FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+            creation->error = file ? ERROR_SUCCESS : GetLastError();
+            creation->hasWriteTime = file && GetFileTime(file.get(), nullptr, nullptr, &creation->writeTime);
+        })) {
+        return ERROR_OPERATION_ABORTED;
+    }
+    status->hasFileSnapshot = creation->hasWriteTime;
+    status->fileSnapshot.ftLastWriteTime = creation->writeTime;
+    return creation->error;
+}
+
+// A reload ignores path and reads Paths.CurrentFile after the save prompt; read: its file, if a background job read it.
+static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn,
+                      std::shared_ptr<FileRead> read = nullptr)
 {
     bool fSuccess = false;
     bool const bReloadFile = (fLoadFlags & FLF_Reload);
@@ -12904,20 +13263,26 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     fioStatus.iEOLMode = Settings.DefaultEOLMode;
     fioStatus.iEncoding = Settings.DefaultEncoding;
 
+    if (IsWaitingForFileJob()) {
+        return false;
+    }
     if (!(fLoadFlags & FLF_DontSave)) {
         if (!FileSave(FSF_Ask)) {
             return false;
         }
     }
+    // An edit during a wait below was not part of the save question.
+    auto const isEdited = [revision = Globals.documentRevision] { return revision != Globals.documentRevision && IsSaveNeeded(); };
+    if (bReloadFile && !FinishBackgroundSave(std::nullopt, false)) {
+        return false;
+    }
 
     EditBookmarkResetNavigation();
 
-    if (!bReloadFile) {
-        ResetEncryption();
-    }
-
     if (fLoadFlags & FLF_New) {
 
+        ResetEncryption();
+        DropBackgroundSave();
         if (FocusedView.HideNonMatchedLines) {
             EditToggleView(Globals.hwndEdit);
         }
@@ -12977,11 +13342,13 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     else if (!OpenFileDlg(Globals.hwndMain, openPath, L"")) {
         return false;
     }
-    // best-effort
-    Path_NormalizeText(openPath, Paths.WorkingDirectory.c_str(), true, Flags.bSearchPathIfRelative, Settings.ResolveToUNCPaths);
-
-    if (!bReloadFile && Path_StrgComparePathText(openPath.c_str(), Paths.CurrentFile.c_str(), Paths.WorkingDirectory.c_str(), true, Settings.ResolveToUNCPaths) == 0) {
-        return false;
+    std::shared_ptr<LoadTarget> target;
+    if (!read) {
+        target = _ResolveLoadTarget(openPath.c_str(), bReloadFile);
+        if (!target || (!bReloadFile && target->isCurrentFile)) {
+            return false;
+        }
+        openPath = target->path;
     }
     if (!bReloadFile && Flags.bSingleFileInstance) {
 
@@ -13009,13 +13376,14 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     // A failed query must not offer to create a file that may exist.
     bool missing = false;
     if (!bReloadFile) {
-        WIN32_FILE_ATTRIBUTE_DATA attributes;
-        DWORD const queried = Path_QueryAttributesPath(openPath.c_str(), &attributes);
-        if (queried != ERROR_SUCCESS) {
-            InfoBoxLastError(openPath.c_str(), queried);
+        if (target->error != ERROR_SUCCESS) {
+            InfoBoxLastError(openPath.c_str(), target->error);
             return false;
         }
-        missing = !IsExistingFile(attributes.dwFileAttributes);
+        missing = !IsExistingFile(target->attributes.dwFileAttributes);
+    }
+    if (isEdited()) {
+        return false;
     }
 
     // Ask to create a new file...
@@ -13033,14 +13401,13 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             }
         }
         if (bCreateFile) {
-            HANDLE hFile = Path_CreateFilePath(openPath.c_str(),
-                    GENERIC_READ | GENERIC_WRITE,
-                    FILE_SHARE_READ | FILE_SHARE_WRITE,
-                    nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-            Globals.dwLastError = GetLastError();
-            fSuccess = IS_VALID_HANDLE(hFile);
+            Globals.dwLastError = _CreateDocumentFile(openPath.c_str(), &fioStatus);
+            if (isEdited()) {
+                return false;
+            }
+            fSuccess = (Globals.dwLastError == ERROR_SUCCESS);
             if (fSuccess) {
-                fioStatus.hasLoadedFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.loadedFileSnapshot.ftLastWriteTime);
+                ResetEncryption();
                 FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init/reset
                 Flags.bDocViewOnlyFromFileAttr = false; // created writable: FileIO's query does not run for it
                 EditSetNewText(Globals.hwndEdit, "", 0, false, false);
@@ -13054,9 +13421,6 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
                     fioStatus.iEncoding = Globals.fvCurFile.iEncoding;
                     Encoding_Current(Globals.fvCurFile.iEncoding);
                 }
-            }
-            if (IS_VALID_HANDLE(hFile)) {
-                CloseHandle(hFile);
             }
         }
         else {
@@ -13075,12 +13439,14 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             fioStatus.iEncoding = Encoding_GetCurrent();
         }
 
-        fSuccess = FileIO(true, openPath.c_str(), &fioStatus, fLoadFlags, FSF_None, !(bReloadFile || s_IsThisAnElevatedRelaunch));
+        fSuccess = FileIO(true, openPath.c_str(), &fioStatus, fLoadFlags, FSF_None, !(bReloadFile || s_IsThisAnElevatedRelaunch), nullptr, read);
     }
 
     bool bUnknownLexer = s_flagLexerSpecified;
 
     if (fSuccess) {
+
+        DropBackgroundSave();
 
         // keep change-history on reload (!)
         if (!bReloadFile) {
@@ -13121,7 +13487,6 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
                                    fioStatus.iEncoding, iCaretPos, iAnchorPos, pszBookMarks, nullptr)) {
                 pszBookMarks = Globals.pFileMRU->bookMarks[0].c_str();
             }
-            AddFilePathToRecentDocs(Paths.CurrentFile.c_str());
         }
 
         EditSetBookmarkList(Globals.hwndEdit, pszBookMarks);
@@ -13136,8 +13501,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
         }
 
         // consistent settings file handling (if loaded in editor)
-        Flags.bSettingsFileSoftLocked = Path_StrgComparePathText(openPath.c_str(), Paths.IniFile.c_str(), Paths.WorkingDirectory.c_str(),
-                                                                 true, Settings.ResolveToUNCPaths) == 0;
+        if (target) {
+            Flags.bSettingsFileSoftLocked = target->isSettingsFile;
+        }
 
         // the .LOG feature ... (initial open only)
         if (!bReloadFile && IsFileVarLogFile()) {
@@ -13209,7 +13575,10 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             SciCall_SetUseTabs(!Globals.fvCurFile.bTabsAsSpaces);
         }
 
-        InstallFileWatchingImpl(true, true, fioStatus.hasLoadedFileSnapshot ? &fioStatus.loadedFileSnapshot : nullptr);
+        InstallFileWatchingImpl(true, true, fioStatus.hasFileSnapshot ? &fioStatus.fileSnapshot : nullptr);
+        if (!(Flags.bDoRelaunchElevated || s_IsThisAnElevatedRelaunch)) {
+            _AddToRecentDocs();
+        }
     }
     else {
         _HandleFailedLoad(fioStatus, openPath.c_str());
@@ -13253,7 +13622,7 @@ bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn
 //
 //  FileRevert()
 //
-bool FileRevert(bool bIgnoreCmdLnEnc)
+static bool _FileRevert(bool bIgnoreCmdLnEnc, std::shared_ptr<FileRead> read)
 {
     if (Paths.CurrentFile.empty()) {
         return false;
@@ -13277,7 +13646,7 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
     FileLoadFlags fLoadFlags = FLF_DontSave | FLF_Reload;
     fLoadFlags |= Settings.SkipUnicodeDetection ? FLF_SkipUnicodeDetect : FLF_None;
     fLoadFlags |= Settings.SkipANSICodePageDetection ? FLF_SkipANSICPDetection : FLF_None;
-    bool const result = FileReload(fLoadFlags, curPos, firstVisibleLine);
+    bool const result = _FileLoad(L"", fLoadFlags, curPos, firstVisibleLine, std::move(read));
     //~InstallFileWatching(true);
 
     if (result) {
@@ -13302,6 +13671,11 @@ bool FileRevert(bool bIgnoreCmdLnEnc)
     return result;
 }
 
+bool FileRevert(bool bIgnoreCmdLnEnc)
+{
+    return _FileRevert(bIgnoreCmdLnEnc, nullptr);
+}
+
 
 //=============================================================================
 //
@@ -13318,7 +13692,11 @@ static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot)
 
 bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
 {
-    SaveAllSettings(false);
+    if (IsWaitingForFileJob() || !FinishBackgroundSave(std::nullopt, false)) {
+        Globals.dwLastError = ERROR_BUSY;
+        return false;
+    }
+    SaveAutomaticSettings();
 
     Flags.bDoRelaunchElevated = true;
 
@@ -13501,18 +13879,18 @@ void _RememberSaveCopyDirectory(std::wstring& lastCopyDirectory, LPCWSTR file)
     }
 }
 
-static void _FinishSave(const FileSaveFlags fSaveFlags)
+static void _FinishSave(const FileSaveFlags fSaveFlags, const EditFileIOStatus& status)
 {
     bool const bSaveCopy = (fSaveFlags & FSF_SaveCopy) != 0;
     if (!bSaveCopy) {
-        ResetFileObservationData(true);
+        SetFileObservationData(true, status.hasFileSnapshot ? &status.fileSnapshot : nullptr);
     }
     if (bSaveCopy || Flags.bDoRelaunchElevated) {
         _MRU_UpdateSession();
         return;
     }
     _MRU_AddSession();
-    AddFilePathToRecentDocs(Paths.CurrentFile.c_str());
+    _AddToRecentDocs();
     if ((fSaveFlags & FSF_SaveAs) && Settings.ResetFileWatching) {
         _ResetFileWatchingMode();
     }
@@ -13521,23 +13899,45 @@ static void _FinishSave(const FileSaveFlags fSaveFlags)
 
 // An automatic save asks nothing. Its failure stops the timer (the next edit restarts it) and is
 // reported once, until a save succeeds or the user saves. At shutdown the save question follows
-// instead (FSF_NoFailureReport); a failure at suspend is reported.
+// instead; a failure at suspend is reported.
 static bool s_bAutoSaveFailureReported = false;
 
-static void _ReportAutoSaveFailure(bool bNoReport)
+static void _ReportAutoSaveFailure(bool report)
 {
     AutoSaveStop();
-    if (!bNoReport && !s_bAutoSaveFailureReported) {
+    if (report && !s_bAutoSaveFailureReported) {
         s_bAutoSaveFailureReported = true;
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
     }
 }
 
+// Path_QueryAttributesPath in a job; ERROR_OPERATION_ABORTED if the user gave it up.
+static DWORD _QueryFileState(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* attributes)
+{
+    struct Query {
+        std::wstring path;
+        DWORD error = ERROR_SUCCESS;
+        WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    };
+    auto const query = std::make_shared<Query>();
+    query->path = path;
+    if (!RunFileJob(path, [query](const std::atomic<bool>&) { query->error = Path_QueryAttributesPath(query->path.c_str(), &query->attributes); })) {
+        return ERROR_OPERATION_ABORTED;
+    }
+    *attributes = query->attributes;
+    return query->error;
+}
+
 bool FileSave(FileSaveFlags fSaveFlags)
 {
+    if (IsWaitingForFileJob()) {
+        return false;
+    }
+    (void)FinishBackgroundSave(std::nullopt, false); // after a cancel the user can still discard the document or save it to another drive
+
     bool fSuccess = false;
     bool bWatchStopped = false;
-    FileSaveFlags const passedFlags = fSaveFlags & (FSF_AutoSave | FSF_ShutDown); // reach EditSaveFile on every path
+    FileSaveFlags const passedFlags = fSaveFlags & FSF_AutoSave; // reaches EditSaveFile on every path
     bool const bAutoSave = (fSaveFlags & FSF_AutoSave) != 0;
     if (!bAutoSave) {
         s_bAutoSaveFailureReported = false;
@@ -13609,21 +14009,34 @@ bool FileSave(FileSaveFlags fSaveFlags)
         }
     }
 
-    // Read only...
+    // Read only, or changed by another program...
+    DWORD queried = ERROR_SUCCESS;
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveCopy) && !Paths.CurrentFile.empty()) {
-        if (IsFileReadOnly()) {
+        WIN32_FILE_ATTRIBUTE_DATA target = {};
+        queried = _QueryFileState(Paths.CurrentFile.c_str(), &target);
+        bool const bReadOnly = (queried == ERROR_SUCCESS) && IsReadOnly(target.dwFileAttributes);
+        bool const bChanged = (queried == ERROR_SUCCESS) && IsUnseenFileChange(target);
+        if (queried == ERROR_SUCCESS) {
+            SetKnownFileReadOnly(bReadOnly);
+        }
+        if (bReadOnly) {
             UpdateToolbar();
-            if (bAutoSave) {
-                Globals.dwLastError = ERROR_FILE_READ_ONLY;
-                _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
-                return false;
-            }
+        }
+        if (bAutoSave && (bReadOnly || bChanged)) {
+            Globals.dwLastError = bReadOnly ? ERROR_FILE_READ_ONLY : ERROR_FILE_INVALID;
+            _ReportAutoSaveFailure(true);
+            return false;
+        }
+        if (bReadOnly) {
             INT_PTR const answer = InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_READONLY_SAVE, Paths.CurrentFile.c_str());
             if (IsYesOkay(answer)) {
                 fSaveFlags |= FSF_SaveAs;
             } else {
                 return false;
             }
+        } else if (bChanged && !IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_SAVE_CHANGED_FILE,
+                                                     Paths.CurrentFile.c_str()))) {
+            return false;
         }
     }
 
@@ -13647,7 +14060,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
         if (ok) {
             if (!(fSaveFlags & FSF_SaveCopy)) {
                 if (fSaveFlags & FSF_SaveAs) {
-                    SaveAllSettings(false); // session on old file ends, save side-by-side settings
+                    SaveAutomaticSettings(); // session on old file ends, save side-by-side settings
                 }
                 InstallFileWatching(false); // terminate
                 bWatchStopped = true;
@@ -13657,10 +14070,10 @@ bool FileSave(FileSaveFlags fSaveFlags)
             
             if (fSuccess) {
                 if (!(fSaveFlags & FSF_SaveCopy)) {
-                    // normalize for consistency with FileLoad (resolve long names, real path); best-effort
-                    Path_NormalizeText(filePath, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
+                    _NormalizeDocumentPath(filePath);
                     Paths.CurrentFile = filePath;
-                    if (_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr) == ERROR_SUCCESS) {
+                    if (fioStatus.hasFileSnapshot) {
+                        Flags.bDocViewOnlyFromFileAttr = IsReadOnly(fioStatus.fileSnapshot.dwFileAttributes);
                         SetKnownFileReadOnly(Flags.bDocViewOnlyFromFileAttr);
                     }
                     UpdateDocumentReadOnlyState();
@@ -13679,6 +14092,8 @@ bool FileSave(FileSaveFlags fSaveFlags)
             return false;
         }
 
+    } else if (queried != ERROR_SUCCESS) {
+        Globals.dwLastError = queried; // a file whose state is unknown is not overwritten
     } else {
         InstallFileWatching(false); // terminate
         bWatchStopped = true;
@@ -13687,7 +14102,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
 
     if (fSuccess) {
 
-        _FinishSave(fSaveFlags);
+        _FinishSave(fSaveFlags, fioStatus);
 
         // if current file is settings/config file: ask to start
         if (Flags.bSettingsFileSoftLocked && !IsAppClosing() && !bAutoSave) {
@@ -13708,7 +14123,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     } else if (!fioStatus.bCancelDataLoss) {
 
         if (bAutoSave) {
-            _ReportAutoSaveFailure((fSaveFlags & FSF_NoFailureReport) != 0);
+            _ReportAutoSaveFailure(true);
         } else if (bSaveAsDialog) {
             // Elevation and directory recreation below act on the current file, not the chosen one.
             InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, filePath.c_str());
@@ -13739,7 +14154,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     InstallFileWatching(false);
                     fSuccess = FileIO(false, Paths.CurrentFile.c_str(), &fioStatus, FLF_None, FSF_EndSession | passedFlags, true);
                     if (fSuccess) {
-                        _FinishSave(fSaveFlags);
+                        _FinishSave(fSaveFlags, fioStatus);
                     } else {
                         InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
                     }
@@ -13761,6 +14176,12 @@ bool FileSave(FileSaveFlags fSaveFlags)
     }
     else if (bWatchStopped && !Flags.bDoRelaunchElevated) {
         InstallFileWatching(true); // a failed save keeps the current file
+    }
+    if (fSuccess && fioStatus.bEditedDuringSave) {
+        AutoSaveStart(false);
+    }
+    if (fSuccess && (fSaveFlags & FSF_Ask) && (fioStatus.bEditedDuringSave || IsSaveNeeded())) {
+        fSuccess = false; // edited during a wait: the caller discards or replaces the document
     }
 
     UpdateToolbar();
@@ -14699,20 +15120,63 @@ static void CALLBACK AtomicSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent,
 //
 static inline bool IsStaleFileWatchMessage(WPARAM wParam, LPARAM lParam)
 {
-    if (!wParam) { return false; }
     AcquireSRWLockShared(&s_fileWatch.lock);
-    bool const stale = static_cast<ULONG>(wParam) != s_fileWatch.generation || static_cast<ULONG>(lParam) != s_fileWatch.baselineVersion;
+    bool const stale = !wParam || static_cast<ULONG>(wParam) != s_fileWatch.generation ||
+        static_cast<ULONG>(lParam) != s_fileWatch.baselineVersion;
     ReleaseSRWLockShared(&s_fileWatch.lock);
     return stale;
+}
+
+static bool GetFileWatchObservation(WPARAM wParam, LPARAM lParam, WIN32_FILE_ATTRIBUTE_DATA* attributes)
+{
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    bool const valid = static_cast<ULONG>(wParam) == s_fileWatch.generation &&
+        static_cast<ULONG>(lParam) == s_fileWatch.baselineVersion && s_fileWatch.hasObservation;
+    if (valid) { *attributes = s_fileWatch.observed; }
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return valid;
+}
+
+static bool ResetFileWatchFromObservation(WPARAM wParam, LPARAM lParam, bool resetFlags)
+{
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    bool const stale = static_cast<ULONG>(wParam) != s_fileWatch.generation ||
+        static_cast<ULONG>(lParam) != s_fileWatch.baselineVersion;
+    bool const valid = !stale && s_fileWatch.hasObservation;
+    if (valid) {
+        SetFileObservationDataLocked(resetFlags,
+            IsExistingFile(s_fileWatch.observed.dwFileAttributes) ? &s_fileWatch.observed : nullptr);
+    }
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    if (!valid) {
+        if (stale) { RepostStaleFileWatchChange(); }
+        else { RearmFileWatchNotification(); }
+    }
+    return valid;
+}
+
+static void _RevertChangedFile(std::shared_ptr<FileRead> read)
+{
+    DocPos const iCurPos = SciCall_GetCurrentPos();
+    _FileRevert(false, std::move(read));
+    if (!FileWatching.MonitoringLog && (s_flagChangeNotify != FILE_WATCHING_MODE::FWM_AUTORELOAD)) {
+        Sci_GotoPosChooseCaret(iCurPos);
+    }
+    UpdateDocumentReadOnlyState();
 }
 
 LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
 {
     if (!IsWindow(hwnd) || IsAppClosing()) { return TRUE; }
+    if (IsWaitingForFileJob()) {
+        RearmFileWatchNotification();
+        return TRUE;
+    }
     if (IsStaleFileWatchMessage(wParam, lParam)) {
         RepostStaleFileWatchChange();
         return TRUE;
     }
+    if (s_logRotationActive) { return TRUE; }
 
     static bool s_running = false;
     if (s_running) {
@@ -14720,22 +15184,22 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
     }
     ReentryGuard const reentryGuard(s_running);
 
-    DocPos const iCurPos = SciCall_GetCurrentPos();
-
     // A failed query is not a deletion: keep the document state.
     WIN32_FILE_ATTRIBUTE_DATA attributes;
-    DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
+    DWORD const queried = GetFileWatchObservation(wParam, lParam, &attributes) ? ERROR_SUCCESS : ERROR_RETRY;
     if (queried != ERROR_SUCCESS) {
         DiagLog(L"File change check: attribute query failed: %lu\n", queried);
         RearmFileWatchNotification();
     }
     else if (IsExistingFile(attributes.dwFileAttributes)) {
+        KillTimer(Globals.hwndMain, ID_ATOMICSAVETIMER);
 
         bool bRevertFile = IsSaveNeeded();
 
         switch (FileWatching.FileWatchingMode) {
         case FILE_WATCHING_MODE::FWM_AUTORELOAD:
-            bRevertFile = true;
+            StartBackgroundReload(wParam, lParam);
+            bRevertFile = false;
             break;
 
         case FILE_WATCHING_MODE::FWM_MSGBOX: {
@@ -14743,10 +15207,10 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
             switch (LOWORD(answer)) {
             case IDCANCEL:
             case IDABORT:
+                if (!ResetFileWatchFromObservation(wParam, lParam, false)) { return TRUE; }
                 FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_INDICATORSILENT;
                 SetSaveNeeded(true);
                 bRevertFile = false;
-                ResetFileObservationData(false); // false (!)
                 UpdateToolbar();
                 break;
 
@@ -14763,15 +15227,15 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
             case IDTRYAGAIN:
             case IDCLOSE:
             default:
+                if (!ResetFileWatchFromObservation(wParam, lParam, true)) { return TRUE; }
                 bRevertFile = true;
-                ResetFileObservationData(true);
                 break;
             }
         } break;
 
         case FILE_WATCHING_MODE::FWM_DONT_CARE:
         case FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK:
-            ResetFileObservationData(true);
+            if (!ResetFileWatchFromObservation(wParam, lParam, true)) { return TRUE; }
             break;
 
         case FILE_WATCHING_MODE::FWM_INDICATORSILENT:
@@ -14786,11 +15250,7 @@ LRESULT MsgFileChangeNotify(HWND hwnd, WPARAM wParam, LPARAM lParam)
         }
 
         if (bRevertFile) {
-            FileRevert(false);
-            if (!FileWatching.MonitoringLog && (s_flagChangeNotify != FILE_WATCHING_MODE::FWM_AUTORELOAD)) {
-                Sci_GotoPosChooseCaret(iCurPos);
-            }
-            UpdateDocumentReadOnlyState();
+            _RevertChangedFile(nullptr);
         }
     }
     else { // file has been deleted
@@ -14822,16 +15282,66 @@ static inline bool PostFileWatchChange(HWND hwnd, ULONG generation)
 }
 // ----------------------------------------------------------------------------
 
-// Fallback poll on the window's thread after the watch thread failed to start or to wait.
-static void CALLBACK WatchTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept {
+static bool RequestFileWatchCheck(FileWatchCheck check)
+{
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    bool const available = s_fileWatch.run && s_fileWatch.check == FileWatchCheck::None;
+    if (available) {
+        s_fileWatch.check = check;
+        if (++s_fileWatch.checkSerial == 0) { ++s_fileWatch.checkSerial; }
+        s_fileWatch.checkVersion = s_fileWatch.baselineVersion;
+        s_fileWatch.checkCompleted = s_fileWatch.checkPosted = false;
+        SetEvent(s_fileWatch.run->baselineChanged);
+    }
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    return available;
+}
 
-    UNREFERENCED_PARAMETER(dwTime);
-    UNREFERENCED_PARAMETER(idEvent);
-    UNREFERENCED_PARAMETER(uMsg);
-    if (s_fileWatch.uiPolling && !IsAppClosing()) {
-        ULONG const generation = s_fileWatch.generation;
-        ProbeFileWatch(Paths.CurrentFile.c_str(), generation);
-        PostFileWatchChange(hwnd, generation);
+static bool PostFileWatchCheck(HWND hwnd, ULONG generation)
+{
+    bool retry = false;
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    if (generation == s_fileWatch.generation && s_fileWatch.check != FileWatchCheck::None &&
+        s_fileWatch.checkCompleted && !s_fileWatch.checkPosted) {
+        retry = !PostMessage(hwnd, WM_FILEWATCHCHECKED, generation, static_cast<LPARAM>(s_fileWatch.checkSerial));
+        s_fileWatch.checkPosted = !retry;
+    }
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    return retry;
+}
+
+static INT_PTR CALLBACK FileWatchWarningDlgProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM) noexcept
+{
+    switch (message) {
+    case WM_INITDIALOG: {
+        WCHAR text[256] = {};
+        GetLngString(IDS_MUI_FILEWATCH_UNAVAILABLE, text, COUNTOF(text));
+        SetDlgItemText(hwnd, IDC_INFOBOXTEXT, text);
+        ShowWindow(GetDlgItem(hwnd, IDC_INFOBOXCHECK), SW_HIDE);
+        CenterDlgInParent(hwnd, false);
+        return TRUE;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wParam) != IDOK && LOWORD(wParam) != IDCANCEL) { break; }
+        [[fallthrough]];
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return TRUE;
+    case WM_DESTROY:
+        s_fileWatchWarning = nullptr;
+        break;
+    }
+    return FALSE;
+}
+
+static void ReportFileWatchUnavailable()
+{
+    s_fileWatch.unavailable = true;
+    if (!IsWindow(s_fileWatchWarning)) {
+        s_fileWatchWarning = CreateThemedDialogParam(Globals.hLngResContainer, MAKEINTRESOURCE(IDD_MUI_INFOBOX),
+            Globals.hwndMain, FileWatchWarningDlgProc, 0);
+        if (s_fileWatchWarning) { ShowWindow(s_fileWatchWarning, SW_SHOWNOACTIVATE); }
+        else { DiagLog(L"File monitoring is unavailable; warning could not be displayed\n"); }
     }
 }
 // ----------------------------------------------------------------------------
@@ -14844,8 +15354,8 @@ static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM)
         s_fileWatch.run = nullptr;
         ReleaseSRWLockExclusive(&s_fileWatch.lock);
         if (run) { ReleaseFileWatchRun(run); }
-        s_fileWatch.uiPolling = SetTimer(Globals.hwndMain, ID_WATCHTIMER,
-            static_cast<UINT>(FileWatching.FileCheckInterval), WatchTimerProc) != 0;
+        ReportFileWatchUnavailable();
+        UpdateToolbar();
     }
     return 0;
 }
@@ -14860,28 +15370,15 @@ static void CALLBACK LogRotateTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, 
     UNREFERENCED_PARAMETER(uMsg);
     UNREFERENCED_PARAMETER(hwnd);
 
-    // A failed query counts as a retry, like a file that has not reappeared.
-    WIN32_FILE_ATTRIBUTE_DATA attributes;
-    LONG64 const start = GetTicks_ms();
-    DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
-    if (queried != ERROR_SUCCESS) {
-        DiagLog(L"Log rotation check: attribute query failed: %lu\n", queried);
-        // A query that blocks (an offline share) uses up the retries of the time it took.
-        FileWatching.LogRotateRetryCount += static_cast<int>((GetTicks_ms() - start) / LOG_ROTATE_INTERVAL);
-    }
-    if (queried == ERROR_SUCCESS && IsExistingFile(attributes.dwFileAttributes)) {
-        // File reappeared (log rotation complete) — resume monitoring
+    if (!s_logRotationActive) { return; }
+    if (++FileWatching.LogRotateRetryCount >= LOG_ROTATE_MAX_RETRIES ||
+        GetTicks_ms() - s_logRotationStarted >= LOG_ROTATE_INTERVAL * LOG_ROTATE_MAX_RETRIES) {
         KillTimer(Globals.hwndMain, ID_LOGROTATETIMER);
-        FileWatching.LogRotateRetryCount = 0;
-        ResetFileObservationData(true);
-        PostMessage(Globals.hwndMain, WM_FILECHANGEDNOTIFY, 0, 0);
-        InstallFileWatching(true);
-    }
-    else if (++FileWatching.LogRotateRetryCount >= LOG_ROTATE_MAX_RETRIES) {
-        // Timeout — file did not reappear, cleanly exit monitoring mode
-        KillTimer(Globals.hwndMain, ID_LOGROTATETIMER);
+        s_logRotationActive = false;
         FileWatching.LogRotateRetryCount = 0;
         PostWMCommand(Globals.hwndMain, IDM_VIEW_CHASING_DOCTAIL);
+    } else {
+        (void)RequestFileWatchCheck(FileWatchCheck::LogRotation);
     }
 }
 // ----------------------------------------------------------------------------
@@ -14895,42 +15392,92 @@ static void CALLBACK AtomicSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent,
 
     KillTimer(Globals.hwndMain, ID_ATOMICSAVETIMER); // one-shot
 
-    // A failed query is not a deletion: keep watching and the document state.
-    WIN32_FILE_ATTRIBUTE_DATA attributes;
-    DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
-    if (queried != ERROR_SUCCESS) {
-        DiagLog(L"Atomic save check: attribute query failed: %lu\n", queried);
+    if (!RequestFileWatchCheck(FileWatchCheck::AtomicSave)) {
         RearmFileWatchNotification();
-        return;
+        AcquireSRWLockShared(&s_fileWatch.lock);
+        bool const active = s_fileWatch.run != nullptr;
+        ReleaseSRWLockShared(&s_fileWatch.lock);
+        if (active && !IsAppClosing()) {
+            SetTimer(Globals.hwndMain, ID_ATOMICSAVETIMER, 500, AtomicSaveTimerProc);
+        }
+    }
+}
+// ----------------------------------------------------------------------------
+
+static LRESULT HandleFileWatchCheck(WPARAM wParam, LPARAM lParam)
+{
+    FileWatchCheck check = FileWatchCheck::None;
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    bool succeeded = false;
+    ULONG version = 0;
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    if (static_cast<ULONG>(wParam) == s_fileWatch.generation &&
+        static_cast<ULONG>(lParam) == s_fileWatch.checkSerial &&
+        s_fileWatch.checkCompleted && s_fileWatch.check != FileWatchCheck::None) {
+        check = s_fileWatch.check;
+        version = s_fileWatch.checkVersion;
+        succeeded = s_fileWatch.checkSucceeded && version == s_fileWatch.baselineVersion &&
+            s_fileWatch.hasObservation &&
+            s_fileWatch.checkObservation.dwFileAttributes == s_fileWatch.observed.dwFileAttributes &&
+            SameFileWatchState(s_fileWatch.checkObservation, s_fileWatch.observed);
+        attributes = s_fileWatch.checkObservation;
+        s_fileWatch.check = FileWatchCheck::None;
+    }
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    if (check == FileWatchCheck::None || IsAppClosing()) { return 0; }
+
+    if (check == FileWatchCheck::LogRotation && !s_logRotationActive) { return 0; }
+    if (!succeeded) {
+        if (check == FileWatchCheck::AtomicSave) {
+            RearmFileWatchNotification();
+            SetTimer(Globals.hwndMain, ID_ATOMICSAVETIMER, 500, AtomicSaveTimerProc);
+        }
+        return 0;
     }
 
     if (IsExistingFile(attributes.dwFileAttributes)) {
-        // File was restored (atomic save) — re-process as modification
-        ResetFileObservationData(true);
-        PostMessage(Globals.hwndMain, WM_FILECHANGEDNOTIFY, 0, 0);
-    }
-    else {
-        InstallFileWatching(false); // truly deleted — terminate
-
-        if (FileWatching.MonitoringLog) {
-            // File deleted while monitoring — start retry timer for log rotation recovery
+        if (check == FileWatchCheck::LogRotation) {
+            KillTimer(Globals.hwndMain, ID_LOGROTATETIMER);
+            s_logRotationActive = false;
             FileWatching.LogRotateRetryCount = 0;
+        }
+        AcquireSRWLockExclusive(&s_fileWatch.lock);
+        bool const current = static_cast<ULONG>(wParam) == s_fileWatch.generation &&
+            version == s_fileWatch.baselineVersion;
+        if (current) {
+            SetFileObservationDataLocked(true, &attributes);
+            version = s_fileWatch.baselineVersion;
+            s_fileWatch.changed = true;
+            s_fileWatch.notified = PostMessage(Globals.hwndMain, WM_FILECHANGEDNOTIFY, wParam,
+                static_cast<LPARAM>(version)) != FALSE;
+            if (!s_fileWatch.notified && s_fileWatch.run) {
+                SetEvent(s_fileWatch.run->baselineChanged);
+            }
+        }
+        ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    } else if (check == FileWatchCheck::AtomicSave) {
+        if (FileWatching.MonitoringLog) {
+            FileWatching.LogRotateRetryCount = 0;
+            s_logRotationStarted = GetTicks_ms();
+            s_logRotationActive = true;
             SetTimer(Globals.hwndMain, ID_LOGROTATETIMER, LOG_ROTATE_INTERVAL, LogRotateTimerProc);
             SetSaveNeeded(true);
         }
-        else if (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX) {
-            if (IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_FILECHANGENOTIFY2))) {
-                FileSave(FSF_SaveAlways);
-            }
-            else {
+        else {
+            InstallFileWatching(false);
+            if (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX) {
+                if (IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING, nullptr, IDS_MUI_FILECHANGENOTIFY2))) {
+                    FileSave(FSF_SaveAlways);
+                }
+                else {
+                    SetSaveNeeded(true);
+                }
+            } else {
                 SetSaveNeeded(true);
             }
         }
-        else {
-            // FWM_INDICATORSILENT: nothing todo here
-            SetSaveNeeded(true);
-        }
     }
+    return 0;
 }
 // ----------------------------------------------------------------------------
 
@@ -14950,20 +15497,43 @@ static unsigned int WINAPI FileChangeObserver(LPVOID parameter) noexcept
     LONG64 nextPoll = GetTicks_ms() + run->interval;
     bool probe = true; // Reconcile after registration, even if registration failed.
     bool retry = false;
+    bool retryCheck = false;
     bool waitFailed = false;
     while (WaitForSingleObject(run->cancel, 0) == WAIT_TIMEOUT) {
         bool const push = IS_VALID_HANDLE(directoryChange);
         bool const periodic = run->periodic || !push;
         bool const pollNow = periodic && GetTicks_ms() >= nextPoll;
+        ULONG requested = 0;
         if (probe || pollNow) {
+            AcquireSRWLockShared(&s_fileWatch.lock);
+            if (run->generation == s_fileWatch.generation &&
+                s_fileWatch.check != FileWatchCheck::None && !s_fileWatch.checkCompleted) {
+                requested = s_fileWatch.checkSerial;
+            }
+            ReleaseSRWLockShared(&s_fileWatch.lock);
             ProbeFileWatch(run->file.c_str(), run->generation);
+            if (requested) {
+                AcquireSRWLockExclusive(&s_fileWatch.lock);
+                if (run->generation == s_fileWatch.generation &&
+                    s_fileWatch.check != FileWatchCheck::None && s_fileWatch.checkSerial == requested &&
+                    !s_fileWatch.checkCompleted) {
+                    s_fileWatch.checkSucceeded = s_fileWatch.hasObservation &&
+                        s_fileWatch.checkVersion == s_fileWatch.baselineVersion;
+                    if (s_fileWatch.checkSucceeded) { s_fileWatch.checkObservation = s_fileWatch.observed; }
+                    s_fileWatch.checkCompleted = true;
+                }
+                ReleaseSRWLockExclusive(&s_fileWatch.lock);
+            }
         }
-        if (retry || pollNow || (probe && run->immediate)) {
+        if (!requested && (retry || pollNow || (probe && run->immediate))) {
             retry = PostFileWatchChange(run->hwnd, run->generation);
+        }
+        if (requested || retryCheck) {
+            retryCheck = PostFileWatchCheck(run->hwnd, run->generation);
         }
         if (pollNow) { nextPoll = GetTicks_ms() + run->interval; }
 
-        DWORD timeout = retry ? retryInterval : INFINITE;
+        DWORD timeout = (retry || retryCheck) ? retryInterval : INFINITE;
         if (periodic) {
             LONG64 const remaining = nextPoll - GetTicks_ms();
             auto const untilPoll = static_cast<DWORD>(remaining > 0 ? remaining : 0);
@@ -15000,6 +15570,7 @@ static unsigned int WINAPI FileChangeObserver(LPVOID parameter) noexcept
         } while (WaitForSingleObject(run->cancel, retryInterval) == WAIT_TIMEOUT);
     }
     if (IS_VALID_HANDLE(directoryChange)) { FindCloseChangeNotification(directoryChange); }
+    --s_fileWatchWorkers;
     ReleaseFileWatchRun(run);
     return waitFailed ? 1 : 0;
 }
@@ -15030,90 +15601,102 @@ static bool StartFileWatch()
         return false;
     }
 
+    if (++s_fileWatchWorkers > MAX_FILE_WATCH_WORKERS) {
+        --s_fileWatchWorkers;
+        ReleaseFileWatchRun(run);
+        return false;
+    }
     run->refs = 2; // The UI and worker each own a reference.
     auto const thread = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 0, FileChangeObserver, run, 0, nullptr));
     if (!thread) {
+        --s_fileWatchWorkers;
         run->refs = 1;
         ReleaseFileWatchRun(run);
         return false;
     }
     CloseHandle(thread);
     s_fileWatch.run = run; // Only the UI reads or writes the active run pointer.
+    if (IsWindow(s_fileWatchWarning)) { DestroyWindow(s_fileWatchWarning); }
     return true;
+}
+
+struct FileLock {
+    std::wstring path;
+    DWORD queried = ERROR_SUCCESS;
+    WIN32_FILE_ATTRIBUTE_DATA attributes = {};
+    HandlePtr file; // open only for an existing, writable file, or if the query failed
+    DWORD error = ERROR_SUCCESS;
+};
+
+static HandlePtr s_currentFileLock;
+
+// Null for a missing or read-only file, and after a failure, which chooses another watching mode.
+static HandlePtr _LockCurrentFile()
+{
+    auto const lock = std::make_shared<FileLock>();
+    lock->path = Paths.CurrentFile;
+    bool const bLockTried = RunFileJob(lock->path.c_str(), [lock](const std::atomic<bool>&) {
+        LPCWSTR const path = lock->path.c_str();
+        lock->queried = Path_QueryAttributesPath(path, &lock->attributes);
+        // A failed query attempts the lock, whose open reports any failure.
+        if (lock->queried == ERROR_SUCCESS && (!IsExistingFile(lock->attributes.dwFileAttributes) || IsReadOnly(lock->attributes.dwFileAttributes))) {
+            return;
+        }
+        lock->file = MakeHandlePtr(Path_CreateFilePath(path, GENERIC_READ | GENERIC_WRITE,
+                                                       FILE_SHARE_READ, // 0 => NO FILE_SHARE_RW
+                                                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+        lock->error = lock->file ? ERROR_SUCCESS : GetLastError();
+    });
+    if (bLockTried && lock->queried == ERROR_SUCCESS) {
+        if (!IsExistingFile(lock->attributes.dwFileAttributes)) {
+            return nullptr;
+        }
+        SetKnownFileReadOnly(IsReadOnly(lock->attributes.dwFileAttributes));
+        if (IsReadOnly(lock->attributes.dwFileAttributes)) {
+            PostWMCommand(Globals.hwndMain, IDM_FILE_READONLY); // try to gain access
+            return nullptr;
+        }
+    }
+    Globals.dwLastError = bLockTried ? lock->error : ERROR_OPERATION_ABORTED;
+    if (Globals.dwLastError == ERROR_SUCCESS) {
+        return std::move(lock->file);
+    }
+
+    WCHAR wchDisplayName[MAX_PATH_EXPLICIT];
+    GetLngString(IDS_MUI_UNTITLED, wchDisplayName, COUNTOF(wchDisplayName));
+    Path_GetDisplayNamePath(wchDisplayName, COUNTOF(wchDisplayName), Paths.CurrentFile.c_str(), nullptr, false);
+    InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_FILELOCK_ERROR, wchDisplayName);
+
+    // need to chose another mode
+    FILE_WATCHING_MODE const fwm = Settings.FileWatchingMode;
+    FileWatching.FileWatchingMode = (fwm != FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK) ? fwm : FILE_WATCHING_MODE::FWM_MSGBOX;
+    return nullptr;
 }
 
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline)
 {
-    static HANDLE _hCurrFileHandle = INVALID_HANDLE_VALUE;  // exclusive lock
-
     StopFileWatch(Globals.hwndMain);
-
-    if (IS_VALID_HANDLE(_hCurrFileHandle)) {
-        CloseHandle(_hCurrFileHandle);
-        _hCurrFileHandle = INVALID_HANDLE_VALUE;
-    }
+    s_currentFileLock.reset();
 
     if (resetFlags) { SetFileObservationData(true, install ? baseline : nullptr); }
-    if (!install || Flags.bSettingsFileSoftLocked) {
+    // A background save's write is not an external change; its end installs the watch.
+    if (!install || Flags.bSettingsFileSoftLocked || IsBackgroundSavePending()) {
         UpdateToolbar();
         return;
     }
 
     bool const bExclusiveLock = FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
     bool const bWatchFile = FileWatching.FileWatchingMode != FILE_WATCHING_MODE::FWM_DONT_CARE && !bExclusiveLock;
-    // A failed query attempts the lock, whose open reports any failure.
-    WIN32_FILE_ATTRIBUTE_DATA attributes;
-    bool const bLockFile = bExclusiveLock && !Paths.CurrentFile.empty() &&
-        (Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes) != ERROR_SUCCESS ||
-         IsExistingFile(attributes.dwFileAttributes));
     if (!Paths.CurrentFile.empty()) {
         if (bWatchFile) {
             if (!StartFileWatch()) {
-                s_fileWatch.uiPolling = SetTimer(Globals.hwndMain, ID_WATCHTIMER,
-                    static_cast<UINT>(FileWatching.FileCheckInterval), WatchTimerProc) != 0;
+                ReportFileWatchUnavailable();
             }
         }
-        else if (bLockFile) {
-
-            assert(!IS_VALID_HANDLE(_hCurrFileHandle) && "CurrFileHandle not properly closed!");
-
-            bool const bPrevReadOnlyAttrib = IsFileReadOnly();
-            if (bPrevReadOnlyAttrib) {
-                PostWMCommand(Globals.hwndMain, IDM_FILE_READONLY); // try to gain access
-            }
-
-            if (!IsFileReadOnly()) {
-                _hCurrFileHandle = Path_CreateFilePath(Paths.CurrentFile.c_str(),
-                    GENERIC_READ | GENERIC_WRITE,
-                    FILE_SHARE_READ, // 0 => NO FILE_SHARE_RW
-                    nullptr,
-                    OPEN_EXISTING,
-                    FILE_ATTRIBUTE_NORMAL,
-                    nullptr);
-
-                Globals.dwLastError = GetLastError();
-
-                if (!IS_VALID_HANDLE(_hCurrFileHandle)) {
-
-                    WCHAR wchDisplayName[MAX_PATH_EXPLICIT];
-
-                    GetLngString(IDS_MUI_UNTITLED, wchDisplayName, COUNTOF(wchDisplayName));
-                    Path_GetDisplayNamePath(wchDisplayName, COUNTOF(wchDisplayName), Paths.CurrentFile.c_str(), nullptr, false);
-
-                    InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_FILELOCK_ERROR, wchDisplayName);
-
-                    // Ensure handle is explicitly invalid
-                    _hCurrFileHandle = INVALID_HANDLE_VALUE;
-
-                    // need to chose another mode
-                    FILE_WATCHING_MODE const fwm = Settings.FileWatchingMode;
-                    FileWatching.FileWatchingMode = (fwm != FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK) ? fwm : FILE_WATCHING_MODE::FWM_MSGBOX;
-                    InstallFileWatching(true);
-                }
-            }
-
-            if (bPrevReadOnlyAttrib && !IsFileReadOnly()) {
-                PostWMCommand(Globals.hwndMain, IDM_FILE_READONLY); // try to reset
+        else if (bExclusiveLock) {
+            s_currentFileLock = _LockCurrentFile();
+            if (FileWatching.FileWatchingMode != FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK) {
+                InstallFileWatching(true);
             }
         }
     }
@@ -15166,14 +15749,215 @@ void AutoSaveStop()
 
 //=============================================================================
 //
-//  AutoSaveDoWork()
+//  Background save: the periodic automatic save writes on a worker while the user edits.
 //
-void AutoSaveDoWork(FileSaveFlags fSaveFlags)
+struct BackgroundSave {
+    std::shared_ptr<FileCommit> commit;
+    ULONGLONG revision = 0;
+};
+static BackgroundSave s_backgroundSave;
+
+static bool IsBackgroundSavePending()
 {
-	if (!IsSaveNeeded()) {
+    return s_backgroundSave.commit && s_backgroundSave.commit->path == Paths.CurrentFile;
+}
+
+static void DropBackgroundSave()
+{
+    s_backgroundSave = {};
+    KillTimer(Globals.hwndMain, ID_BACKGROUNDSAVETIMER);
+}
+
+static void CompleteBackgroundSave(bool report)
+{
+    BackgroundSave const save = s_backgroundSave;
+    bool const current = IsBackgroundSavePending();
+    DropBackgroundSave();
+    if (!current) {
+        return; // Save As replaced the current file
+    }
+    FileCommit const& commit = *save.commit;
+    if (commit.succeeded) {
+        s_bAutoSaveFailureReported = false;
+        SetFileObservationData(true, commit.state ? &*commit.state : nullptr);
+        SetKnownFileReadOnly(commit.state && IsReadOnly(commit.state->dwFileAttributes));
+        if (save.revision == Globals.documentRevision) {
+            SetSaveDone();
+            AutoSaveStop();
+        }
+        _MRU_UpdateSession();
+        InstallFileWatching(true);
         return;
     }
-    FileSave(fSaveFlags | FSF_AutoSave);
+    Globals.dwLastError = commit.error;
+    if (commit.error == ERROR_FILE_READ_ONLY) {
+        SetKnownFileReadOnly(true);
+    }
+    // These modes tell the user about the change themselves, but only once.
+    bool const watched = commit.changed && !IsFileChangeNotified() && (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX ||
+                                            FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_AUTORELOAD);
+    InstallFileWatching(true);
+    _ReportAutoSaveFailure(report && !watched);
+}
+
+static void CALLBACK BackgroundSaveTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    if (s_backgroundSave.commit && s_backgroundSave.commit->done && !IsWaitingForFileJob()) {
+        CompleteBackgroundSave(true);
+    }
+}
+
+// False if the save has not ended: the user gave it up, or it outlasts the timeout, which shows no dialog.
+static bool FinishBackgroundSave(std::optional<DWORD> timeout, bool report)
+{
+    if (!s_backgroundSave.commit) {
+        return true;
+    }
+    if (!s_backgroundSave.commit->done) {
+        (void)(timeout ? WaitForFileJob(*timeout) : WaitForFileJob());
+    }
+    if (!s_backgroundSave.commit->done) {
+        return !IsBackgroundSavePending();
+    }
+    CompleteBackgroundSave(report);
+    return true;
+}
+
+static void StartBackgroundSave(bool report)
+{
+    if (IsWaitingForFileJob() || IsBackgroundSavePending()) {
+        return;
+    }
+    if (Paths.CurrentFile.empty()) {
+        AutoSaveStop(); // an untitled document waits for the user to name it
+        return;
+    }
+    if (!CanStartFileJob(Paths.CurrentFile.c_str())) {
+        return;
+    }
+    EditFileIOStatus status = INIT_FILEIO_STATUS;
+    status.iEncoding = Encoding_GetCurrent();
+    status.iEOLMode = SciCall_GetEOLMode();
+    auto const commit = std::make_shared<FileCommit>();
+    if (!EditPrepareSave(Globals.hwndEdit, Paths.CurrentFile.c_str(), &status, FSF_AutoSave, Flags.bPreserveFileModTime, *commit)) {
+        if (!status.bCancelDataLoss) {
+            _ReportAutoSaveFailure(report);
+        }
+        return;
+    }
+    if (!commit->OwnsData()) {
+        FileSave(FSF_AutoSave); // no memory for a copy: write while the editor waits
+        return;
+    }
+    commit->automatic = true;
+    commit->expected = GetFileWatchBaseline();
+    InstallFileWatching(false);
+    bool const started = StartFileJob(commit->path.c_str(), [commit](const std::atomic<bool>& canceled) {
+        CommitFile(*commit, canceled);
+        commit->done = true;
+    }, true);
+    if (!started) {
+        InstallFileWatching(true);
+        return;
+    }
+    s_backgroundSave = { commit, Globals.documentRevision };
+    SetTimer(Globals.hwndMain, ID_BACKGROUNDSAVETIMER, 100, BackgroundSaveTimerProc);
+}
+
+// Saves for a shutdown or suspend, which leave little time. False if the document is not saved by then;
+// a save that takes longer goes on in the background.
+static bool AutoSaveNow(bool report)
+{
+    if (IsWaitingForFileJob()) {
+        return false;
+    }
+    ULONGLONG const deadline = GetTickCount64() + 2000;
+    auto const remaining = [deadline] {
+        ULONGLONG const now = GetTickCount64();
+        return now < deadline ? static_cast<DWORD>(deadline - now) : 0;
+    };
+    if (!FinishBackgroundSave(remaining(), false)) {
+        return false;
+    }
+    if (IsSaveNeeded()) {
+        (void)WaitForFileJob(remaining()); // a background reload
+        StartBackgroundSave(report);
+        (void)FinishBackgroundSave(remaining(), report);
+    }
+    return !IsSaveNeeded();
+}
+
+//=============================================================================
+//
+//  Background reload: the automatic reload reads on a worker while the user goes on.
+//
+struct BackgroundReload {
+    std::shared_ptr<FileRead> read;
+    ULONGLONG revision = 0;
+    WPARAM generation = 0; // the change notification it answers
+    LPARAM baselineVersion = 0;
+};
+static BackgroundReload s_backgroundReload;
+
+static void CompleteBackgroundReload()
+{
+    BackgroundReload const reload = std::exchange(s_backgroundReload, {});
+    KillTimer(Globals.hwndMain, ID_BACKGROUNDRELOADTIMER);
+    if (IsStaleFileWatchMessage(reload.generation, reload.baselineVersion)) {
+        RepostStaleFileWatchChange(); // saved or replaced meanwhile
+        return;
+    }
+    if (s_logRotationActive) {
+        return;
+    }
+    if (reload.read->error == ERROR_OPERATION_ABORTED) {
+        RearmFileWatchNotification(); // canceled by a wait for another job
+        return;
+    }
+    if (reload.revision != Globals.documentRevision && IsSaveNeeded()) {
+        UpdateToolbar(); // the edit wins; the change stays unseen, so that a save asks
+        return;
+    }
+    _RevertChangedFile(reload.read);
+}
+
+static void CALLBACK BackgroundReloadTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    if (s_backgroundReload.read && s_backgroundReload.read->done && !IsWaitingForFileJob()) {
+        CompleteBackgroundReload();
+    }
+}
+
+static void StartBackgroundReload(WPARAM wParam, LPARAM lParam)
+{
+    auto const read = std::make_shared<FileRead>();
+    read->path = Paths.CurrentFile;
+    // A larger file is only opened: the user is asked before it is read.
+    ULONGLONG const warningSize = static_cast<ULONGLONG>(Settings2.FileLoadWarningMB) << 20;
+    ULONGLONG const sizeLimit = warningSize ? std::min<ULONGLONG>(warningSize, INT32_MAX) : INT32_MAX;
+    if (s_backgroundReload.read || !StartFileJob(read->path.c_str(), [read, sizeLimit](const std::atomic<bool>& canceled) {
+            OpenFileRead(*read, canceled);
+            if (!read->error && read->FileSize() < sizeLimit) {
+                ReadFileData(*read, canceled);
+            }
+            read->done = true;
+        })) {
+        RearmFileWatchNotification();
+        return;
+    }
+    s_backgroundReload = { read, Globals.documentRevision, wParam, lParam };
+    SetTimer(Globals.hwndMain, ID_BACKGROUNDRELOADTIMER, 50, BackgroundReloadTimerProc);
+}
+
+//=============================================================================
+//
+//  AutoSaveDoWork()
+//
+void AutoSaveDoWork()
+{
+    if (IsSaveNeeded()) {
+        StartBackgroundSave(true);
+    }
 }
 
 //=============================================================================
@@ -15187,7 +15971,7 @@ void CALLBACK AutoSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dw
     UNREFERENCED_PARAMETER(idEvent);
     UNREFERENCED_PARAMETER(dwTime);
 
-    AutoSaveDoWork(FSF_None);
+    AutoSaveDoWork();
 }
 
 

@@ -30,8 +30,8 @@ extern const WCHAR* const TBBUTTON_DEFAULT_IDS_OLD = L"";
 // Saving the settings
 WaitCursorGuard::WaitCursorGuard(bool, LPCWSTR) {}
 WaitCursorGuard::~WaitCursorGuard() {}
-int DisableDocChangeNotification() { return 0; }
-void EnableDocChangeNotification(const int) {}
+int DisableDocChangeNotification(bool) { return 0; }
+void EnableDocChangeNotification(const int, bool) {}
 int LoadLngStringW(UINT, LPWSTR lpBuffer, int nBufferMax)
 {
     if (nBufferMax > 0) { lpBuffer[0] = L'\0'; }

@@ -21,6 +21,15 @@
 LANGUAGE LANG_RUSSIAN, SUBLANG_RUSSIAN_RUSSIA
 #pragma code_page(65001)  // UTF-8
 
+STRINGTABLE
+BEGIN
+    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
+    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
+    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+END
+
 #ifdef APSTUDIO_INVOKED
 /////////////////////////////////////////////////////////////////////////////
 //

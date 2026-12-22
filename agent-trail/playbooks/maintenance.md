@@ -4,7 +4,7 @@ When to read: Bug fix, small feature, characterization test, focused check, or d
 
 Read only the procedure needed for the task. These are checklists, not permission to expand scope. Start at the repository root, consult the [topic index](../index.md), and verify relevant claims against code.
 
-Follow the [test-location policy](../../AGENTS.md#working-in-this-repository) for new tests. CI runs none of the native tests.
+Follow the [test-location policy](../../AGENTS.md#working-in-this-repository) for new tests. CI runs the unit suite in Release x64.
 
 ## Bug fix
 

@@ -25,7 +25,6 @@
 #define MASTER_KEY_OFFSET (PREAMBLE_SIZE+AES_MAX_IV_SIZE)
 
 #define DECRYPT_SUCCESS 0x00
-#define DECRYPT_FREAD_FAILED 0x01
 #define DECRYPT_WRONG_PASS 0x02
 #define DECRYPT_NO_ENCRYPTION 0x04
 #define DECRYPT_CANCELED_NO_PASS 0x08
@@ -33,10 +32,23 @@
 
 bool IsEncryptionRequired();
 
-int ReadAndDecryptFile(HWND hwnd, HANDLE hFile, size_t fileSize, void** result, size_t *resultlen);
-bool EncryptAndWriteFile(HWND hwnd, HANDLE hFile, BYTE *data, size_t size, size_t*written);
+#ifdef __cplusplus
+#include "../Helpers.h"
+// Asks for the passphrase of an encrypted file image and replaces the image with its text; any other data, or an
+// image without the right passphrase, stays as it is. Returns DECRYPT_ flags.
+int DecryptBuffer(HWND hwnd, HeapMemPtr<char[]>& data, size_t* size);
+// Encrypts data into a file image: preamble, IVs and padded cipher text.
+bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t* outputSize);
+#endif
 
 bool GetFileKey(HWND hwnd);
 void ResetEncryption();
+
+#ifdef __cplusplus
+#include <memory>
+struct EncryptionKeys; // the passphrases and keys of the document
+std::shared_ptr<const EncryptionKeys> CopyEncryptionKeys();
+void RestoreEncryptionKeys(const EncryptionKeys& keys);
+#endif
 
 #endif

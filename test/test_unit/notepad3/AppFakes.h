@@ -4,6 +4,7 @@
 #include "Fakes.h"
 #include <shellapi.h>
 #include <process.h>
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -31,6 +32,7 @@ struct AppFakes {
     struct Thread { _beginthreadex_proc_type proc; void* parameter; };
     std::vector<Thread> threads;
     bool threadStartFails = false;
+    int modelessWarnings = 0;
     // The events CreateEvent made; the one at failEventAt, counted from 1, fails.
     std::vector<HANDLE> events;
     int failEventAt = 0;
@@ -53,7 +55,19 @@ struct AppFakes {
     std::vector<Save> saves;
     DWORD saveError = ERROR_SUCCESS;
     std::function<void(Save const&)> onSave;
+    // A started file job is held until a wait or RunHeldFileJob runs it; with fileJobStuck a wait gives it up. A job that
+    // is run and waited for in one call runs at once. waitingForFileJob: a wait's dialog dispatches messages.
+    std::function<void(const std::atomic<bool>&)> heldFileJob;
+    bool heldFileJobWrites = false;
+    bool fileJobStuck = false;
+    bool waitingForFileJob = false;
+    // EditSaveFile reports an edit during the write.
+    bool editedDuringSave = false;
+    int encryptionResets = 0;
     bool loadOnlyIni = false;
+    bool iniWritable = false;
+    std::vector<std::wstring> iniChecks;
+    std::function<void()> onIniCheck;
     int settingsSaves = 0;
     // GetMyWindowPlacement's result; onPlacement runs during it.
     WININFO placement = { 1, 2, 300, 400, false, 100, 96 };
@@ -127,9 +141,10 @@ struct AppFakes {
     DWORD canonicalizeError = ERROR_SUCCESS;
     DWORD relativeError = ERROR_SUCCESS;
     DWORD absoluteError = ERROR_SUCCESS;
-    // EditLoadFile's paths and flags; a load fails with loadFails, after onLoad set its status.
+    // EditLoadFile's paths, flags and given data; a load fails with loadFails, after onLoad set its status.
     std::vector<std::wstring> loads;
     std::vector<FileLoadFlags> loadFlags;
+    std::vector<std::string> loadReads; // the data a background reload read
     bool loadFails = false;
     std::function<void(EditFileIOStatus&)> onLoad;
     // The recent-files dialogs; one chooses recentChoice, or is cancelled without one.
@@ -146,6 +161,7 @@ struct AppFakes {
     std::vector<std::wstring> trayTips;
     // InfoBoxLng's answer.
     LONG infoBoxAnswer = IDOK;
+    std::function<void()> onInfoBox;
     // The data of every WM_COPYDATA message, which is not sent.
     std::vector<std::vector<BYTE>> copyData;
     int diagnostics = 0;
@@ -168,6 +184,8 @@ struct AppFakes {
 };
 
 extern AppFakes app;
+
+void RunHeldFileJob();
 
 // A new directory in the temporary folder, removed with its files: a GUID names it, because a crashed run leaves its
 // directory and process IDs are reused.

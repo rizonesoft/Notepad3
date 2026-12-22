@@ -2510,7 +2510,7 @@ void EditClearAllOccurrenceMarkers(HWND hwnd)
 {
     UNREFERENCED_PARAMETER(hwnd);
 
-    LimitNotifyEvents();
+    LimitNotifyEventsKeepText();
 
     SciCall_SetIndicatorCurrent(INDIC_NP3_MARK_OCCURANCE);
     SciCall_IndicatorClearRange(0, Sci_GetDocEndPosition());
@@ -2535,7 +2535,7 @@ static void EditMarkAll(LPCWSTR wchFind, int sFlags, DocPos rangeStart, DocPos r
 
     DocPos       iFindLength = 0;
 
-    LimitNotifyEvents();
+    LimitNotifyEventsKeepText();
 
     if (StrIsEmpty(wchFind)) {
         if (SciCall_IsSelectionEmpty()) {

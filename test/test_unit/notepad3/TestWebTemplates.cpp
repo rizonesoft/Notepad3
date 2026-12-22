@@ -75,6 +75,7 @@ public:
             case SCI_INDICATORVALUEAT: return wParam == INDIC_NP3_HYPERLINK && hyperlink;
             case SCI_GETCHANGEHISTORY: return Settings.ChangeHistoryMode;
             case SCI_GETLEXER: return SCLEX_NULL;
+            case SCI_SETSAVEPOINT: dirty = false; return 0;
             default: return 0;
             }
         });

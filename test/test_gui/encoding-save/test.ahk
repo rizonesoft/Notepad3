@@ -1,5 +1,6 @@
 ; Change Encoding to ANSI and to Windows-1251 converts the text and saves it in that code page; UTF-16 LE and BE
-; with BOM and Windows-1252 files round-trip after an edit, with atomic save off and on, and leave no temporary file.
+; with BOM and Windows-1252 files round-trip after an edit, with atomic save off and on, and leave no temporary file;
+; a hidden file is saved and stays hidden.
 #Include %A_ScriptDir%\..\lib\Np3Gui.ahk
 
 ; settings.ini sets AtomicFileSave=0, settings-atomic.ini AtomicFileSave=1. Both show only the encoding section
@@ -125,5 +126,17 @@ for mode in [["save", "settings.ini", "atomic save off"], ["atomic", "settings-a
     RoundTrip(mode[3] . " - UTF-16 BE BOM", mode[1] . "-utf16be.txt", "", mode[2], "^Unicode \(UTF-16\) BE BOM$", "expected-utf16be.txt")
     ; forced: a short Windows-1252 text is not detected reliably
     RoundTrip(mode[3] . " - Windows-1252", mode[1] . "-1252.txt", "/e cp1252", mode[2], "^Windows-1252|^ANSI \(CP-1252\)", "expected-1252.txt")
+
+    hidden := RunDir . "\" . mode[1] . "-hidden.txt"
+    WriteText(hidden, "line 1`r`n")
+    FileSetAttrib("+H", hidden)
+    StartOn(mode[1] . "-hidden.txt", "", mode[2])
+    Expect(mode[3] . " - hidden: no message box", CloseDialogs(), "")
+    AppendText("line 2`r`n")
+    if SaveNow(mode[3] . " - hidden: saved")
+        Expect(mode[3] . " - hidden: file", FileRead(hidden), "line 1`r`nline 2`r`n")
+    Expect(mode[3] . " - hidden: no message box after save", CloseDialogs(800), "")
+    ExpectTrue(mode[3] . " - hidden: stays hidden", InStr(FileGetAttrib(hidden), "H"), FileGetAttrib(hidden))
+    Np3Close()
 }
 Np3Finish()

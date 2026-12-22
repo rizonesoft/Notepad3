@@ -17,6 +17,7 @@
 #ifndef _NP3_NOTEPAD3_H_
 #define _NP3_NOTEPAD3_H_
 
+#include <memory>
 #include "TypeDefs.h"
 #include "SciCall.h"
 
@@ -61,12 +62,14 @@ using LPnp3params = np3params*;
 //==== Notifications ==========================================================
 #define WM_TRAYMESSAGE             (WM_USER + 1)       // Callback Message from System Tray
 #define WM_FILECHANGEDNOTIFY       (WM_USER + 2)       // Change Notifications
-#define WM_FILEWATCHFAILED         (WM_USER + 3)       // Observer requests polling fallback
+#define WM_FILEWATCHFAILED         (WM_USER + 3)       // Observer stopped after a wait failure
 #define IDC_FILEMRU_UPDATE_VIEW    (WM_USER + 4)
 //#define WM_CHANGENOTIFYCLEAR     (WM_USER + 5)
 // WM_USER + 6 was the asynchronous taskbar request; do not reuse it.
 #define WM_NEWWINDOWCONFIRM        (WM_USER + 7)       // Taskbar Shift+Click: return whether launch succeeded
 #define WM_FATALRECOVERY           (WM_USER + 8)       // FatalTerminateHandler: FATAL_RECOVERY_QUERY or _WRITE
+#define WM_FILEWATCHCHECKED        (WM_USER + 9)       // Result of a watch-thread check
+#define WM_INIACCESSCHECKED        (WM_USER + 10)      // Result of an INI access check
 
 //==== Timer ==================================================================
 #define ID_WATCHTIMER       (0xA000)        // File Watching
@@ -77,6 +80,8 @@ using LPnp3params = np3params*;
 #define ID_DEFERMINIMIZETIMER (0xA006)      // Deferred minimize on /B + /I startup
 #define ID_TINYEXPRCOPYTIMER  (0xA007)      // TinyExpr status-bar single-click copy debounce
 #define ID_FGLOCKRELEASETIMER (0xA008)      // Release LockSetForegroundWindow after background URL launch
+#define ID_BACKGROUNDSAVETIMER (0xA009)     // End of a background autosave
+#define ID_BACKGROUNDRELOADTIMER (0xA00A)   // End of a background reload's read
 
 
 //==== Reuse Window Lock Timeout ==============================================
@@ -143,8 +148,10 @@ bool FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos curPos,
 bool FileReload(const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
 bool FileSave(FileSaveFlags fSaveFlags);
 bool FileRevert(bool bIgnoreCmdLnEnc);
+struct FileRead;
 bool FileIO(bool fLoad, LPCWSTR path, EditFileIOStatus* status,
-            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr);
+            FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint, HANDLE hSaveTarget = nullptr,
+            std::shared_ptr<FileRead> read = nullptr);
 
 void CALLBACK PasteBoardTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 bool          IsPasteBoardActive();
@@ -152,7 +159,7 @@ void          InstallFileWatching(const bool bInstall);
 
 void AutoSaveStart(bool bReset);
 void AutoSaveStop();
-void AutoSaveDoWork(FileSaveFlags fSaveFlags);
+void AutoSaveDoWork();
 void CALLBACK AutoSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 
 
@@ -181,17 +188,19 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam);
 
 // ----------------------------------------------------------------------------
 
-int  DisableDocChangeNotification();
-void EnableDocChangeNotification(const int evm);
+// textMayChange: the document counts as edited, because the suppressed notifications cannot tell.
+int  DisableDocChangeNotification(bool textMayChange = true);
+void EnableDocChangeNotification(const int evm, bool textMayChange = true);
 
 // The guard macros open a block holding an RAII guard, so a guarded function may own C++ objects.
 class NotifyEventsGuard
 {
 public:
-    NotifyEventsGuard() : _evm(DisableDocChangeNotification()) { SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0); }
+    explicit NotifyEventsGuard(bool textMayChange = true)
+        : _textMayChange(textMayChange), _evm(DisableDocChangeNotification(textMayChange)) { SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0); }
     ~NotifyEventsGuard()
     {
-        EnableDocChangeNotification(_evm);
+        EnableDocChangeNotification(_evm, _textMayChange);
         SendMessage(Globals.hwndEdit, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(Globals.hwndEdit, nullptr, TRUE);
     }
@@ -199,10 +208,12 @@ public:
     NotifyEventsGuard& operator=(const NotifyEventsGuard&) = delete;
 
 private:
+    bool const _textMayChange;
     int const _evm;
 };
 
 #define LimitNotifyEvents()     { NotifyEventsGuard const _evm_;
+#define LimitNotifyEventsKeepText() { NotifyEventsGuard const _evm_(false);
 #define RestoreNotifyEvents()   ;}
 
 // ----------------------------------------------------------------------------

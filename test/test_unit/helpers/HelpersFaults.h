@@ -20,6 +20,8 @@ bool TestGetModuleFilePathText(std::wstring& output);
 int WINAPI TestMessageBoxW(HWND owner, LPCWSTR text, LPCWSTR caption, UINT type);
 VOID WINAPI TestRaiseFailFastException(PEXCEPTION_RECORD record, PCONTEXT context, DWORD flags);
 HRESULT TestGetPropertyStore(HWND hwnd, REFIID riid, void** output);
+BOOL WINAPI TestWriteFile(HANDLE file, LPCVOID buffer, DWORD size, LPDWORD written, LPOVERLAPPED overlapped);
+BOOL WINAPI TestFlushFileBuffers(HANDLE file);
 
 #define MultiByteToWideChar TestMultiByteToWideChar
 #define OutputDebugStringW TestOutputDebugStringW
@@ -28,3 +30,5 @@ HRESULT TestGetPropertyStore(HWND hwnd, REFIID riid, void** output);
 #define MessageBoxW TestMessageBoxW
 #define RaiseFailFastException TestRaiseFailFastException
 #define SHGetPropertyStoreForWindow TestGetPropertyStore
+#define WriteFile TestWriteFile
+#define FlushFileBuffers TestFlushFileBuffers

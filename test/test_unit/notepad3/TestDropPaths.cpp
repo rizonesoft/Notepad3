@@ -101,6 +101,22 @@ std::wstring SnapshotPrefix()
 
 }
 
+TEST_CASE("A drop during a wait is ignored", "[notepad3][drop]")
+{
+    DropFixture fixture;
+    std::wstring const file = (fixture.work / L"dropped.txt").wstring();
+    std::filesystem::create_directories(fixture.work);
+    std::ofstream(file).put('x');
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    bool const waiting = GENERATE(false, true);
+    app.waitingForFileJob = waiting;
+    InstallFileWatching(true);
+    ULONG const generation = s_fileWatch.generation;
+    fixture.Drop({ file });
+    CHECK((s_fileWatch.generation == generation) == waiting);
+    app.waitingForFileJob = false;
+}
+
 TEST_CASE("A dropped name is read whole and queried", "[notepad3][drop]")
 {
     DropFixture fixture;

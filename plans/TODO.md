@@ -16,7 +16,6 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - ✅ Options: Periodic save, Save on Suspend, Save on Shutdown
   - ✅ Backup options: Enable backup, On AutoSave, Side-by-side
   - ✅ Configurable interval (minimum 2 seconds)
-  - ⚠ Auto-save writes the document's own file on the window's thread: with the file on an offline share the window blocks once per `AutoSaveInterval` after an edit ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050)); kept as is, the feature is in use
   - [ ] Recovery folder (`%APPDATA%\Notepad3\recovery\`)
   - [ ] Versioned backups (`.bak_1`, `.bak_2`)
   - Issues: [#1665](https://github.com/rizonesoft/Notepad3/issues/1665), [#370](https://github.com/rizonesoft/Notepad3/issues/370), [#512](https://github.com/rizonesoft/Notepad3/issues/512), [#4331](https://github.com/rizonesoft/Notepad3/issues/4331), [#3652](https://github.com/rizonesoft/Notepad3/issues/3652), [#5399](https://github.com/rizonesoft/Notepad3/issues/5399)
@@ -44,15 +43,41 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
 
 - [ ] ⚠ **Validate the IFileOpenDialog file dialogs on Windows Server 2022 and higher** (the replacement itself is done)
   - Issues: [#5066](https://github.com/rizonesoft/Notepad3/issues/5066), [#5080](https://github.com/rizonesoft/Notepad3/issues/5080)
+- [ ] **BUG: A UTF-8 document of about 2 GB or more is saved unencrypted although encryption is on** - `_EncodeSaveData` (`src\Edit.cpp`) drops the encryption above `INT32_MAX` bytes without a message
 - [/] **BUG: LAN file freeze** - Freezes when network host offline ([#5050](https://github.com/rizonesoft/Notepad3/issues/5050))
   - Done: no query of the current file runs on the window's thread per edit, caret move, resize or menu open. `FileWatchingMethod=1` (poll only) polls on the watch thread, without a directory notification; a failed query is read as unknown, not as a deletion; stopping the watch does not wait for a blocked query. The title bar and `MsgInitMenu` show the read-only attribute as last known (`s_fileWatch.readOnly`, set by each successful query) (cases in `TestFileWatcher.cpp`, `TestEditMenu.cpp` and `TestFileCommands.cpp`)
-  - Done: no handler repeats a blocking query while the file does not answer. A change whose query failed on the window's thread is posted again only after a probe's query succeeded (`RearmFileWatchNotification`); a log-rotation check that blocks uses up the retries of the time it took (`LogRotateTimerProc`); a wait that fails with the directory notification goes on polling on the watch thread (`FileChangeObserver`)
+  - Done: watcher notifications and atomic-save/log-rotation decisions use worker observations; failed probes invalidate the observation, and the log-rotation deadline does not wait for a blocked query. Failed watcher starts or waits report unavailable without UI polling; outstanding workers are bounded (`TestFileWatcher.cpp`)
+  - Done: INI eligibility checks run on a bounded worker, and pending or failed checks prevent automatic settings saves. Normal close offers to cancel or close without settings; session end skips an unavailable save (`TestEditMenu.cpp`)
   - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
-  - Open, on the window's thread: load and save, including the periodic auto-save (see "Autosave / Backup"); one query per posted change (`MsgFileChangeNotify`, `AtomicSaveTimerProc`); `WatchTimerProc`, one probe per `FileCheckInterval` after the watch thread could not start or its wait failed without a directory notification; `UpdateSaveSettingsCmds` on each menu open, which queries the INI file (`CanAccessPath`) and blocks when the INI is on the offline share
+  - Done: the periodic auto-save writes on a worker while the user edits; Save, Save As and Save Copy wait for a worker and show a dialog with Cancel if the file is slow. A save asks before it overwrites an external change (`TestFileJob.cpp`, `TestBackgroundSave.cpp`)
+  - Done: open and reload wait for a worker in the same way; the automatic reload reads in the background (`TestLoadFile.cpp`, `TestBackgroundReload.cpp`)
+  - Open: the Read-Only command, the web-template launch, the recent-files and Favorites dialogs, dropped files and the startup path query files or normalize paths on the window's thread
+  - Open: a file handed over by a second instance is dropped if the request arrives during a wait's first half second, before the dialog disables the window; its line jump and search then run on the current document
+  - Open: `EditToggleView`, `Style_SetLexer`, `Style_SetNonPrintCharRepresentations`, `_SetWrapIndentMode` and `SaveAllSettings` change no text but raise `Globals.documentRevision` through `LimitNotifyEvents()`. One of them during a wait (a theme, color or DPI change restyles; the Find/Replace dialog toggles the focused view) counts as an edit: the save leaves the document marked as changed, a save that precedes a close or a load fails, and a load or an automatic reload of a changed document is refused. Only the two mark-occurrences regions use `LimitNotifyEventsKeepText()`
+  - Open: an automatic save without memory for a copy of the text falls back to `FileSave(FSF_AutoSave)`, which does not get the caller's `report`: at shutdown its failure shows the warning that the save question replaces. No unit test reaches the fallback
+  - Deferred until an SMB share is available that can be taken offline: the check on a real offline share (step 6 below)
+  - [ ] **INI reads and writes off the window's thread** - plan: [ini-file-io.md](ini-file-io.md); the finished document part: [async-document-io.md](archive/async-document-io.md)
+    - [ ] Step 1: suppressed messages from memory
+    - [ ] Step 2: worker-safe read and write, bounded lock, own job slot
+    - [ ] Step 3: single-key writes in the background
+    - [ ] Step 4: full saves and theme files
+    - [ ] Step 5: startup
+    - [ ] Step 6: check on a real offline share, with the deferred document check
   - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
 
+- [ ] **Review the GUI tests from the user's point of view** - a passing check shows what Notepad3 does, not that a user would expect it
+  - For each fixture and suite case in `test\test_gui`, read the `.ahk` code as a workflow and its result. A result a user would not expect may be a bug, also when the baseline build does the same: `-Baseline` reports only differences between the builds
+  - A human decides each finding: bug (own item here, the test then checks the corrected behavior) or intended (reason in a comment of the test)
+  - Order: data loss, encryption and overwritten files first, then unexpected or missing questions and message boxes, then display
+  - First candidate: declining the raw data of an encrypted file is followed by an "Error loading" box, although the user canceled (`suite-load/encrypted-load`; `_HandleFailedLoad`, `src\Notepad3.cpp`)
+- [ ] **Resolve the open questions of the agent trail** - [open-questions.md](../agent-trail/open-questions.md): move a verified entry to its topic page, delete a disproven one. In this order:
+  - [ ] `SaveAllSettings` writes the default theme's styles only when settings are saved: a change of behavior made on an assumption; it needs only the maintainer's decision
+  - [ ] Recent-files dialog cases crash at exit under parallel ASan runs: the fixture's wait for the icon thread (see [Bugs](#bugs)) may have closed it; rerun the entry's command, also for "Open folder reveals a recent file in Explorer", then delete the entry
+  - [ ] `SetBitmapControl` may leak the original bitmap: the only possible defect in the product; the GUI probe named in the entry settles it
+  - [ ] `ExhaustedHeap` never exhausts the heap in `notepad3_app_tests` under x86 ASan: no test depends on it there, so it is a trap for the next one
+  - Nothing to do until their trigger: the `EditMarkAll` whole-word entry (before `SCI_ISRANGEWORD` replaces the delimiter loop) and the empty file after a UTF-8 save (on a recurrence)
 - [ ] (Q2) Installer testing on various Windows versions
 - [ ] **(Q1) Move Beta Page to rizonesoft.com** - Host beta downloads on main site
   - Issue: [#1129](https://github.com/rizonesoft/Notepad3/issues/1129)
@@ -71,6 +96,21 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - The default viewer `%SystemRoot%\System32\Viewers\Quikview.exe` (`SystemQuickviewPath`, `minipath\src\Helpers.cpp`) does not exist on Windows 11, so `IDM_FILE_QUICKVIEW` stays disabled unless `Quikview.exe`/`QuikviewParams` (`minipath\src\Config.cpp`) are set
   - Decide: QuickLook as the default when installed (found through the setting only, or by probing its install location), or only documented as a value of the setting; bundling or downloading it is a new dependency
   - Check QuickLook's command-line contract (`QuickLook.exe <path>`, behavior when not running) in its README or source first; also look at the two flags `bHasQuickview` (`minipath.cpp`) and `Settings.bHasQuickview` (`Config.cpp`)
+
+## Found during the async document I/O
+
+**Handoff.** Documents are loaded and saved off the window's thread; the five GUI suites for it (`suite-load`, `suite-file-watch`, `encoding-save`, `open-lnk`, `autosave-background`) and all unit tests pass on `5aed364cb`. Two checks need a person: a real suspend and a real sign-out with a changed file (`autosave-background`, marked manual). Next: the unencrypted save above 2 GB (High Priority), then step 1 of [ini-file-io.md](ini-file-io.md). Before changing this code:
+
+- Deliberate, not to be simplified: the 500 ms delay in `RearmFileWatchNotification`; the separate edit checks in `_FileLoad` and `_ReadDocumentFile` (they cover different waits); `FinishBackgroundSave` without default arguments (a lone `bool` becomes the timeout); `FileCommit::succeeded` (without it, a commit that never ran reads as success)
+- `FileJobThread` destroys the job's work on the worker: its closure must not own anything bound to the window's thread (windows, apartment-bound COM objects)
+
+Found while the load and save paths were read for [#5050](https://github.com/rizonesoft/Notepad3/issues/5050); not part of the freeze.
+
+- [ ] **BUG: Invalid UTF-8 becomes U+FFFD in a UTF-16 save, which reports success** (`EditEncodeSaveUtf16`, `src\Edit.cpp`)
+- [ ] **BUG: An autosave of text that its encoding cannot represent asks again on every interval** - the canceled conversion question (`bCancelDataLoss`) does not stop the timer (`StartBackgroundSave`, `src\Notepad3.cpp`)
+- [ ] **BUG: `EditEnsureConsistentLineEndings` clears `Globals.bDocHasInconsistentEOLs` even if Scintilla fails to convert** (`src\Edit.cpp`)
+- [ ] **The legacy conversion compares a code-page number with the encoding indices `CPI_UTF7`/`CPI_UTF8`** (`isUTF_7_or_8` in `_EncodeSaveData`, `src\Edit.cpp`); normal initialization makes this harmless
+- [ ] **Remove unused code**, found by reading: the `bSaveAsDialog && bAutoSave` branch in `FileSave` (its only automatic caller has a file name), `WriteFileXL` (`src\Helpers.cpp`, called only by its unit test), `SciCallEx` and `Scintilla_DirectStatusFunction` (`src\SciCall.h`)
 
 ## Testing and GitHub Actions
 

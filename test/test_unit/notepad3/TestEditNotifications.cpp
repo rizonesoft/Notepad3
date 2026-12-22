@@ -1,8 +1,15 @@
 #include "AppFakes.h"
+#include "Edit.h"
+#include "Encoding.h"
+#include "FindReplace.h"
 #include "Notepad3.h"
 #include "Notepad3Internal.h"
 #include "Scintilla.h"
 #include <catch_amalgamated.hpp>
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -13,11 +20,12 @@ namespace {
 class NotificationFixture {
 public:
     NotificationFixture()
-        : previousEditWindow(g_hwndEditWindow), previousBuffer(s_SelectionBuffer),
+        : previousEditWindow(g_hwndEditWindow), previousHwndEdit(Globals.hwndEdit), previousBuffer(s_SelectionBuffer),
           editWindow(CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, GetModuleHandleW(nullptr), nullptr))
     {
         REQUIRE(editWindow);
         g_hwndEditWindow = editWindow;
+        Globals.hwndEdit = editWindow;
         s_SelectionBuffer = static_cast<char*>(AllocMem(128, HEAP_ZERO_MEMORY));
         REQUIRE(s_SelectionBuffer);
         Settings2.UndoTransactionTimeout = 0;
@@ -32,6 +40,47 @@ public:
                 return 0;
             case SCI_GETSTATUS: return status;
             case SCI_SETSTATUS: status = static_cast<int>(wParam); return 0;
+            case SCI_GETTEXTLENGTH: return textLength.value_or(static_cast<DocPos>(text.size()));
+            case SCI_GETTEXT: {
+                if (onTextRead) {
+                    auto callback = std::move(onTextRead);
+                    onTextRead = nullptr;
+                    callback();
+                }
+                size_t const count = std::min<size_t>(static_cast<size_t>(wParam), text.size());
+                auto* const output = reinterpret_cast<char*>(lParam);
+                std::memcpy(output, text.data(), count);
+                output[count] = '\0';
+                return static_cast<LRESULT>(count);
+            }
+            case SCI_GETMODEVENTMASK:
+                if (onMaskRead) {
+                    auto callback = std::move(onMaskRead);
+                    onMaskRead = nullptr;
+                    callback();
+                }
+                return eventMask;
+            case SCI_SETMODEVENTMASK: eventMask = static_cast<int>(wParam); return 0;
+            case SCI_GETDOCPOINTER:
+                if (onDocumentRead) {
+                    auto callback = std::move(onDocumentRead);
+                    onDocumentRead = nullptr;
+                    callback();
+                }
+                return document;
+            case SCI_GETEOLMODE:
+                if (onEolRead) {
+                    auto callback = std::move(onEolRead);
+                    onEolRead = nullptr;
+                    callback();
+                }
+                return eolMode;
+            case SCI_CONVERTEOLS:
+                if (onConvert) { onConvert(); }
+                return 0;
+            case SCI_GETLINECOUNT:
+                if (onLineCount) { onLineCount(); }
+                return 0;
             default: return 0;
             }
         });
@@ -41,6 +90,7 @@ public:
         FreeMem(s_SelectionBuffer);
         s_SelectionBuffer = previousBuffer;
         g_hwndEditWindow = previousEditWindow;
+        Globals.hwndEdit = previousHwndEdit;
         DestroyWindow(editWindow);
     }
     NotificationFixture(const NotificationFixture&) = delete;
@@ -75,17 +125,69 @@ public:
     }
 
     std::string selection;
+    std::string text;
+    std::optional<DocPos> textLength;
     bool multiSelection = false;
     char charAt = '\0';
     int status = SC_STATUS_OK;
+    int eventMask = EVM_None;
+    int eolMode = SC_EOL_CRLF;
+    sptr_t document = 1;
+    std::function<void()> onMaskRead;
+    std::function<void()> onDocumentRead;
+    std::function<void()> onEolRead;
+    std::function<void()> onTextRead;
+    std::function<void()> onConvert;
+    std::function<void()> onLineCount;
     std::vector<std::string> insertions;
 
 private:
     HWND const previousEditWindow;
+    HWND const previousHwndEdit;
     char* const previousBuffer;
     HWND const editWindow;
 };
 
+}
+
+TEST_CASE("Text changes and suppressed notification regions advance the document revision", "[notepad3][editnotify]")
+{
+    NotificationFixture fixture;
+    fixture.eventMask = EVM_Default;
+    ULONGLONG const before = Globals.documentRevision;
+    bool advances = true;
+    SECTION("An insertion") { NotificationFixture::Notify(SC_MOD_INSERTTEXT, "x"); }
+    SECTION("A deletion during a multi-step undo")
+    {
+        NotificationFixture::Notify(SC_MOD_DELETETEXT | SC_PERFORMED_UNDO | SC_MULTISTEPUNDOREDO, "x");
+    }
+    SECTION("A notification-suppressed region")
+    {
+        int const mask = DisableDocChangeNotification();
+        ULONGLONG const suppressed = Globals.documentRevision;
+        CHECK(suppressed != before);
+        EnableDocChangeNotification(mask);
+        CHECK(Globals.documentRevision != suppressed);
+    }
+    SECTION("A forced dirty request of an already dirty document")
+    {
+        SetSaveNeeded(true);
+        ULONGLONG const dirty = Globals.documentRevision;
+        SetSaveNeeded(true);
+        CHECK(Globals.documentRevision != dirty);
+    }
+    SECTION("Marking occurrences")
+    {
+        Settings.MarkOccurrences = true;
+        EditMarkAllOccurrences(nullptr, true);
+        advances = false;
+    }
+    SECTION("A notification without a text change")
+    {
+        NotificationFixture::Notify(SC_MOD_BEFOREINSERT);
+        advances = false;
+    }
+    CHECK((Globals.documentRevision != before) == advances);
 }
 
 TEST_CASE("A typed quote or bracket encloses the selection", "[notepad3][editnotify]")

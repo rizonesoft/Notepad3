@@ -4,9 +4,12 @@
 #include "resource.h"
 #include "Scintilla.h"
 #include <catch_amalgamated.hpp>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -25,7 +28,7 @@ public:
             case SCI_GETLENGTH: return 5;
             case SCI_POSITIONAFTER: return static_cast<LRESULT>(wParam) + 1;
             case SCI_MARKERNEXT: return -1; // no bookmarks
-            case SCI_SETSAVEPOINT: ++savePoints; return 0;
+            case SCI_SETSAVEPOINT: dirty = false; ++savePoints; return 0;
             default: return 0;
             }
         });
@@ -320,15 +323,19 @@ TEST_CASE("A Save Copy remembers the copy's directory", "[notepad3][filecommands
     CHECK(remembered == expected);
 }
 
-TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[notepad3][filecommands]")
+TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[notepad3][filecommands][filesave]")
 {
     CommandFixture fixture;
     Paths.CurrentFile = L"C:\\work\\document.txt";
     app.saveAs = L"D:\\copies\\copy.txt";
+    ULONGLONG const revision = Globals.documentRevision;
     CommandFixture::Command(IDM_FILE_SAVECOPY);
     REQUIRE(app.saves.size() == 1);
     CHECK(app.saves[0].path == L"D:\\copies\\copy.txt");
+    CHECK((app.saves[0].flags & FSF_SaveCopy) != 0);
+    CHECK((app.saves[0].flags & (FSF_AsIs | FSF_AutoSave)) == 0);
     CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
+    CHECK(Globals.documentRevision == revision);
 
     // A failed copy is not remembered.
     app.saveAs = L"E:\\failed\\copy.txt";
@@ -340,6 +347,30 @@ TEST_CASE("Save Copy saves to the chosen file and offers its directory next", "[
     CHECK(app.saveDialogs.size() == 4);
     CHECK(app.saveDialogs[2] == L"D:\\copies");
     CHECK(app.saveDialogs[3] == L"C:\\work");
+}
+
+TEST_CASE("Save As adopts the target only after a successful write", "[notepad3][filecommands][filesave]")
+{
+    CommandFixture fixture;
+    fixture.dirty = true;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+    app.saveAs = L"D:\\copies\\renamed.txt";
+    app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
+    std::wstring pathDuringWrite;
+    app.onSave = [&](AppFakes::Save const&) { pathDuringWrite = Paths.CurrentFile; };
+    bool succeeds = true;
+    SECTION("The write succeeds") {}
+    SECTION("The write fails") {
+        app.saveError = ERROR_DISK_FULL;
+        succeeds = false;
+    }
+
+    CHECK(FileSave(FSF_SaveAs) == succeeds);
+    REQUIRE(app.saves.size() == 1);
+    CHECK(app.saves[0].path == L"D:\\copies\\renamed.txt");
+    CHECK((app.saves[0].flags & FSF_EndSession) != 0);
+    CHECK(pathDuringWrite == L"C:\\work\\document.txt");
+    CHECK(Paths.CurrentFile == (succeeds ? L"D:\\copies\\renamed.txt" : L"C:\\work\\document.txt"));
 }
 
 TEST_CASE("The default directory command takes the current file's directory", "[notepad3][filecommands]")
@@ -387,7 +418,6 @@ TEST_CASE("FileIO loads and saves the given path", "[notepad3][filecommands]")
     app.queryError = ERROR_ACCESS_DENIED;
     CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
     CHECK(Flags.bDocViewOnlyFromFileAttr);
-    CHECK(app.diagnostics == 1);
     app.queryError = ERROR_SUCCESS;
     app.attributes = DWORD{ FILE_ATTRIBUTE_NORMAL };
     CHECK(FileIO(true, L"C:\\work\\loaded.txt", &status, FLF_None, FSF_None, true));
@@ -507,6 +537,32 @@ TEST_CASE("FileLoad offers to create a missing file, not one whose query failed"
         CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\document.txt" });
         CHECK(app.errors.empty());
     }
+}
+
+TEST_CASE("Only a replaced document loses its encryption", "[notepad3][filecommands]")
+{
+    CommandFixture fixture;
+    Paths.CurrentFile = L"C:\\work\\document.txt";
+
+    SECTION("Canceled Open dialog") {
+        CHECK_FALSE(FileLoad(L"", FLF_DontSave, 0, 0));
+    }
+    SECTION("The requested file is already open") {
+        CHECK_FALSE(FileLoad(L"C:\\work\\document.txt", FLF_DontSave, 0, 0));
+    }
+    SECTION("The target query fails") {
+        app.queryError = ERROR_ACCESS_DENIED;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
+    }
+    SECTION("Creating a missing file is declined") {
+        app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
+        app.infoBoxAnswer = IDNO;
+        CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_DontSave, 0, 0));
+    }
+    CHECK(app.encryptionResets == 0);
+    CHECK(Paths.CurrentFile == L"C:\\work\\document.txt");
+    CHECK(FileLoad(L"", static_cast<FileLoadFlags>(FLF_New | FLF_DontSave), 0, 0));
+    CHECK(app.encryptionResets == 1);
 }
 
 TEST_CASE("A created file is writable, whatever the file before it was", "[notepad3][filecommands]")
@@ -685,6 +741,7 @@ TEST_CASE("Saving the settings file offers a relaunch, which closes this window 
     }
     SECTION("The document is still changed, and its save fails")
     {
+        app.editedDuringSave = true;
         app.onSave = [](AppFakes::Save const&) {
             if (app.saves.size() == 2) { app.saveError = ERROR_DISK_FULL; }
         };
@@ -765,6 +822,10 @@ TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecomman
     {
         failure.bUnknownExt = true;
     }
+    SECTION("A canceled load")
+    {
+        failure.bLoadCanceled = true;
+    }
     SECTION("Out of memory")
     {
         failure.bOutOfMemory = true;
@@ -773,6 +834,7 @@ TEST_CASE("A failed load is reported once, by its cause", "[notepad3][filecomman
     app.onLoad = [failure](EditFileIOStatus& status) {
         status.bSizeReported = failure.bSizeReported;
         status.bUnknownExt = failure.bUnknownExt;
+        status.bLoadCanceled = failure.bLoadCanceled;
         status.bOutOfMemory = failure.bOutOfMemory;
     };
     CHECK_FALSE(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0));

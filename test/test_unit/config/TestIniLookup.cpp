@@ -112,6 +112,8 @@ TEST_CASE("A redirect whose target cannot be created makes the INI load-only unt
     CHECK(_IsLoadOnlyIniFile(upper.c_str()));
     CHECK_FALSE(_IsLoadOnlyIniFile(target.c_str()));
     CHECK_FALSE(CanAccessPath(admin.c_str(), GENERIC_WRITE));
+    CHECK_FALSE(CanAccessPathWithPolicy(admin.c_str(), GENERIC_WRITE, true));
+    CHECK(CanAccessPathWithPolicy(admin.c_str(), GENERIC_WRITE, false));
 
     // Save Settings Now saves into the target, never into the redirecting INI.
     CmdSaveSettingsNow();
@@ -170,6 +172,19 @@ TEST_CASE("Without an INI Save Settings Now creates the retained one", "[config]
     CHECK(Paths.IniFileDefault.empty());
     CHECK(config.cacheSaves == 1);
     CHECK(config.themeUpdates == 1);
+    CloseIniFileSaveMutex();
+}
+
+TEST_CASE("Save Settings Now checks a writable INI when prior eligibility is unknown", "[config][ini]")
+{
+    TempRoot root;
+    Paths.IniFile = root.File(L"settings.ini", "");
+    Paths.IniFileDefault.clear();
+    Globals.bCanSaveIniFile = false;
+    CmdSaveSettingsNow();
+    CHECK(config.cacheSaves == 1);
+    CHECK(Shown(IDS_MUI_SAVEDSETTINGS));
+    CHECK(Globals.bCanSaveIniFile);
     CloseIniFileSaveMutex();
 }
 

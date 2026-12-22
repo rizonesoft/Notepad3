@@ -54,6 +54,9 @@
     <ClCompile Include="Edit.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="FileJob.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="FindReplace.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -456,6 +459,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Edit.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="FileJob.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="EditInternal.h">
