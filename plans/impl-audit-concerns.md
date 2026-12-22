@@ -1,6 +1,17 @@
 # Async document I/O: implementation audit concerns
 
-Working audit for the LAN-freeze work. Keep this file current throughout this session as implementation and verification proceed. The staged design and user decisions are in `plans\async-document-io.md`; this file records outstanding risks and evidence, not approval to change those decisions.
+Working audit for the LAN-freeze work. Keep it current as implementation and verification proceed. The design and user decisions are in `plans\async-document-io.md`; this file records outstanding risks and evidence, not approval to change those decisions.
+
+## Disposition under the current plan
+
+The sections below were written for the prototype design and describe the code of `f6be30368`. The [plan](async-document-io.md) has since been simplified; this section says what that means for each concern and takes precedence.
+
+- **Removed with the prototypes:** queue tickets and serials, shared write gate, completion notification and recovery timer, inline test redirection, snapshot and policy validation, document identity, worker-side conversion sizing.
+- **Resolved by the design (step 2):** synchronous boolean callers and continuations (items 1, 7), one write at a time (5), direct versus atomic writes after Cancel (12), window lifetime (14), write and flush error attribution for document saves (18), the empty file left by a canceled conversion, key material on a worker.
+- **Handled by a named step:** INI check on close (step 1), load commit and `ResetEncryption` before Open (8 and 17, step 3), session end (15, step 4).
+- **Still open, not planned:** a failed line-ending repair clears `Globals.bDocHasInconsistentEOLs`; invalid UTF-8 becomes U+FFFD in a UTF-16 save; the UTF-7 index comparison; the unexplained empty file in one x86 test run.
+- **Still unverified:** errors, cancel latency and process exit on a dead SMB share.
+- **Found in review:** `RequestIniAccessCheck` sets a known writable state back to pending on every call. A save followed at once by a close (Shift+Esc on a changed document) then asks to close without saving settings and skips the settings save. Reproduced with a temporary unit test; fixed in step 1.
 
 ## Status and scope
 

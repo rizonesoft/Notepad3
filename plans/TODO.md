@@ -50,6 +50,8 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Done: INI eligibility checks run on a bounded worker, and pending or failed checks prevent automatic settings saves. Normal close offers to cancel or close without settings; session end skips an unavailable save (`TestEditMenu.cpp`)
   - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
   - Open, on the window's thread: document load and save, including periodic auto-save and the actual automatic reload; explicit Save Settings Now and INI reads/writes after a successful access check. Connectivity can fail after a check (see "Autosave / Backup")
+  - Plan for the open part: [async-document-io.md](async-document-io.md)
+  - BUG (from the INI eligibility checks): a save followed at once by a close (Shift+Esc on a changed document) asks "Settings are unavailable. Close without saving settings?" although the INI is writable, and skips the settings save; step 1 of the plan
   - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
