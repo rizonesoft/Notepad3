@@ -159,7 +159,7 @@ void          InstallFileWatching(const bool bInstall);
 
 void AutoSaveStart(bool bReset);
 void AutoSaveStop();
-void AutoSaveDoWork(FileSaveFlags fSaveFlags);
+void AutoSaveDoWork();
 void CALLBACK AutoSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept;
 
 

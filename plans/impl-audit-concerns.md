@@ -2,15 +2,10 @@
 
 Risks and evidence for [async-document-io.md](async-document-io.md). The audit of the discarded prototype design is in the Git history of this file.
 
-## Open, handled by a later step
-
-- **Shutdown and suspend** (step 4) write on the window's thread without a time limit; only the wait for a running autosave is bounded.
-- **After a save** (step 4) path normalization (Save As), the recent-documents call, the exclusive lock and the elevated relaunch's queries still run on the window's thread.
-
 ## Open, not planned
 
 - A load that fails after its file was read (declined passphrase, failed conversion) keeps the previous document but has reset its encryption keys: its next save writes plain text.
-- The recent-files and Favorites dialogs, dropped files and the startup path normalize paths on the window's thread before the load.
+- The Read-Only command, the web-template launch, the recent-files and Favorites dialogs, dropped files and the startup path query files or normalize paths on the window's thread.
 - `EditEnsureConsistentLineEndings` clears `Globals.bDocHasInconsistentEOLs` even if Scintilla fails to convert.
 - Invalid UTF-8 becomes U+FFFD in a UTF-16 save, which reports success.
 - The legacy conversion compares a code-page number with the encoding indices `CPI_UTF7`/`CPI_UTF8`; normal initialization makes this harmless.

@@ -52,7 +52,7 @@ public:
     AutoSaveFixture(const AutoSaveFixture&) = delete;
     AutoSaveFixture& operator=(const AutoSaveFixture&) = delete;
 
-    static void Tick() { AutoSaveDoWork(FSF_None); }
+    static void Tick() { AutoSaveDoWork(); }
     static void Poll()
     {
         REQUIRE(app.timers.count(ID_BACKGROUNDSAVETIMER) == 1);
@@ -188,9 +188,112 @@ TEST_CASE("A stuck background save blocks a save, but the document can be discar
         CHECK(FileSave(FSF_Ask));
         CHECK(app.saves.empty());
     }
-    SECTION("Shutdown") { CHECK_FALSE(FileSave(static_cast<FileSaveFlags>(FSF_AutoSave | FSF_ShutDown | FSF_NoFailureReport))); }
     CHECK(fixture.dirty);
     CHECK(AutoSaveFixture::Polling());
+}
+
+TEST_CASE("The automatic save at session end asks only if the document stays unsaved", "[notepad3][backgroundsave]")
+{
+    AutoSaveFixture fixture;
+    Settings.AutoSaveOptions = ASB_Shutdown;
+    size_t saves = 1;
+    size_t questions = 0;
+    bool ends = true;
+    SECTION("Saved") {}
+    SECTION("A periodic save runs already") { AutoSaveFixture::Tick(); }
+    SECTION("Failed") {
+        app.saveError = ERROR_DISK_FULL;
+        app.infoBoxAnswer = IDCANCEL;
+        questions = 1;
+        ends = false;
+    }
+    SECTION("Read-only") {
+        app.saveError = ERROR_FILE_READ_ONLY;
+        questions = 1; // answered with No
+    }
+    SECTION("Untitled") {
+        Paths.CurrentFile.clear();
+        saves = 0;
+        questions = 1;
+    }
+    SECTION("Not finished in time") {
+        app.fileJobStuck = true;
+        saves = 0;
+        questions = 2; // the document, then the running write
+        ends = false;
+    }
+    CHECK((MainWndProc(nullptr, WM_QUERYENDSESSION, 0, 0) != FALSE) == ends);
+    CHECK(app.saves.size() == saves);
+    CHECK(app.messages.size() == questions);
+}
+
+TEST_CASE("The automatic save at suspend waits for a limited time", "[notepad3][backgroundsave]")
+{
+    AutoSaveFixture fixture;
+    Settings.AutoSaveOptions = ASB_Suspend;
+    size_t messages = 0;
+    SECTION("Saved") {}
+    SECTION("Failed") {
+        app.saveError = ERROR_DISK_FULL;
+        messages = 1;
+    }
+    SECTION("A reload runs") {
+        app.heldFileJob = [](const std::atomic<bool>&) {};
+    }
+    SECTION("The write goes on after the resume") {
+        app.fileJobStuck = true;
+        MainWndProc(nullptr, WM_POWERBROADCAST, PBT_APMSUSPEND, 0);
+        CHECK(app.saves.empty());
+        CHECK(fixture.dirty);
+        app.fileJobStuck = false;
+        RunHeldFileJob();
+        AutoSaveFixture::Poll();
+    }
+    MainWndProc(nullptr, WM_POWERBROADCAST, PBT_APMSUSPEND, 0);
+    CHECK(app.saves.size() == 1);
+    CHECK(app.messages.size() == messages);
+    CHECK(fixture.dirty == (messages != 0));
+    CHECK_FALSE(AutoSaveFixture::Polling());
+}
+
+TEST_CASE("The exclusive lock is held, or falls back to another mode", "[notepad3][filewatch]")
+{
+    AutoSaveFixture fixture;
+    WCHAR directory[MAX_PATH] = { L'\0' };
+    WCHAR file[MAX_PATH] = { L'\0' };
+    REQUIRE(GetTempPathW(MAX_PATH, directory));
+    REQUIRE(GetTempFileNameW(directory, L"NP3", 0, file));
+    Paths.CurrentFile = file;
+    FILE_WATCHING_MODE const previousMode = Settings.FileWatchingMode;
+    Settings.FileWatchingMode = FILE_WATCHING_MODE::FWM_DONT_CARE;
+    FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
+    auto const canWrite = [&file] {
+        HANDLE const other = CreateFileW(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (other == INVALID_HANDLE_VALUE) { return false; }
+        CloseHandle(other);
+        return true;
+    };
+    bool locked = false;
+    bool fallsBack = false;
+    SECTION("Locked") { locked = true; }
+    SECTION("The open fails") { app.createError = ERROR_SHARING_VIOLATION; fallsBack = true; }
+    SECTION("Another job is stuck") {
+        app.fileJobStuck = true;
+        app.heldFileJob = [](const std::atomic<bool>&) {};
+        fallsBack = true;
+    }
+    SECTION("The state is unknown") { app.queryError = ERROR_BAD_NETPATH; locked = true; }
+    SECTION("Read-only") { app.attributes = DWORD{ FILE_ATTRIBUTE_READONLY }; }
+    SECTION("Missing") { app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES }; }
+    InstallFileWatching(true);
+    CHECK(canWrite() == !locked);
+    CHECK(app.messages.size() == (fallsBack ? size_t{ 1 } : 0));
+    CHECK((FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_DONT_CARE) == fallsBack);
+    InstallFileWatching(false);
+    CHECK(canWrite());
+    Settings.FileWatchingMode = previousMode;
+    app.createError = app.queryError = ERROR_SUCCESS;
+    DeleteFileW(file);
 }
 
 TEST_CASE("Closing during a stuck write asks first", "[notepad3][backgroundsave]")
@@ -271,6 +374,17 @@ TEST_CASE("Closing keeps the window if the document was edited during the save",
     CHECK_FALSE(FileSave(FSF_Ask));
     fixture.dirty = true;
     CHECK(FileSave(FSF_None));
+}
+
+TEST_CASE("Closing keeps the window if the document was edited while the lock was restored", "[notepad3][filecommands][filesave]")
+{
+    AutoSaveFixture fixture;
+    FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
+    app.infoBoxAnswer = IDYES;
+    app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
+    app.onSave = [&fixture](AppFakes::Save const&) { app.onQuery = [&fixture] { fixture.dirty = true; }; };
+    CHECK_FALSE(FileSave(FSF_Ask));
+    CHECK(app.saves.size() == 1);
 }
 
 TEST_CASE("A load that cannot query its file while a write is stuck is reported", "[notepad3][backgroundsave]")

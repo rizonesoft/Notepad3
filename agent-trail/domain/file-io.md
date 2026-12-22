@@ -9,7 +9,7 @@ Route persistent main-editor read-only changes through `UpdateDocumentReadOnlySt
 ## Saving
 
 - Atomic save uses a temporary file and `ReplaceFileW`, controlled by `Settings2.AtomicFileSave`.
-- Atomic save is skipped for saves at Windows shutdown or suspend (`FSF_ShutDown`). `FSF_EndSession` means the save ends the editing session on the file (it sets the save point); `FileSave()` passes it for every Save and Save As.
+- `FSF_EndSession` means the save ends the editing session on the file (it sets the save point); `FileSave()` passes it for every Save and Save As.
 - If temp-file setup fails, saving falls back to writing the target directly. After a successful temp-file write, replacement tries `ReplaceFileW` for an existing target or a failed attribute query, then `MoveFileExW` with replace/write-through flags; a replacement failure makes the save fail.
 - On the direct-write path, `SetEndOfFile` on the `OPEN_ALWAYS` handle truncates the target: `EditSaveFile()` calls it only once the data to write is ready, or a failed conversion or allocation would empty the file.
 - `Globals.dwLastError` holds the Win32 error. In `FileSave()`, check `ERROR_ACCESS_DENIED` and `ERROR_PATH_NOT_FOUND` before the generic fallback.

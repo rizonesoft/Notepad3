@@ -341,7 +341,7 @@ Needs a linked build. Automated: `pwsh -NoProfile -File test\test_gui\RunGuiTest
 1. [AHK todo: encoding-save] With `AtomicFileSave=1`, save a file while Process Monitor filters on its folder: the save writes a temporary file next to it and replaces the target (`ReplaceFileW`); the file keeps its creation time and permissions.
 2. [AHK: encoding-save] With `AtomicFileSave=0`, save: the file is written directly, no temporary file appears.
 3. [AHK todo] Turn on periodic auto-save and Fix Trailing Blanks, type a line ending in spaces, wait for the auto-save: the file is saved, the spaces stay in the document and the title loses its asterisk; a manual Save then strips them.
-4. [AHK todo] Auto-save on shutdown: edit a file, sign out of Windows; the file is saved (directly, no temporary file).
+4. [AHK todo] Auto-save on shutdown: edit a file, sign out of Windows; the file is saved.
 
 ## Final review, layer 4: dialogs
 
@@ -514,6 +514,15 @@ Needs `AutoSaveOptions=4` in `[Settings]` (the settings dialog has no menu entry
 - [ ] During the UAC prompt, try to overwrite or delete the `NP3*` snapshot in `%TEMP%` (for example from a command prompt): access is denied; opening it read-only in another editor works.
 - [ ] Same relaunch with `AtomicFileSave=1`: no extra `NP3*.tmp` file in `%TEMP%` during or after the relaunch.
 - [ ] Relaunch a modified `.tmp` document (snapshot named like its guard): the elevated window shows it; no files remain.
+
+## Asynchronous document I/O: shutdown, suspend, exclusive lock
+
+- [ ] `AutoSaveOptions=4`, a modified file on a share that stops answering, sign out: after about two seconds the save question appears, and the window keeps responding.
+- [ ] `AutoSaveOptions=2`, a modified local file, put Windows to sleep and resume: the file is saved, no question.
+- [ ] File > Lock File (Read-Shared), then Save, Save As and Reload: another editor cannot write the current file after each of them, and can write the previous one after Save As.
+- [ ] File > Lock File (Read-Shared) on a file another program holds open for writing: the lock error box appears and the watching mode falls back.
+- [ ] Open and save a file: it appears in the taskbar's recent documents, also when Notepad3 closes right after a Save As of an untitled document.
+- [ ] Relaunch as Administrator with a modified file: the elevated window shows the original path and its read-only state.
 
 ## Dialogs.cpp declarations moved to `DialogsInternal.h` (Catch2 batch 9)
 

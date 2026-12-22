@@ -4,9 +4,9 @@ The plan is [async-document-io.md](async-document-io.md); open risks are in [imp
 
 ## State
 
-- Steps 1 to 3 are implemented: the INI check on close, `src\FileJob.h/.cpp`, background periodic autosave and automatic reload, and jobs with a cancelable wait for open, reload, Save, Save As and Save Copy.
+- Steps 1 to 4 are implemented: the INI check on close, `src\FileJob.h/.cpp`, background periodic autosave and automatic reload, and jobs with a cancelable wait for open, reload, Save, Save As, Save Copy and the exclusive lock, and a bounded wait at shutdown and suspend.
 - The prototypes `src\DocumentSave*.h`, their tests and the snapshot functions are removed.
-- Next: step 4, shutdown, suspend and the remaining queries.
+- Next: step 5, the check on a real offline share.
 
 ## Where things are
 

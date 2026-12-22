@@ -28,7 +28,7 @@ public:
             case SCI_GETLENGTH: return 5;
             case SCI_POSITIONAFTER: return static_cast<LRESULT>(wParam) + 1;
             case SCI_MARKERNEXT: return -1; // no bookmarks
-            case SCI_SETSAVEPOINT: ++savePoints; return 0;
+            case SCI_SETSAVEPOINT: dirty = false; ++savePoints; return 0;
             default: return 0;
             }
         });
@@ -741,6 +741,7 @@ TEST_CASE("Saving the settings file offers a relaunch, which closes this window 
     }
     SECTION("The document is still changed, and its save fails")
     {
+        app.editedDuringSave = true;
         app.onSave = [](AppFakes::Save const&) {
             if (app.saves.size() == 2) { app.saveError = ERROR_DISK_FULL; }
         };

@@ -1655,8 +1655,7 @@ bool EditPrepareSave(HWND hwnd, LPCWSTR path, EditFileIOStatus* status, FileSave
     status->bCancelDataLoss = false;
     commit.path = path;
     commit.preserveTimeStamp = bPreserveTimeStamp;
-    // speed is critical at Windows shutdown or suspend
-    commit.atomic = Settings2.AtomicFileSave && !(fSaveFlags & FSF_ShutDown);
+    commit.atomic = Settings2.AtomicFileSave;
 
     DWORD error = ERROR_SUCCESS;
     LimitNotifyEvents();
@@ -1709,7 +1708,7 @@ bool EditSaveFile(
     commit->target = hTarget;
 
     ULONGLONG const revision = Globals.documentRevision;
-    if (hTarget || (fSaveFlags & FSF_ShutDown) || !commit->OwnsData()) {
+    if (hTarget || !commit->OwnsData()) {
         CommitFile(*commit, false);
     } else if (!RunFileJob(path, [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); }, true)) {
         Globals.dwLastError = ERROR_OPERATION_ABORTED;

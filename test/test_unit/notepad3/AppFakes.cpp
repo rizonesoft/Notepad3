@@ -245,6 +245,7 @@ bool AppEditSaveFile(HWND, LPCWSTR path, EditFileIOStatus* status, FileSaveFlags
     status->bEditedDuringSave = app.editedDuringSave;
     status->hasFileSnapshot = QueryAttributes(path, &status->fileSnapshot) == ERROR_SUCCESS &&
         status->fileSnapshot.dwFileAttributes != INVALID_FILE_ATTRIBUTES;
+    if ((flags & FSF_EndSession) && !app.editedDuringSave) { SetSaveDone(); }
     return true;
 }
 

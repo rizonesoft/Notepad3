@@ -26,6 +26,7 @@ BEGIN
     IDS_MUI_ERR_PATHNOTFOUND "Missing path %s"
     IDS_MUI_READONLY_SAVE "Read-only %s"
     IDS_MUI_FILECHANGENOTIFY "File changed"
+    IDS_MUI_FILELOCK_ERROR "Not locked %s"
 END
 
 IDR_MAINWNDTB     BITMAP "../../../res/Toolbar.bmp"

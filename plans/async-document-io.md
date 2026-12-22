@@ -1,12 +1,12 @@
 # Asynchronous document I/O: plan
 
-Status: steps 1 to 3 are implemented; steps 4 and 5 are open. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
+Status: steps 1 to 4 are implemented; step 5 is open. Risks and evidence: [impl-audit-concerns.md](impl-audit-concerns.md).
 
 ## Goal and boundaries
 
 The window stays responsive, or shows a wait dialog that can be canceled, while a document's file does not answer (offline share, [#5050](https://github.com/rizonesoft/Notepad3/issues/5050)). Covered: open, save, Save As, Save Copy, reload, automatic reload, autosave, and closing.
 
-Not covered: Shell dialogs, external tools, INI reads and writes, and the exclusive lock. Encoding and installing a large document still take time on the window's thread; only file access moves off it.
+Not covered: Shell dialogs, external tools, and INI reads and writes. Encoding and installing a large document still take time on the window's thread; only file access moves off it.
 
 ## User decisions
 
@@ -17,7 +17,7 @@ Not covered: Shell dialogs, external tools, INI reads and writes, and the exclus
 - A save that finds the file changed by another program asks before overwriting. If the file's state cannot be read, nothing is written and the error is reported.
   This applies with file watching off too.
 - After Cancel, a save to a local drive other than the stuck one is allowed, so the document can be rescued.
-- Shutdown and suspend are best effort.
+- Shutdown and suspend are best effort: the automatic save waits up to two seconds. At shutdown the save question follows if the document is not saved by then.
 
 ## Design
 
@@ -38,8 +38,10 @@ The window's thread does the rest:
 - **Automatic reload.** The change notification starts a job that reads the file; a window timer polls for its end and installs the text. The result is dropped if the watch was restarted meanwhile, and an edit made meanwhile wins: the change then stays unseen, so a save asks. A file above the size warning is only opened, so that the user is asked first.
 - **External change.** The expected state is the watch baseline. An explicit save does not ask about a change the silent indicator shows; an autosave never overwrites one. A missing file is not a conflict.
 - **Re-entry.** While a wait dialog is open, `FileSave`, `_FileLoad` and the autosave tick return at once, and `WM_QUERYENDSESSION` answers no. Timers, sent messages and the modeless Find/Replace dialog still run then; an edit made there is caught by the revision.
+- **Shutdown and suspend.** `AutoSaveNow` starts the autosave and waits up to two seconds in total. A save that takes longer goes on: after a resume its timer completes it, at shutdown the save question waits for it with the usual dialog. These saves use the temporary file too, because a direct write cut off by the end of the process would leave a truncated file.
+- **After a save or load.** Path normalization (Save As), the recent-documents call and the exclusive lock are jobs. A lock that cannot be opened in time falls back to the configured watching mode, like one that fails.
 
-The write stays on the window's thread for an open target handle (the elevated relaunch's local snapshot), at shutdown and suspend until step 4, and when memory for the copy is not available. The fatal recovery copy (`_WriteRecoveryCopy`) stays outside the job: it writes a new local file while the process ends.
+The write stays on the window's thread for an open target handle (the elevated relaunch's local snapshot) and when memory for the copy is not available. The fatal recovery copy (`_WriteRecoveryCopy`) stays outside the job: it writes a new local file while the process ends.
 
 ## Steps
 
@@ -48,7 +50,7 @@ Each step is one reviewable batch with its tests.
 1. **INI check on close** (done). A save starts an INI check; closing waits up to one second for its result before it asks "Settings are unavailable. Close without saving settings?".
 2. **Autosave and explicit saves** (done). `FileJob`, `CommitFile`, `EditPrepareSave`; background periodic autosave; Save, Save As, Save Copy, close and the stuck-write warning. The prototypes are removed.
 3. **Open and reload** (done). `OpenFileRead`, `ReadFileData`; path, instance and existence queries as jobs; background automatic reload; the previous document keeps its keys until the new file is read.
-4. **Shutdown, suspend and remaining queries.** Bounded waits instead of unbounded writes; path normalization, recent documents and the exclusive lock after a save.
+4. **Shutdown, suspend and remaining queries** (done). `AutoSaveNow` with a bounded wait; path normalization, recent documents and the exclusive lock as jobs; the elevated relaunch's queries of the original file.
 5. **Real network check** on isolated infrastructure, then close the TODO item.
 
 The file watcher stays as it is. Its request/answer handshake for atomic saves and log rotation (`FileWatchCheck`, `WM_FILEWATCHCHECKED`) could be replaced by an observation counter, but it is covered by unit and GUI tests, so that is optional cleanup and not part of this plan.
@@ -56,7 +58,7 @@ The file watcher stays as it is. Its request/answer handshake for atomic saves a
 ## Known weaknesses
 
 - **A stuck job blocks later loads and saves**, except on another local drive.
-- **An edit during an automatic reload** leaves the document behind its file until the file changes again or the user reloads.
+- **An edit during an automatic reload** wins: the document stays behind its file, marked as changed, until the file changes again or the user reloads; a save asks first. Locking the document instead would block typing for as long as the share does not answer.
 - **Cancel is a request.** A write can still finish after the user was told it failed. The document then stays marked as unsaved, and the watcher may report the late write as an external change.
 - **A direct write** (`AtomicFileSave=0`, or no temporary file possible) leaves a truncated file if the connection breaks, the disk is full or the process ends during it. A stuck one holds its job until Windows gives up on the share.
 - **Memory:** a save needs one more copy of the document.

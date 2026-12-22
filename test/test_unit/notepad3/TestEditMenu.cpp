@@ -233,6 +233,24 @@ TEST_CASE("An unavailable INI permits cancelling close", "[notepad3][menu][ini]"
     CHECK(app.settingsSaves == 0);
 }
 
+TEST_CASE("Watching or locking the file checks the INI access again", "[notepad3][menu][ini]")
+{
+    IniAccessFixture fixture;
+    app.attributes = DWORD{ INVALID_FILE_ATTRIBUTES };
+    SECTION("Untitled") {}
+    SECTION("Not watched") { Paths.CurrentFile = L"C:\\work\\document.txt"; }
+    SECTION("Locked")
+    {
+        Paths.CurrentFile = L"C:\\work\\document.txt";
+        FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
+    }
+    InstallFileWatching(true);
+    REQUIRE(app.threads.size() == 1);
+    fixture.RunWorker();
+    fixture.Deliver(fixture.Receive()); // a check in flight would block the next section's
+    Paths.CurrentFile.clear();
+}
+
 TEST_CASE("Closing right after a save waits for the INI check it started", "[notepad3][menu][ini]")
 {
     IniAccessFixture fixture;
@@ -244,13 +262,8 @@ TEST_CASE("Closing right after a save waits for the INI check it started", "[not
     REQUIRE(Globals.bCanSaveIniFile);
     UpdateSaveSettingsCmds(); // as a save does
     REQUIRE(app.threads.size() == 2);
-    auto const worker = app.threads[fixture.observed++];
-    std::thread thread([worker] {
-        Sleep(50);
-        worker.proc(worker.parameter);
-    });
+    fixture.RunWorker(); // its result is posted, not handled yet
     MainWndProc(fixture.main, WM_CLOSE, 0, 0);
-    thread.join();
     CHECK(app.messages.empty());
     CHECK_FALSE(IsWindow(fixture.main));
     MainWndProc(fixture.main, WM_ENDSESSION, TRUE, 0); // the stand-in window does not pass on WM_DESTROY

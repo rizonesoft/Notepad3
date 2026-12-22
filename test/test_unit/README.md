@@ -30,6 +30,8 @@ answers `SCI_GETLEXER` with `SCLEX_NULL` (0 is `SCLEX_CONTAINER`, which asserts)
 `SciCall_PostMsg` and `SciCall_SendMsg` go to `g_hwndEditWindow`, not to the handler: a test
 that checks what the product posts sets it to a message-only window and reads it back with
 `PeekMessage`, as `notepad3\TestEditNotifications.cpp` does.
+A test case with sections that starts an INI check delivers its result (`RunWorker`, then `Deliver(Receive())` in
+`notepad3\TestEditMenu.cpp`): otherwise `s_iniAccessWorker` stays set, and the next sections start no check.
 A fake that replaces a product function copies its parameters' top-level `const` from the
 product header: MSVC mangles it, and the link fails (LNK2019).
 In `notepad3_app_tests` only `Notepad3.cpp`'s calls reach the fakes; the other product files call

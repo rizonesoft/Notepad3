@@ -50,7 +50,7 @@ Legend: `[ ]` open · `[/]` partly done · ✅ done · ❌ won't change · ⚠ n
   - Open: without a watch (`FileWatchingMode=0`, the exclusive lock, the settings file) an external change of the read-only attribute shows only at the next load or save
   - Done: the periodic auto-save writes on a worker while the user edits; Save, Save As and Save Copy wait for a worker and show a dialog with Cancel if the file is slow. A save asks before it overwrites an external change (`TestFileJob.cpp`, `TestBackgroundSave.cpp`)
   - Done: open and reload wait for a worker in the same way; the automatic reload reads in the background (`TestLoadFile.cpp`, `TestBackgroundReload.cpp`)
-  - Open, on the window's thread: saves at shutdown and suspend, INI reads and writes. Plan: [async-document-io.md](async-document-io.md)
+  - Open: the check on a real offline share; INI reads and writes run on the window's thread. Plan: [async-document-io.md](async-document-io.md)
   - Unverified: which Win32 error a query of an offline share or a disconnected mapped drive returns; `ERROR_PATH_NOT_FOUND` is read as a deletion (`Path_QueryAttributesPath`, `src\PathLib.cpp`). The pending manual check in `plans\gui-tests-pending.md` shows it
 
 ## Medium Priority
