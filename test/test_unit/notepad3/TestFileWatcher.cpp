@@ -238,6 +238,31 @@ TEST_CASE("A failed probe invalidates a posted observation until the file answer
     CHECK(IsCurrentChange(fixture.PostedOnce()));
 }
 
+TEST_CASE("A change dropped during a wait is posted again without a further directory change", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    fixture.Observe({
+        [&] {
+            fixture.Write(11);
+            return DirectoryChanged;
+        },
+        [&] {
+            app.waitingForFileJob = true;
+            fixture.Send(fixture.PostedOnce());
+            app.waitingForFileJob = false;
+            CHECK(fixture.waitTimeout == INFINITE);
+            REQUIRE(fixture.waitHandles.size() > 1);
+            CHECK(WaitForSingleObject(fixture.waitHandles[1], 0) == WAIT_TIMEOUT); // paced: the wait may go on
+            fixture.RunTimer(ID_WATCHTIMER);
+            CHECK(app.timers.count(ID_WATCHTIMER) == 0);
+            CHECK(WaitForSingleObject(fixture.waitHandles[1], 0) == WAIT_OBJECT_0);
+            return BaselineChanged;
+        },
+    });
+    CHECK(IsCurrentChange(fixture.PostedOnce()));
+}
+
 TEST_CASE("A change dialog does not apply an invalidated observation", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;

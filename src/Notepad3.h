@@ -188,17 +188,19 @@ LRESULT MsgUahMenuBar(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam);
 
 // ----------------------------------------------------------------------------
 
-int  DisableDocChangeNotification();
-void EnableDocChangeNotification(const int evm);
+// textMayChange: the document counts as edited, because the suppressed notifications cannot tell.
+int  DisableDocChangeNotification(bool textMayChange = true);
+void EnableDocChangeNotification(const int evm, bool textMayChange = true);
 
 // The guard macros open a block holding an RAII guard, so a guarded function may own C++ objects.
 class NotifyEventsGuard
 {
 public:
-    NotifyEventsGuard() : _evm(DisableDocChangeNotification()) { SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0); }
+    explicit NotifyEventsGuard(bool textMayChange = true)
+        : _textMayChange(textMayChange), _evm(DisableDocChangeNotification(textMayChange)) { SendMessage(Globals.hwndEdit, WM_SETREDRAW, FALSE, 0); }
     ~NotifyEventsGuard()
     {
-        EnableDocChangeNotification(_evm);
+        EnableDocChangeNotification(_evm, _textMayChange);
         SendMessage(Globals.hwndEdit, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(Globals.hwndEdit, nullptr, TRUE);
     }
@@ -206,10 +208,12 @@ public:
     NotifyEventsGuard& operator=(const NotifyEventsGuard&) = delete;
 
 private:
+    bool const _textMayChange;
     int const _evm;
 };
 
 #define LimitNotifyEvents()     { NotifyEventsGuard const _evm_;
+#define LimitNotifyEventsKeepText() { NotifyEventsGuard const _evm_(false);
 #define RestoreNotifyEvents()   ;}
 
 // ----------------------------------------------------------------------------

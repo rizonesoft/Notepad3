@@ -4,7 +4,7 @@ Risks and evidence for [async-document-io.md](archive/async-document-io.md) and 
 
 ## Open, not planned
 
-- A load that fails after its file was read (declined passphrase, failed conversion) keeps the previous document but has reset its encryption keys: its next save writes plain text.
+- A file handed over by a second instance is dropped if the request arrives during a wait's first half second, before the dialog disables the window; its line jump and search then run on the current document.
 - The Read-Only command, the web-template launch, the recent-files and Favorites dialogs, dropped files and the startup path query files or normalize paths on the window's thread.
 - `EditEnsureConsistentLineEndings` clears `Globals.bDocHasInconsistentEOLs` even if Scintilla fails to convert.
 - Invalid UTF-8 becomes U+FFFD in a UTF-16 save, which reports success.

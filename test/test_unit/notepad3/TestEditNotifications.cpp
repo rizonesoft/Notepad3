@@ -1,6 +1,7 @@
 #include "AppFakes.h"
 #include "Edit.h"
 #include "Encoding.h"
+#include "FindReplace.h"
 #include "Notepad3.h"
 #include "Notepad3Internal.h"
 #include "Scintilla.h"
@@ -174,6 +175,12 @@ TEST_CASE("Text changes and suppressed notification regions advance the document
         ULONGLONG const dirty = Globals.documentRevision;
         SetSaveNeeded(true);
         CHECK(Globals.documentRevision != dirty);
+    }
+    SECTION("Marking occurrences")
+    {
+        Settings.MarkOccurrences = true;
+        EditMarkAllOccurrences(nullptr, true);
+        advances = false;
     }
     SECTION("A notification without a text change")
     {

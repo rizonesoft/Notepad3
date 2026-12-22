@@ -44,4 +44,11 @@ bool EncryptToBuffer(BYTE* data, size_t size, HeapMemPtr<char[]>& output, size_t
 bool GetFileKey(HWND hwnd);
 void ResetEncryption();
 
+#ifdef __cplusplus
+#include <memory>
+struct EncryptionKeys; // the passphrases and keys of the document
+std::shared_ptr<const EncryptionKeys> CopyEncryptionKeys();
+void RestoreEncryptionKeys(const EncryptionKeys& keys);
+#endif
+
 #endif

@@ -1,3 +1,4 @@
-// Forced include of src\FileJob.cpp: its wait dialog goes to TestFileJob.cpp.
+// Forced include of src\FileJob.cpp: its wait dialog and file replacement go to TestFileJob.cpp.
 #pragma once
 #define FileJobWaitDlg FileJobTestWaitDlg
+#define Path_ReplaceFilePath FileJobTestReplaceFile

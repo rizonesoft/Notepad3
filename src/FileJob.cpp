@@ -116,10 +116,10 @@ bool WaitForFileJob(DWORD timeout)
 bool WaitForFileJob()
 {
     if (WaitForFileJob(FILE_JOB_QUIET_WAIT_MS)) { return true; }
-    s_waiting = true;
+    bool const wasWaiting = std::exchange(s_waiting, true); // the dialog's messages can start another wait
     std::wstring const path = s_running.job->path;
     INT_PTR const answer = FileJobWaitDlg(path.c_str());
-    s_waiting = false;
+    s_waiting = wasWaiting;
     if (answer == IDOK || answer == IDCANCEL) { return answer == IDOK; }
     return WaitForFileJob(INFINITE); // the dialog could not be shown
 }
@@ -236,7 +236,7 @@ static DWORD _WriteCommitData(HANDLE file, const FileCommit& commit)
     return result.flushError ? result.flushError : ERROR_WRITE_FAULT;
 }
 
-static DWORD _ReplaceSaveTarget(LPCWSTR path, LPCWSTR tempFile, const std::atomic<bool>& canceled)
+static DWORD _ReplaceSaveTarget(LPCWSTR path, LPCWSTR tempFile)
 {
     // ReplaceFile keeps ACLs, alternate data streams and the creation time.
     // A failed query tries it too: only a missing target needs the move.
@@ -245,7 +245,6 @@ static DWORD _ReplaceSaveTarget(LPCWSTR path, LPCWSTR tempFile, const std::atomi
         Path_ReplaceFilePath(path, tempFile)) {
         return ERROR_SUCCESS;
     }
-    if (canceled) { return ERROR_OPERATION_ABORTED; }
     return Path_MoveFileExPath(tempFile, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) ? ERROR_SUCCESS : GetLastError();
 }
 
@@ -305,7 +304,7 @@ static DWORD _CommitFile(FileCommit& commit, const std::atomic<bool>& canceled)
 
     if (useTempFile) {
         if (error == ERROR_SUCCESS) {
-            error = canceled ? ERROR_OPERATION_ABORTED : _ReplaceSaveTarget(path, tempFile, canceled);
+            error = KeepFileJobRunning(canceled) ? _ReplaceSaveTarget(path, tempFile) : ERROR_OPERATION_ABORTED;
         }
         if (error != ERROR_SUCCESS) { DeleteFileW(tempFile); }
     }

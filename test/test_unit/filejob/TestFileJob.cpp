@@ -1,5 +1,6 @@
 #include <catch_amalgamated.hpp>
 #include "FileJob.h"
+#include "PathLib.h"
 #include "../helpers/HelpersFakes.h"
 #include <filesystem>
 #include <fstream>
@@ -12,6 +13,12 @@ static std::function<INT_PTR(LPCWSTR)> waitDialog;
 INT_PTR FileJobTestWaitDlg(LPCWSTR path)
 {
     return waitDialog ? waitDialog(path) : -1; // no dialog: the wait lasts until the job ends, however busy the machine is
+}
+
+static std::function<bool(LPCWSTR, LPCWSTR)> replaceFile;
+bool FileJobTestReplaceFile(LPCWSTR replaced, LPCWSTR replacement)
+{
+    return replaceFile ? replaceFile(replaced, replacement) : Path_ReplaceFilePath(replaced, replacement);
 }
 
 namespace {
@@ -184,6 +191,26 @@ TEST_CASE("A job that ignores Cancel is given up and blocks its drive", "[filejo
     while (!CanStartFileJob(networkFile) && GetTickCount64() - start < 5000) { Sleep(10); }
     CHECK_FALSE(IsFileWriteRunning());
     CHECK(CanStartFileJob(L"\\\\server\\share\\file.txt"));
+}
+
+TEST_CASE("A wait inside a wait leaves the outer one guarded", "[filejob]")
+{
+    JobFixture fixture;
+    std::shared_ptr<void> const release(CreateEventW(nullptr, TRUE, FALSE, nullptr), CloseHandle);
+    REQUIRE(release);
+    int dialogs = 0;
+    bool guarded = false;
+    waitDialog = [&](LPCWSTR) -> INT_PTR {
+        if (++dialogs == 2) { return IDCANCEL; }
+        CHECK_FALSE(WaitForFileJob());
+        guarded = IsWaitingForFileJob();
+        SetEvent(release.get());
+        return PollUntilEnd(false);
+    };
+    CHECK(RunFileJob(L"C:\\file.txt", [release](const std::atomic<bool>&) { WaitForSingleObject(release.get(), 10000); }));
+    CHECK(dialogs == 2);
+    CHECK(guarded);
+    CHECK_FALSE(IsWaitingForFileJob());
 }
 
 TEST_CASE("Without a dialog the wait lasts until the job ends", "[filejob]")
@@ -360,6 +387,42 @@ TEST_CASE("Cancel gives up a direct write, which still completes, but ends an at
     REQUIRE_FALSE(IsFileWriteRunning());
     CHECK(commit->succeeded == !atomic);
     CHECK(file.Read() == (atomic ? "original" : "text"));
+    CHECK(file.Files() == 1);
+}
+
+TEST_CASE("Cancel gives up the replacement of the file, which still completes", "[filejob][commit]")
+{
+    bool const replaces = GENERATE(false, true); // else the fallback moves the file
+    TemporaryFile file;
+    file.Write("original");
+    auto const commit = std::make_shared<FileCommit>();
+    Fill(*commit, file, "text");
+    commit->atomic = true;
+    BlockedPipe pipe;
+    std::atomic<bool> replacing = false;
+    std::atomic<bool> interrupted = false;
+    std::shared_ptr<void> const restore(nullptr, [](void*) { replaceFile = nullptr; });
+    JobFixture fixture; // waits for the worker before the hook and the pipe go
+    replaceFile = [&](LPCWSTR replaced, LPCWSTR replacement) {
+        char byte;
+        DWORD count = 0;
+        replacing = true;
+        interrupted = !ReadFile(pipe.read, &byte, 1, &count, nullptr) && GetLastError() == ERROR_OPERATION_ABORTED;
+        return replaces && Path_ReplaceFilePath(replaced, replacement);
+    };
+    waitDialog = [&](LPCWSTR) {
+        while (!replacing) { Sleep(10); }
+        return PollUntilEnd(true);
+    };
+    CHECK_FALSE(RunFileJob(file.path.c_str(), [commit](const std::atomic<bool>& canceled) { CommitFile(*commit, canceled); }, true));
+    CHECK(IsFileWriteRunning());
+    pipe.Release();
+    ULONGLONG const start = GetTickCount64();
+    while (IsFileWriteRunning() && GetTickCount64() - start < 5000) { Sleep(10); }
+    REQUIRE_FALSE(IsFileWriteRunning());
+    CHECK_FALSE(interrupted);
+    CHECK(commit->succeeded);
+    CHECK(file.Read() == "text");
     CHECK(file.Files() == 1);
 }
 

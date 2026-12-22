@@ -31,18 +31,34 @@ extern "C" {
 #define WKEY_LEN 256
 #define KEY_LEN  512
 
-static bool  useFileKey = false;			// file should be encrypted
-static char fileKey[KEY_LEN] = { 0 };		// ascii passphrase for the file key
-static WCHAR unicodeFileKey[WKEY_LEN] = { 0 };	// unicode file passphrase
-static bool  useMasterKey = false;		    // file should have a master key
-static char masterKey[KEY_LEN] = { 0 };		// ascii passphrase for the master key
-static WCHAR unicodeMasterKey[WKEY_LEN] = { 0 };	// unicode master passphrase
-static BYTE  binFileKey[KEY_BYTES];			// the encryption key in for the file
-static bool  hasBinFileKey = false;
-static BYTE  masterFileKey[KEY_BYTES];		// file key encrypted with the master key
-static BYTE  masterFileIV[AES_MAX_IV_SIZE];	// the iv for the master key
-static bool  hasMasterFileKey = false;
-static bool  masterKeyAvailable = false;		// information for the passphrase dialog box
+struct EncryptionKeys {
+    bool  useFileKey = false;			// file should be encrypted
+    char  fileKey[KEY_LEN] = { 0 };		// ascii passphrase for the file key
+    WCHAR unicodeFileKey[WKEY_LEN] = { 0 };	// unicode file passphrase
+    bool  useMasterKey = false;		    // file should have a master key
+    char  masterKey[KEY_LEN] = { 0 };		// ascii passphrase for the master key
+    WCHAR unicodeMasterKey[WKEY_LEN] = { 0 };	// unicode master passphrase
+    BYTE  binFileKey[KEY_BYTES] = { 0 };		// the encryption key in for the file
+    bool  hasBinFileKey = false;
+    BYTE  masterFileKey[KEY_BYTES] = { 0 };	// file key encrypted with the master key
+    BYTE  masterFileIV[AES_MAX_IV_SIZE] = { 0 };	// the iv for the master key
+    bool  hasMasterFileKey = false;
+    bool  masterKeyAvailable = false;		// information for the passphrase dialog box
+};
+
+static EncryptionKeys s_keys;
+static auto& useFileKey = s_keys.useFileKey;
+static auto& fileKey = s_keys.fileKey;
+static auto& unicodeFileKey = s_keys.unicodeFileKey;
+static auto& useMasterKey = s_keys.useMasterKey;
+static auto& masterKey = s_keys.masterKey;
+static auto& unicodeMasterKey = s_keys.unicodeMasterKey;
+static auto& binFileKey = s_keys.binFileKey;
+static auto& hasBinFileKey = s_keys.hasBinFileKey;
+static auto& masterFileKey = s_keys.masterFileKey;
+static auto& masterFileIV = s_keys.masterFileIV;
+static auto& hasMasterFileKey = s_keys.hasMasterFileKey;
+static auto& masterKeyAvailable = s_keys.masterKeyAvailable;
 
 
 bool IsEncryptionRequired()
@@ -65,6 +81,19 @@ void ResetEncryption()
     memset(unicodeMasterKey, 0, sizeof(unicodeMasterKey));
     memset(masterFileKey, 0, sizeof(masterFileKey));
     memset(masterFileIV, 0, sizeof(masterFileIV));
+}
+
+std::shared_ptr<const EncryptionKeys> CopyEncryptionKeys()
+{
+    return { new EncryptionKeys(s_keys), [](EncryptionKeys* keys) {
+        SecureZeroMemory(keys, sizeof(*keys));
+        delete keys;
+    } };
+}
+
+void RestoreEncryptionKeys(const EncryptionKeys& keys)
+{
+    s_keys = keys;
 }
 //=============================================================================
 

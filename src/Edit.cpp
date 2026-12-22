@@ -1135,7 +1135,7 @@ static bool _ConfirmFileLoad(LPCWSTR path, ULONGLONG fileSize, EditFileIOStatus*
 // The document stays as it is; null if the file was not read.
 static std::shared_ptr<FileRead> _ReadDocumentFile(LPCWSTR path, EditFileIOStatus* const status, std::shared_ptr<FileRead> read)
 {
-    bool const wasModified = SciCall_GetModify();
+    ULONGLONG const revision = Globals.documentRevision;
     if (!read) {
         read = std::make_shared<FileRead>();
         read->path = path;
@@ -1154,7 +1154,7 @@ static std::shared_ptr<FileRead> _ReadDocumentFile(LPCWSTR path, EditFileIOStatu
     }
     Globals.dwLastError = read->error;
     status->bOutOfMemory = (read->error == ERROR_NOT_ENOUGH_MEMORY);
-    status->bLoadCanceled = (read->error == ERROR_OPERATION_ABORTED) || (!wasModified && SciCall_GetModify());
+    status->bLoadCanceled = (read->error == ERROR_OPERATION_ABORTED) || (SciCall_GetModify() && revision != Globals.documentRevision);
     return (read->error || status->bLoadCanceled) ? nullptr : read;
 }
 
@@ -1484,8 +1484,9 @@ bool EditLoadFile(
         Encoding_Forced(CPI_NONE);
         return false;
     }
+    auto const previousKeys = CopyEncryptionKeys();
     if (!(fLoadFlags & FLF_Reload)) {
-        ResetEncryption(); // the previous document keeps its keys until its successor is read
+        ResetEncryption();
     }
 
     SciCall_SetStatus(SC_STATUS_OK);  // a failure status after the load stems from this load
@@ -1505,6 +1506,9 @@ bool EditLoadFile(
             bReadSuccess = false;
         }
         SciCall_SetStatus(SC_STATUS_OK); // the caller reports the failed load
+    }
+    if (!bReadSuccess && !status->bTextDiscarded) {
+        RestoreEncryptionKeys(*previousKeys); // the previous document stays
     }
     s_bLoadingFile = false;
 

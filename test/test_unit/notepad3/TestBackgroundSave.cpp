@@ -46,7 +46,7 @@ public:
         (void)FileSave(FSF_None);
         InstallFileWatching(false);
         AutoSaveStop();
-        s_fileWatch.hasBaseline = s_fileWatch.changed = s_fileWatch.readOnly = false;
+        s_fileWatch.hasBaseline = s_fileWatch.changed = s_fileWatch.notified = s_fileWatch.readOnly = false;
         FileWatching = previousWatching;
     }
     AutoSaveFixture(const AutoSaveFixture&) = delete;
@@ -139,6 +139,11 @@ TEST_CASE("A background save does not overwrite an external change", "[notepad3]
         FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_DONT_CARE;
         reported = true;
     }
+    SECTION("The automatic reload gave way to an edit") {
+        FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_AUTORELOAD;
+        s_fileWatch.changed = s_fileWatch.notified = true;
+        reported = true;
+    }
     AutoSaveFixture::Tick();
     RunHeldFileJob();
     AutoSaveFixture::Poll();
@@ -157,6 +162,41 @@ TEST_CASE("A new document ignores the end of the previous one's background save"
     fixture.dirty = true;
     RunHeldFileJob();
     CHECK(fixture.dirty);
+}
+
+TEST_CASE("A reload waits for the background save", "[notepad3][backgroundsave]")
+{
+    AutoSaveFixture fixture;
+    AutoSaveFixture::Tick();
+    CHECK(FileReload(FLF_DontSave, 0, 0));
+    CHECK(app.saves.size() == 1);
+    CHECK(app.loads == std::vector<std::wstring>{ L"C:\\work\\document.txt" });
+}
+
+TEST_CASE("A given-up save of the previous file does not stop the autosave of the next one", "[notepad3][backgroundsave]")
+{
+    AutoSaveFixture fixture;
+    AutoSaveFixture::Tick();
+    auto const stuck = std::exchange(app.heldFileJob, nullptr);
+    Paths.CurrentFile = L"D:\\work\\document.txt"; // Save As
+    AutoSaveFixture::Tick();
+    REQUIRE(app.heldFileJob);
+    RunHeldFileJob();
+    AutoSaveFixture::Poll();
+    CHECK_FALSE(fixture.dirty);
+    REQUIRE(app.saves.size() == 1);
+    CHECK(app.saves[0].path == L"D:\\work\\document.txt");
+    stuck(false);
+}
+
+TEST_CASE("A load stops if the document is edited while its file is looked up", "[notepad3][filecommands]")
+{
+    AutoSaveFixture fixture;
+    bool const edited = GENERATE(false, true);
+    app.onInfoBox = [edited] { app.onQuery = [edited] { Globals.documentRevision += edited; }; }; // No to the save question
+    CHECK(FileLoad(L"C:\\work\\next.txt", FLF_None, 0, 0) == !edited);
+    CHECK(app.messages.size() == 1);
+    CHECK(app.loads.size() == (edited ? 0u : 1u));
 }
 
 TEST_CASE("An explicit save waits for the background save", "[notepad3][backgroundsave]")

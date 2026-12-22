@@ -484,17 +484,21 @@ static bool NotifyDocChanged()
     return ((SciCall_GetModEventMask() & EVM_Default) == EVM_Default);
 }
 
-int DisableDocChangeNotification()
+int DisableDocChangeNotification(bool textMayChange)
 {
-    ++Globals.documentRevision;
+    if (textMayChange) {
+        ++Globals.documentRevision;
+    }
     int const currentMask = SciCall_GetModEventMask();
     SciCall_SetModEventMask(EVM_None);
     return currentMask;
 }
 
-void EnableDocChangeNotification(const int evm)
+void EnableDocChangeNotification(const int evm, bool textMayChange)
 {
-    ++Globals.documentRevision;
+    if (textMayChange) {
+        ++Globals.documentRevision;
+    }
     SciCall_SetModEventMask(evm);
     if (NotifyDocChanged()) {
         EditUpdateVisibleIndicators();
@@ -658,16 +662,36 @@ static inline bool IsFileDeletedFlagSet() {
     return deleted;
 }
 
+// The window was told about the change; it stays unhandled until the flags are reset.
+static inline bool IsFileChangeNotified() {
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    bool const notified = s_fileWatch.changed && s_fileWatch.notified;
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return notified;
+}
+
 // Only the silent indicator keeps the buffer against a changed file; the other modes handle the change.
 static inline bool IsKeptFileChange() {
     return (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_INDICATORSILENT) && IsFileChangedFlagSet();
 }
 
+static void CALLBACK FileWatchProbeTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
+{
+    KillTimer(Globals.hwndMain, ID_WATCHTIMER); // one-shot
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    if (s_fileWatch.run) {
+        SetEvent(s_fileWatch.run->baselineChanged);
+    }
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+}
+
 // Posted again once a probe's query succeeds: while the file does not answer, the window is not sent to query it.
+// A watcher that does not poll is woken for that probe, delayed because the window may drop the message again.
 static inline void RearmFileWatchNotification() {
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     s_fileWatch.rearm = true;
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
+    SetTimer(Globals.hwndMain, ID_WATCHTIMER, 500, FileWatchProbeTimerProc);
 }
 
 // A dropped stale message carried an unhandled change: wake the worker to post it in the current generation.
@@ -4641,6 +4665,10 @@ LRESULT MsgDropFiles(HWND hwnd, WPARAM wParam, LPARAM lParam)
 
     auto hDrop = reinterpret_cast<HDROP>(wParam);
     if (!hDrop) {
+        return 0;
+    }
+    if (IsWaitingForFileJob()) {
+        DragFinish(hDrop);
         return 0;
     }
 
@@ -13240,7 +13268,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             return false;
         }
     }
-    if (bReloadFile && !FinishBackgroundSave(false)) {
+    // An edit during a wait below was not part of the save question.
+    auto const isEdited = [revision = Globals.documentRevision] { return revision != Globals.documentRevision && IsSaveNeeded(); };
+    if (bReloadFile && !FinishBackgroundSave()) {
         return false;
     }
 
@@ -13349,6 +13379,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
         }
         missing = !IsExistingFile(target->attributes.dwFileAttributes);
     }
+    if (isEdited()) {
+        return false;
+    }
 
     // Ask to create a new file...
     if (missing) {
@@ -13366,6 +13399,9 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
         }
         if (bCreateFile) {
             Globals.dwLastError = _CreateDocumentFile(openPath.c_str(), &fioStatus);
+            if (isEdited()) {
+                return false;
+            }
             fSuccess = (Globals.dwLastError == ERROR_SUCCESS);
             if (fSuccess) {
                 ResetEncryption();
@@ -15754,10 +15790,10 @@ static void CompleteBackgroundSave(bool report)
     if (commit.error == ERROR_FILE_READ_ONLY) {
         SetKnownFileReadOnly(true);
     }
-    InstallFileWatching(true);
-    // These modes tell the user about the change themselves.
-    bool const watched = commit.changed && (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX ||
+    // These modes tell the user about the change themselves, but only once.
+    bool const watched = commit.changed && !IsFileChangeNotified() && (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX ||
                                             FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_AUTORELOAD);
+    InstallFileWatching(true);
     _ReportAutoSaveFailure(!report || watched);
 }
 
@@ -15786,7 +15822,7 @@ static bool FinishBackgroundSave(std::optional<DWORD> timeout, bool report)
 
 static void StartBackgroundSave(bool report)
 {
-    if (IsWaitingForFileJob() || s_backgroundSave.commit) {
+    if (IsWaitingForFileJob() || IsBackgroundSavePending()) {
         return;
     }
     if (Paths.CurrentFile.empty()) {

@@ -290,7 +290,7 @@ bool AppWaitForFileJob()
     return !app.heldFileJob;
 }
 
-bool AppWaitForFileJob(DWORD) { return AppWaitForFileJob(); }
+bool AppWaitForFileJob(DWORD timeout) { return timeout ? AppWaitForFileJob() : !app.heldFileJob; }
 
 bool AppRunFileJob(LPCWSTR, FileJobWork work, bool)
 {
