@@ -51,7 +51,7 @@ Each step is one reviewable batch with its tests and useful without the next one
 1. **Suppressed messages from memory.** No thread, smallest change, removes the read before every such box.
 2. **Worker-safe core.** `ReadIniBytes`, `CommitIniBytes`, bounded lock, errors returned to the caller; the existing functions become wrappers with unchanged results. The job slot becomes an object.
 3. **Single-key writes in the background**, with the queue and its order against the full save.
-4. **Full saves and theme files**: `SaveAllSettings`, `CmdSaveSettingsNow`, theme import and export, the save at close.
+4. **Full saves and theme files**: `SaveAllSettings`, `CmdSaveSettingsNow`, theme import and export, the save at close. Also here: a close waits its full second (`WaitForIniAccessCheck`) and then asks about the settings if the INI path, soft lock or watching mode changed while an access check was running. Its stale result starts no other check during the close (`HandleIniAccessChecked`, `UpdateSaveSettingsCmds`). Found by reading the code, not reproduced.
 5. **Startup**: discovery and load as jobs, wait dialog without a language, start with defaults.
 6. **Check on a real offline share**, together with the deferred document check in [gui-tests-pending.md](gui-tests-pending.md) ("LAN file freeze: offline share, in this order"); then close the TODO item.
 
