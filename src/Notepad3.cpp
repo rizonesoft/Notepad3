@@ -451,7 +451,7 @@ static void StopIniAccess();
 static bool SaveAutomaticSettings();
 static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline);
 static void StartBackgroundSave(bool report);
-static bool FinishBackgroundSave(std::optional<DWORD> timeout = std::nullopt, bool report = false);
+static bool FinishBackgroundSave(std::optional<DWORD> timeout, bool report);
 static bool AutoSaveNow(bool report);
 static DWORD _QueryFileState(LPCWSTR path, WIN32_FILE_ATTRIBUTE_DATA* attributes);
 static void _NormalizeDocumentPath(std::wstring& path);
@@ -585,7 +585,7 @@ static void CALLBACK MQ_ExecuteNext(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWOR
 
 //=============================================================================
 //
-// IsFileReadOnly
+// _QueryFileReadOnly
 //
 // Sets *readOnly only when the query succeeds.
 static DWORD _QueryFileReadOnly(LPCWSTR path, bool* readOnly)
@@ -784,21 +784,19 @@ static inline void SetFileObservationDataLocked(bool resetFlags, const WIN32_FIL
     }
 }
 
-// The file differs from the last known state and the user has not seen that yet.
-static inline bool IsUnseenFileChange(const WIN32_FILE_ATTRIBUTE_DATA& current) {
-    if (!IsExistingFile(current.dwFileAttributes) || IsKeptFileChange()) { return false; }
-    AcquireSRWLockShared(&s_fileWatch.lock);
-    bool const differs = s_fileWatch.hasBaseline && !SameFileWatchState(s_fileWatch.baseline, current);
-    ReleaseSRWLockShared(&s_fileWatch.lock);
-    return differs;
-}
-
 static inline std::optional<WIN32_FILE_ATTRIBUTE_DATA> GetFileWatchBaseline() {
     AcquireSRWLockShared(&s_fileWatch.lock);
     std::optional<WIN32_FILE_ATTRIBUTE_DATA> const baseline =
         s_fileWatch.hasBaseline ? std::optional(s_fileWatch.baseline) : std::nullopt;
     ReleaseSRWLockShared(&s_fileWatch.lock);
     return baseline;
+}
+
+// The file differs from the last known state and the user has not seen that yet.
+static inline bool IsUnseenFileChange(const WIN32_FILE_ATTRIBUTE_DATA& current) {
+    if (!IsExistingFile(current.dwFileAttributes) || IsKeptFileChange()) { return false; }
+    std::optional<WIN32_FILE_ATTRIBUTE_DATA> const baseline = GetFileWatchBaseline();
+    return baseline && !SameFileWatchState(*baseline, current);
 }
 
 static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
@@ -2670,8 +2668,9 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
 // Asks before the process ends while a given-up write runs.
 static bool _ConfirmEndDuringWrite()
 {
-    return !IsFileWriteRunning() || (WaitForFileJob() && !IsFileWriteRunning()) ||
-        IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE));
+    if (!IsFileWriteRunning()) { return true; }
+    if (WaitForFileJob() && !IsFileWriteRunning()) { return true; }
+    return IsYesOkay(InfoBoxLng(MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, nullptr, IDS_MUI_FILE_BUSY_CLOSE));
 }
 
 //=============================================================================
@@ -2715,13 +2714,13 @@ LRESULT CALLBACK MainWndProc(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lParam)
         }
         break;
 
-    case WM_QUERYENDSESSION:
+    case WM_QUERYENDSESSION: {
         // The automatic save asks nothing; a document it leaves unsaved (untitled, read-only, failed or slow write) is asked about.
-        if ((((Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && AutoSaveNow(false)) || FileSave(FSF_Ask)) &&
-            _ConfirmEndDuringWrite()) {
+        bool const autoSaved = (Settings.AutoSaveOptions & ASB_Shutdown) && IsSaveNeeded() && AutoSaveNow(false);
+        if ((autoSaved || FileSave(FSF_Ask)) && _ConfirmEndDuringWrite()) {
             return TRUE;
         }
-        break;
+    } break;
 
 	case WM_POWERBROADCAST:
         if (wParam == PBT_APMSUSPEND) {
@@ -13174,6 +13173,7 @@ struct LoadTarget {
     std::wstring iniFile = Paths.IniFile;
     bool searchPath = Flags.bSearchPathIfRelative;
     bool resolveUNC = Settings.ResolveToUNCPaths;
+    bool reload = false; // a reload needs the path only
     bool isCurrentFile = false;
     bool isSettingsFile = false;
     DWORD error = ERROR_SUCCESS;
@@ -13201,17 +13201,20 @@ static void _AddToRecentDocs()
 }
 
 // Null if the user canceled or the job could not run.
-static std::shared_ptr<LoadTarget> _ResolveLoadTarget(LPCWSTR path)
+static std::shared_ptr<LoadTarget> _ResolveLoadTarget(LPCWSTR path, bool reload)
 {
     auto const target = std::make_shared<LoadTarget>();
     target->path = path;
+    target->reload = reload;
     bool const resolved = RunFileJob(path, [target](const std::atomic<bool>& canceled) {
         // best-effort
         Path_NormalizeText(target->path, target->base.c_str(), true, target->searchPath, target->resolveUNC);
         LPCWSTR const file = target->path.c_str();
-        target->isCurrentFile = Path_StrgComparePathText(file, target->currentFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
         target->isSettingsFile = Path_StrgComparePathText(file, target->iniFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
-        target->error = Path_QueryAttributesPath(file, &target->attributes);
+        if (!target->reload) {
+            target->isCurrentFile = Path_StrgComparePathText(file, target->currentFile.c_str(), target->base.c_str(), true, target->resolveUNC) == 0;
+            target->error = Path_QueryAttributesPath(file, &target->attributes);
+        }
         target->canceled = canceled;
     });
     if (!resolved) {
@@ -13270,7 +13273,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     }
     // An edit during a wait below was not part of the save question.
     auto const isEdited = [revision = Globals.documentRevision] { return revision != Globals.documentRevision && IsSaveNeeded(); };
-    if (bReloadFile && !FinishBackgroundSave()) {
+    if (bReloadFile && !FinishBackgroundSave(std::nullopt, false)) {
         return false;
     }
 
@@ -13341,7 +13344,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
     }
     std::shared_ptr<LoadTarget> target;
     if (!read) {
-        target = _ResolveLoadTarget(openPath.c_str());
+        target = _ResolveLoadTarget(openPath.c_str(), bReloadFile);
         if (!target || (!bReloadFile && target->isCurrentFile)) {
             return false;
         }
@@ -13689,7 +13692,7 @@ static std::wstring _RelaunchLoadedEventName(LPCWSTR snapshot)
 
 bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
 {
-    if (IsWaitingForFileJob() || !FinishBackgroundSave()) {
+    if (IsWaitingForFileJob() || !FinishBackgroundSave(std::nullopt, false)) {
         Globals.dwLastError = ERROR_BUSY;
         return false;
     }
@@ -13899,10 +13902,10 @@ static void _FinishSave(const FileSaveFlags fSaveFlags, const EditFileIOStatus& 
 // instead; a failure at suspend is reported.
 static bool s_bAutoSaveFailureReported = false;
 
-static void _ReportAutoSaveFailure(bool bNoReport)
+static void _ReportAutoSaveFailure(bool report)
 {
     AutoSaveStop();
-    if (!bNoReport && !s_bAutoSaveFailureReported) {
+    if (report && !s_bAutoSaveFailureReported) {
         s_bAutoSaveFailureReported = true;
         InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_ERR_SAVEFILE, Paths.CurrentFile.c_str());
     }
@@ -13930,7 +13933,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     if (IsWaitingForFileJob()) {
         return false;
     }
-    (void)FinishBackgroundSave(); // after a cancel the user can still discard the document or save it to another drive
+    (void)FinishBackgroundSave(std::nullopt, false); // after a cancel the user can still discard the document or save it to another drive
 
     bool fSuccess = false;
     bool bWatchStopped = false;
@@ -14021,7 +14024,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
         }
         if (bAutoSave && (bReadOnly || bChanged)) {
             Globals.dwLastError = bReadOnly ? ERROR_FILE_READ_ONLY : ERROR_FILE_INVALID;
-            _ReportAutoSaveFailure(false);
+            _ReportAutoSaveFailure(true);
             return false;
         }
         if (bReadOnly) {
@@ -14120,7 +14123,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     } else if (!fioStatus.bCancelDataLoss) {
 
         if (bAutoSave) {
-            _ReportAutoSaveFailure(false);
+            _ReportAutoSaveFailure(true);
         } else if (bSaveAsDialog) {
             // Elevation and directory recreation below act on the current file, not the chosen one.
             InfoBoxLng(MB_ICONERROR, nullptr, IDS_MUI_ERR_SAVEFILE, filePath.c_str());
@@ -15794,7 +15797,7 @@ static void CompleteBackgroundSave(bool report)
     bool const watched = commit.changed && !IsFileChangeNotified() && (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX ||
                                             FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_AUTORELOAD);
     InstallFileWatching(true);
-    _ReportAutoSaveFailure(!report || watched);
+    _ReportAutoSaveFailure(report && !watched);
 }
 
 static void CALLBACK BackgroundSaveTimerProc(HWND, UINT, UINT_PTR, DWORD) noexcept
@@ -15838,7 +15841,7 @@ static void StartBackgroundSave(bool report)
     auto const commit = std::make_shared<FileCommit>();
     if (!EditPrepareSave(Globals.hwndEdit, Paths.CurrentFile.c_str(), &status, FSF_AutoSave, Flags.bPreserveFileModTime, *commit)) {
         if (!status.bCancelDataLoss) {
-            _ReportAutoSaveFailure(!report);
+            _ReportAutoSaveFailure(report);
         }
         return;
     }
@@ -15873,7 +15876,7 @@ static bool AutoSaveNow(bool report)
         ULONGLONG const now = GetTickCount64();
         return now < deadline ? static_cast<DWORD>(deadline - now) : 0;
     };
-    if (!FinishBackgroundSave(remaining())) {
+    if (!FinishBackgroundSave(remaining(), false)) {
         return false;
     }
     if (IsSaveNeeded()) {

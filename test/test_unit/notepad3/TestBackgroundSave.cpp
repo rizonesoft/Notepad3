@@ -4,6 +4,7 @@
 #include "resource.h"
 #include "Scintilla.h"
 #include <catch_amalgamated.hpp>
+#include <fstream>
 #include <string>
 
 namespace {
@@ -299,16 +300,15 @@ TEST_CASE("The automatic save at suspend waits for a limited time", "[notepad3][
 TEST_CASE("The exclusive lock is held, or falls back to another mode", "[notepad3][filewatch]")
 {
     AutoSaveFixture fixture;
-    WCHAR directory[MAX_PATH] = { L'\0' };
-    WCHAR file[MAX_PATH] = { L'\0' };
-    REQUIRE(GetTempPathW(MAX_PATH, directory));
-    REQUIRE(GetTempFileNameW(directory, L"NP3", 0, file));
+    TemporaryDirectory const directory(L"np3-lock-");
+    std::wstring const file = (directory.path / L"document.txt").wstring();
+    std::ofstream{ file };
     Paths.CurrentFile = file;
     FILE_WATCHING_MODE const previousMode = Settings.FileWatchingMode;
     Settings.FileWatchingMode = FILE_WATCHING_MODE::FWM_DONT_CARE;
     FileWatching.FileWatchingMode = FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK;
     auto const canWrite = [&file] {
-        HANDLE const other = CreateFileW(file, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+        HANDLE const other = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
         if (other == INVALID_HANDLE_VALUE) { return false; }
         CloseHandle(other);
         return true;
@@ -333,7 +333,6 @@ TEST_CASE("The exclusive lock is held, or falls back to another mode", "[notepad
     CHECK(canWrite());
     Settings.FileWatchingMode = previousMode;
     app.createError = app.queryError = ERROR_SUCCESS;
-    DeleteFileW(file);
 }
 
 TEST_CASE("Closing during a stuck write asks first", "[notepad3][backgroundsave]")

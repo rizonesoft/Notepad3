@@ -122,6 +122,17 @@ TEST_CASE("A file job runs on another thread", "[filejob]")
     CHECK(CanStartFileJob(networkFile));
 }
 
+TEST_CASE("A job releases its work's data when the work ends", "[filejob]")
+{
+    JobFixture fixture;
+    auto data = std::make_shared<int>(0);
+    std::weak_ptr<int> const held = data;
+    REQUIRE(StartFileJob(L"C:\\file.txt", [data = std::move(data)](const std::atomic<bool>&) {}));
+    ULONGLONG const start = GetTickCount64();
+    while (!held.expired() && GetTickCount64() - start < 5000) { Sleep(10); } // no call that asks about the job
+    CHECK(held.expired());
+}
+
 TEST_CASE("A slow file job shows the dialog and only one job runs", "[filejob]")
 {
     JobFixture fixture;

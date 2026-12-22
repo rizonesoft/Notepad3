@@ -5,6 +5,8 @@ Risks and evidence for [async-document-io.md](archive/async-document-io.md) and 
 ## Open, not planned
 
 - A file handed over by a second instance is dropped if the request arrives during a wait's first half second, before the dialog disables the window; its line jump and search then run on the current document.
+- `EditToggleView`, `Style_SetLexer`, `Style_SetNonPrintCharRepresentations`, `_SetWrapIndentMode` and `SaveAllSettings` change no text but raise `Globals.documentRevision` through `LimitNotifyEvents()`. One of them during a wait (a theme, color or DPI change restyles; the Find/Replace dialog toggles the focused view) counts as an edit: the save leaves the document marked as changed, a save that precedes a close or a load fails, and a load or an automatic reload of a changed document is refused. Only the two mark-occurrences regions use `LimitNotifyEventsKeepText()`.
+- An automatic save without memory for a copy of the text falls back to `FileSave(FSF_AutoSave)`, which does not get the caller's `report`: at shutdown its failure shows the warning that the save question replaces. No unit test reaches the fallback.
 - The Read-Only command, the web-template launch, the recent-files and Favorites dialogs, dropped files and the startup path query files or normalize paths on the window's thread.
 - `EditEnsureConsistentLineEndings` clears `Globals.bDocHasInconsistentEOLs` even if Scintilla fails to convert.
 - Invalid UTF-8 becomes U+FFFD in a UTF-16 save, which reports success.

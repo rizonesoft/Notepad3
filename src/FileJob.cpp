@@ -60,6 +60,7 @@ unsigned int WINAPI FileJobThread(LPVOID parameter) noexcept
     bool const com = SUCCEEDED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)); // path normalization resolves shell links
     t_job = job->get();
     t_job->work(t_job->canceled);
+    t_job->work = nullptr; // its data is not kept until the window's thread next asks about the job
     if (com) { CoUninitialize(); }
     return 0;
 }
@@ -256,7 +257,7 @@ static DWORD _CommitFile(FileCommit& commit, const std::atomic<bool>& canceled)
         DWORD const queried = Path_QueryAttributesPath(path, &current);
         if (queried != ERROR_SUCCESS) { return queried; }
         if (current.dwFileAttributes != INVALID_FILE_ATTRIBUTES) {
-            if (current.dwFileAttributes & FILE_ATTRIBUTE_READONLY) { return ERROR_FILE_READ_ONLY; }
+            if (IsReadOnly(current.dwFileAttributes)) { return ERROR_FILE_READ_ONLY; }
             if (commit.expected && !SameFileWatchState(*commit.expected, current)) {
                 commit.changed = true;
                 return ERROR_FILE_INVALID;
