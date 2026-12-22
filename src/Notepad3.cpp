@@ -572,11 +572,29 @@ static DWORD _QueryFileReadOnly(LPCWSTR path, bool* readOnly)
     return ERROR_SUCCESS;
 }
 
-// False also when the query fails.
+// The title bar and menus read the last known state: a query on the window's thread blocks while an offline share does not answer.
+static void SetKnownFileReadOnly(bool readOnly)
+{
+    AcquireSRWLockExclusive(&s_fileWatch.lock);
+    s_fileWatch.readOnly = readOnly;
+    ReleaseSRWLockExclusive(&s_fileWatch.lock);
+}
+
+static bool IsKnownFileReadOnly()
+{
+    AcquireSRWLockShared(&s_fileWatch.lock);
+    bool const readOnly = s_fileWatch.readOnly;
+    ReleaseSRWLockShared(&s_fileWatch.lock);
+    return readOnly;
+}
+
+// False also when the query fails; a query that succeeds sets the known state.
 static bool IsFileReadOnly()
 {
     bool readOnly = false;
-    if (!Paths.CurrentFile.empty()) { (void)_QueryFileReadOnly(Paths.CurrentFile.c_str(), &readOnly); }
+    if (!Paths.CurrentFile.empty() && _QueryFileReadOnly(Paths.CurrentFile.c_str(), &readOnly) == ERROR_SUCCESS) {
+        SetKnownFileReadOnly(readOnly);
+    }
     return readOnly;
 }
 
@@ -626,10 +644,10 @@ static inline bool IsKeptFileChange() {
     return (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_INDICATORSILENT) && IsFileChangedFlagSet();
 }
 
-// A notification that ends unhandled is posted again by the next probe or poll.
+// Posted again once a probe's query succeeds: while the file does not answer, the window is not sent to query it.
 static inline void RearmFileWatchNotification() {
     AcquireSRWLockExclusive(&s_fileWatch.lock);
-    s_fileWatch.notified = false;
+    s_fileWatch.rearm = true;
     ReleaseSRWLockExclusive(&s_fileWatch.lock);
 }
 
@@ -667,6 +685,10 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
             ReleaseSRWLockExclusive(&s_fileWatch.lock);
             return;
         }
+        s_fileWatch.readOnly = exists && IsReadOnly(current.dwFileAttributes);
+        if (s_fileWatch.rearm) {
+            s_fileWatch.rearm = s_fileWatch.notified = false;
+        }
         if (version != s_fileWatch.baselineVersion) {
             ReleaseSRWLockExclusive(&s_fileWatch.lock);
             continue;
@@ -702,7 +724,7 @@ static inline void ProbeFileWatch(LPCWSTR path, ULONG generation) {
 static inline void SetFileObservationData(bool resetFlags, const WIN32_FILE_ATTRIBUTE_DATA* baseline) {
     AcquireSRWLockExclusive(&s_fileWatch.lock);
     if (resetFlags) {
-        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = false;
+        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = s_fileWatch.rearm = false;
     }
     s_fileWatch.hasBaseline = baseline != nullptr;
     s_fileWatch.hasSeen = false;
@@ -2337,6 +2359,7 @@ HWND InitInstance(const HINSTANCE hInstance, int nCmdShow)
                 if (s_IsThisAnElevatedRelaunch) {
                     InstallFileWatching(false);
                     Paths.CurrentFile.swap(originalPath);
+                    (void)IsFileReadOnly(); // the known state is the snapshot's until the original is queried
                     ResetFileObservationData(true);
                     InstallFileWatching(true);
                     if (!s_flagLexerSpecified) {
@@ -5547,7 +5570,7 @@ LRESULT MsgInitMenu(HWND hwnd, WPARAM wParam, LPARAM lParam)
     bool const cf = !Paths.CurrentFile.empty();
     bool const ro = SciCall_GetReadOnly();                                 // scintilla mode read-only
     bool const lck = (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK); // file write lock
-    bool const fileReadOnly = IsFileReadOnly();                            // file attribute read-only
+    bool const fileReadOnly = IsKnownFileReadOnly();                       // file attribute read-only
     bool const pst = SciCall_CanPaste();
     bool const se = SciCall_IsSelectionEmpty();
     bool const ms = Sci_IsMultiSelection();
@@ -6199,7 +6222,9 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
                 Path_GetDisplayNamePath(szDisplayName, COUNTOF(szDisplayName), Paths.CurrentFile.c_str(), nullptr, false);
                 InfoBoxLng(MB_ICONWARNING, nullptr, IDS_MUI_READONLY_MODIFY, szDisplayName);
             } else {
-                (void)_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr);
+                if (_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr) == ERROR_SUCCESS) {
+                    SetKnownFileReadOnly(Flags.bDocViewOnlyFromFileAttr);
+                }
                 UpdateDocumentReadOnlyState();
             }
             if (Flags.bSettingsFileSoftLocked) {
@@ -11725,7 +11750,7 @@ static void _UpdateTitlebarDelayed(const HWND hwnd)
         props.bFileLocked = (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_EXCLUSIVELOCK);
         props.bFileChanged = IsFileChangedFlagSet();
         props.bFileDeleted = IsFileDeletedFlagSet();
-        props.bFileReadOnly = IsFileReadOnly();
+        props.bFileReadOnly = IsKnownFileReadOnly();
         props.bViewOnly = Settings.DocViewOnlyMode || Flags.bDocViewOnlyFromFileAttr;
 
         SetWindowTitle(Globals.hwndMain, Paths.CurrentFile.c_str(), props, s_wchTitleExcerpt, false);
@@ -12905,6 +12930,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
         Paths.CurrentFile.clear();
         SetFileObservationData(true, nullptr);
         Flags.bDocViewOnlyFromFileAttr = false;
+        SetKnownFileReadOnly(false);
         _SetEnumWindowsItems(Globals.hwndMain);
         if (!s_flagKeepTitleExcerpt) {
             StringCchCopy(s_wchTitleExcerpt, COUNTOF(s_wchTitleExcerpt), L"");
@@ -13016,6 +13042,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
             if (fSuccess) {
                 fioStatus.hasLoadedFileSnapshot = GetFileTime(hFile, nullptr, nullptr, &fioStatus.loadedFileSnapshot.ftLastWriteTime);
                 FileVars_GetFromData(nullptr, 0, &Globals.fvCurFile); // init/reset
+                Flags.bDocViewOnlyFromFileAttr = false; // created writable: FileIO's query does not run for it
                 EditSetNewText(Globals.hwndEdit, "", 0, false, false);
                 SciCall_SetEOLMode(Settings.DefaultEOLMode);
                 Style_SetDefaultLexer(Globals.hwndEdit);
@@ -13066,6 +13093,7 @@ static bool _FileLoad(LPCWSTR path, const FileLoadFlags fLoadFlags, const DocPos
 
         InstallFileWatching(false); // terminate previous before changing the current path
         Paths.CurrentFile = openPath;
+        SetKnownFileReadOnly(Flags.bDocViewOnlyFromFileAttr); // after the stop: a running watch of the previous file would overwrite it
 
         _SetEnumWindowsItems(Globals.hwndMain);
 
@@ -13632,7 +13660,9 @@ bool FileSave(FileSaveFlags fSaveFlags)
                     // normalize for consistency with FileLoad (resolve long names, real path); best-effort
                     Path_NormalizeText(filePath, Paths.WorkingDirectory.c_str(), true, false, Settings.ResolveToUNCPaths);
                     Paths.CurrentFile = filePath;
-                    (void)_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr);
+                    if (_QueryFileReadOnly(Paths.CurrentFile.c_str(), &Flags.bDocViewOnlyFromFileAttr) == ERROR_SUCCESS) {
+                        SetKnownFileReadOnly(Flags.bDocViewOnlyFromFileAttr);
+                    }
                     UpdateDocumentReadOnlyState();
                     UpdateTitlebar(Globals.hwndMain);
                     _SetEnumWindowsItems(Globals.hwndMain);
@@ -14792,8 +14822,7 @@ static inline bool PostFileWatchChange(HWND hwnd, ULONG generation)
 }
 // ----------------------------------------------------------------------------
 
-// FWM_MSGBOX (polling: FileWatching.FileCheckInterval)
-// FWM_AUTORELOAD (also FileWatching.MonitoringLog)
+// Fallback poll on the window's thread after the watch thread failed to start or to wait.
 static void CALLBACK WatchTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept {
 
     UNREFERENCED_PARAMETER(dwTime);
@@ -14821,7 +14850,8 @@ static LRESULT HandleFileWatchFailure(WPARAM wParam, LPARAM)
     return 0;
 }
 
-#define LOG_ROTATE_MAX_RETRIES 20  // 20 * 500ms = 10 seconds
+#define LOG_ROTATE_INTERVAL 500
+#define LOG_ROTATE_MAX_RETRIES 20  // * LOG_ROTATE_INTERVAL = 10 seconds
 
 static void CALLBACK LogRotateTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, DWORD dwTime) noexcept {
 
@@ -14832,9 +14862,12 @@ static void CALLBACK LogRotateTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent, 
 
     // A failed query counts as a retry, like a file that has not reappeared.
     WIN32_FILE_ATTRIBUTE_DATA attributes;
+    LONG64 const start = GetTicks_ms();
     DWORD const queried = Path_QueryAttributesPath(Paths.CurrentFile.c_str(), &attributes);
     if (queried != ERROR_SUCCESS) {
         DiagLog(L"Log rotation check: attribute query failed: %lu\n", queried);
+        // A query that blocks (an offline share) uses up the retries of the time it took.
+        FileWatching.LogRotateRetryCount += static_cast<int>((GetTicks_ms() - start) / LOG_ROTATE_INTERVAL);
     }
     if (queried == ERROR_SUCCESS && IsExistingFile(attributes.dwFileAttributes)) {
         // File reappeared (log rotation complete) — resume monitoring
@@ -14882,7 +14915,7 @@ static void CALLBACK AtomicSaveTimerProc(HWND hwnd, UINT uMsg, UINT_PTR idEvent,
         if (FileWatching.MonitoringLog) {
             // File deleted while monitoring — start retry timer for log rotation recovery
             FileWatching.LogRotateRetryCount = 0;
-            SetTimer(Globals.hwndMain, ID_LOGROTATETIMER, 500, LogRotateTimerProc);
+            SetTimer(Globals.hwndMain, ID_LOGROTATETIMER, LOG_ROTATE_INTERVAL, LogRotateTimerProc);
             SetSaveNeeded(true);
         }
         else if (FileWatching.FileWatchingMode == FILE_WATCHING_MODE::FWM_MSGBOX) {
@@ -14946,8 +14979,13 @@ static unsigned int WINAPI FileChangeObserver(LPVOID parameter) noexcept
                 directoryChange = INVALID_HANDLE_VALUE;
             }
         } else if (wait != WAIT_TIMEOUT && wait != WAIT_OBJECT_0 + 1) {
-            waitFailed = true;
-            break;
+            if (!push) {
+                waitFailed = true;
+                break;
+            }
+            // The directory's share may be offline: go on polling here, not on the window's timer.
+            FindCloseChangeNotification(directoryChange);
+            directoryChange = INVALID_HANDLE_VALUE;
         }
         probe = wait != WAIT_TIMEOUT;
     }
@@ -14980,7 +15018,10 @@ static bool StartFileWatch()
     if (!Paths.CurrentFile.empty()) {
         run->file.assign(Paths.CurrentFile);
     }
-    run->directory.assign(Path_DirectoryViewText(run->file.c_str()));
+    // Poll-only watches no directory: the observer polls, so a query that blocks (an offline share) stalls it, not the window.
+    if (Settings2.FileWatchingMethod != FILE_WATCHING_METHOD::FWMTH_POLL) {
+        run->directory.assign(Path_DirectoryViewText(run->file.c_str()));
+    }
     run->periodic = Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_BOTH;
     run->immediate = !run->periodic || FileWatching.FileCheckInterval <= MIN_FC_POLL_INTERVAL;
     run->interval = static_cast<DWORD>(FileWatching.FileCheckInterval);
@@ -15027,7 +15068,7 @@ static void InstallFileWatchingImpl(bool install, bool resetFlags, const WIN32_F
          IsExistingFile(attributes.dwFileAttributes));
     if (!Paths.CurrentFile.empty()) {
         if (bWatchFile) {
-            if (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL || !StartFileWatch()) {
+            if (!StartFileWatch()) {
                 s_fileWatch.uiPolling = SetTimer(Globals.hwndMain, ID_WATCHTIMER,
                     static_cast<UINT>(FileWatching.FileCheckInterval), WatchTimerProc) != 0;
             }

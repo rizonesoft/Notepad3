@@ -133,7 +133,7 @@ private:
     static void Forget()
     {
         s_fileWatch.hasBaseline = s_fileWatch.hasSeen = false;
-        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = false;
+        s_fileWatch.changed = s_fileWatch.deleted = s_fileWatch.notified = s_fileWatch.rearm = s_fileWatch.readOnly = false;
         SetSaveDone();
     }
 
@@ -218,6 +218,23 @@ TEST_CASE("A watch reads a failed query as unknown, not as a deletion", "[notepa
     } });
     CHECK(s_fileWatch.changed == deleted);
     CHECK(s_fileWatch.deleted == deleted);
+}
+
+TEST_CASE("A watch keeps the file's read-only attribute over a failed query", "[notepad3][filewatcher]")
+{
+    WatchFixture fixture;
+    InstallFileWatching(true);
+    REQUIRE(SetFileAttributesW(fixture.file.c_str(), FILE_ATTRIBUTE_READONLY));
+    fixture.Observe({
+        [] { return DirectoryChanged; },
+        [&] {
+            CHECK(s_fileWatch.readOnly);
+            REQUIRE(SetFileAttributesW(fixture.file.c_str(), FILE_ATTRIBUTE_NORMAL));
+            app.queryError = ERROR_BAD_NETPATH;
+            return DirectoryChanged;
+        },
+    });
+    CHECK(s_fileWatch.readOnly);
 }
 
 TEST_CASE("A watch retries the query when the baseline is replaced during it", "[notepad3][filewatcher]")
@@ -311,12 +328,15 @@ TEST_CASE("A query that outlives its watch reports nothing", "[notepad3][filewat
     bool const blocked = WaitForSingleObject(started, 5000) == WAIT_OBJECT_0;
     ULONG const generation = s_fileWatch.generation;
     ULONG const version = s_fileWatch.baselineVersion;
+    ULONGLONG const stopStart = GetTickCount64();
     InstallFileWatching(false);
+    bool const stoppedWhileBlocked = GetTickCount64() - stopStart < 2000;
     SetEvent(release);
     worker.join();
     CloseHandle(started);
     CloseHandle(release);
     REQUIRE(blocked);
+    CHECK(stoppedWhileBlocked); // a stop that waited for the query would wait out its 5 s
     CHECK_FALSE(s_fileWatch.changed);
     CHECK_FALSE(s_fileWatch.deleted);
     CHECK(fixture.Posted().empty());
@@ -330,6 +350,7 @@ TEST_CASE("A watch polls on its thread without directory notifications", "[notep
     FileWatching.FileCheckInterval = 10;
     std::vector<WatchFixture::Step> steps;
     SECTION("Both methods") { Settings2.FileWatchingMethod = FILE_WATCHING_METHOD::FWMTH_BOTH; }
+    SECTION("Poll only") { Settings2.FileWatchingMethod = FILE_WATCHING_METHOD::FWMTH_POLL; }
     SECTION("The directory is not watched") { app.directoryWatchFails = true; }
     SECTION("The directory watch is not re-armed")
     {
@@ -344,14 +365,24 @@ TEST_CASE("A watch polls on its thread without directory notifications", "[notep
     fixture.Observe(steps);
     CHECK(IsCurrentChange(fixture.PostedOnce()));
     CHECK(app.timers.count(ID_WATCHTIMER) == 0);
+    CHECK(app.watchedDirectories.empty() == (Settings2.FileWatchingMethod == FILE_WATCHING_METHOD::FWMTH_POLL));
 }
 
-TEST_CASE("A failed wait hands the watch to the window's timer once its message is posted", "[notepad3][filewatcher]")
+TEST_CASE("A failed wait drops the directory notification, a second one hands the watch to the window's timer", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
     InstallFileWatching(true);
     app.failPosts = 1;
-    CHECK(fixture.Observe({ [] { return WAIT_FAILED; } }) == 1);
+    CHECK(fixture.Observe({
+        [&] {
+            CHECK(fixture.waitHandles.size() == 3);
+            return WAIT_FAILED;
+        },
+        [&] {
+            CHECK(fixture.waitHandles.size() == 2); // polls on its thread without the directory
+            return WAIT_FAILED;
+        },
+    }) == 1);
     MSG const failed = fixture.PostedOnce();
     CHECK(failed.message == WM_FILEWATCHFAILED);
     CHECK(failed.wParam == s_fileWatch.generation);
@@ -386,7 +417,7 @@ TEST_CASE("A watch that cannot start falls back to the window's timer and closes
     }
 }
 
-TEST_CASE("The atomic save check reads a failed query as unknown, and the deletion is posted again", "[notepad3][filewatcher]")
+TEST_CASE("The atomic save check reads a failed query as unknown, and the deletion is posted again once the file answers", "[notepad3][filewatcher]")
 {
     WatchFixture fixture;
     InstallFileWatching(true);
@@ -400,12 +431,16 @@ TEST_CASE("The atomic save check reads a failed query as unknown, and the deleti
             app.queryError = ERROR_ACCESS_DENIED;
             int const diagnostics = app.diagnostics;
             fixture.RunTimer(ID_ATOMICSAVETIMER);
-            app.queryError = ERROR_SUCCESS;
             CHECK(app.diagnostics == diagnostics + 1);
             CHECK(app.timers.count(ID_ATOMICSAVETIMER) == 0);
             CHECK(s_fileWatch.run != nullptr);
             CHECK_FALSE(fixture.SaveNeeded());
             CHECK(fixture.Posted().empty());
+            return DirectoryChanged;
+        },
+        [&] {
+            CHECK(fixture.Posted().empty()); // a probe that fails too does not send the window to query again
+            app.queryError = ERROR_SUCCESS;
             return DirectoryChanged;
         },
         [&] {
@@ -488,5 +523,12 @@ TEST_CASE("A followed log that is deleted is checked until it returns or the che
         CHECK(command.message == WM_COMMAND);
         CHECK(LOWORD(command.wParam) == IDM_VIEW_CHASING_DOCTAIL);
         CHECK(app.threads.size() == watches);
+    }
+    SECTION("A failed query that blocks uses up the checks of its time")
+    {
+        app.queryError = ERROR_BAD_NETPATH;
+        app.onQuery = [] { Sleep(600); }; // longer than the timer's 500 ms
+        fixture.RunTimer(ID_LOGROTATETIMER);
+        CHECK(FileWatching.LogRotateRetryCount >= 2);
     }
 }
