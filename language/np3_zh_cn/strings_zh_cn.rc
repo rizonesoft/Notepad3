@@ -23,11 +23,11 @@ LANGUAGE LANG_CHINESE_SIMPLIFIED, SUBLANG_CHINESE_SIMPLIFIED
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "文件监视不可用。请重新启用监视后重试。"
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "设置不可用。是否不保存设置直接关闭？"
+    IDS_MUI_FILE_WAIT "正在等待文件：\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "该文件已被其它程序修改：\n%s\n\n是否覆盖该文件？"
+    IDS_MUI_FILE_BUSY_CLOSE "文件操作尚未完成。该文件可能不完整。\n仍然要关闭吗？"
 END
 
 #ifdef APSTUDIO_INVOKED
