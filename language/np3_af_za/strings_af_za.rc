@@ -23,11 +23,11 @@ LANGUAGE LANG_AFRIKAANS, SUBLANG_AFRIKAANS_SOUTH_AFRICA
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "Lêermonitering is nie beskikbaar nie. Skakel monitering weer in om weer te probeer."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "Instellings is nie beskikbaar nie. Sluit sonder om instellings te stoor?"
+    IDS_MUI_FILE_WAIT "Wag vir die lêer:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "Die lêer is deur 'n ander program verander:\n%s\n\nOorskryf dit?"
+    IDS_MUI_FILE_BUSY_CLOSE "'n lêeroperasie is nie klaar nie. Die lêer mag onvolledig wees.\nSluit tog?"
 END
 
 #ifdef APSTUDIO_INVOKED
