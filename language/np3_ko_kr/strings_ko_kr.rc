@@ -23,11 +23,11 @@ LANGUAGE LANG_KOREAN, SUBLANG_KOREAN
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "파일 모니터링을 사용할 수 없습니다. 모니터링을 다시 활성화하여 다시 시도하세요."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "설정을 사용할 수 없습니다. 설정을 저장하지 않고 닫으시겠습니까?"
+    IDS_MUI_FILE_WAIT "파일 대기 중:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "다른 프로그램에 의해 파일이 변경되었습니다:\n%s\n\n덮어쓰시겠습니까?"
+    IDS_MUI_FILE_BUSY_CLOSE "파일 작업이 완료되지 않았습니다. 파일이 불완전할 수 있습니다.\n그래도 닫으시겠습니까?"
 END
 
 #ifdef APSTUDIO_INVOKED
