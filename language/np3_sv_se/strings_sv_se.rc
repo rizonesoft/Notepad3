@@ -198,9 +198,9 @@ BEGIN
     IDS_MUI_INIFILE_READONLY
                             "Konfigurationsfilen är ej skrivbar - vill du ignorera och implementera inställningar?"
     IDS_MUI_INIFILE_OVERWRITE
-                            "The configuration file ""%s"" already contains settings. Replace them with the current settings?"
+                            "Konfigurationsfilen ""%s"" innehåller redan inställningar. Vill du ersätta dem med de aktuella inställningarna?"
     IDS_MUI_RELAUNCH_UNCONFIRMED
-                            "The elevated Notepad3 has not confirmed loading the document. The document stays open here; its copy remains in ""%s"""
+                            "Det förhöjda Notepad3 har inte bekräftat att dokumentet har lästs in. Dokumentet förblir öppet här; en kopia finns kvar i ""%s"""
     IDS_MUI_SETTINGSNOTSAVED
                             "Inga existerande konfigurationsfiler kunde hittas\nFör att spara dina stiländringar, spara nu (F7) eller gå tillbaka till schemakonfiguration (Ctrl+F12) och exportera din stilmall"
 END
@@ -347,7 +347,7 @@ Alternativ:\r\n\
 /t\tAnge fönstertitel\r\n\
 /i\tStarta som ikon i verktygsfältet\r\n\
 /o\tVisa alltid fönstret överst\r\n\
-/f\tAnge ini-fil (/fx exe-relative, /f0 ingen ini-fil)\r\n\
+/f\tAnge ini-fil (/fx exe-relativ, /f0 ingen ini-fil)\r\n\
 /u\tKör med utökade privilegier\r\n\
 /v\tSpara fil och avsluta\r\n\
 /vd\tSkriv ut fil (öppna skrivardialogen)\r\n\
