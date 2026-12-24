@@ -23,11 +23,11 @@ LANGUAGE LANG_SLOVAK, SUBLANG_SLOVAK_SLOVAKIA
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "Monitorovanie súborov nie je k dispozícii. Povoľte monitorovanie a skúste to znova."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "Nastavenia nie sú k dispozícii. Zatvoriť bez uloženia nastavení?"
+    IDS_MUI_FILE_WAIT "Čaká sa na súbor:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "Súbor bol zmenený iným programom:\n%s\n\nPrepísať ho?"
+    IDS_MUI_FILE_BUSY_CLOSE "Operácia so súborom sa nedokončila. Súbor môže byť neúplný.\nZatvoriť aj tak?"
 END
 
 #ifdef APSTUDIO_INVOKED
