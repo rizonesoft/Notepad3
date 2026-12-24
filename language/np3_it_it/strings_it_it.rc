@@ -23,11 +23,11 @@ LANGUAGE LANG_ITALIAN, SUBLANG_ITALIAN
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "Il monitoraggio file non è disponibile. Per riprovare riattiva il monitoraggio."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "Le impostazioni non sono disponibili. Vuoi chiudere senza salvare le impostazioni?"
+    IDS_MUI_FILE_WAIT "In attesa del file:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "Il file è stato modificato da un altro programma:\n%s\n\nVuoi sovrascriverlo?"
+    IDS_MUI_FILE_BUSY_CLOSE "Un'operazione sul file non è stata completata. Il file potrebbe non essere completo.\nVuoi chiudere comunque?"
 END
 
 #ifdef APSTUDIO_INVOKED
