@@ -35,13 +35,14 @@ TIN - (TIN)yExpr++ is an engine for math expressions
 UCH - (UCH)ARDET is an Encoding Detector Library
 
 
-Current BETA Version 7.26.1222.(build_#) (2026-12-22)
+Current BETA Version 7.26.1227.(build_#) (2026-12-27)
 ========================================================
 
 --------------------------------------------------------
 NEW:
 --------------------------------------------------------
 [.xxx.1]- .
+[1227.1]- Async I/O doc save/load (#6161).
 [1219.1]- Chained calculations via =? (#6150).
 [1116.1]- Add configurable zoom tooltip positioning (#6104).
 [1116.1]- Add WebTemplate3 for current-file browser preview (#6103).
