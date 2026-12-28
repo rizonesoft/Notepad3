@@ -358,7 +358,7 @@ BEGIN
         MENUITEM "折り返し記号(&P)\tCtrl+Shift+7",             IDM_VIEW_WORDWRAPSYMBOLS
         MENUITEM "空白(&W)\tCtrl+Shift+8",                   IDM_VIEW_SHOWBLANKS
         MENUITEM "改行コード(&E)\tCtrl+Shift+9",               IDM_VIEW_SHOWEOLS
-        MENUITEM "Show Non-&Printable Characters",           IDM_VIEW_NONPRINTINGCHARS
+        MENUITEM "Show Non-Printable Characters(&P)",           IDM_VIEW_NONPRINTINGCHARS
         MENUITEM SEPARATOR
         POPUP "変更履歴の目印"
         BEGIN
@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "行番号(&N)\tCtrl+Shift+N",                 IDM_VIEW_LINENUMBERS
         MENUITEM "しおり用の余白(&M)\tCtrl+Shift+M",       IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "変更履歴用の余白",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "変更履歴用の余白(&S)",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "折りたたみ(&F)"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "縮小(&O)\tCtrl+ –",                        IDM_VIEW_ZOOMOUT
             MENUITEM "拡大縮小リセット(&R)\tCtrl+0",                IDM_VIEW_RESETZOOM
         END
-        POPUP "ウィンドウ位置(&P)"
+        POPUP "ウィンドウ位置(&T)"
         BEGIN
             MENUITEM "ウインドウ位置を引数形式でコピー(&A)\tCtrl+Shift+K",    CMD_COPYWINPOS
             MENUITEM "初期化位置へ移動(&N)\tCtrl+Shift+P",              CMD_DEFAULTWINPOS

@@ -358,7 +358,7 @@ BEGIN
         MENUITEM "Hiển thị ký hiệu ngắt dòng(&P)\tCtrl+Shift+7",     IDM_VIEW_WORDWRAPSYMBOLS
         MENUITEM "Hiển thị khoảng trắng(&B)\tCtrl+Shift+8",            IDM_VIEW_SHOWBLANKS
         MENUITEM "Hiển thị ký hiệu kết thúc dòng(&E)\tCtrl+Shift+9",           IDM_VIEW_SHOWEOLS
-        MENUITEM "Show Non-&Printable Characters",           IDM_VIEW_NONPRINTINGCHARS
+        MENUITEM "Show Non-Printable Characters(&P)",           IDM_VIEW_NONPRINTINGCHARS
         MENUITEM SEPARATOR
         POPUP "Thay đổi dấu hiệu thay đổi"
         BEGIN
@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Số dòng(&N)\tCtrl+Shift+N",               IDM_VIEW_LINENUMBERS
         MENUITEM "Lề đánh dấu sách(&M)\tCtrl+Shift+M",      IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "Thay đổi lề lịch sử sử dụng",             IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "Thay đổi lề lịch sử sử dụng(&S)",             IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "Gấp lại"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "Thu nhỏ(&O)\tCtrl+ –",                    IDM_VIEW_ZOOMOUT
             MENUITEM "Đặt lại phóng to/thu nhỏ(&R)\tCtrl+0",      IDM_VIEW_RESETZOOM
         END
-        POPUP "Vị trí(&P)"
+        POPUP "Vị trí(&T)"
         BEGIN
             MENUITEM "Sao chép phạm vi vị trí cửa sổ(&A)\tCtrl+Shift+K",         CMD_COPYWINPOS
             MENUITEM "Căn chỉnh theo vị trí mặc định(&N)\tCtrl+Shift+P",       CMD_DEFAULTWINPOS

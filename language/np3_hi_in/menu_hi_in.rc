@@ -357,8 +357,8 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "लपेटे हुए चिन्ह दिखाएं (&P)\tCtrl+Shift+7",     IDM_VIEW_WORDWRAPSYMBOLS
         MENUITEM "खाली स्थान दिखाएं (&B)\tCtrl+Shift+8",        IDM_VIEW_SHOWBLANKS
-        MENUITEM "वाक्य अंत दिखाएं (&E)\tCtrl+Shift+9",     IDM_VIEW_SHOWEOLS
-        MENUITEM "Show Non-&Printable Characters",      IDM_VIEW_NONPRINTINGCHARS
+        MENUITEM "वाक्य अंत दिखाएं (&E)\tCtrl+Shift+9",         IDM_VIEW_SHOWEOLS
+        MENUITEM "Show Non-Printable Characters (&P)",      IDM_VIEW_NONPRINTINGCHARS
         MENUITEM SEPARATOR
         POPUP "परिवर्तन इतिहास मार्कर"
         BEGIN
@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "रेखा संख्या (&N)\tCtrl+Shift+N",         IDM_VIEW_LINENUMBERS
         MENUITEM "बुकमार्क मार्जिन (&M)\tCtrl+Shift+M",      IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "परिवर्तन इतिहास मार्जिन",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "परिवर्तन इतिहास मार्जिन (&S)",              IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "फोलडिंग (&F)"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "ज़ूम कम करें (&O)\tCtrl+ –",              IDM_VIEW_ZOOMOUT
             MENUITEM "ज़ूम सामान्य करें (&R)\tCtrl+0",             IDM_VIEW_RESETZOOM
         END
-        POPUP "स्तिथि (&P)"
+        POPUP "स्तिथि (&T)"
         BEGIN
             MENUITEM "स्तिथि कोणांक कॉपी करें (&A)\tCtrl+Shift+K",           CMD_COPYWINPOS
             MENUITEM "डिफ़ॉल्ट स्तिथि में वापस जाएं (&N)\tCtrl+Shift+P",     CMD_DEFAULTWINPOS

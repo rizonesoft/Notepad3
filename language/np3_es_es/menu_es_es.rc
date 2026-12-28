@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "Zoom A&lejar\tCtrl+ –",                           IDM_VIEW_ZOOMOUT
             MENUITEM "Restablecer el &Zoom\tCtrl+0",                    IDM_VIEW_RESETZOOM
         END
-        POPUP "&Posición"
+        POPUP "Posi&ción"
         BEGIN
             MENUITEM "&Copiar argumentos de posición\tCtrl+Shift+K",    CMD_COPYWINPOS
             MENUITEM "&Restablecer la posición por defecto\tCtrl+Shift+P", CMD_DEFAULTWINPOS
