@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Line &Numbers\tCtrl+Shift+N",         IDM_VIEW_LINENUMBERS
         MENUITEM "Bookmark &Margin\tCtrl+Shift+M",      IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "Change History Margin",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "Change Hi&story Margin",              IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "&Folding"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "Zoom &Out\tCtrl+ –",              IDM_VIEW_ZOOMOUT
             MENUITEM "&Reset Zoom\tCtrl+0",             IDM_VIEW_RESETZOOM
         END
-        POPUP "&Position"
+        POPUP "Posi&tion"
         BEGIN
             MENUITEM "Copy Position &Args\tCtrl+Shift+K",           CMD_COPYWINPOS
             MENUITEM "S&nap to Default Position\tCtrl+Shift+P",     CMD_DEFAULTWINPOS

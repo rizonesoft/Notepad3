@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Lyn &Nommers\tCtrl+Shift+N",              IDM_VIEW_LINENUMBERS
         MENUITEM "Boek&merk Ruglyn\tCtrl+Shift+M",          IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "Verander Geskiedenismerker",              IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "Verander Ge&skiedenismerker",             IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "&Vou"
         BEGIN

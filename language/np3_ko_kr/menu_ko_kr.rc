@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "줄 번호(&N)\tCtrl+Shift+N",         IDM_VIEW_LINENUMBERS
         MENUITEM "북마크 여백(&M)\tCtrl+Shift+M",      IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "사용 내역 여백 변경",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "사용 내역 여백 변경(&S)",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "접기"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "축소(&O)\tCtrl+ –",              IDM_VIEW_ZOOMOUT
             MENUITEM "확대/축소 재설정(&R)\tCtrl+0",             IDM_VIEW_RESETZOOM
         END
-        POPUP "위치(&P)"
+        POPUP "위치(&T)"
         BEGIN
             MENUITEM "창 위치 범위 복사(&A)\tCtrl+Shift+K",           CMD_COPYWINPOS
             MENUITEM "기본 위치에 맞추기(&N)\tCtrl+Shift+P",     CMD_DEFAULTWINPOS

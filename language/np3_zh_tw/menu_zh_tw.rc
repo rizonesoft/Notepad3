@@ -403,7 +403,7 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "行號(&N)\tCtrl+Shift+N",                    IDM_VIEW_LINENUMBERS
         MENUITEM "書籤邊界(&M)\tCtrl+Shift+M",        IDM_VIEW_BOOKMARK_MARGIN
-        MENUITEM "變更記錄標記",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
+        MENUITEM "變更記錄標記(&S)",               IDM_VIEW_CHGHIST_TOGGLE_MARGIN
         MENUITEM SEPARATOR
         POPUP "摺疊(&F)"
         BEGIN
@@ -451,7 +451,7 @@ BEGIN
             MENUITEM "縮小(&O)\tCtrl+–",                     IDM_VIEW_ZOOMOUT
             MENUITEM "重置縮放(&R)\tCtrl+0",                 IDM_VIEW_RESETZOOM
         END
-        POPUP "視窗位置(&P)"
+        POPUP "視窗位置(&T)"
         BEGIN
             MENUITEM "複製視窗位置參數(&A)\tCtrl+Shift+K",     CMD_COPYWINPOS
             MENUITEM "調整視窗至預設位置(&N)\tCtrl+Shift+P",   CMD_DEFAULTWINPOS
