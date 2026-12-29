@@ -476,7 +476,7 @@ msgstr "Zoek in gevonden bestanden"
 
 #. Resource IDs: (184)
 msgid "Replace in found files"
-msgstr ""
+msgstr "Vervangen in gevonden bestanden"
 
 #. Resource IDs: (1018)
 msgid "Search results"
@@ -488,7 +488,7 @@ msgstr "Tekenreeks"
 
 #. Resource IDs: (182)
 msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
-msgstr ""
+msgstr "Zoekreeks bevat niet-woordtekens, \"heel woord\"-zoeken is niet mogelijk!"
 
 #. Resource IDs: (128)
 #, c-format
@@ -649,7 +649,7 @@ msgstr "alleen bestanden die overeenkomen met dit patroon worden doorzocht.\r\nU
 
 #. Resource IDs: (1097)
 msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
-msgstr ""
+msgstr "alleen het eerste deel van elk bestand doorzoeken, in KB (0 = hele bestand, vervangen gebruikt altijd het hele bestand)"
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
