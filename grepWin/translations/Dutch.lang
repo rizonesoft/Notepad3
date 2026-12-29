@@ -648,7 +648,7 @@ msgid "only files that match this pattern are searched.\r\nText match extended. 
 msgstr "alleen bestanden die overeenkomen met dit patroon worden doorzocht.\r\nUitgebreide tekstovereenkomst. Gebruik \"|\" als scheidingsteken.\r\nBijv.: *.cpp|*.h"
 
 #. Resource IDs: (176)
-msgid "open list with recent entries"
+msgid "open lijst met recente items"
 msgstr "open lijst met recente vermeldingen"
 
 #. Resource IDs: (129)
