@@ -647,6 +647,10 @@ msgstr "ilość znakó/bajtów NULL na każdy MB pozwalający nadal uznać plik 
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "Przeszukiwane są tylko pliki pasujące do tego wzorca.\r\nRozszerzone dopasowanie tekstu. Użyj \"|\" jako separatora.\r\nPrzykład: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "otwórz listę z ostatnimi wpisami"

@@ -299,7 +299,7 @@ msgstr "Ongeldig pad!"
 
 #. Resource IDs: (183)
 msgid "Invalid search text"
-msgstr "Ongeldige zoektekst"
+msgstr ""
 
 #. Resource IDs: (161)
 msgid "Inverse search"
@@ -476,7 +476,7 @@ msgstr "Zoek in gevonden bestanden"
 
 #. Resource IDs: (184)
 msgid "Replace in found files"
-msgstr "Vervangen in gevonden bestanden"
+msgstr ""
 
 #. Resource IDs: (1018)
 msgid "Search results"
@@ -488,7 +488,7 @@ msgstr "Tekenreeks"
 
 #. Resource IDs: (182)
 msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
-msgstr "Zoekreeks bevat niet-woordtekens, een zoekopdracht op \"hele woorden\"is niet mogelijk!"
+msgstr ""
 
 #. Resource IDs: (128)
 #, c-format
@@ -646,6 +646,10 @@ msgstr "Aantal NULL-bytes per MB waarmee een bestand nog steeds wordt beschouwd 
 #. Resource IDs: (112)
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "alleen bestanden die overeenkomen met dit patroon worden doorzocht.\r\nUitgebreide tekstovereenkomst. Gebruik \"|\" als scheidingsteken.\r\nBijv.: *.cpp|*.h"
+
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"

@@ -647,6 +647,10 @@ msgstr "每 MB 允許的 NULL 位元數，以便將檔案仍視為文字而不�
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "僅搜尋匹配此規則的檔案。\r\n文字匹配已擴展，使用「|」作為分隔符。\r\n例如：*.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "打開包含最近條目的清單"

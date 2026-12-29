@@ -647,6 +647,10 @@ msgstr "फ़ाइल को binary के बजाए टेक्स्ट म
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "केवल इस पैटर्न से मेल खाती फ़ाइलें खोजी जाती हैं।\r\n\"|\" का उपयोग विभाजक के रूप में करें।\r\nउदाहरण: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "हाल की प्रविष्टियों की सूची खोलें"

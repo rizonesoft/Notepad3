@@ -647,6 +647,10 @@ msgstr "ファイルをバイナリでなくテキストと認識するための
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "このパターンに一致するファイルから検索されます。\r\n一致する文字列は拡張でき、区切りに「|」が使えます。\r\n指定例: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "最近検索した項目一覧を開く"

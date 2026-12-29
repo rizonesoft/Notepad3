@@ -647,6 +647,10 @@ msgstr "Antal NULL-byte per MB som tillåts för att filen ska betraktas som tex
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "Endast filer som matchar detta mönster söks.\r\nAnvänd \"|\" som avgränsare.\r\nExempel: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "öppna lista med senaste poster"

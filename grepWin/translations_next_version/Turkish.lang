@@ -647,6 +647,10 @@ msgstr "bir dosyanın ikili (binary) dosya yerine hâlâ metin dosyası olarak k
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "yalnızca bu desene uyan dosyalar aranır.\r\nMetin eşleştirme genişletildi. Ayırıcı olarak \"|\" kullanın.\r\nÖrnek: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "son girdilerin yer aldığı listeyi aç"
