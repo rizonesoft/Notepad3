@@ -647,6 +647,10 @@ msgstr "允许将文件仍视为文本而不是二进制文件的每 MB 空字�
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "仅搜索匹配此规则的文件。\r\n文本匹配已扩展，使用“|”作为分隔符。\r\n例如：*.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "打开包含最近条目的列表"

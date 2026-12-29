@@ -647,6 +647,10 @@ msgstr "NULL bajtov na MB povolených na považovanie súboru za textový"
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "Prehľadávajú sa len súbory zodpovedajúce vzoru.\r\nPoužite \"|\" ako oddeľovač.\r\nPríklad: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "otvoriť zoznam nedávnych položiek"

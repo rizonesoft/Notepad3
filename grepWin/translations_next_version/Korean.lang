@@ -647,6 +647,10 @@ msgstr "파일이 바이너리 대신 텍스트로 간주되도록 허용되는 
 msgid "only files that match this pattern are searched.\r\nText match extended. Use \"|\" as the delimiter.\r\nExample: *.cpp|*.h"
 msgstr "이 패턴과 일치하는 파일만 검색됩니다.\r\n텍스트 일치 확장. 구분 기호로 “|”를 사용합니다.\r\n예시: *.cpp|*.h"
 
+#. Resource IDs: (1097)
+msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
+msgstr ""
+
 #. Resource IDs: (176)
 msgid "open list with recent entries"
 msgstr "최근 항목이 있는 열린 목록"
