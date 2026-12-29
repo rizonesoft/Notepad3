@@ -649,7 +649,7 @@ msgstr "이 패턴과 일치하는 파일만 검색됩니다.\r\n텍스트 일�
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
-msgstr "최근 항목이 있는 열린 목록"
+msgstr "최근 항목이 있는 목록 열기"
 
 #. Resource IDs: (129)
 msgid "read error"
