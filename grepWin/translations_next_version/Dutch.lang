@@ -210,7 +210,7 @@ msgstr "Dubbelklik om voorinstelling te selecteren"
 
 #. Resource IDs: (65535 - PopupMenu)
 msgid "Dummy"
-msgstr "Dummy"
+msgstr "Dummie"
 
 #. Resource IDs: (1067)
 msgid "Editor"
@@ -299,7 +299,7 @@ msgstr "Ongeldig pad!"
 
 #. Resource IDs: (183)
 msgid "Invalid search text"
-msgstr ""
+msgstr "Ongeldige zoektekst"
 
 #. Resource IDs: (161)
 msgid "Inverse search"
