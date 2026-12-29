@@ -649,7 +649,7 @@ msgstr "apenas arquivos que correspondam a este padrão são pesquisados.\r\nCor
 
 #. Resource IDs: (1097)
 msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
-msgstr ""
+msgstr "apenas pesquisar a primeira parte de cada arquivo, em KB (0 = todo o arquivo, substituir sempre usa todo o arquivo)"
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
