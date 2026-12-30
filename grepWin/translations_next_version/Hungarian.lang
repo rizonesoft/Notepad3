@@ -649,7 +649,7 @@ msgstr "csak a mintának megfelelő fájlokat keresi a rendszer.\r\n\"|\" jelet 
 
 #. Resource IDs: (1097)
 msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
-msgstr "csak az egyes fájlok elejét keresse KB-ban (0 = teljes fájl; a cserénél mindig a teljes fájl kerül felhasználásra)"
+msgstr "csak az egyes fájlok elejében keressen KB-ban (0 = teljes fájl; a cserénél mindig a teljes fájl kerül felhasználásra)"
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
