@@ -649,7 +649,7 @@ msgstr "僅搜尋匹配此規則的檔案。\r\n文字匹配已擴展，使用�
 
 #. Resource IDs: (1097)
 msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
-msgstr ""
+msgstr "僅搜尋每個檔案的前一部分，單位為 KB（0 = 整個檔案，取代時始終使用整個檔案）"
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
