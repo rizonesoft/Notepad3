@@ -23,11 +23,11 @@ LANGUAGE LANG_HUNGARIAN, SUBLANG_HUNGARIAN_HUNGARY
 
 STRINGTABLE
 BEGIN
-    IDS_MUI_FILEWATCH_UNAVAILABLE "File monitoring is unavailable. Re-enable monitoring to retry."
-    IDS_MUI_INI_UNAVAILABLE_CLOSE "Settings are unavailable. Close without saving settings?"
-    IDS_MUI_FILE_WAIT "Waiting for the file:\n%s"
-    IDS_MUI_SAVE_CHANGED_FILE "The file was changed by another program:\n%s\n\nOverwrite it?"
-    IDS_MUI_FILE_BUSY_CLOSE "A file operation has not finished. The file may be incomplete.\nClose anyway?"
+    IDS_MUI_FILEWATCH_UNAVAILABLE "A fájlfigyelés nem érhető el. Engedélyezze újra a figyelést az újrapróbálkozáshoz."
+    IDS_MUI_INI_UNAVAILABLE_CLOSE "A beállítások nem érhetők el. Bezárás mentés nélkül?"
+    IDS_MUI_FILE_WAIT "Várakozás erre a fájlra:\n%s"
+    IDS_MUI_SAVE_CHANGED_FILE "A fájlt egy másik program megváltoztatta:\n%s\n\nFelülírja?"
+    IDS_MUI_FILE_BUSY_CLOSE "A fájlművelet nem fejeződött be. A fájl hiányos lehet.\nBiztosan bezárja?"
 END
 
 #ifdef APSTUDIO_INVOKED
