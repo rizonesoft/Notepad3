@@ -436,7 +436,7 @@ msgstr "Regex stackfel"
 
 #. Resource IDs: (152)
 msgid "Relative paths are not allowed. Please enter an absolute path!"
-msgstr "Relativ sökväg är inte tillåten. Var vänlig ange en absolut sökväg!"
+msgstr "Relativa sökvägar är inte tillåtna. Ange en absolut sökväg!"
 
 #. Resource IDs: (32771 - Menu)
 msgid "Remo&ve Preset"
@@ -649,7 +649,7 @@ msgstr "Endast filer som matchar detta mönster söks.\r\nAnvänd \"|\" som avgr
 
 #. Resource IDs: (1097)
 msgid "only search the first part of each file, in KB (0 = whole file, replacing always uses the whole file)"
-msgstr ""
+msgstr "sök bara i den första delen av varje fil, i kB (0 = hela filen, vid ersättning används alltid hela filen)"
 
 #. Resource IDs: (176)
 msgid "open list with recent entries"
