@@ -1458,7 +1458,10 @@ SelectionPathKind ResolveSelectionToPath(LPCWSTR token, std::wstring& output)
     WIN32_FILE_ATTRIBUTE_DATA data;
     DWORD const queried = Path_QueryAttributesPath(output.c_str(), &data);
     if (queried != ERROR_SUCCESS) {
-        InfoBoxLastError(L"ResolveSelectionToPath", queried);
+        // The token can be any text at the caret, such as "//"; text that cannot name a path is not a failed query.
+        if (queried != ERROR_INVALID_NAME && queried != ERROR_BAD_PATHNAME && queried != ERROR_BAD_NETPATH) {
+            InfoBoxLastError(L"ResolveSelectionToPath", queried);
+        }
         return SelectionPathKind::None;
     }
     DWORD const attributes = data.dwFileAttributes;
