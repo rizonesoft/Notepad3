@@ -299,7 +299,7 @@ msgstr "잘못된 경로!"
 
 #. Resource IDs: (183)
 msgid "Invalid search text"
-msgstr ""
+msgstr "유효하지 않은 검색"
 
 #. Resource IDs: (161)
 msgid "Inverse search"
@@ -472,11 +472,11 @@ msgstr "다음에서 검색"
 
 #. Resource IDs: (162)
 msgid "Search in found files"
-msgstr "찾은 파일들에서 검색"
+msgstr "찾은 파일에서 검색"
 
 #. Resource IDs: (184)
 msgid "Replace in found files"
-msgstr ""
+msgstr "찾은 파일에서 바꾸기"
 
 #. Resource IDs: (1018)
 msgid "Search results"
@@ -488,7 +488,7 @@ msgstr "검색 문자열"
 
 #. Resource IDs: (182)
 msgid "Search string contains non-word characters, a \"whole word\" search is not possible!"
-msgstr ""
+msgstr "검색어에 단어가 아닌 문자가 포함되어 있어, \"전체 단어\" 검색은 불가능합니다!"
 
 #. Resource IDs: (128)
 #, c-format
@@ -703,4 +703,3 @@ msgstr "⚙ 설정"
 #. Resource IDs: (123)
 msgid "🔎 &Search"
 msgstr "🔎 검색(&S)"
-
