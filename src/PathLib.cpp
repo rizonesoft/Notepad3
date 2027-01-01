@@ -7,7 +7,7 @@
 * PathLib.cpp                                                                 *
 *   Implementation for dynamic wide char Long Path handling                   *
 *                                                                             *
-*                                                  (c) Rizonesoft 2008-2026   *
+*                                                  (c) Rizonesoft 2008-2027   *
 *                                                    https://rizonesoft.com   *
 *                                                                             *
 *                                                                             *
