@@ -8,7 +8,7 @@
 *   Windows target version and lean SDK headers; include before any SDK       *
 *   header                                                                    *
 *                                                                             *
-*                                                  (c) Rizonesoft 2008-2026   *
+*                                                  (c) Rizonesoft 2008-2027   *
 *                                                    https://rizonesoft.com   *
 *                                                                             *
 *                                                                             *

@@ -7,7 +7,7 @@
 * IniFile.h                                                                   *
 *   INI file access over SimpleIni, shared by Notepad3 and MiniPath           *
 *                                                                             *
-*                                                  (c) Rizonesoft 2008-2026   *
+*                                                  (c) Rizonesoft 2008-2027   *
 *                                                    https://rizonesoft.com   *
 *                                                                             *
 *                                                                             *

@@ -25,7 +25,7 @@
 *   to char-only \highlight so a trailing inline-code span never paints       *
 *   the whole line.                                                           *
 *                                                                             *
-*                                                  (c) Rizonesoft 2008-2026   *
+*                                                  (c) Rizonesoft 2008-2027   *
 *                                                    https://rizonesoft.com   *
 *                                                                             *
 *                                                                             *

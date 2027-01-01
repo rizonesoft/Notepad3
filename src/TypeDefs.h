@@ -7,7 +7,7 @@
 *                                                                             *
 * TypeDefs.h                                                                  *
 *                                                                             *
-*                                                  (c) Rizonesoft 2008-2026   *
+*                                                  (c) Rizonesoft 2008-2027   *
 *                                                    https://rizonesoft.com   *
 *                                                                             *
 *                                                                             *
