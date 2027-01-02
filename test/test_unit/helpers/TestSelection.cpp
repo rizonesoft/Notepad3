@@ -185,6 +185,23 @@ TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath returns None for miss
     }
 }
 
+TEST_CASE_METHOD(SelectionFixture, "ResolveSelectionToPath reports no error for text that cannot name a path", "[helpers][selection]")
+{
+    std::wstring resolved;
+    SECTION("by the file system") {
+        LPCWSTR const token = GENERATE(L"//", L"std::string", L"what?");
+        CAPTURE(token);
+        CHECK(Resolve(token, resolved) == SelectionPathKind::None);
+        CHECK(reportedErrors == 0);
+    }
+    SECTION("by the error of the query") {
+        queryError = GENERATE(as<DWORD>{}, ERROR_INVALID_NAME, ERROR_BAD_PATHNAME, ERROR_BAD_NETPATH);
+        CAPTURE(queryError);
+        CHECK(Resolve(L"//comment", resolved) == SelectionPathKind::None);
+        CHECK(reportedErrors == 0);
+    }
+}
+
 TEST_CASE_METHOD(SelectionFixture, "Path_CanonicalizeWithDocAnchorText anchors to the document, then the working directory", "[helpers][selection]")
 {
     Paths.WorkingDirectory = L"C:\\different-working-directory";
